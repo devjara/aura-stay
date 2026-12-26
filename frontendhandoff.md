@@ -1,5 +1,91 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+## Estado vigente · Claude · 26 de diciembre de 2026
+
+Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 y 170.
+
+### Pendiente de desarrollo
+
+- **Correos de reserva:** confirmación, recordatorio (falta decidir con cuántos días de antelación) e historial de envíos. Contrato en [docs/design/email/README.md](docs/design/email/README.md).
+- **Portal del huésped:** puede rechazar un PIN correcto si en la unidad quedó una estancia vencida sin registrar su salida.
+- **Dos personas reservando la misma unidad a la vez:** falta comprobarlo.
+
+### Pendiente de probar con equipo real
+
+- Escaneo de etiquetas con Android y iPhone.
+- Impresora térmica de 58 y 80 mm.
+- Operaciones de caja con dos PIN en DEV.
+
+### Reglas de diseño para una pantalla nueva
+
+- **Sin contenido:** `EmptyState`. **Cargando:** `Skeleton`. **No cargó:** `LoadError` con `Log.ReportLoad`. Nunca hechos a mano; ver [ui.md](docs/technical/common/ui.md).
+- **Categorías:** las de `core.Categories`, que administra cada negocio. No se escriben listas fijas; ver [categories.md](docs/technical/modules/categories.md).
+- **Una pantalla visible se acuerda con maqueta** antes de programarla.
+- La base local de desarrollo es `AuraStay_Local`; `AuraStay` es la de DEV.
+
+## Histórico · Cierre de sesión de frontend · Codex · 16 de diciembre de 2026
+
+Este era el resumen de mi trabajo a esa fecha. Los registros que siguen conservan las iteraciones anteriores; para el diseño prevalecen las correcciones finales de las entregas 136 y 137 de [aurastayprogress.md](aurastayprogress.md).
+
+### Cambios terminados
+
+| Entrega | Resultado | Validación registrada |
+|---|---|---|
+| 130 · Pagos/Cajas | Consulta del día limitada al mes actual hasta hoy; bandera, revisión y origen del fondo presentados con los contratos existentes. | 151 pruebas sin SQL; 8 combinaciones de navegador para el calendario. |
+| 131 · Pendientes anteriores | Cuentas, puertas por categoría, configuración del remitente/dominio y textos de Notificaciones. Propuestas de correo separadas del producto. | 527 pruebas sin SQL; 58 comprobaciones de navegador. |
+| 132 · iCal | Cuatro indicadores y modal de alta/edición homologados, con pie visible en móvil. | 13 pruebas sin SQL; 36 combinaciones de navegador. |
+| 133 · KPI y Reportes | Indicadores y resumen financiero homologados. Importes por semana permanentemente visibles; conserva agrupación diaria/mensual según el periodo. | 64 pruebas sin SQL; 36 combinaciones de navegador. |
+| 134 · Atención al huésped | Indicadores, tablero y modales homologados; registro dividido por secciones y PINs apilados en móvil. Ticket térmico conservado. | 108 pruebas de Servicios sin SQL; 120 combinaciones, 72 con estados de ejemplo en memoria. |
+| 135–136 · Catálogo | Tarjetas y contenido reorganizados; alta/edición en dos secciones. Ajuste final compacto: precio y aclaración juntos, «Atiende: área», descripción completa y tarjetas de 285 px en el escritorio comprobado. | 108 pruebas de Servicios sin SQL; 72 combinaciones iniciales y 36 para la compactación. |
+| 137 · Corrección final | Foco de campos igual a Reservas en Catálogo, Atención al huésped e iCal. Fondo de tarjetas y cabeceras de categoría del catálogo idéntico a Unidades / Tarjetas. | Compilación correcta y 22 comparaciones de estilos computados con las referencias reales. |
+
+Los resultados corresponden a cada entrega y se solapan; no representan una suma de pruebas distintas ni una ejecución completa de la suite. Los ajustes finales de densidad, foco y color se verificaron con compilación y navegador. Detalle, capturas y límites en [design-qa.md](design-qa.md).
+
+### Diseño vigente para continuar
+
+- **Campos:** foco compartido de Reservas, con borde de 1 px y sombra suave; sin contorno verde adicional en inputs, selects o textarea. Botones con foco visible por teclado.
+- **Tarjetas de contenido:** referencia Unidades / Tarjetas, fondo `color-mix(in srgb, #bfa777 10%, var(--custom-white))`; ya aplicado a servicios del catálogo y sus cabeceras. Los KPI conservan el pastel compartido. Borde tenue, radios suaves y sin degradados.
+- **Densidad:** texto y ayudas de 14 px, nombres de servicio de 16 px, precios de 24 px, márgenes breves y contenido completo. Conservar la compactación del catálogo.
+- **Modales:** secciones claras, hasta 1040 px cuando corresponde, cuerpo desplazable, pie visible y apilado en móvil. Botones nativos; conservar validaciones, permisos, bloqueos y contratos.
+
+La especificación para el relevo de backend está en **aurastayprogress.md, apartado 137**. No volver a introducir el foco de 3 px ni el fondo verde anterior en el catálogo al conectar nuevas funciones.
+
+### Estado local y continuación (a esa fecha)
+
+Rama comprobada: `develop`, HEAD `9e45a4f`. Cambios locales sin commit, PR ni despliegue; el árbol contiene trabajo de varias entregas y debe preservarse. La actualización de esta bitácora solo modifica documentación y no vuelve a ejecutar pruebas.
+
+Última vista iniciada: `http://localhost:5183/services/catalog`, compilación `%TEMP%/aurastay-catalog-design`. Evidencia final de foco/color en `%TEMP%/aurastay-input-style-qa`; compactación en `%TEMP%/aurastay-catalog-design-qa/compact-results.json`. Al retomar, comprobar que la instancia siga activa antes de usarla.
+
+No se guardaron operaciones de negocio durante las revisiones. Entrega, anulación, ticket y tablero con pedidos se comprobaron en memoria donde faltaban datos representativos. Los estados financieros reales, hardware e impresión física conservan los límites descritos en QA. Permanecen los avisos preexistentes de dependencias; los errores observados de sesión/AppState y servicios descartados no se investigaron en este alcance visual.
+
+Para continuar con los envíos de confirmación/recordatorio y el historial real de correo, el contrato pendiente sigue detallado en [docs/design/email/README.md](docs/design/email/README.md). La configuración real del remitente está conectada al servicio existente; las propuestas de correo usan ejemplos y no envían mensajes. La activación de proveedor/DNS corresponde a la lista de configuración. Los pedidos actuales de diseño de esta sesión quedan atendidos.
+
+## Registro de iteraciones anteriores
+
+> **Referencia de diseño vigente · Codex · 16 de diciembre de 2026:** seguir el apartado 137 de [aurastayprogress.md](aurastayprogress.md). Foco de campos igual a Nueva reserva, sin contorno verde adicional; tarjetas de contenido con la mezcla arena exacta de Unidades / Tarjetas. Indicadores pastel, texto de 14 px, tarjetas compactas, botones nativos y modales con pie visible. Se corrige el foco en Catálogo, Atención al huésped e iCal y el fondo del catálogo. Compilación correcta y 22 comparaciones Chromium con las referencias reales, sin errores de página ni datos guardados. Este criterio prevalece sobre las iteraciones anteriores.
+
+> **Catálogo compacto · Codex · 16 de diciembre de 2026:** ajuste solicitado por exceso de espacio. Menores márgenes/padding, descripción sin etiqueta repetida, precio y aclaración juntos y «Atiende: área» en línea. Texto de 14 px y contenido completo; tarjetas de 285 px en escritorio. Compilación correcta y 36 combinaciones Chromium de las tres categorías en seis anchos y ambos temas, sin errores de página ni datos guardados. `@code` idéntico; entrega 136 de la bitácora. Prevalece esta densidad sobre la entrega 135.
+
+> **Catálogo de servicios · Codex · 16 de diciembre de 2026:** indicadores y tarjetas pastel, descripción completa, precio destacado y área responsable identificada. Alta/edición hasta 1040 px con dos secciones, ayudas y pie visible en móvil. Bloques `@code` de página y categoría idénticos a HEAD; contratos y permisos conservados. 108/108 pruebas de Servicios sin SQL; revisión visual documentada en `design-qa.md`, entrega 135 de la bitácora. Vista `http://localhost:5183/services/catalog`. Cambios locales sin commit ni despliegue.
+
+> **Atención al huésped · Codex · 16 de diciembre de 2026:** KPI y tarjetas del tablero con la base pastel compartida. Modales homologados; registro de pedido organizado por estancia, catálogo y detalle/cobro, con pie visible y lista de PINs apilada en móvil. Ticket conserva su formato térmico. Bloques `@code` idénticos a HEAD y servicios sin cambios. 108/108 pruebas de Servicios sin SQL; evidencia de navegador y límites en `design-qa.md`, entrega 134 de la bitácora. Vista `http://localhost:5183/services/guest-care`. Cambios locales sin commit ni despliegue.
+
+> **KPI y Reportes · Codex · 16 de diciembre de 2026:** cuatro KPI y cuatro tarjetas financieras homologados con la base pastel anterior. «Importes por semana» queda permanentemente visible, sin plegable; conserva la agrupación diaria/mensual según el periodo. Bloques `@code` idénticos, sin cambios de cálculo ni contratos. 64/64 pruebas de Reporting sin SQL y 36 combinaciones Chromium, más cambios de periodo y pestaña. Sin errores de página ni datos guardados. Vista `http://localhost:5183/operation/reporting`; entrega 133 de la bitácora. Cambios locales sin commit ni despliegue.
+
+> **iCal · Codex · 16 de diciembre de 2026:** cuatro tarjetas con la misma base pastel, iconos contenidos y texto de 14 px de las vistas anteriores. Conectar/Editar calendario hasta 1040 px, dos grupos, cuerpo desplazable y acciones visibles en móvil. Bloques `@code` de página, tarjetas y modal idénticos; servicios/modelos conservados. 13/13 pruebas de iCal sin SQL y 36 combinaciones Chromium en alta/edición, seis anchos y claro/oscuro. Sin consultas a enlaces externos, sincronizaciones ni conexiones guardadas. Vista en `http://localhost:5183/operation/ical-sync`; entrega 132 de la bitácora. Cambios locales sin commit ni despliegue.
+
+> **Pendientes visuales atendidos · Codex · 16 de diciembre de 2026:** Cuentas homologada con grupos A/B/C y recibo; editor de puertas por categoría en Unidades; remitente/dominio propio conectado al contrato existente en Centro de Marca; destinatarios de correo explicados en Notificaciones. Propuestas navegables de confirmación, recordatorio e historial en [correo](docs/design/email/email-preview.html), con datos exclusivamente de ejemplo. Los envíos de reserva y la consulta real del historial siguen dependiendo de contratos de Claude; se detallan en [el relevo de correo](docs/design/email/README.md). 527/527 pruebas relacionadas sin SQL. Cambios locales en `develop`, sin commit, PR ni despliegue. Ver apartado 131 de `aurastayprogress.md`.
+>
+> **Revisión final:** 58 comprobaciones Chromium correctas, sin errores de página ni operaciones guardadas. Cuentas y DNS pendiente se comprueban en memoria. Para Claude: además de los contratos de correo, revisar los errores de sesión/AppState y servicios descartados observados en algunos recorridos/reinicios, descritos con sus límites en `design-qa.md`; no se investigó su causa en este alcance visual.
+> **Estado vigente · Codex · 16 de diciembre de 2026:** resumen de frontend en el apartado «125. Relevo para Claude» de [aurastayprogress.md](aurastayprogress.md). Las entregas 100–124 abarcan rutas de Operación, Reglas de tarifa, Motor de precios, Cupones, Premium, Reservas, Bloqueos, Unidades, Insumos y Pagos/Cajas. Los bloques siguientes conservan las iteraciones históricas; prevalece la decisión final de cada entrega.
+>
+> **Relevo de Claude incorporado:** los contratos de corte y origen del fondo ya están resueltos y comprobados en los modelos actuales. El apartado 129.9 de la bitácora registra la integración de las PR #17–#20 y el despliegue dev `0.2.0-dev.104`; es el registro de Claude, sin nueva comprobación remota en esta actualización. No usar las referencias antiguas a rama/base o «sin despliegue» como estado actual de esas PR. La rama local al actualizar este documento es `docs/session-close-129`.
+>
+> **Entrega local · Codex · 16 de diciembre de 2026:** Cajas de hoy limita «Consultar día» al mes actual, desde su primer día hasta hoy, con validación del calendario y del callback. Detalle e historial ya muestran bandera, tope congelado y autor/fecha/nota de revisión mediante `CashCutReview`; el fondo muestra `FloatSourceLabel` cuando existe. Se conservan `Cut.CanExplain`, los históricos nulos y el conteo ciego. 151/151 pruebas de Pagos sin SQL y calendario; ocho combinaciones Chromium para el calendario, sin datos de negocio guardados. Los estados de revisión están cubiertos por renderizado; no hay cortes representativos en la cuenta local. Ver [notas técnicas de Pagos](docs/technical/modules/payments.md). Rama actual `develop`; cambios sin commit ni despliegue.
+>
+> **Validación:** la última comprobación específica de la entrega visual 124 fue compilación limpia, 132/132 pruebas y 24 combinaciones Chromium más emulación móvil. Las comprobaciones posteriores de Claude están en 125–129. Esta actualización solo modifica documentación; no vuelve a ejecutar pruebas ni valida operaciones reales con dos PIN o impresión térmica física.
+
+
 > **Cajas de hoy · 124:** calendario AppDatePicker compartido en español, también en móvil, con límite a hoy y acceso Hoy. KPI uniformes, listado/reglas homologados y explicación de cajas abiertas de otras fechas. 132/132 pruebas y 24 combinaciones Chromium correctas, más emulación de iPhone; sin datos guardados. Vista en http://localhost:5183/operation/payments.
 
 > **Mi caja y cortes · 123:** resumen del turno e historial homologados; apertura/salida, cortes X/Z, detalle y ticket comparten CashDialog con cuerpo desplazable y pie visible. Conteo ciego, cinco bloques de lógica y formato de impresión conservados. Compilación, 126/126 pruebas y 144 combinaciones de modales correctas; sin operaciones guardadas. Vista en http://localhost:5183/operation/payments.
@@ -5407,13 +5493,145 @@ La ficha, Mi actividad, excepción y cajas reciben CSS aislado, indicadores past
 > - **`CashCutRow`** trae `IsFlagged`, `DiscrepancyLimit` (el tope congelado del corte; usarlo en lugar del actual), `ReviewedBy` (`CashAuditStamp`), `ReviewNote`, `IsReviewed` y `CanExplain`. `CashCutDetailModal` ya usa `Cut.CanExplain`. Falta el diseño: la bandera, quién revisó y su nota en el detalle y el historial.
 > - **`CashShiftRow`** trae `FloatSource` (`Personal`/`Hotel`/`Manual`) y `FloatSourceLabel` para enseñar el origen junto al fondo. Las cajas de antes vienen en `null`: no enseñar nada.
 
-- `CashCutRow` no contiene `IsFlagged`, el tope congelado ni el estado/autor de revisión. Para mostrar la bandera exacta del corte y ocultar «Explicar la diferencia» cuando ya fue revisado, hace falta exponerlos. Hoy la vista ofrece explicar un corte propio con diferencia y sin notas; el servidor rechaza si ya está revisado. No se deduce la bandera con el tope actual.
-- `CashShiftRow` solo trae `OpeningFloat`; no indica si ese fondo provino de la configuración personal o del hotel al abrir. Se muestra el fondo real sin inventar ese origen histórico.
+- **Contrato resuelto:** `CashCutRow` entrega bandera, tope congelado y revisión. Pendiente de frontend: presentar esos datos en el detalle y el historial; usar el tope del corte, no el actual. La acción de explicar ya usa `Cut.CanExplain`.
+- **Contrato resuelto:** `CashShiftRow` entrega `FloatSource` y `FloatSourceLabel`. Pendiente de frontend: mostrar el origen junto al fondo cuando no sea nulo, sin deducirlo para cajas históricas.
 
 ### Validación y revisión
 
 - Suite completa **1989/1989**, con 19 casos nuevos de `CashFrontendTests`: límite exacto, autorización según fecha, envío/limpieza de PIN, reembolso, conteo a ciegas, resultado del corte y acciones de la ficha.
 - Chromium con datos locales, escritorio/móvil/oscuro y cero desbordamiento en las medidas de ficha y Cajas de hoy. No se guardaron excepciones, fondos, reglas ni movimientos del hotel para probar.
 - Artefactos de compilación: `%TEMP%/aurastay-staff-cash-frontend`; evidencia: `%TEMP%/aurastay-staff-cash-qa`. Vista de revisión en `http://localhost:5183`; Visual Studio conserva 7201.
-- Pendientes de otro alcance: rediseño de Cuentas, ubicación del editor de categorías/puertas, propuestas de correo y mejora opcional del texto de reglas de notificación. Los dos campos de contrato anteriores también quedan pendientes.
+- **Actualización del 16 de diciembre:** Cuentas, puertas por categoría, configuración del remitente/dominio, propuestas de correo y texto de Notificaciones están atendidos en la entrega 131. La revisión visual de los contratos de corte/fondo también está implementada en la entrega 130. Para conectar los envíos de reserva y el historial real faltan los contratos descritos en `docs/design/email/README.md`.
 - Sin commit, PR ni despliegue. No se probaron reembolso/salida/cobro reales con dos cuentas en dev.
+
+## Entrega de Claude · 16 de diciembre de 2026 · Tarjetas KPI v3, iconos y propuesta de Servicio
+
+Detalle en la bitácora, secciones 140 a 143.
+
+### Patrón de diseño nuevo: tarjetas de indicadores v3
+
+**Toda fila de indicadores del panel usa ya un solo componente.** Está en `src/AuraStay.Web/Common/Ui/Kpis/`. No se hace una tarjeta a mano ni un `*-kpi` por pantalla: los de antes, y la paleta `.tariff-kpi`, se borraron.
+
+- **`KpiGrid`** es la rejilla. Usa `auto-fit` con `minmax(15rem, 1fr)` y 1rem de separación, así que las tarjetas nunca quedan pegadas. A 575.98 px o menos pasa a una columna.
+- **`KpiCard`** es la tarjeta:
+  - `Label`, `Value`, `Icon` y `Tone`;
+  - opcionales: `Suffix`, `Period`, `Caption`, `Trend`, `Meter`/`Target`, `Segments`, `Details`, `Action`, `Attention` y `Compact`.
+- **Un color, un significado.** La tarjeta es blanca, y el tono va en la ficha del icono, en las barras y en los puntos.
+  - `Attention` tiñe la tarjeta y cambia el periodo por una pastilla.
+  - `Neutral` agrisa la cifra cuando es cero o no hay datos.
+  - Tonos: Primary, Info, Success, Warning, Danger, Neutral, Purple y Orange, con valores para claro y oscuro en `KpiCard.razor.css`.
+- **Sin huecos.** Si una tarjeta tiene espacio de sobra, se rellena con algo útil: un desglose (`Segments`), una barra (`Meter`) o dos datos (`Details`). Nunca con texto de relleno.
+- **Sin `title` nativo,** como en el resto del panel.
+- **Dónde está:**
+  - Reservas, Tarifas, Motor de precios, Unidades, Extras, Cupones y Bloqueos;
+  - Pagos, Cajas de hoy, Sincronización iCal, Reportes y Bodega;
+  - Atención al huésped y Catálogo de servicios;
+  - Agenda y Solicitudes;
+  - Menús y Reservas de mesa;
+  - Guardaequipaje y Objetos perdidos;
+  - Notificaciones, Dispositivos y Usuarios y roles.
+- **Referencia:** `docs/technical/common/ui.md`, sección de tarjetas de indicadores. La maqueta aprobada es «Tarjetas KPI», v3: https://claude.ai/artifact/M6Mu9Qh942ts4e8yqGYyyF
+
+**Backend nuevo para el detalle de las tarjetas:**
+
+- `BookingKpis` trae:
+  - llegadas de hoy por estado: `ArrivedToday` y `ExpectedToday`;
+  - `AwaitingConfirmation`, `InHouse` y `WithoutDeposit`;
+  - saldos: `BalanceInHouse`, `BalanceArrivingThisWeek` y `BalanceLater`.
+- `IcalKpis` trae `ExternalNightsAhead` y `ExternalUnitsAhead`, para los próximos 30 días.
+
+### Iconos
+
+La fuente de Tabler que se carga es un subconjunto, y un icono que no está se pinta vacío sin dar error. Se cambiaron los ocho que faltaban; la tabla está en `docs/technical/common/ui.md`. **Antes de usar un icono nuevo,** búscalo con `grep -c "\.ti-nombre:" src/AuraStay.Web/wwwroot/assets/css/icons.css`.
+
+### Propuesta: Servicio del restaurante (`/restaurant/service`)
+
+- **Maqueta:** https://claude.ai/artifact/SBDAyYW7JQG7CqbvqXvbWS (lienzo «Servicio del restaurante · propuesta»).
+- **Opciones:**
+  - **A:** comanda al centro, mesas a la izquierda y carta a la derecha, con el pulso del turno arriba.
+  - **B:** las mesas en fichas arriba y una columna por silla.
+- **Claude recomienda A,** con dos piezas de B: «Ocultar lo que choca con sus alergias» en la carta y «+ Alergia» directo en cada silla. El porqué está en la bitácora, 143.1.
+- **Estado: esperando aprobación del usuario.** No se toca `Service.razor`, `ServiceTableDirectory.razor` ni `ServiceWorkspace.razor` hasta que elija.
+- Al construirla se conserva lo que pide la sección «Servicio · propuesta 2» de `design-qa.md`: foco de 3 px, grupos de 40 sillas, alternar Comanda y Carta por debajo de 680 px, y el aviso de choque visible aunque la silla esté plegada.
+
+### También esperando aprobación
+
+- **Agenda del resort:** el tablero de la semana y el modal. Maqueta: https://claude.ai/artifact/5EpbguJGa1hobwCoQWUWCa
+
+## Agenda del resort · modal de actividad · Codex · 17 de diciembre de 2026
+
+Atendido el pedido directo de mejorar «Nueva actividad». `ActivityModal.razor` y su CSS aislado ofrecen un modal de hasta 960 px, secciones de actividad/horario y ajustes de participantes/publicación, adaptación móvil y cuerpo desplazable con acciones visibles. Ayudas para cupo, borrador y publicación; repetición con nombres accesibles y estado seleccionado explícito. También se aplica al editar. El bloque `@code` se conserva idéntico a HEAD.
+
+Compilación aislada y 29/29 pruebas de agenda. Vista de revisión del componente real con datos en memoria en `http://localhost:5184`; evidencia en `%TEMP%/aurastay-activity-modal-qa`. La vista de revisión no persiste datos. El tablero semanal sigue fuera de este cambio. Se preserva el relevo anterior de Claude, que ya estaba modificado localmente.
+
+## Solicitudes privadas · modal de solicitud · Codex · 17 de diciembre de 2026
+
+`InquiryModal.razor` y su CSS aislado reciben la línea visual del modal de Agenda: hasta 1040 px, secciones de evento/contacto y seguimiento/reserva de fecha, adaptación móvil, cuerpo desplazable y acciones visibles. Se identifican los obligatorios reales y se aclara que el bloqueo de la fecha de boda solo tiene efecto al confirmar y no incluye habitaciones. Se conservan aviso de coincidencia, umbral de grupo y bloque `@code` idéntico a HEAD. Afecta a crear y editar; no cambia servicios ni contratos.
+
+Compilación correcta, 47/47 pruebas de solicitudes y Chromium en diez combinaciones de tamaño/tema, con comprobaciones de calendario, grupo 20/21, aviso de boda, bloqueo, estado, coordinador, borrador, edición y reinicio. Todo en memoria, sin escrituras SQL. Vista local `http://localhost:5185`; evidencia `%TEMP%/aurastay-inquiry-modal-qa`. Cambios locales sin commit, PR ni despliegue; se preserva el relevo previo.
+
+## Restaurantes y menús · modal de restaurante · Codex · 17 de diciembre de 2026
+
+Mejorado `VenueModal.razor` y su CSS aislado en la línea aprobada de Agenda y Solicitudes. Hasta 1040 px, secciones claras de restaurante/servicio/capacidad y estado/PDF, cuerpo desplazable, pestañas y acciones visibles. Horarios usa bloques por turno, días con área de 44 px y estado accesible explícito, horas con etiquetas asociadas y avisos junto al turno. Se conservan `AppTabs`, teclado, saneamiento de `TextField`, apertura directa en Horarios, aviso del PDF y salto al horario del error. El bloque `@code` es idéntico a HEAD; no cambia servicios, modelos ni permisos. Se aplica a alta y edición.
+
+Compilación correcta, 17/17 pruebas de reglas y consulta, y veinte combinaciones de pestaña/tamaño/tema sin desbordamientos ni errores de página. Recorrido en memoria de edición/alta, días, turnos, errores y guardado sin SQL. Vista local `http://localhost:5186`; evidencia `%TEMP%/aurastay-venue-modal-qa`. Documentación técnica y bitácora 146 actualizadas. Cambios locales sin commit, PR ni despliegue; se conserva el trabajo previo de la sesión.
+
+**Ajuste posterior de días de atención:** iniciales centradas en botones de 44 × 44 px. Se usan variables locales `--action-padding-*` y `--action-min-height` para respetar el sistema global de botones. Compilación correcta y medición en escritorio/móvil, claro/oscuro; evidencia `centered-days-results.json` en la carpeta de QA del modal. Solo CSS.
+
+## Reservas de mesa · modal de reserva · Codex · 17 de diciembre de 2026
+
+`TableBookingModal.razor` y su CSS aislado adoptan los modales aprobados de la sesión: restaurante/horario y contacto, con mesa/estado/cupo y dietas a la derecha; hasta 1100 px, adaptación móvil, cuerpo desplazable y acciones visibles. Horarios con lugares restantes y estado seleccionado accesible, contador centrado de 44 px, chips de dieta y notas libres. Corregido contraste de los horarios llenos en oscuro. Se conservan estancias y contacto, avisos, estados, fecha nativa, saneamiento y bloque `@code` idéntico a HEAD. No cambian servicios, modelos ni permisos.
+
+Compilación correcta, 79/79 pruebas de reservas/consulta y diez combinaciones de tamaño/tema sin desbordamientos ni errores de página. Recorridos de cupo, estados, estancias, contacto, restaurante/fecha, cierre, dietas, borrador, edición y reinicio, con callbacks en memoria y sin SQL. Vista local `http://localhost:5187`; evidencia `%TEMP%/aurastay-table-booking-modal-qa`. Bitácora 147 y notas técnicas actualizadas. Cambios locales sin commit, PR ni despliegue, conservando el trabajo previo.
+
+## Reservas de mesa · calendario y horarios operativos · Codex · 17 de diciembre de 2026
+
+La entrega 148 sustituye la fecha nativa y amplía la lógica del modal de la 147. Usa `AppDatePicker`, mínimo hoy para altas y fecha original como mínimo al corregir históricas. Criterio comunicado mientras se esperaba respuesta a la consulta sobre retroactividad; no hubo respuesta durante el trabajo. El servidor valida con la fecha original persistida mediante `TableBookingRules.ValidateDate`; sin migración ni máximo arbitrario.
+
+Comensales se captura antes de horarios. Las opciones se agrupan por servicio, con cupo restante y compatibilidad con el tamaño de la mesa. Se bloquean opciones insuficientes y el guardado sin disponibilidad válida. Carga/reintento explícitos, revisión de campos y estancia, nueva consulta tras rechazo y conservación de bajas que liberan cupo. `LatestLoad` protege cupo/estancias en el padre y cerrar invalida peticiones. Las comprobaciones serializables del servidor se conservan.
+
+Compilación correcta, 112/112 pruebas de reglas/componentes y calendario/cargas/consulta (23 nuevas), más Chromium en diez combinaciones de tamaño/tema y recorrido de calendario y reintento. No se ejecutó suite SQL. Vista local `http://localhost:5187`; evidencia `%TEMP%/aurastay-table-booking-modal-qa/validated-results.json`. Notas técnicas y bitácora actualizadas; sin commit, PR ni despliegue. Se conserva el resto del trabajo de la sesión.
+
+## Equipaje · Nuevo resguardo · Codex · 17 de diciembre de 2026
+
+Entrega 149: `LuggageModal.razor` y nuevo CSS aislado siguen los modales aprobados. Hasta 1100 px, secciones de huésped/captura/piezas, ubicación y recepción lateral, móvil apilado, cuerpo desplazable y pie visible. Lector y captura manual visibles, contador de piezas y lista adaptable, ayudas de 14 px y errores anunciados. Bloque `@code` idéntico a HEAD; no cambian servicios, permisos ni contratos.
+
+Compilación correcta y 46/46 `LuggageStorageTests`. Diez combinaciones de tamaño/tema y flujos de alta, precarga, tags duplicados, Enter, frágil, eliminar, lector pausado, reinicio y guardados en memoria. Prueba adicional en 320 px con cinco piezas, tags agotados y nombre obligatorio; capturas inspeccionadas. Sin SQL ni hardware. Vista local `http://localhost:5188`, evidencia `%TEMP%/aurastay-luggage-modal-qa`. Documentación técnica y bitácora actualizadas. Trabajo previo preservado; sin commit, PR ni despliegue.
+
+## Objetos perdidos · Registrar objeto · Codex · 17 de diciembre de 2026
+
+Entrega 150: PropertyEditor y CSS aislado siguen los modales aprobados, con identificación/foto, hallazgo, contacto y lateral de resguardo. Hasta 1100 px, móvil apilado, cuerpo desplazable y pie fijo asociado al formulario. PropertyDialog añade Header/CssClass opcionales; otros consumidores conservan los valores previos.
+
+Calendario AppDatePicker con máximo hoy, hora/minutos 24 h separados y botón Ahora. Preserva minutos históricos y actualiza fecha límite. ValidateFoundAt compartido con Normalize rechaza vacío/futuro, conserva tolerancia previa de un minuto y admite fechas pasadas; el servicio mantiene su validación y conversión local/UTC. Guardias durante foto/guardado, doble envío y reintento. Corregido select booleano de lugar: valores unit/common cambian opciones y limpian vínculo/contacto.
+
+Compilación correcta y 30/30 pruebas (10 casos nuevos). Chromium pasa diez combinaciones de tamaño/tema y flujos de calendario, fecha/hora, edición, plazo, caja fuerte, contacto, área común, foto y rechazo/reintento. Capturas inspeccionadas. Sin SQL ni fotos persistidas, callbacks en memoria. Vista local http://localhost:5190; evidencia `%TEMP%/aurastay-property-modal-qa/results.json`. Bitácora y notas técnicas actualizadas; trabajo previo preservado, sin commit, PR ni despliegue.
+
+## Dispositivos · Nuevo dispositivo · Codex · 17 de diciembre de 2026
+
+Entrega 151: PeripheralEditor y nuevo CSS aislado siguen los modales aprobados, hasta 1040 px, identificación/conexión/prueba y lateral estación/activo. Móvil apilado, cuerpo desplazable y acciones visibles. Ayudas según USB, impresora USB, red o navegador; campos IP/puerto adaptables. Confirmación manual solo USB/navegador y resultado de prueba accesible. Footer asociado al EditForm.
+
+Bloque `@code` idéntico a HEAD; validación, callbacks, borrador, invalidación de prueba y servicios conservados. HardwareDialog incorpora Header/CssClass opcionales con valores predeterminados para los demás consumidores; sin cambios de Busy, Escape ni animación.
+
+Compilación correcta, 32/32 pruebas del módulo y 30 combinaciones Chromium de tamaño/tema/conexión. Flujos de prueba/errores/invalidación, guardado, estación/activo, edición, Escape, reinicio y rechazo conservando datos. Capturas inspeccionadas; sin SQL ni hardware real, callbacks en memoria. Vista local http://localhost:5191; evidencia `%TEMP%/aurastay-peripheral-modal-qa/results.json`. Notas técnicas y bitácora actualizadas. Trabajo previo preservado; sin commit, PR ni despliegue.
+
+## Usuarios y roles · Nuevo rol / Invitar usuario · Codex · 17 de diciembre de 2026
+
+Entrega 152 y cierre de esta ronda de modales: RoleEditor hasta 960 px con datos/base de permisos y vista previa de color; MemberEditor hasta 1040 px con contacto/PIN/entrega de acceso y lateral de rol/módulos/estado. Base de rol con resumen de módulos de lectura, caso sin permisos y edición/duplicado conservados. Invitación con textos según envío por correo, contraseña temporal/vencimiento, PIN de cuatro dígitos y controles protegidos explicados en texto.
+
+AccessDialog añade Header/CssClass opcionales y CSS aislado compartido limitado a access-editor. Móvil apilado, cuerpo desplazable y pie asociado a EditForm. Etiquetas de módulos con contraste corregido en oscuro y botón de mostrar PIN de 44 px centrado. Bloques `@code` idénticos a HEAD en ambos editores; servicios, reglas, permisos, credenciales y callbacks conservados.
+
+Compilación correcta y 57/57 pruebas de acceso/reglas/excepciones. Veinte combinaciones Chromium de tamaño/tema/modal y flujos de alta, edición, duplicado, base/resumen/color, módulos, validación de contacto, PIN, invitación, estado, protección, reinicio y rechazo. Ajuste final CSS de contraste recapturado en 320/1440 oscuro; capturas inspeccionadas. Vista local http://localhost:5192 con ambos botones; evidencia `%TEMP%/aurastay-access-modals-qa/results.json`. Sin SQL, cuentas ni correos reales, callbacks en memoria. Bitácora y notas técnicas actualizadas. Todos los cambios de la sesión siguen locales, sin commit, PR ni despliegue; trabajo previo preservado.
+
+## Cierre consolidado de sesión · Codex · 17 de diciembre de 2026
+
+Este relevo ya contiene las entregas individuales de los modales. Se añade el cierre consolidado a petición del usuario; corresponde a la entrada 153 de `aurastayprogress.md` y a sus detalles 144–152.
+
+**Terminado:** Nueva actividad de agenda; solicitudes privadas; Nuevo restaurante y centrado de días; Nueva reserva de mesa con calendario del panel y horarios operativos; Nuevo resguardo; Registrar objeto con fecha/hora; Nuevo dispositivo; Nuevo rol e Invitar usuario. Documentación técnica de los ocho módulos actualizada.
+
+**Decisiones a conservar:** diseño adaptable con cuerpo desplazable y acciones visibles, claro/oscuro, ayudas de 14 px y botones del sistema. Usar las variables globales de botones para controles de tamaño propio. En mesas, altas desde hoy y edición de fechas históricas conservada; calendario compartido, cupo por comensales, consultas protegidas con LatestLoad y reintento. En hallazgos, calendario compartido, hora/minutos de 24 h, Ahora, fechas pasadas admitidas y futuro rechazado con la tolerancia previa de un minuto; selector de áreas comunes corregido. No sustituir estos controles por calendarios nativos.
+
+**Comprobado:** compilaciones aisladas correctas; últimas suites filtradas relevantes: mesas/calendario/cargas 112/112, equipaje 46/46, hallazgos/calendario 30/30, dispositivos 32/32 y acceso/reglas/excepciones 57/57. No sumar estos resultados como un total único: comparten pruebas y no son la suite completa. Recorridos Chromium entre 320 y 1440 px en ambos temas, con capturas inspeccionadas y verificaciones de validación, edición, errores y reinicio. Referencias a scripts, capturas y vistas temporales en cada entrega; último host http://localhost:5192 para roles/usuarios, disponible mientras su proceso siga activo.
+
+**Límites de la verificación:** callbacks en memoria; no se ejecutó la suite SQL ni se enviaron correos, crearon cuentas reales o probaron dispositivos físicos. Avisos de dependencias NU1902/NU1903 existentes, registrados en la bitácora.
+
+**Estado del repositorio:** rama `feature/restaurant-service-redesign`; cambios y nuevos CSS/pruebas siguen locales, sin commit, PR ni despliegue. Trabajo previo preservado. No queda trabajo solicitado de esta ronda. Para retomarla, leer este cierre y las entradas específicas, revisar el diff y conservar las decisiones anteriores; no asumir que los cambios ya están publicados ni que los hosts temporales seguirán activos.

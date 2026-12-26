@@ -30,7 +30,11 @@
             </div>
             <div class="dropdown-divider"></div>
 
-            @if (_alerts.Count == 0)
+            @if (_failure is not null && _alerts.Count == 0)
+            {
+                <LoadError What="los avisos" Failure="_failure" OnRetry="LoadAsync" />
+            }
+            else if (_alerts.Count == 0)
             {
                 <EmptyState Art="EmptyArt.Alerts" Kind="EmptyKind.AllDone" Icon="ti ti-bell-check" Title="Sin avisos"
                             Text="@AlertScope.EmptyText(_events)" />

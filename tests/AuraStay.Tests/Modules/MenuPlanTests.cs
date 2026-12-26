@@ -22,16 +22,17 @@ public sealed class MenuPlanTests
     private static MenuPlan PlanFor(params string[] modules) => MenuPlan.Build(MenuFor(modules).GetMenuData());
 
     /// <summary>
-    /// Quien solo tiene Restaurante no ve Reservas, Usuarios ni Apariencia, ni los títulos que se quedan vacíos.
+    /// Quien solo tiene Restaurante no ve Reservas, Usuarios ni Apariencia, ni los títulos que se quedan vacíos. De Configuración solo le toca Categorías.
     /// </summary>
     [Fact]
     public void A_restaurant_profile_only_sees_the_dashboard_and_the_restaurant()
     {
         var plan = PlanFor(ModuleAccess.Restaurant);
 
-        Assert.Equal(["Principal", "Restaurante"], plan.Groups.Select(g => g.Name));
-        Assert.Equal(5, plan.Screens.Count);
-        Assert.DoesNotContain(MenuFor(ModuleAccess.Restaurant).GetMenuData(), i => i.MenuTitle is "Hospitality" or "Operación" or "Configuración");
+        Assert.Equal(["Principal", "Restaurante", "Configuración"], plan.Groups.Select(g => g.Name));
+        Assert.Equal(6, plan.Screens.Count);
+        Assert.Equal("/configuration/categories", Assert.Single(plan.Groups[^1].Screens).Path);
+        Assert.DoesNotContain(MenuFor(ModuleAccess.Restaurant).GetMenuData(), i => i.MenuTitle is "Hospitality" or "Operación");
     }
 
     /// <summary>
@@ -50,19 +51,19 @@ public sealed class MenuPlanTests
     public void Every_entry_declares_a_known_permission()
     {
         foreach (var item in new MenuDataService().GetMenuData().Where(i => string.IsNullOrEmpty(i.MenuTitle) && !i.SuperAdminOnly && i.Path != "/index"))
-            Assert.All((item.Children ?? [item]).Select(c => c.Module ?? item.Module), module => Assert.Contains(module, ModuleAccess.Keys));
+            Assert.All((item.Children ?? [item]).Select(c => c.Module ?? item.Module), module => Assert.All(ModuleAccess.Openers(module), opener => Assert.Contains(opener, ModuleAccess.Keys)));
     }
 
     /// <summary>
-    /// Housekeeping ve Unidades, Insumos y Objetos perdidos; ni Propiedad ni Guardaequipaje, que están en los mismos grupos.
+    /// Housekeeping ve Unidades, Insumos, Objetos perdidos y las Categorías de los tres; ni Propiedad ni Guardaequipaje, que están en los mismos grupos.
     /// </summary>
     [Fact]
     public void A_group_only_shows_the_screens_the_profile_can_open()
     {
         var plan = PlanFor(ModuleAccess.Units, ModuleAccess.Supplies, ModuleAccess.LostProperty);
 
-        Assert.Equal(["/index", "/hospitality/units", "/hospitality/supplies", "/luggage/lost-property"], plan.Screens.Select(s => s.Path));
-        Assert.Equal(["Principal", "Inventario", "Equipaje"], plan.Groups.Select(g => g.Name));
+        Assert.Equal(["/index", "/hospitality/units", "/hospitality/supplies", "/luggage/lost-property", "/configuration/categories"], plan.Screens.Select(s => s.Path));
+        Assert.Equal(["Principal", "Inventario", "Equipaje", "Configuración"], plan.Groups.Select(g => g.Name));
     }
 
     /// <summary>
@@ -110,7 +111,7 @@ public sealed class MenuPlanTests
         var plan = PlanFor(ModuleAccess.Bookings, ModuleAccess.Pricing, ModuleAccess.Properties, ModuleAccess.Units, ModuleAccess.Supplies,
             ModuleAccess.Payments, ModuleAccess.Reports, ModuleAccess.Luggage, ModuleAccess.LostProperty, ModuleAccess.Notifications);
 
-        Assert.Equal(18, plan.Screens.Count);
+        Assert.Equal(19, plan.Screens.Count);
         Assert.Equal(["Hospitality", "Operación", "Módulos", "Configuración"], plan.Tabs.Select(t => t.Name));
         Assert.All(plan.Tabs, t => Assert.Equal("/index", t.Groups[0].Screens[0].Path));
         Assert.Equal("Operación", plan.TabOf(plan.Find("/operation/payments")).Name);
@@ -156,7 +157,8 @@ public sealed class MenuPlanTests
     [Fact]
     public void The_phone_bar_prefers_daily_screens()
     {
-        Assert.Equal(5, PlanFor(ModuleAccess.Restaurant).BarScreens().Count);
+        Assert.Equal(5, PlanFor(ModuleAccess.Units, ModuleAccess.Supplies, ModuleAccess.LostProperty).BarScreens().Count);
+        Assert.Equal(4, PlanFor(ModuleAccess.Restaurant).BarScreens().Count);
         Assert.Equal(["/index", "/hospitality/bookings", "/services/guest-care", "/restaurant/service"],
             PlanFor(ModuleAccess.Bookings, ModuleAccess.Restaurant).BarScreens().Select(s => s.Path));
     }

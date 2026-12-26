@@ -39,7 +39,7 @@ public sealed class IcalSyncService
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         return await (from f in db.IcalFeeds.AsNoTracking()
                join u in db.Units.AsNoTracking() on f.UnitId equals u.Id
-               join c in db.UnitCategories.AsNoTracking() on u.UnitCategoryId equals c.Id
+               join c in db.Categories.AsNoTracking() on u.UnitCategoryId equals c.Id
                orderby u.Name, f.Platform
                select new FeedRow(
                    f.Id,
@@ -63,7 +63,7 @@ public sealed class IcalSyncService
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         return await (from u in db.Units.AsNoTracking()
-               join c in db.UnitCategories.AsNoTracking() on u.UnitCategoryId equals c.Id
+               join c in db.Categories.AsNoTracking() on u.UnitCategoryId equals c.Id
                where u.Status != D.UnitStatus.Inactive
                orderby u.Name
                select new ExportRow(u.Id, u.Name, c.Name, u.IcalExportToken))

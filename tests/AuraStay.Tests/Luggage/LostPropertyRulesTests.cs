@@ -74,7 +74,7 @@ public sealed class LostPropertyRulesTests
     [Fact]
     public void Normalize_validates_against_the_units_it_is_given()
     {
-        var draft = new LostPropertyCard { Description = "Cartera", FoundBy = "Ana Torres", Location = "Villa Arena", FoundAt = DateTime.Now.AddHours(-1) };
+        var draft = new LostPropertyCard { Description = "Cartera", Category = LostTags.Other, FoundBy = "Ana Torres", Location = "Villa Arena", FoundAt = DateTime.Now.AddHours(-1) };
 
         Assert.Throws<InvalidOperationException>(() => LostPropertyRules.Normalize(draft, LostPropertySamples.Units, DateTime.Now));
         Assert.Equal("Villa Arena", LostPropertyRules.Normalize(draft, ["Villa Arena"], DateTime.Now).Location);
@@ -86,8 +86,6 @@ public sealed class LostPropertyRulesTests
     [Fact]
     public void Every_screen_label_maps_to_the_domain_and_back()
     {
-        foreach (var label in PropertyOptions.Categories)
-            Assert.Equal(label, LostPropertyRules.Label(LostPropertyRules.Categories[label]));
         foreach (var (label, value) in LostPropertyRules.Channels)
             Assert.Equal(label, LostPropertyRules.Label(value));
         foreach (var (label, value) in LostPropertyRules.DeliveryMethods)

@@ -15,7 +15,7 @@ Este documento define el esquema relacional **normalizado en 3FN** para **SQL Se
 * **Fechas de estancia / calendario:** `DateOnly` (`DATE`) — nunca `DateTime` para noches o fechas operativas.
 * **Auditoría / Timestamps:** `DateTime` en UTC (`DATETIME2(3)` con `SYSUTCDATETIME()`).
 * **Dinero:** `decimal(12, 2)`.
-* **Soft Delete:** `IsDeleted` (`BIT`) con *Global Query Filter*, **solo en las tablas listadas**: `core.Units`, `core.UnitCategories`, `core.Amenities`, `core.Addons`, `core.PromoCodes`, `restaurant.Restaurants` y `ops.StorageRacks`. Nunca en `Bookings`, `Payments`, `BookingNightlyRates`, `BookingAddons`, `BookingStatusHistory` ni `notify.Notifications`: son historial contable o bitácora. La lista es cerrada a propósito — «catálogos y entidades operativas» se interpreta distinto cada vez que alguien añade una tabla.
+* **Soft Delete:** `IsDeleted` (`BIT`) con *Global Query Filter*, **solo en las tablas listadas**: `core.Units`, `core.Amenities`, `core.Addons`, `core.PromoCodes`, `restaurant.Restaurants` y `ops.StorageRacks`. Nunca en `Bookings`, `Payments`, `BookingNightlyRates`, `BookingAddons`, `BookingStatusHistory` ni `notify.Notifications`: son historial contable o bitácora. La lista es cerrada a propósito — «catálogos y entidades operativas» se interpreta distinto cada vez que alguien añade una tabla.
 * **Extremos de rango (hay dos convenios y conviven; esto es explícito):**
   * **Exclusivo** cuando el extremo marca una salida: `Bookings.CheckOut`, `BookingLocks.CheckOut`, `ManualBlocks.EndDate`. Quien se va el 12 no durmió el 12, y `EndDate = hoy` deja la unidad vendible **esa misma noche**.
   * **Inclusivo** cuando el extremo es la última noche cubierta: `RateRules.ThroughDate`, `PromoCodes.ValidTo`. «Del 18 de diciembre al 5 de enero» incluye la noche del 5.
@@ -219,21 +219,35 @@ todo de una vez: si un valor no pasa `BrandDefaults.Validate`, no se guarda ning
 toca el color ni los logos. Subir la portada pone `LoginCover = 'custom'`; subir el
 monocromático pone `AutoMonochrome = 0`. Quitarlas los devuelve.
 
-### `core.UnitCategories` *(Catálogo de tipos de habitación)*
+### `core.Categories` *(Categorías de los cinco catálogos; migración `CatalogCategories`, antes `core.UnitCategories`)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | Identificador |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
-| `Name` | `string(80)` | NOT NULL | Ej. `Suite`, `Cabaña`, `Villa`, `Loft` |
-| `SortOrder` | `int` | NOT NULL | Orden en filtros y web |
-| `DoorStyle` | `string(10)` | NULL | La puerta del panel de inicio elegida a mano: `standard`, `premium` o `suite`. `NULL` = se deduce del precio de sus unidades (`DoorRules.Styles`). Añadida el 15 de diciembre de 2026 (migración `CategoryDoorStyle`) |
+| `Catalog` | `CategoryCatalog` → `string(20)` | NOT NULL, **UNIQUE** (`PropertyId`, `Catalog`, `Name`) | `units`, `dishes`, `services`, `supplies`, `lost_items` |
+| `Name` | `string(80)` | NOT NULL | Ej. `Suite`, `Entradas`, `Blancos` |
+| `Tone` | `CategoryTone` → `string(10)` | NOT NULL | `blue`, `peach`, `green`, `lilac`, `sand`, `pink` |
+| `SortOrder` | `int` | NOT NULL | Orden en formularios, filtros, carta y portal |
+| `DoorStyle` | `string(10)` | NULL | La puerta del panel de inicio elegida a mano: `standard`, `premium` o `suite`. `NULL` = se deduce del precio de sus unidades (`DoorRules.Styles`). Añadida el 15 de diciembre de 2026 (migración `CategoryDoorStyle`). Solo en `units` |
+
+Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
+
+### `core.Subcategories` *(Un solo nivel, opcional)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `CategoryId` | `Guid` | **FK** → `core.Categories` | Su categoría |
+| `Name` | `string(80)` | NOT NULL | Ej. `Frías`, `Toallas` |
+| `SortOrder` | `int` | NOT NULL | Orden dentro de la categoría |
 
 ### `core.Units` *(Habitaciones / Suites / Cabañas)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | Identificador de la unidad |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
-| `UnitCategoryId` | `Guid` | **FK** → `core.UnitCategories` | Categoría |
+| `UnitCategoryId` | `Guid` | **FK** → `core.Categories` | Categoría |
+| `SubcategoryId` | `Guid?` | **FK** → `core.Subcategories` (`SET NULL`) | Subcategoría, opcional |
 | `Name` | `string(150)` | NOT NULL | Ej. `Suite Aura`, `Cabaña Coral` |
 | `Slug` | `string(150)` | **UNIQUE (PropertyId, Slug)** | URL pública |
 | `Description` | `string(1500)?` | NULL | Descripción corta |
@@ -716,7 +730,8 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `RestaurantId` | `Guid` | **FK** → `restaurant.Restaurants` | Restaurante |
 | `Name` | `string(120)` | NOT NULL, **UNIQUE** con `RestaurantId` | Nombre en la carta |
 | `Description` | `string(500)` | NOT NULL | Descripción |
-| `Category` | `string(20)` | NOT NULL | `breakfast`, `starters`, `main_courses`, `grill`, `desserts`, `drinks` |
+| `CategoryId` | `Guid` | **FK** → `core.Categories` (`Restrict`) | Categoría |
+| `SubcategoryId` | `Guid?` | **FK** → `core.Subcategories` (`SET NULL`) | Subcategoría, opcional |
 | `Price` | `decimal(10,2)` | NOT NULL, `CHECK >= 0` | Precio |
 | `PhotoUrl` | `string(500)?` | NULL | Foto |
 | `IsAvailableToday` | `bool` | NOT NULL | `false` = agotado hoy |
@@ -1002,10 +1017,10 @@ Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma
 
 | Relación | Cardinalidad | `DeleteBehavior` en EF Core | Motivo |
 |---|---|---|---|
-| `Properties` → `Users`, `UnitCategories`, `Units`, `Addons`, `PromoCodes`, `Guests`, `Bookings`, `Payments`, `ManualBlocks`, `Pages` (cms), `MediaAssets`, `ResortActivities`, `PrivateEventInquiries`, `Restaurants`, `NotificationTemplates`, `Notifications` | `1 : N` | **`Restrict`** | Evita múltiples rutas de cascada en SQL Server (*multiple cascade paths*) y protege datos históricos. |
+| `Properties` → `Users`, `Categories`, `Units`, `Addons`, `PromoCodes`, `Guests`, `Bookings`, `Payments`, `ManualBlocks`, `Pages` (cms), `MediaAssets`, `ResortActivities`, `PrivateEventInquiries`, `Restaurants`, `NotificationTemplates`, `Notifications` | `1 : N` | **`Restrict`** | Evita múltiples rutas de cascada en SQL Server (*multiple cascade paths*) y protege datos históricos. |
 | `Properties` → `PropertyModules` | `1 : N` | `Cascade` | Configuración hija directa. |
 | `Users` → `RefreshTokens` | `1 : N` | `Cascade` | Al borrar usuario, mueren sus tokens. |
-| `UnitCategories` → `Units` | `1 : N` | `Restrict` | No borrar categoría si tiene unidades. |
+| `Categories` → `Units`, `Dishes`, `ServiceCatalogItems`, `SupplyItems`, `LostItems` | `1 : N` | `Restrict` | No borrar una categoría en uso. |
 | `Units` → `UnitImages`, `UnitAmenities`, `RateRules`, `IcalFeeds`, `BookingLocks` | `1 : N` / `N : M` | `Cascade` | Hijos directos de la unidad. |
 | `Units` → `Bookings`, `ManualBlocks` | `1 : N` | `Restrict` | Una unidad con historial usa Soft Delete (`IsDeleted = true`). |
 | `Guests` → `Bookings` | `1 : N` *(opcional)* | `Restrict` | Preserva el historial contable de la reserva. |
@@ -1089,7 +1104,6 @@ Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma
 | `EventGuestKind` | `InquiryGuests.Kind` | `adult`, `minor` |
 | `MealPeriod` | `RestaurantSchedules.MealPeriod` | `breakfast`, `lunch`, `dinner` |
 | `TableStatus` | `RestaurantReservations.Status` | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
-| `DishCategory` | `Dishes.Category` | `breakfast`, `starters`, `main_courses`, `grill`, `desserts`, `drinks` |
 | `DietTag` | `DishDietTags.Tag` | `gluten_free`, `vegan`, `vegetarian`, `lactose_free`, `contains_nuts`, `shellfish` |
 | `NotifyChannel` | `Notifications.Channel`, `NotificationTemplates.Channel` | `email`, `whatsapp`, `in_app` |
 | `NotifyStatus` | `Notifications.Status` | `pending`, `sent`, `failed` |
@@ -1104,7 +1118,8 @@ Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma
 | `GoalPriority` | `StaffGoals.Priority` | `normal` (×1), `high` (×2) |
 | `ServiceOrderChannel` | `ServiceOrders.Channel` | `portal`, `phone` |
 | `ServiceOrderBilling` | `ServiceOrders.Billing` | `room`, `on_delivery`, `free` |
-| `ServiceCategory` | `ServiceOrderLines.Category` | `food`, `spa`, `assistance`, `maintenance` |
+| `CategoryCatalog` | `Categories.Catalog` | `units`, `dishes`, `services`, `supplies`, `lost_items` |
+| `CategoryTone` | `Categories.Tone`, `SupplyMovements.ItemCategoryTone`, `ServiceOrderLines.CategoryTone` | `blue`, `peach`, `green`, `lilac`, `sand`, `pink` |
 
 **Los valores numéricos de los enums en C# dejan de importar.** Al persistir como cadena, renumerar un enum ya no reinterpreta datos guardados — que era el motivo por el que los tres `BlockKind` originales tenían sus números congelados. Lo que ahora no se puede romper son **estas cadenas**.
 
@@ -1342,7 +1357,8 @@ huésped entrega a sabiendas y aquí lo que aparece olvidado.
 | `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
 | `Code` | `string(20)` | NOT NULL | `OP-0112`, impreso en el QR de la bolsa |
 | `Description` | `string(120)` | NOT NULL | |
-| `Category` | `string(20)` | NOT NULL | `electronics`, `documents`, `clothing`, `jewelry`, `other` |
+| `CategoryId` | `Guid` | **FK** → `core.Categories` (`Restrict`) | Categoría |
+| `SubcategoryId` | `Guid?` | **FK** → `core.Subcategories` (`SET NULL`) | Subcategoría, opcional |
 | `IsHighValue` | `bool` | NOT NULL | Si es `true`, va a Caja Fuerte |
 | `UnitId` | `Guid?` | **FK** → `core.Units` (`Restrict`) | Dónde apareció, si fue en una unidad |
 | `Area` | `string(60)` | NULL | Dónde apareció, si fue en un área común |
@@ -1477,7 +1493,8 @@ está en uso no se siembra: lo dicen los folios.
 | `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Filtro global por propiedad |
 | `Name` | `string(120)` | NOT NULL | `Café en grano 1 kg` |
 | `Sku` | `string(30)` | NOT NULL | `INS-013`, en mayúsculas |
-| `Category` | `StockCategory` → `string(20)` | NOT NULL | `food` / `cleaning` / `linen` / `maintenance` |
+| `CategoryId` | `Guid` | **FK** → `core.Categories` (`Restrict`) | Categoría |
+| `SubcategoryId` | `Guid?` | **FK** → `core.Subcategories` (`SET NULL`) | Subcategoría, opcional |
 | `Measure` | `StockMeasure` → `string(20)` | NOT NULL | `piece` / `bottle` / `liter` / `kilogram` / `box` / `package` / `load`. Fija tras el primer movimiento |
 | `Place` | `StockPlace` → `string(20)` | NOT NULL | `general` / `kitchen` / `cleaning` / `reception` |
 | `Stock` | `decimal(12,3)` | CHECK 0–1,000,000 | Caché del último saldo; solo cambia junto con un movimiento |
@@ -1505,7 +1522,7 @@ está en uso no se siembra: lo dicen los folios.
 | `Notes` | `string(500)` | NOT NULL | |
 | `StaffUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | De la sesión. Nulo en la semilla |
 | `StaffName` | `string(120)` | NOT NULL | Nombre de quien registró, tal como se llamaba entonces |
-| `ItemName` / `ItemSku` / `ItemCategory` / `ItemMeasure` | snapshot | NOT NULL | Foto del insumo: renombrarlo no reescribe el historial |
+| `ItemName` / `ItemSku` / `ItemCategory` / `ItemCategoryTone` / `ItemMeasure` | snapshot | NOT NULL | Foto del insumo, con el nombre y el color de su categoría: renombrarlo no reescribe el historial |
 | `PurchaseUnitCost` | `decimal(12,2)?` | | Solo en compras |
 | `PreviousUnitCost` | `decimal(12,2)?` | | Costo de referencia antes de la compra, leído de la fila |
 | `Payment` | `StockPayment?` → `string(20)` | | `cash` / `transfer` / `card` / `courtesy`. Su presencia hace de la entrada una compra |
@@ -1646,7 +1663,8 @@ Pagos, se niega.
 | `PropertyId` | `uniqueidentifier` | | FK → `core.Properties`; filtro global |
 | `Name` | `nvarchar(120)` | | Único por (`PropertyId`, `Name`) |
 | `Description` | `nvarchar(300)` | ✓ | Lo que lee el huésped debajo del nombre |
-| `Category` | `ServiceCategory` → `string(20)` | | `spa` / `assistance` / `maintenance`. **CHECK:** nunca `food` |
+| `CategoryId` | `uniqueidentifier` | | FK → `core.Categories` (`Restrict`) |
+| `SubcategoryId` | `uniqueidentifier` | ✓ | FK → `core.Subcategories` (`SET NULL`) |
 | `Area` | `nvarchar(60)` | | Quién lo atiende |
 | `Price` | `decimal(12,2)` | | CHECK ≥ 0; cero es sin cargo |
 | `IsActive` | `bit` | | Apagado = no se ofrece, pero no se pierde |
@@ -1668,7 +1686,7 @@ las líneas guardadas antes del 4 de diciembre de 2026.
 | `ServiceOrderId` | `uniqueidentifier` | | FK → `ops.ServiceOrders`, en cascada |
 | `CatalogKey` | `nvarchar(60)` | | **Copia, no FK**: el catálogo puede dejar de tener la clave |
 | `Name` | `nvarchar(120)` | | El nombre con el que se pidió |
-| `Category` | `ServiceCategory` → `string(20)` | | `food` / `spa` / `assistance` / `maintenance` |
+| `Category` / `CategoryTone` | `nvarchar(80)` / `nvarchar(10)` | | **Copia, no FK**: nombre y color de la categoría cuando se pidió. Los platillos llevan «Alimentos» |
 | `Area` | `nvarchar(60)` | | Quién lo prepara |
 | `UnitPrice` / `LineTotal` | `decimal(12,2)` | | CHECK ≥ 0 |
 | `Quantity` | `int` | | CHECK entre 1 y 20 |

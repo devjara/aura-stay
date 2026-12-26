@@ -4,6 +4,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject RateRuleService Rates
+@inject ILogger<PricingEngine> Log
 @inject AvailabilityService Availability
 @inject PricingCatalog Catalog
 @inject AuraStay.Web.Features.Hospitality.Bookings.Services.BookingService Property
@@ -35,6 +36,11 @@
         </div>
     </div>
 </div>
+
+@if (_failure is not null)
+{
+    <div class="mb-3"><LoadError Size="EmptySize.Line" What="los ajustes de la propiedad" Text="La simulación usa 16 % de impuesto, 30 % de anticipo y ningún descuento." Failure="_failure" OnRetry="RetrySettingsAsync" /></div>
+}
 
 <PricingKpiRow Settings="_settings" RulesInPlay="RulesInPlay" Loading="_loading" />
 
@@ -404,30 +410,12 @@
         : Rates.Rules.Count(r => r.UnitName == _unitName && r.IsActive);
 
     private bool _loading = true;
+    private LoadFailure? _failure;
 
     protected override async Task OnInitializedAsync()
     {
         await Rates.EnsureLoadedAsync();
-
-        try
-        {
-            var inputs = await Property.GetQuoteInputsAsync();
-            var deposit = await Property.GetDepositRateAsync();
-            _houseSettings = EngineSettings.Current with
-            {
-                TaxPercent = inputs.TaxRate * 100m,
-                DepositPercent = deposit * 100m
-            };
-            _settings = _houseSettings;
-            _longStay = inputs.LongStay;
-            _addons = await Catalog.GetAddonsAsync();
-            _coupons = await Catalog.GetCouponsAsync();
-        }
-        catch (InvalidOperationException)
-        {
-            Toasts.Error(
-                "No se pudieron leer los ajustes de la propiedad: la simulación usa 16 % de impuesto, 30 % de anticipo y ningún descuento.");
-        }
+        await LoadSettingsAsync();
 
         _checkIn = Rates.Today.AddDays(1);
         _checkOut = _checkIn.AddDays(3);
@@ -446,6 +434,35 @@
 
         await RecalculateAsync();
         _loading = false;
+    }
+
+    private async Task LoadSettingsAsync()
+    {
+        try
+        {
+            var inputs = await Property.GetQuoteInputsAsync();
+            var deposit = await Property.GetDepositRateAsync();
+            _houseSettings = EngineSettings.Current with
+            {
+                TaxPercent = inputs.TaxRate * 100m,
+                DepositPercent = deposit * 100m
+            };
+            _settings = _houseSettings;
+            _longStay = inputs.LongStay;
+            _addons = await Catalog.GetAddonsAsync();
+            _coupons = await Catalog.GetCouponsAsync();
+            _failure = null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            _failure = Log.ReportLoad(ex, "los ajustes de la propiedad");
+        }
+    }
+
+    private async Task RetrySettingsAsync()
+    {
+        await LoadSettingsAsync();
+        await RecalculateAsync();
     }
 
     private async Task OnUnitChanged(ChangeEventArgs e)

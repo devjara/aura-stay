@@ -224,7 +224,7 @@
 .guest-service-heading p { margin-bottom: 0; line-height: 1.7; }
 .guest-category-filters { gap: 7px; margin-bottom: 17px; }
 .guest-category-filters button { font-size: 11px; border-color: #dee3d6; padding-inline: 13px; }
-.guest-category-filters button.active { background: #245e4e; border-color: #245e4e; }
+.guest-category-filters button.active { background: var(--category-tint, #245e4e); border-color: var(--category-ink, #245e4e); color: var(--category-ink, #fff); }
 .guest-catalog { gap: 14px; }
 .guest-service-card {
     display: grid;

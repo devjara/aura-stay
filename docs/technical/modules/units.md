@@ -183,7 +183,7 @@ Vive aquí y no en el servicio porque **lo llaman dos**: la página, que ya tien
 **Fotos y amenidades en consultas separadas** (16 de diciembre de 2026): las tres consultas que cargan `Images` y `Amenities` juntas llevan `AsSplitQuery()`, como Reservas y Caja. En una sola consulta salía el producto de las dos listas: con 8 fotos y 10 amenidades, 80 filas por unidad. EF avisaba (`20504`).
 
 
-**El aislamiento no está aquí.** `core.Units`, `core.UnitCategories` y `core.Amenities` llevan filtro global por propiedad y por borrado lógico en `AppDbContext`, y `core.UnitAmenities` lo hereda navegando a su unidad. Por eso ninguna lectura de este archivo nombra `PropertyId` ni `IsDeleted`. Al escribir sí hace falta la propiedad, y sale de `ITenantContext`.
+**El aislamiento no está aquí.** `core.Units`, `core.Categories` y `core.Amenities` llevan filtro global por propiedad y por borrado lógico en `AppDbContext`, y `core.UnitAmenities` lo hereda navegando a su unidad. Por eso ninguna lectura de este archivo nombra `PropertyId` ni `IsDeleted`. Al escribir sí hace falta la propiedad, y sale de `ITenantContext`.
 
 **Nace contra la base y no contra un mock**, como Cupones, Extras y Propiedad. Las cinco tablas existen enteras desde la migración inicial —portada, orden, texto alternativo, clave de icono, estado, m², borrado lógico y `RowVersion`— y las ocho unidades están sembradas. Montar un mock sería un almacén paralelo de algo ya guardado.
 
@@ -717,7 +717,7 @@ les cuelga precios, Bloqueos les cierra noches y el alta de reservas las
 vende. Ninguna podía crear una, renombrarla ni retirarla.
 
 Va contra SQL Server, como Cupones, Extras y Propiedad: core.Units,
-core.UnitCategories, core.UnitImages, core.Amenities y core.UnitAmenities
+core.Categories, core.UnitImages, core.Amenities y core.UnitAmenities
 existen enteras desde la migración inicial, y las ocho unidades están
 sembradas. Un mock sería un almacén paralelo de algo ya guardado.
 

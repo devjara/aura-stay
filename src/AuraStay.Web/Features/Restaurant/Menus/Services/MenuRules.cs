@@ -42,7 +42,7 @@ public static class MenuRules
         if (dish.Price < 0m)
             return "El precio no puede ser negativo.";
 
-        if (!Enum.IsDefined(dish.Category))
+        if (dish.Category.Id == Guid.Empty)
             return "Elige una categoría de la carta.";
 
         return null;

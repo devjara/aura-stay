@@ -13,6 +13,7 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @implements IAsyncDisposable
 @inject PaymentService Store
+@inject ILogger<Payments> Log
 @inject CashShiftService CashStore
 @using AuraStay.Web.Common.Security
 @inject AccessGrantCache Grants
@@ -105,6 +106,12 @@ else if (_paymentTab == 1)
         <CashShiftPanel CanEdit="_canEditCash" Busy="_cashBusy" OnOpen="OpenShiftDialogAsync" OnOutflow="OpenOutflowDialogAsync" Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" />
     </section>
 }
+else if (_boxFailure is not null)
+{
+    <section id="payment-boxes-panel" role="tabpanel" aria-labelledby="payment-boxes-tab">
+        <LoadError Size="EmptySize.Page" What="las cajas del día" Failure="_boxFailure" OnRetry="() => LoadBoxDayAsync(DateOnly.FromDateTime(DateTime.Now))" />
+    </section>
+}
 else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 {
     <section id="payment-boxes-panel" role="tabpanel" aria-labelledby="payment-boxes-tab">
@@ -154,6 +161,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 
     private bool _canSeeBoxes;
     private CashBoxDay? _boxDay;
+    private LoadFailure? _boxFailure;
     private CashRules? _cashRules;
     private CashBoxesToday? _boxesView;
     private string? _reviewError, _rulesError;
@@ -162,8 +170,8 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         if (day < new DateOnly(today.Year, today.Month, 1) || day > today) day = today;
-        try { _boxDay = await CashStore.DayAsync(day); _cashRules ??= await CashStore.GetRulesAsync(); }
-        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        try { _boxDay = await CashStore.DayAsync(day); _cashRules ??= await CashStore.GetRulesAsync(); _boxFailure = null; }
+        catch (InvalidOperationException ex) { _boxFailure = Log.ReportLoad(ex, "las cajas del día"); }
     }
 
     private async Task ReviewBoxAsync((Guid CutId, string Note) review)

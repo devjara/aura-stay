@@ -30,7 +30,7 @@
 
     <div class="main-content app-content">
         <div id="MainLayoutContainer" class="container-fluid page-container">
-            <SectionErrorBoundary @ref="_section">
+            <SectionErrorBoundary @ref="_section" Name="@_screen?.Title" Home="@(new Uri(Navigation.Uri).AbsolutePath != "/")">
                 @Body
             </SectionErrorBoundary>
         </div>
@@ -61,7 +61,7 @@
     /// <summary>Al navegar se limpia el aviso: la sección nueva empieza sin el error de la anterior.</summary>
     protected override void OnParametersSet()
     {
-        _section?.Recover();
+        _section?.Reset();
         SyncScreen();
     }
 

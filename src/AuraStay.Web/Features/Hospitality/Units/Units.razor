@@ -46,7 +46,7 @@
 
 <UnitKpiRow Kpis="_kpis" Loading="_loading" />
 
-<UnitFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" Categories="_categories" />
+<UnitFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" Categories="_options" />
 
 <AuthorizeView Policy="module:units:edit">
     <Authorized><UnitCategoryDoors Categories="_categories" CanEdit="true" Busy="_savingDoor" OnSave="SaveDoorAsync" /></Authorized>
@@ -83,7 +83,7 @@ else
 <UnitModal IsOpen="_showModal"
            Editing="_editing"
            InitialTab="_initialTab"
-           Categories="_categories"
+           Categories="_options"
            AmenityCatalog="_amenities"
            OnClose="CloseModal"
            OnSubmit="SubmitAsync"
@@ -112,6 +112,7 @@ else
 
     private IReadOnlyList<StayUnit> _units = [];
     private IReadOnlyList<UnitCategoryRef> _categories = [];
+    private IReadOnlyList<CategoryOption> _options = [];
     private IReadOnlyList<UnitAmenityRef> _amenities = [];
 
     private UnitKpis _kpis = UnitKpis.Empty;
@@ -125,6 +126,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _categories = await Store.CategoriesAsync();
+        _options = [.. _categories.Select(c => c.Option)];
         _amenities = await Store.AmenityCatalogAsync();
 
         await ReloadAsync();

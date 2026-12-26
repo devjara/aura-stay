@@ -212,7 +212,7 @@ huesped se cobraba como cargo unico.
 
 En `builder.Services.AddScoped<UnitService>();`:
 
-Inventario de unidades. Las cinco tablas —Units, UnitCategories,
+Inventario de unidades. Las cinco tablas —Units, Categories,
 UnitImages, Amenities y UnitAmenities— existen enteras desde la
 migracion inicial y las ocho unidades estan sembradas; lo que no
 habia era forma de crear una, renombrarla ni retirarla. Las

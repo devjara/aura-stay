@@ -4,6 +4,7 @@
 @using FlatpickrBlazor.Components
 @implements IAsyncDisposable
 @inject IJSRuntime CalendarJs
+@inject ILogger<QuickBlockModal> Log
 
 @if (_overlay.IsMounted)
 {
@@ -117,9 +118,9 @@
                                     @(_loadingCalendar ? "Consultando fechas ocupadas…" : _draft.EffectiveUnits.Count == 0
                                         ? "Elige las unidades para ver sus fechas ocupadas." : "Los puntos indican noches con reservas, bloqueos o retenciones. Elige un periodo libre.")
                                 </span>
-                                @if (_calendarError is not null)
+                                @if (_calendarFailure is not null)
                                 {
-                                    <div class="text-danger fs-12 mt-2" role="alert">@_calendarError</div>
+                                    <div class="mt-2"><LoadError Size="EmptySize.Line" What="la disponibilidad" Text="Hace falta para guardar el bloqueo; lo que escribiste sigue aquí." Failure="_calendarFailure" OnRetry="RefreshCalendarAsync" /></div>
                                 }
                                 <ValidationMessage For="() => _draft.From" class="text-danger fs-11" />
                                 <ValidationMessage For="() => _draft.To" class="text-danger fs-11" />
@@ -310,7 +311,7 @@
     private IReadOnlyList<string> _conflicts = [];
     private bool _saving;
     private bool _loadingCalendar, _calendarLoaded;
-    private string? _calendarError;
+    private LoadFailure? _calendarFailure;
     private IReadOnlyList<BlockCalendarPeriod> _calendarPeriods = [];
     private IJSObjectReference? _calendarModule;
 
@@ -383,18 +384,18 @@
         if (_loadingCalendar || _saving) return;
         _loadingCalendar = true;
         _calendarLoaded = false;
-        _calendarError = null;
         _conflicts = [];
         try
         {
             if (LoadCalendar is null) throw new InvalidOperationException();
             _calendarPeriods = await LoadCalendar(_calendarMinDate);
             _calendarLoaded = true;
+            _calendarFailure = null;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             _calendarPeriods = [];
-            _calendarError = "No se pudo consultar la disponibilidad. Actualízala antes de guardar el bloqueo.";
+            _calendarFailure = Log.ReportLoad(ex, "la disponibilidad");
         }
         finally { _loadingCalendar = false; }
     }

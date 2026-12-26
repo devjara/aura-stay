@@ -75,6 +75,13 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
         ];
     }
 
+    /// <summary>Las categorías de objetos perdidos, en su orden.</summary>
+    public async Task<IReadOnlyList<CategoryOption>> CategoriesAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await CategoryLookup.OptionsAsync(db, CategoryCatalog.LostItems, tenant.PropertyId, ct);
+    }
+
     /// <summary>Los nombres de las unidades activas, para el selector de lugar.</summary>
     public async Task<IReadOnlyList<string>> GetUnitsAsync(CancellationToken ct = default)
     {
@@ -98,6 +105,9 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
 
         var clean = LostPropertyRules.Normalize(draft, [.. units.Select(u => u.Name)], DateTime.Now);
 
+        var propertyId = tenant.PropertyId ?? Guid.Empty;
+        var category = await CategoryLookup.ResolveAsync(db, CategoryCatalog.LostItems, propertyId, clean.Category.Id, clean.Category.SubcategoryId, ct);
+
         Guid? bookingId = null;
         if (clean.StayCode is { Length: > 0 } stayCode)
         {
@@ -120,7 +130,7 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
             row = new E.LostItem
             {
                 Id = Guid.CreateVersion7(),
-                PropertyId = tenant.PropertyId ?? Guid.Empty,
+                PropertyId = propertyId,
                 Code = await NextCodeAsync(db, ct)
             };
             db.LostItems.Add(row);
@@ -132,7 +142,8 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
         }
 
         row.Description = clean.Description;
-        row.Category = LostPropertyRules.Categories[clean.Category];
+        row.CategoryId = category.Id;
+        row.SubcategoryId = category.SubcategoryId;
         row.IsHighValue = clean.HighValue;
         row.UnitId = clean.CommonArea ? null : units.First(u => u.Name == clean.Location).Id;
         row.Area = clean.CommonArea ? clean.Location : null;
@@ -181,7 +192,7 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
             await images.DeleteAsync(orphan, ImageAccess.Private, CancellationToken.None);
 
         log.LogInformation("Objeto perdido guardado: {Code} · {Category} · {Place}.",
-            row.Code, row.Category, clean.Location);
+            row.Code, category.FullName, clean.Location);
 
         if (found)
             await alerts.RaiseAsync(row.PropertyId, new StaffAlert(FoundEvent,
@@ -243,6 +254,8 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
         var query = db.LostItems
             .AsNoTracking()
             .Include(x => x.Unit)
+            .Include(x => x.Category)
+            .Include(x => x.Subcategory)
             .Include(x => x.Booking!).ThenInclude(b => b.Guest)
             .AsQueryable();
 
@@ -256,6 +269,8 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
     {
         var row = await db.LostItems
             .Include(x => x.Unit)
+            .Include(x => x.Category)
+            .Include(x => x.Subcategory)
             .Include(x => x.Booking!).ThenInclude(b => b.Guest)
             .FirstOrDefaultAsync(x => x.Code == code, ct)
             ?? throw new InvalidOperationException("No se encontró el objeto.");
@@ -298,7 +313,7 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
         {
             Code = row.Code,
             Description = row.Description,
-            Category = LostPropertyRules.Label(row.Category),
+            Category = CategoryLookup.Tag(row.Category, row.Subcategory),
             HighValue = row.IsHighValue,
             Photo = row.Photo is { } photo ? LostPropertyPhotos.Url(row.Id, photo.PublicId) : null,
             CommonArea = row.Area is not null,

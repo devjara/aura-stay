@@ -24,8 +24,7 @@ public class UnitFilterTests
             Id = Guid.NewGuid(),
             Name = name,
             Slug = slug ?? "cabana-marea",
-            CategoryId = categoryId ?? Cabanas,
-            CategoryName = "Cabaña frente al mar",
+            Category = new(categoryId ?? Cabanas, "Cabaña frente al mar", CategoryTone.Blue),
             BasePrice = price,
             MaxAdults = adults,
             MaxChildren = children,
@@ -42,7 +41,7 @@ public class UnitFilterTests
 
         Assert.Equal(UnitScope.Active, filter.Scope);
         Assert.Equal(UnitCapacityFilter.Any, filter.Capacity);
-        Assert.Null(filter.CategoryId);
+        Assert.False(filter.Category.HasValue);
         Assert.False(filter.HasAnyFilter);
     }
 
@@ -59,7 +58,7 @@ public class UnitFilterTests
     public void Search_category_and_capacity_count_as_a_filter()
     {
         Assert.True(new UnitFilter { Search = "marea" }.HasAnyFilter);
-        Assert.True(new UnitFilter { CategoryId = Suites }.HasAnyFilter);
+        Assert.True(new UnitFilter { Category = new(Suites) }.HasAnyFilter);
         Assert.True(new UnitFilter { Capacity = UnitCapacityFilter.FivePlus }.HasAnyFilter);
     }
 
@@ -123,9 +122,9 @@ public class UnitFilterTests
     {
         var cabin = Make(categoryId: Cabanas);
 
-        Assert.True(new UnitFilter { CategoryId = null }.Matches(cabin));
-        Assert.True(new UnitFilter { CategoryId = Cabanas }.Matches(cabin));
-        Assert.False(new UnitFilter { CategoryId = Suites }.Matches(cabin));
+        Assert.True(new UnitFilter { Category = CategoryFilter.All }.Matches(cabin));
+        Assert.True(new UnitFilter { Category = new(Cabanas) }.Matches(cabin));
+        Assert.False(new UnitFilter { Category = new(Suites) }.Matches(cabin));
     }
 
     /// <summary>
@@ -184,7 +183,7 @@ public class UnitFilterTests
         var match = new UnitFilter
         {
             Search = "arena",
-            CategoryId = Suites,
+            Category = new(Suites),
             Scope = UnitScope.Active,
             Capacity = UnitCapacityFilter.FivePlus
         };
@@ -192,7 +191,7 @@ public class UnitFilterTests
         Assert.True(match.Matches(unit));
 
         Assert.False((match with { Search = "marea" }).Matches(unit));
-        Assert.False((match with { CategoryId = Cabanas }).Matches(unit));
+        Assert.False((match with { Category = new(Cabanas) }).Matches(unit));
         Assert.False((match with { Scope = UnitScope.Inactive }).Matches(unit));
         Assert.False((match with { Capacity = UnitCapacityFilter.UpToTwo }).Matches(unit));
     }

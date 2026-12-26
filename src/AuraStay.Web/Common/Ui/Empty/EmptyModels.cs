@@ -55,7 +55,8 @@ public enum EmptyArt
     Goals,
     Alerts,
     Media,
-    Sections
+    Sections,
+    Unplugged
 }
 
 /// <summary>Lo que cada situación y cada módulo traen de serie.</summary>
@@ -88,7 +89,6 @@ public static class EmptyDefaults
     {
         EmptyKind.NoMatches => "Limpiar filtros",
         EmptyKind.NoneInPeriod => "Elegir otro día",
-        EmptyKind.LoadFailed => "Reintentar",
         _ => null
     };
 
@@ -98,7 +98,6 @@ public static class EmptyDefaults
         EmptyKind.FirstUse => "ti ti-plus",
         EmptyKind.NoMatches => "ti ti-filter-off",
         EmptyKind.NoneInPeriod => "ti ti-calendar",
-        EmptyKind.LoadFailed => "ti ti-refresh",
         _ => null
     };
 

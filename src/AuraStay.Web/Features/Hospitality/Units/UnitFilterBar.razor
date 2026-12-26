@@ -1,3 +1,4 @@
+<CategoryPills Catalog="CategoryCatalog.Units" Options="Categories" Value="Filter.Category" ValueChanged="next => EmitAsync(Filter with { Category = next })" />
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
@@ -8,18 +9,6 @@
                              AriaLabel="Buscar unidades por nombre o identificador web"
                              Value="@Filter.Search"
                              ValueChanged="OnSearchChanged" />
-            </div>
-
-            <div class="col-xl-3 col-lg-3 col-md-6">
-                <select class="form-select" aria-label="Categoría de la unidad"
-                        value="@(Filter.CategoryId?.ToString() ?? "")"
-                        @onchange="OnCategoryChanged">
-                    <option value="">Todas las categorías</option>
-                    @foreach (var category in Categories)
-                    {
-                        <option value="@category.Id" @key="category.Id">@category.Name</option>
-                    }
-                </select>
             </div>
 
             <div class="col-xl-2 col-lg-2 col-md-6">
@@ -68,25 +57,14 @@
     [Parameter]
     public EventCallback<UnitFilter> FilterChanged { get; set; }
 
-    /// <summary>
-    /// Las categorías que existen, para el desplegable.
-    /// </summary>
+    /// <summary>Las categorías que existen, en su orden.</summary>
     [Parameter]
-    public IReadOnlyList<UnitCategoryRef> Categories { get; set; } = [];
+    public IReadOnlyList<CategoryOption> Categories { get; set; } = [];
 
     private Task EmitAsync(UnitFilter next) => FilterChanged.InvokeAsync(next);
 
     private Task OnSearchChanged(string? search) =>
         EmitAsync(Filter with { Search = search });
-
-    /// <summary>
-    /// La opción «todas» manda cadena vacía, no un Guid.
-    /// </summary>
-    private Task OnCategoryChanged(ChangeEventArgs e) =>
-        EmitAsync(Filter with
-        {
-            CategoryId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null
-        });
 
     private Task OnScopeChanged(ChangeEventArgs e) =>
         Enum.TryParse<UnitScope>(e.Value?.ToString(), out var scope)

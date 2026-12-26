@@ -10,21 +10,41 @@
 }
 else if (CurrentException is not EditDeniedException)
 {
-    <div class="container-fluid py-5 text-center" role="alert">
-        <i class="ri-error-warning-line fs-32 text-muted" aria-hidden="true"></i>
-        <h1 class="fs-18 fw-semibold mt-2">Esta sección tuvo un problema</h1>
-        <p class="text-muted fs-13">
-            El resto del panel sigue funcionando. Reintenta o ve a otra sección; si vuelve a pasar, avisa al administrador.
-        </p>
-        @if (Environment.IsDevelopment())
-        {
-            <p class="text-muted fs-12 font-monospace">@CurrentException.GetType().Name: @CurrentException.Message</p>
-        }
-        <button type="button" class="btn btn-primary btn-sm" @onclick="Recover">Reintentar</button>
+    <div class="my-4">
+        <LoadError Size="EmptySize.Page" Heading="true" Home="Home" Again="_again" Failure="_failure" OnRetry="Retry"
+                   Title="@(_again ? $"Todavía no podemos mostrar {Section}" : $"No pudimos mostrar {Section}")"
+                   Detail="@(Environment.IsDevelopment() ? $"{CurrentException.GetType().Name}: {CurrentException.Message}" : null)" />
     </div>
 }
 
 @code {
+    /// <summary>El nombre de la pantalla abierta, tal como sale en el menú.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>Ofrece volver al inicio.</summary>
+    [Parameter] public bool Home { get; set; }
+
+    private static readonly TimeSpan SameProblem = TimeSpan.FromMinutes(1);
+
+    private LoadFailure? _failure;
+    private long? _retriedAt;
+    private bool _again;
+
+    private string Section => Name is null ? "esta sección" : $"«{Name}»";
+
+    private void Retry()
+    {
+        _retriedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        Recover();
+    }
+
+    /// <summary>Otra pantalla: ni el aviso ni los reintentos de la anterior.</summary>
+    public void Reset()
+    {
+        _retriedAt = null;
+        Recover();
+    }
+
     /// <summary>
     /// Deja constancia del error que tumbó la sección. El menú y la cabecera, que están fuera, siguen funcionando.
     /// </summary>
@@ -36,7 +56,9 @@ else if (CurrentException is not EditDeniedException)
             return Task.CompletedTask;
         }
 
-        Log.LogError(exception, "Una sección del panel falló; se muestra el aviso para reintentar.");
+        _again = _retriedAt is { } at && System.Diagnostics.Stopwatch.GetElapsedTime(at) < SameProblem;
+        _failure = new(LoadFailure.NewCode());
+        Log.LogError(exception, "Una sección del panel falló: {Section}. Código {Code}.", Name ?? "sin nombre", _failure.Code);
         return Task.CompletedTask;
     }
 

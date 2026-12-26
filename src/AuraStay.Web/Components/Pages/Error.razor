@@ -1,37 +1,25 @@
-﻿@page "/Error"
+@page "/Error"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
-@using System.Diagnostics
+@using Microsoft.AspNetCore.Diagnostics
+@inject ILogger<Error> Log
 
-<PageTitle>Error</PageTitle>
+<PageTitle>No pudimos abrir la página · AuraStay</PageTitle>
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<div class="my-4">
+    <LoadError Size="EmptySize.Page" Heading="true" Title="No pudimos abrir la página" Failure="_failure" Home="true" RetryHref="@_path" />
+</div>
 
-@if (ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@RequestId</code>
-    </p>
-}
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
 
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+    private LoadFailure? _failure;
+    private string? _path;
 
-@code{
-    [CascadingParameter]
-    private HttpContext? HttpContext { get; set; }
-
-    private string? RequestId { get; set; }
-    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
-
-    protected override void OnInitialized() =>
-        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+    protected override void OnInitialized()
+    {
+        if (HttpContext?.Features.Get<IExceptionHandlerPathFeature>() is not { } failed) return;
+        _path = failed.Path.StartsWith("//", StringComparison.Ordinal) ? "/" : failed.Path;
+        _failure = new(LoadFailure.NewCode());
+        Log.LogError(failed.Error, "No se pudo abrir {Path}. Código {Code}.", failed.Path, _failure.Code);
+    }
 }

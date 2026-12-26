@@ -898,19 +898,19 @@ Solo cena y cerrado lunes y martes: es el de plazas contadas.
 
 #### `RestaurantSeed.BuildDishes()`
 
-En `(BrasaId, DishCategory.Starters, "Ostiones de Baja",`:
+En `(BrasaId, DishTags.Starters, "Ostiones de Baja",`:
 
 ── Brasa & Mar · 14 ──
 
-En `(OlivoId, DishCategory.Starters, "Burrata de Puglia",`:
+En `(OlivoId, DishTags.Starters, "Burrata de Puglia",`:
 
 ── Olivo · 10 ──
 
-En `(KojiId, DishCategory.Starters, "Edamame con sal de yuzu",`:
+En `(KojiId, DishTags.Starters, "Edamame con sal de yuzu",`:
 
 ── Kōji · 9 ──
 
-En `(AlbaId, DishCategory.Breakfast, "Buffet de desayuno",`:
+En `(AlbaId, DishTags.Breakfast, "Buffet de desayuno",`:
 
 ── Terraza Alba · 11 ──
 

@@ -2,7 +2,7 @@
     <ChildContent>
         @if (Error is not null) { <div class="alert alert-danger py-2" role="alert">@Error</div> }
         <div class="row g-3">
-            <div class="col-md-5"><PropertyImage Item="Item" CssClass="lost-detail-image" OnPhoto="OnPhoto" /><div class="d-flex justify-content-between mt-3"><span class="font-monospace fw-bold">@Item.Code</span><span class="badge bg-@Item.StatusColor-transparent">@Item.StatusLabel</span></div><h5 class="fs-16 mt-2">@Item.Description</h5><span class="badge @(Item.HighValue ? "bg-danger-transparent" : "bg-primary-transparent")">@Item.Category @(Item.HighValue ? "· Alto valor" : "")</span></div>
+            <div class="col-md-5"><PropertyImage Item="Item" CssClass="lost-detail-image" OnPhoto="OnPhoto" /><div class="d-flex justify-content-between mt-3"><span class="font-monospace fw-bold">@Item.Code</span><span class="badge bg-@Item.StatusColor-transparent">@Item.StatusLabel</span></div><h5 class="fs-16 mt-2">@Item.Description</h5><CategoryChip Label="Item.Category.Label" Subcategory="@Item.Category.Subcategory" />@if (Item.HighValue) { <span class="badge bg-danger-transparent ms-1">Alto valor</span> }</div>
             <div class="col-md-7"><div class="lost-timeline mb-3">
                 <div class="text-primary"><i aria-hidden="true" class="ri-checkbox-circle-fill"></i><strong>Encontrado</strong><small>@Item.FoundAt.ToString("dd/MM/yyyy HH:mm")</small></div>
                 <div class="@(Item.NotifiedAtUtc.HasValue ? "text-primary" : "text-muted")"><i aria-hidden="true" class="@(Item.NotifiedAtUtc.HasValue ? "ri-checkbox-circle-fill" : "ri-checkbox-blank-circle-line")"></i><strong>Notificado</strong><small>@(Item.NotifiedAtUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Pendiente")</small></div>

@@ -77,6 +77,7 @@ public sealed class SupplyCountStore(IDbContextFactory<AppDbContext> dbFactory, 
         {
             var ids = captured.Select(x => x.Item.Id).ToArray();
             var items = await db.SupplyItems.IgnoreQueryFilters()
+                .Include(i => i.Category)
                 .Where(i => i.PropertyId == propertyId && ids.Contains(i.Id))
                 .ToDictionaryAsync(i => i.Id, ct);
 
@@ -140,7 +141,8 @@ public sealed class SupplyCountStore(IDbContextFactory<AppDbContext> dbFactory, 
                         StaffName = count.CounterName,
                         ItemName = item.Name,
                         ItemSku = item.Sku,
-                        ItemCategory = item.Category,
+                        ItemCategory = item.Category!.Name,
+                        ItemCategoryTone = item.Category.Tone,
                         ItemMeasure = item.Measure
                     };
 

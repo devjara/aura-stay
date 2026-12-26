@@ -23,7 +23,7 @@ public sealed class SupplyCountDraft
     public IReadOnlyList<SupplyCountLineDraft> Lines { get; init; } = [];
     public IReadOnlyList<SupplyCountLineDraft> Visible => Lines.Where(x =>
         (Location.Length == 0 || x.Item.Location.ToString() == Location) &&
-        (Category.Length == 0 || x.Item.Category.ToString() == Category)).ToArray();
+        (Category.Length == 0 || x.Item.Category.Id.ToString() == Category)).ToArray();
     public IReadOnlyList<SupplyCountLineDraft> Captured => Lines.Where(x => x.Counted.HasValue).ToArray();
     public int AdjustmentCount => Captured.Count(x => x.HasDifference);
     public decimal NetImpact => Captured.Sum(x => x.Impact ?? 0);

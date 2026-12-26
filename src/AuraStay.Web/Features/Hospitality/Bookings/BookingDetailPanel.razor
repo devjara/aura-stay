@@ -255,7 +255,7 @@
                             <li class="d-flex justify-content-between mb-2"><span>Servicios a la unidad</span><span>@Money.FormatExact(booking.ServicesTotal)</span></li>
                         }
                         @if (ChargesLoading) { <li class="mb-2"><Skeleton Shape="SkeletonShape.Lines" Label="Cargando cargos de servicios…" Rows="2" /></li> }
-                        else if (ChargesError is not null) { <li class="text-danger" role="alert">@ChargesError <button type="button" class="btn btn-sm btn-light" @onclick="OnRetryCharges"><i class="ri-refresh-line me-1" aria-hidden="true"></i>Reintentar</button></li> }
+                        else if (ChargesFailure is not null) { <li class="mb-2"><LoadError Size="EmptySize.Line" What="los cargos de servicios" Text="El total de abajo es el último guardado." Failure="ChargesFailure" OnRetry="OnRetryCharges" /></li> }
                         else { @foreach (var charge in Charges) { <li class="d-flex justify-content-between gap-2 mb-2 fs-11"><span>@charge.Code · @charge.Summary<small class="text-muted d-block">@charge.DeliveredOn.ToString("dd/MM/yyyy") · @(charge.Paid ? "Cobrado al entregar" : "Cargado al folio")</small></span><span>@Money.FormatExact(charge.Amount)</span></li> } }
                         <li><hr class="my-2" /></li>
 
@@ -376,7 +376,7 @@
 @code {
     [Parameter] public IReadOnlyList<BookingServiceCharge> Charges { get; set; } = [];
     [Parameter] public bool ChargesLoading { get; set; }
-    [Parameter] public string? ChargesError { get; set; }
+    [Parameter] public LoadFailure? ChargesFailure { get; set; }
     [Parameter] public EventCallback OnRetryCharges { get; set; }
     private static readonly PaymentMethod[] Methods = Enum.GetValues<PaymentMethod>();
 

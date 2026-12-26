@@ -291,7 +291,7 @@ public sealed class ReceptionViewTests
             new("Sin nombre", StayPersonRole.Unnamed)
         };
         var order = new StayOrder(Guid.NewGuid(), "SRV-0146", DateTime.UtcNow, ServiceOrderChannel.Portal, ServiceOrderState.Delivered, 590m, true,
-            [new("Pulpo a las brasas", 1, 420m, ServiceCategory.Food), new("Cerveza artesanal", 2, 170m, ServiceCategory.Food)]);
+            [new("Pulpo a las brasas", 1, 420m, "Alimentos"), new("Cerveza artesanal", 2, 170m, "Alimentos")]);
         var unit = new DashboardUnitToday(Guid.NewGuid(), "Cabaña 7", "Suite familiar", DoorStyle.Suite, Today, DoorState.Occupied,
             new UnitStay(stay, people, [order]), []);
 

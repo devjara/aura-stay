@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using System.Net;
 using System.Text.RegularExpressions;
 using AuraStay.Web.Common.Domain;
@@ -22,7 +23,7 @@ public sealed class RestaurantReadOnlyRenderingTests
     private static readonly Venue Restaurant = new(Guid.NewGuid(), "Brasa", "Cocina regional", "Casual",
         30, null, true, [], false);
     private static readonly Dish Plate = new(Guid.NewGuid(), Restaurant.Id, "Ensalada", "De temporada",
-        DishCategory.Starters, 180m, [], null, true);
+        DishTags.Starters, 180m, [], null, true);
     private static readonly TableBooking Table = new(Guid.NewGuid(), Restaurant.Id, new(2026, 12, 4),
         new(19, 0), 2, "Comensal", null, null, null, TableStatus.Pending, DateTime.UtcNow);
 

@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using System.Net;
 using System.Reflection;
 using AuraStay.Web.Features.Luggage.LostProperty;
@@ -16,7 +17,7 @@ namespace AuraStay.Tests.Luggage;
 /// <summary>La captura del hallazgo conserva fecha y minutos y valida antes de guardar.</summary>
 public sealed class PropertyEditorTests
 {
-    private static LostPropertyCard Draft => new() { Description = "Lentes", FoundBy = "Ana Torres", Location = "Villa Arena", FoundAt = DateTime.Now.AddDays(-1).Date.AddHours(15).AddMinutes(37) };
+    private static LostPropertyCard Draft => new() { Description = "Lentes", Category = LostTags.Clothing, FoundBy = "Ana Torres", Location = "Villa Arena", FoundAt = DateTime.Now.AddDays(-1).Date.AddHours(15).AddMinutes(37) };
 
     [Theory]
     [InlineData(-1440, true)]

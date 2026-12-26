@@ -184,16 +184,6 @@ public enum StorageMoment
     Temporary
 }
 
-/// <summary>De qué tipo es un objeto olvidado.</summary>
-public enum LostItemCategory
-{
-    Electronics,
-    Documents,
-    Clothing,
-    Jewelry,
-    Other
-}
-
 /// <summary>Cómo volvió un objeto olvidado a su dueño.</summary>
 public enum LostItemDelivery
 {
@@ -331,15 +321,6 @@ public static class RuleDaysMaskExtensions
 }
 
 
-/// <summary>Familia de un insumo del almacén.</summary>
-public enum StockCategory
-{
-    Food,
-    Cleaning,
-    Linen,
-    Maintenance
-}
-
 /// <summary>En qué se cuenta un insumo. Queda fija tras el primer movimiento.</summary>
 public enum StockMeasure
 {
@@ -429,15 +410,6 @@ public enum ServiceOrderBilling
     Room,
     OnDelivery,
     Free
-}
-
-/// <summary>De qué es la línea de un pedido, para repartir el trabajo.</summary>
-public enum ServiceCategory
-{
-    Food,
-    Spa,
-    Assistance,
-    Maintenance
 }
 
 

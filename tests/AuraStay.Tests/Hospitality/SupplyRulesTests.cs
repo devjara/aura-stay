@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Hospitality.Supplies.Models;
 using AuraStay.Web.Features.Hospitality.Supplies.Services;
@@ -13,7 +14,7 @@ public class SupplyRulesTests
     private static readonly DateOnly Today = new(2026, 12, 1);
 
     private static SupplyItemCard Item(decimal stock = 10, long version = 3, SupplyUnit unit = SupplyUnit.Piece) =>
-        new(Guid.NewGuid(), "Café", "INS-001", SupplyCategory.Food, unit, SupplyLocation.Kitchen, stock, 5, 100, "Tostador", true, version);
+        new(Guid.NewGuid(), "Café", "INS-001", SupplyTags.Food, unit, SupplyLocation.Kitchen, stock, 5, 100, "Tostador", true, version);
 
     /// <summary>
     /// La conversión entre vista y dominio es numérica: solo es correcta si
@@ -21,7 +22,6 @@ public class SupplyRulesTests
     /// lado sin el otro tiene que romper aquí y no en la base.
     /// </summary>
     [Theory]
-    [InlineData(typeof(SupplyCategory), typeof(StockCategory))]
     [InlineData(typeof(SupplyUnit), typeof(StockMeasure))]
     [InlineData(typeof(SupplyLocation), typeof(StockPlace))]
     [InlineData(typeof(SupplyMovementKind), typeof(StockMovementType))]
@@ -109,7 +109,7 @@ public class SupplyRulesTests
         var at = new DateTimeOffset(Today.ToDateTime(new TimeOnly(10, 0)));
 
         SupplyPurchaseRow Purchase(DateTimeOffset when, SupplyPayment payment, decimal previous) =>
-            new(Guid.NewGuid(), Guid.NewGuid(), active.Id, when, "Café", "INS-001", SupplyCategory.Food, SupplyUnit.Piece, 2, previous, 60, payment, "Nota");
+            new(Guid.NewGuid(), Guid.NewGuid(), active.Id, when, "Café", "INS-001", SupplyTags.Food.Label, SupplyUnit.Piece, 2, previous, 60, payment, "Nota");
 
         var kpis = SupplyRules.Kpis([active, inactive, unknown], [],
             [Purchase(at, SupplyPayment.Cash, 50), Purchase(at, SupplyPayment.Card, 60), Purchase(at.AddDays(3), SupplyPayment.Transfer, 50)], Today);

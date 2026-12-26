@@ -110,7 +110,7 @@ public sealed class FrontendSettingsTests
     {
         await using var host = new Host();
         var id = Guid.NewGuid();
-        var html = await host.Render<UnitCategoryDoors>(new() { ["Categories"] = new[] { new UnitCategoryRef(id, "Cabañas") } });
+        var html = await host.Render<UnitCategoryDoors>(new() { ["Categories"] = new[] { new UnitCategoryRef(new(id, "Cabañas", AuraStay.Web.Common.Domain.CategoryTone.Blue, 0, [])) } });
         Assert.Contains("Según precio", html);
         Assert.DoesNotContain(">Guardar puerta</button>", html);
         var doors = host.Get<UnitCategoryDoors>();
@@ -126,7 +126,7 @@ public sealed class FrontendSettingsTests
         var id = Guid.NewGuid(); var saved = false;
         await host.Render<UnitCategoryDoors>(new()
         {
-            ["Categories"] = new[] { new UnitCategoryRef(id, "Suites", DoorStyle.Suite) }, ["CanEdit"] = true,
+            ["Categories"] = new[] { new UnitCategoryRef(new(id, "Suites", AuraStay.Web.Common.Domain.CategoryTone.Blue, 0, []), DoorStyle.Suite) }, ["CanEdit"] = true,
             ["OnSave"] = EventCallback.Factory.Create<(Guid, DoorStyle?)>(this, _ => saved = true)
         });
         var doors = host.Get<UnitCategoryDoors>();

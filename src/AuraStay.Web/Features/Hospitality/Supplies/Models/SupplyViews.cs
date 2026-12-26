@@ -1,12 +1,13 @@
+using AuraStay.Web.Common.Domain;
+
 namespace AuraStay.Web.Features.Hospitality.Supplies.Models;
 
-public enum SupplyCategory { Food, Cleaning, Linen, Maintenance }
 public enum SupplyUnit { Piece, Bottle, Liter, Kilogram, Box, Package, Load }
 public enum SupplyLocation { General, Kitchen, Cleaning, Reception }
 public enum SupplyMovementKind { Entry, Exit, Count }
 public enum SupplyArea { Kitchen, Cleaning, Units, Maintenance, Reception, Purchase, Count }
 
-public sealed record SupplyItemCard(Guid Id, string Name, string Sku, SupplyCategory Category,
+public sealed record SupplyItemCard(Guid Id, string Name, string Sku, CategoryTag Category,
     SupplyUnit Unit, SupplyLocation Location, decimal Stock, decimal Minimum, decimal? UnitCost,
     string Supplier, bool Active = true, long Version = 1)
 {
@@ -36,6 +37,7 @@ public sealed record SupplyKpis(int ActiveItems, int LowItems, int ExhaustedItem
 public sealed record SupplySnapshot(IReadOnlyList<SupplyItemCard> Items, IReadOnlyList<SupplyMovementRow> Movements, SupplyKpis Kpis)
 {
     public IReadOnlyList<SupplyPurchaseRow> Purchases { get; init; } = [];
+    public IReadOnlyList<CategoryOption> Categories { get; init; } = [];
 }
 
 public sealed record SupplyDraft
@@ -44,7 +46,8 @@ public sealed record SupplyDraft
     public long ExpectedVersion { get; set; }
     public string Name { get; set; } = "";
     public string Sku { get; set; } = "";
-    public SupplyCategory Category { get; set; }
+    public Guid CategoryId { get; set; }
+    public Guid? SubcategoryId { get; set; }
     public SupplyUnit Unit { get; set; }
     public SupplyLocation Location { get; set; }
     public decimal Stock { get; set; }
@@ -54,7 +57,7 @@ public sealed record SupplyDraft
     public bool Active { get; set; } = true;
     public static SupplyDraft From(SupplyItemCard item) => new()
     {
-        Id = item.Id, ExpectedVersion = item.Version, Name = item.Name, Sku = item.Sku, Category = item.Category,
+        Id = item.Id, ExpectedVersion = item.Version, Name = item.Name, Sku = item.Sku, CategoryId = item.Category.Id, SubcategoryId = item.Category.SubcategoryId,
         Unit = item.Unit, Location = item.Location, Stock = item.Stock, Minimum = item.Minimum,
         UnitCost = item.UnitCost, Supplier = item.Supplier, Active = item.Active
     };
@@ -75,12 +78,12 @@ public sealed record SupplyMovementDraft
 public sealed record SupplyCatalogFilter
 {
     public string Search { get; set; } = "";
-    public string Category { get; set; } = "";
+    public CategoryFilter Category { get; set; } = CategoryFilter.All;
     public string Location { get; set; } = "";
     public string State { get; set; } = "";
     public bool IncludeInactive { get; set; }
     public bool Matches(SupplyItemCard item) => (IncludeInactive || item.Active) &&
-        (Category.Length == 0 || item.Category.ToString() == Category) &&
+        Category.Matches(item.Category) &&
         (Location.Length == 0 || item.Location.ToString() == Location) &&
         (State.Length == 0 || (State == "alert" ? item.Low : State == "empty" ? item.Exhausted : !item.Low)) &&
         $"{item.Name} {item.Sku} {item.Supplier}".Contains(Search, StringComparison.OrdinalIgnoreCase);
@@ -103,8 +106,6 @@ public sealed record SupplyHistoryFilter
 }
 public static class SupplyLabels
 {
-    public static string Category(SupplyCategory value) => value switch { SupplyCategory.Food => "Alimentos y bebidas", SupplyCategory.Cleaning => "Limpieza y amenidades", SupplyCategory.Linen => "Blancos y lencería", _ => "Mantenimiento y general" };
-    public static string CategoryColor(SupplyCategory value) => value switch { SupplyCategory.Food => "primary", SupplyCategory.Cleaning => "info", SupplyCategory.Linen => "purple", _ => "dark" };
     public static string Unit(SupplyUnit value) => value switch { SupplyUnit.Piece => "pzas", SupplyUnit.Bottle => "botellas", SupplyUnit.Liter => "L", SupplyUnit.Kilogram => "kg", SupplyUnit.Box => "cajas", SupplyUnit.Package => "paquetes", _ => "cargas" };
     public static string UnitName(SupplyUnit value) => value switch { SupplyUnit.Piece => "Pieza", SupplyUnit.Bottle => "Botella", SupplyUnit.Liter => "Litro", SupplyUnit.Kilogram => "Kilogramo", SupplyUnit.Box => "Caja", SupplyUnit.Package => "Paquete", _ => "Carga" };
     public static string Location(SupplyLocation value) => value switch { SupplyLocation.General => "Almacén General", SupplyLocation.Kitchen => "Cocina / Bar", SupplyLocation.Cleaning => "Cuarto de Limpieza", _ => "Recepción" };

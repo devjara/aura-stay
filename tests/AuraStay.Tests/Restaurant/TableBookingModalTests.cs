@@ -117,7 +117,8 @@ public sealed class TableBookingModalTests
         });
         await host.Invoke("SubmitAsync");
         Assert.False(called);
-        Assert.Contains("Reintentar horarios", await host.Html());
+        Assert.Contains("No pudimos cargar los horarios", await host.Html());
+        Assert.Contains("Reintentar", await host.Html());
         fail = false;
         await host.Invoke("RefreshContextAsync");
         await host.Invoke("SubmitAsync");

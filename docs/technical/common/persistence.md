@@ -88,7 +88,7 @@ ops
 
 La lista es **explícita y no por reflexión**: así se lee de un vistazo qué tablas están aisladas y qué tablas no, que es exactamente la pregunta que hay que poder contestar sin dudar en un sistema multi-cliente.  Un filtro global solo se pone en entidades con columna `PropertyId` propia. Uno que navegara (`r => r.Unit.PropertyId == …`) metería un JOIN en cada consulta de esa tabla y no se podría indexar; por eso `RateRule`, `IcalFeed` y `BookingLock` llevan la columna denormalizada.  Las hijas que solo se leen a través de su padre —acompañantes, noches, extras, bitácora, imágenes, horarios— **no** llevan filtro: el padre ya está filtrado, y darles la columna sería mantener un dato redundante para nada.
 
-En `b.Entity<UnitCategory>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) &...`:
+En `b.Entity<Unit>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) &...`:
 
 Catálogos e inventario: propiedad + soft delete.
 
@@ -1403,7 +1403,7 @@ Los mapas son **explícitos** y no derivados del nombre del miembro: la conversi
 `sports` y no `sports_gear`: es la única de las cuatro cuyo nombre en
 C# lleva dos palabras, y la columna no gana nada con el sufijo.
 
-#### `EnumMaps.StockCategory`
+#### `EnumMaps.StockMeasure`
 
 
 ops: insumos y almacén.

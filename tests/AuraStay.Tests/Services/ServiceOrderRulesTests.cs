@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Features.Services.GuestCare.Services;
@@ -17,8 +18,8 @@ public sealed class ServiceOrderRulesTests
 
     private static readonly CareCatalogItem[] Catalog =
     [
-        new("food:1", "Desayuno continental", 120, CareCategory.Food, "Cocina", "Carta"),
-        new("assist:1", "Toallas extra", 0, CareCategory.Assistance, "Limpieza", "Asistencia")
+        new("food:1", "Desayuno continental", 120, CareFood.Category, "Cocina", "Carta"),
+        new("assist:1", "Toallas extra", 0, ServiceTags.Assistance, "Limpieza", "Asistencia")
     ];
 
     private InHouseStay Stay => new(Guid.NewGuid(), "Unidad 04", "Huésped", "AUR-REAL-123",

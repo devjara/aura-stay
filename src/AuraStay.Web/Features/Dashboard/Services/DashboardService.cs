@@ -321,7 +321,7 @@ public sealed class DashboardService(
 
         var alerts = low
             .Select(i => new DashboardSupplyAlert(i.Name, i.Stock, i.Minimum, i.Exhausted,
-                SupplyLabels.Category(i.Category), SupplyLabels.Location(i.Location), SupplyLabels.Unit(i.Unit),
+                i.Category.Name, SupplyLabels.Location(i.Location), SupplyLabels.Unit(i.Unit),
                 lastBy.TryGetValue(i.Id, out var staff) && !string.IsNullOrWhiteSpace(staff) ? staff : null))
             .ToList();
 

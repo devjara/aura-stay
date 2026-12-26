@@ -39,7 +39,7 @@ public sealed class LostPropertyTests(SqlTestDatabase database)
     {
         using var scope = SqlTestDatabase.Rollback();
         var store = Service();
-        var draft = new LostPropertyCard { Description = "Anillo", CommonArea = true, Location = PropertyOptions.Areas[0], FoundBy = "Ana Torres", HighValue = true, RetentionDays = 60 };
+        var draft = new LostPropertyCard { Description = "Anillo", Category = LostTags.Jewelry, CommonArea = true, Location = PropertyOptions.Areas[0], FoundBy = "Ana Torres", HighValue = true, RetentionDays = 60 };
         var first = await store.SaveAsync(draft);
         var second = await store.SaveAsync(draft);
         Assert.Equal("OP-0120", first.Code);

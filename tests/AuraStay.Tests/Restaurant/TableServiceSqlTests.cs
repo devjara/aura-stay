@@ -361,7 +361,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
             PropertyId = Property,
             RestaurantId = _restaurant,
             Name = name,
-            Category = DishCategory.MainCourses,
+            CategoryId = DishTags.MainCourses.Id,
             Price = price,
             IsAvailableToday = available,
             CreatedAtUtc = DateTime.UtcNow,

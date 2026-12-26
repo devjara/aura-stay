@@ -47,10 +47,10 @@
              Caption="@($"{RecoveryPct:0}% de recuperación total")" />
 </KpiGrid>
 
+<CategoryPills Catalog="CategoryCatalog.LostItems" Options="_categories" @bind-Value="_category" />
 <div class="card custom-card mb-3"><div class="card-body py-3"><div class="d-flex gap-2 align-items-center flex-wrap lost-filter-bar">
     <div class="lost-search"><SearchField Small="true" Placeholder="Folio, descripción, lugar, huésped o personal…" AriaLabel="Buscar objetos perdidos" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div>
     <select class="form-select form-select-sm" aria-label="Estado" @bind="_status"><option value="pending">Pendientes (Encontrado y Notificado)</option><option value="Found">Encontrado</option><option value="Notified">Notificado</option><option value="Claimed">Reclamado</option><option value="Disposed">Descartado / Donado</option><option value="all">Todos</option></select>
-    <select class="form-select form-select-sm" aria-label="Categoría" @bind="_category"><option value="">Todas las categorías</option>@foreach (var category in PropertyOptions.Categories) { <option>@category</option> }</select>
     <select class="form-select form-select-sm" aria-label="Lugar del hallazgo" @bind="_place"><option value="">Todos los lugares</option><option value="units">Unidades de alojamiento</option><option value="common">Áreas comunes</option></select>
     <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i aria-hidden="true" class="ri-filter-off-line me-1"></i>Limpiar</button>
 </div></div></div>
@@ -71,7 +71,7 @@ else
 <PropertyResults Empty="EmptyView" Items="Filtered" Total="_items.Count" Gallery="_gallery" OnAction="OpenAction" OnDetail="OpenDetail" OnLabel="OpenLabel" OnPhoto="OpenPhoto" />
 }
 
-@if (_draft is not null) { <PropertyEditor @key="_draft" Draft="_draft" Stays="_stays" Units="_units"OnSave="SaveAsync" OnClose="() => _draft = null" /> }
+@if (_draft is not null) { <PropertyEditor @key="_draft" Draft="_draft" Stays="_stays" Units="_units" Categories="_categories" OnSave="SaveAsync" OnClose="() => _draft = null" /> }
 @if (_selected is not null && _draft is null && _label is null && _photo is null)
 {
     <PropertyDetail @key="_selected.Code" Item="_selected" InitialAction="@_initialAction" Saved="_justSaved" Error="@_actionError" OnClose="CloseDetail" OnEdit="Edit" OnLabel="OpenLabel" OnPhoto="OpenPhoto" OnNotify="NotifyAsync" OnClaim="ClaimAsync" OnDispose="DisposeAsync" OnCopy="CopyAsync" />
@@ -101,17 +101,19 @@ else
     private IReadOnlyList<RecentPropertyStay> _stays = [];
     private IReadOnlyList<string> _units = [];
     private LostPropertyCard? _selected, _draft, _label, _photo;
-    private string _search = "", _status = "pending", _category = "", _place = "", _scanCode = "", _initialAction = "";
+    private string _search = "", _status = "pending", _place = "", _scanCode = "", _initialAction = "";
+    private CategoryFilter _category = CategoryFilter.All;
+    private IReadOnlyList<CategoryOption> _categories = [];
     private string? _scanError, _actionError;
     private bool _loaded, _gallery, _scanOpen, _justSaved;
     protected override async Task OnInitializedAsync() {
-        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); await RefreshAsync(); _loaded = true; }
+        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); _categories = await Store.CategoriesAsync(); await RefreshAsync(); _loaded = true; }
 
-    private async Task NewDraft() { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.LostProperty)) return; _draft = new() { Location = _units.FirstOrDefault() ?? "" }; }
+    private async Task NewDraft() { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.LostProperty)) return; _draft = new() { Location = _units.FirstOrDefault() ?? "", Category = _categories.FirstOrDefault()?.Tag() ?? CategoryTag.None }; }
     private async Task RefreshAsync() => _items = await Store.GetItemsAsync();
     private IReadOnlyList<LostPropertyCard> Filtered => _items.Where(x =>
         (_status == "all" || (_status == "pending" ? x.Pending : x.Status.ToString() == _status)) &&
-        (_category.Length == 0 || x.Category == _category) && (_place.Length == 0 || x.CommonArea == (_place == "common")) &&
+        _category.Matches(x.Category) && (_place.Length == 0 || x.CommonArea == (_place == "common")) &&
         (string.IsNullOrWhiteSpace(_search) || $"{x.Code} {x.Description} {x.Location} {x.GuestName} {x.StayCode} {x.FoundBy}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))).ToArray();
     private int PendingCount => _items.Count(x => x.Pending);
     private int UnnotifiedCount => _items.Count(x => x.Status == PropertyStatus.Found);
@@ -122,8 +124,8 @@ else
     private IReadOnlyList<KpiDetail> DeadlineDetails => [
         new("Vencen en 7 días", ExpiringCount.ToString("N0"), ExpiringCount > 0 ? KpiTone.Warning : KpiTone.Neutral),
         new("Ya vencidos", ExpiredCount.ToString("N0"), ExpiredCount > 0 ? KpiTone.Danger : KpiTone.Neutral)];
-    private bool HasFilters => !string.IsNullOrWhiteSpace(_search) || _status != "pending" || _category.Length > 0 || _place.Length > 0;
-    private void ClearFilters() { _search = ""; _status = "pending"; _category = ""; _place = ""; }
+    private bool HasFilters => !string.IsNullOrWhiteSpace(_search) || _status != "pending" || _category.HasValue || _place.Length > 0;
+    private void ClearFilters() { _search = ""; _status = "pending"; _category = CategoryFilter.All; _place = ""; }
     private void OpenDetail(LostPropertyCard item) { _selected = item; _initialAction = ""; _justSaved = false; _actionError = null; }
     private async Task OpenAction(LostPropertyCard item) { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.LostProperty)) return; OpenDetail(item); _initialAction = item.Status == PropertyStatus.Found ? "notify" : "claim"; }
     private void CloseDetail() { _selected = null; _actionError = null; _justSaved = false; }

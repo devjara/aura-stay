@@ -250,6 +250,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<IIcalAlerts, IcalAlerts>();
             builder.Services.AddHostedService<IcalAutoSyncService>();
 
+            builder.Services.AddScoped<AuraStay.Web.Features.Configuration.Categories.Services.CategoryService>();
             builder.Services.AddScoped<MenuService>();
             builder.Services.AddScoped<TableBookingService>();
 

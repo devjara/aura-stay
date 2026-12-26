@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Supplies.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
@@ -85,8 +86,8 @@ public sealed class AlertScopeTests
     [Fact]
     public void Housekeeping_only_gets_its_lines_of_an_order()
     {
-        var towels = new CareOrderLine("assist:1", "Toallas", 0, 2, CareCategory.Assistance, " Limpieza ");
-        var dinner = new CareOrderLine("menu:1", "Tacos", 180, 1, CareCategory.Assistance, "Cocina");
+        var towels = new CareOrderLine("assist:1", "Toallas", 0, 2, ServiceTags.Assistance.Label, " Limpieza ");
+        var dinner = new CareOrderLine("menu:1", "Tacos", 180, 1, ServiceTags.Assistance.Label, "Cocina");
 
         var alert = HousekeepingOrders.AlertFor(Order(towels, dinner), "Cabaña Marea");
 

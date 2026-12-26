@@ -149,7 +149,7 @@ public sealed class SupplyServiceSqlTests(SqlTestDatabase database)
         using var scope = SqlTestDatabase.Rollback();
         var store = Service();
         var sku = await store.GetNextSkuAsync();
-        var item = await store.SaveAsync(new() { Name = "Servilletas", Sku = sku, Unit = SupplyUnit.Package, Stock = 10, Minimum = 2 });
+        var item = await store.SaveAsync(new() { Name = "Servilletas", CategoryId = SupplyTags.Cleaning.Id, Sku = sku, Unit = SupplyUnit.Package, Stock = 10, Minimum = 2 });
         Assert.Equal(sku, item.Sku);
         Assert.NotEqual(sku, await store.GetNextSkuAsync());
 
@@ -194,7 +194,7 @@ public sealed class SupplyServiceSqlTests(SqlTestDatabase database)
         var item = await ItemAsync(store, stock: 1);
         await store.SetActiveAsync(item.Id, item.Version, false);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveAsync(new() { Name = "Duplicado", Sku = $" {item.Sku.ToLowerInvariant()} " }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveAsync(new() { Name = "Duplicado", CategoryId = SupplyTags.Cleaning.Id, Sku = $" {item.Sku.ToLowerInvariant()} " }));
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public sealed class SupplyServiceSqlTests(SqlTestDatabase database)
     };
 
     private static Task<SupplyItemCard> ItemAsync(SupplyService store, decimal stock, SupplyUnit unit = SupplyUnit.Piece) =>
-        store.SaveAsync(new() { Name = "Insumo de prueba", Sku = $"TST-{Guid.NewGuid():N}"[..16], Unit = unit, Stock = stock, Minimum = 0, UnitCost = 20 });
+        store.SaveAsync(new() { Name = "Insumo de prueba", CategoryId = SupplyTags.Cleaning.Id, Sku = $"TST-{Guid.NewGuid():N}"[..16], Unit = unit, Stock = stock, Minimum = 0, UnitCost = 20 });
 
     private SupplyService Service()
     {

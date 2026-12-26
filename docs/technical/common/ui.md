@@ -215,7 +215,7 @@ qué** está vacía (`EmptyKind`) y el componente pone color, icono y botón:
 | `NoMatches` | Hay datos, pero no con esos filtros | Limpiar filtros |
 | `NoneInPeriod` | Esa fecha o periodo no tiene nada | Elegir otro día |
 | `AllDone` | Que esté vacío es buena noticia | Ninguno |
-| `LoadFailed` | La carga falló; se anuncia con `role="alert"` | Reintentar |
+| `LoadFailed` | La carga falló; se anuncia con `role="alert"` | No se usa directo: ver `LoadError` |
 | `Notice` | Falta elegir algo o no hay acceso | Ninguno |
 
 - **Fondo · 25 de diciembre de 2026:** el de la superficie (`--custom-white`), sin
@@ -248,6 +248,34 @@ el botón crea algo (`data-create`, variable `--empty-badge`).
 
 Un dibujo nuevo necesita `id="art"`, sus colores
 en variables y su valor en el enumerado; lo vigila `EmptyStateTests`.
+
+#### `LoadError` y `LoadFailure` · 26 de diciembre de 2026
+
+La única forma de decir «esto no cargó». Maqueta aprobada:
+https://claude.ai/artifact/4kaxPDHUVMw3KMF4XzH6PQ. La pantalla pone `What` («las
+categorías») y `OnRetry`; el componente pone dibujo, texto y botones.
+
+- **Se registra y se enseña a la vez.** `Log.ReportLoad(ex, "las categorías")`
+  escribe el error y devuelve el `LoadFailure` que se pasa al aviso. El código
+  corto de la pantalla es el mismo del log: se busca por él.
+- **Qué texto llega a la pantalla.** Si el motivo lo escribió AuraStay
+  (`InvalidOperationException` sin causa interna, lanzada desde nuestro código) se
+  enseña y no lleva código. EF usa ese mismo tipo para los cortes de la base, con
+  un mensaje técnico en inglés: ese sale solo con código.
+- **Reintentar.** Mientras trabaja dice «Reintentando…» y no admite otro clic. Si
+  vuelve a fallar, el texto cambia y sugiere avisar al administrador. Para que eso
+  se vea, la pantalla **no quita el aviso al empezar a reintentar**: pone
+  `_failure = null` al terminar bien, no al principio.
+- **Tamaño.** `Page` si no cargó la pantalla, `Block` una parte y `Line` dentro de
+  una ventana. `Line` no lleva dibujo ni código.
+- **Nunca un vacío en su lugar.** Una lista vacía por un fallo no es una lista
+  vacía: Bloqueos decía «Todo está a la venta» y Servicio «Aún no hay restaurantes».
+- **`RetryHref`** cambia el botón por un enlace en las páginas sin interactividad
+  (la carta pública y `/Error`), donde un `@onclick` no hace nada.
+- Lo que una pantalla no atrapa lo recoge `SectionErrorBoundary`, con este mismo
+  aviso. `LoadErrorTests` vigila que nadie use `EmptyKind.LoadFailed` por su cuenta.
+- **Un SVG usado con `<use>` no hereda el `fill="none"` de su raíz:** cada trazo
+  del dibujo necesita el suyo o sale relleno de negro.
 
 ### [`Common/Ui/Skeletons/`](../../../src/AuraStay.Web/Common/Ui/Skeletons/) · cargas · 23 de diciembre de 2026
 

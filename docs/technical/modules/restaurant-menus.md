@@ -337,10 +337,10 @@ Sin cruzar la medianoche: ningún turno de este resort lo hace, y admitirlo obli
 
 No tiene tabla todavía. Cuando la tenga, el precio cero y el «incluido en estancia» tendrán que ser dos cosas distintas en el esquema: hoy se deducen una de otra —ver `IsIncluded`—, y eso aguanta mientras nadie quiera un platillo de cortesía que no sea del plan.
 
-#### `DishCategory`
+#### Categoría del platillo
 
 
-El orden del enum es el de la carta impresa, no el alfabético: un desplegable que empieza en «Bebidas» y acaba en «Postres» obliga a buscar, y la lista siempre se recorre pensando en el menú.
+El orden es el que fija el negocio en Configuración › Categorías, y es el de la carta: no se ordena por nombre. Ver [categories](categories.md).
 
 #### `DietTag`
 

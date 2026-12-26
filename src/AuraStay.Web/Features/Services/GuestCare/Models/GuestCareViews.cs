@@ -2,7 +2,6 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Services.GuestCare.Models;
 
-public enum CareCategory { Food, Spa, Assistance, Maintenance }
 public enum CareChannel { Portal, Phone }
 /// <summary>
 /// En qué va un pedido, como lo enseña la pantalla.
@@ -24,8 +23,16 @@ public sealed record InHouseStay(Guid Id, string Unit, string Guest, string Book
     /// </summary>
     public bool IsOverdue(DateTimeOffset now) => CheckedIn && now >= CheckoutAt;
 }
-public sealed record CareCatalogItem(string Key, string Name, decimal Price, CareCategory Category, string Area, string Source);
-public sealed record CareOrderLine(string CatalogKey, string Name, decimal UnitPrice, int Quantity, CareCategory Category, string Area)
+/// <summary>Los alimentos salen de la carta del restaurante, así que su categoría en los pedidos es siempre esta.</summary>
+public static class CareFood
+{
+    public static readonly CategoryTag Category = new(Guid.Empty, "Alimentos", CategoryTone.Peach, -1);
+}
+public sealed record CareCatalogItem(string Key, string Name, decimal Price, CategoryTag Category, string Area, string Source)
+{
+    public bool IsFood => Category.Id == CareFood.Category.Id;
+}
+public sealed record CareOrderLine(string CatalogKey, string Name, decimal UnitPrice, int Quantity, CategoryLabel Category, string Area)
 {
     public decimal Total => UnitPrice * Quantity;
 }
@@ -79,7 +86,7 @@ public sealed record CareFilter
     public string Channel { get; set; } = "";
     public string State { get; set; } = "active";
     public bool Matches(CareOrderRow order, InHouseStay? stay) =>
-        (Category.Length == 0 || order.Lines.Any(x => x.Category.ToString() == Category)) &&
+        (Category.Length == 0 || order.Lines.Any(x => x.Category.Name == Category)) &&
         (Channel.Length == 0 || order.Channel.ToString() == Channel) &&
         (State.Length == 0 || (State == "active" ? order.Active : order.State.ToString() == State)) &&
         $"{order.Code} {stay?.Unit} {stay?.Guest} {stay?.BookingCode} {order.Summary}".Contains(Search, StringComparison.OrdinalIgnoreCase);
@@ -87,8 +94,6 @@ public sealed record CareFilter
 
 public static class CareLabels
 {
-    public static string Category(CareCategory value) => value switch { CareCategory.Food => "Alimentos", CareCategory.Spa => "Spa / Extras", CareCategory.Assistance => "Asistencia", _ => "Mantenimiento" };
-    public static string CategoryColor(CareCategory value) => value switch { CareCategory.Food => "primary", CareCategory.Spa => "purple", CareCategory.Assistance => "info", _ => "warning" };
     public static string State(CareState value) => value switch { CareState.Received => "Recibida", CareState.InProgress => "En proceso", CareState.Delivered => "Entregada", CareState.Reversed => "Anulada", _ => "Cancelada" };
     public static string StateColor(CareState value) => value switch { CareState.Received => "warning", CareState.InProgress => "info", CareState.Delivered => "success", CareState.Reversed => "danger", _ => "dark" };
     public static string Billing(CareBilling value) => value switch { CareBilling.Room => "Cargo a estancia", CareBilling.OnDelivery => "Cobrar al entregar", _ => "Sin costo" };

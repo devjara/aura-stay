@@ -161,7 +161,14 @@ public class LostItem
     public string Code { get; set; } = "";
 
     public string Description { get; set; } = "";
-    public LostItemCategory Category { get; set; }
+    public Guid CategoryId { get; set; }
+
+    /// <summary>Opcional: no todas las categorías se dividen.</summary>
+    public Guid? SubcategoryId { get; set; }
+
+    public Category? Category { get; set; }
+    public Subcategory? Subcategory { get; set; }
+
     public bool IsHighValue { get; set; }
 
     /// <summary>La unidad donde apareció. <c>null</c> si fue en un área común.</summary>
@@ -302,7 +309,10 @@ public class SupplyItem
     /// <summary><c>INS-013</c>. Único dentro de la propiedad, también entre los inactivos.</summary>
     public string Sku { get; set; } = "";
 
-    public StockCategory Category { get; set; }
+    public Guid CategoryId { get; set; }
+
+    /// <summary>Opcional: no todas las categorías se dividen.</summary>
+    public Guid? SubcategoryId { get; set; }
     public StockMeasure Measure { get; set; }
     public StockPlace Place { get; set; }
 
@@ -328,6 +338,9 @@ public class SupplyItem
 
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
+
+    public Category? Category { get; set; }
+    public Subcategory? Subcategory { get; set; }
 }
 
 /// <summary>
@@ -361,7 +374,8 @@ public class SupplyMovement
 
     public string ItemName { get; set; } = "";
     public string ItemSku { get; set; } = "";
-    public StockCategory ItemCategory { get; set; }
+    public string ItemCategory { get; set; } = "";
+    public CategoryTone ItemCategoryTone { get; set; }
     public StockMeasure ItemMeasure { get; set; }
 
     /// <summary>Costo unitario de la compra. Solo en entradas que son compra.</summary>
@@ -546,7 +560,10 @@ public class ServiceOrderLine
     /// <summary>El nombre con el que se pidió.</summary>
     public string Name { get; set; } = "";
 
-    public ServiceCategory Category { get; set; }
+    /// <summary>El nombre que tenía la categoría al pedirse. Copia: renombrarla no cambia el historial.</summary>
+    public string Category { get; set; } = "";
+
+    public CategoryTone CategoryTone { get; set; }
 
     /// <summary>Quién lo prepara: cocina, spa, mantenimiento.</summary>
     public string Area { get; set; } = "";
@@ -574,7 +591,13 @@ public class ServiceCatalogItem
     /// <summary>Lo que lee el huésped debajo del nombre.</summary>
     public string? Description { get; set; }
 
-    public ServiceCategory Category { get; set; }
+    public Guid CategoryId { get; set; }
+
+    /// <summary>Opcional: no todas las categorías se dividen.</summary>
+    public Guid? SubcategoryId { get; set; }
+
+    public Category? Category { get; set; }
+    public Subcategory? Subcategory { get; set; }
 
     /// <summary>Quién lo atiende: Spa, Limpieza, Recepción, Mantenimiento.</summary>
     public string Area { get; set; } = "";

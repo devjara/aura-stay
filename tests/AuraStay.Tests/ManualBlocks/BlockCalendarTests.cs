@@ -92,7 +92,7 @@ public sealed class BlockCalendarTests
                 ["LoadCalendar"] = (Func<DateOnly, Task<IReadOnlyList<BlockCalendarPeriod>>>)(_ => throw new InvalidOperationException()),
                 ["OnSubmit"] = (Func<QuickBlockModal.BlockRequest, Task<IReadOnlyList<string>>>)(_ => throw new Exception("No debe enviarse."))
             }));
-            Assert.Contains("No se pudo consultar", root.ToHtmlString());
+            Assert.Contains("No pudimos cargar la disponibilidad", root.ToHtmlString());
             Assert.Contains("disabled", Regex.Match(root.ToHtmlString(), "<button[^>]*type=\"submit\"[^>]*>").Value);
             await TestModal.Current.SubmitAsync();
         });

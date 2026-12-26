@@ -14,7 +14,7 @@
 }
 else if (Personnel)
 {
-    <TeamGoalsBoard @ref="_team" State="State" />
+    <TeamGoalsBoard @ref="_team" State="State" OnRetry="() => State.LoadAsync()" />
 }
 else
 {

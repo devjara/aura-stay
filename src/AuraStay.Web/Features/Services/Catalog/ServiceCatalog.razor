@@ -1,11 +1,14 @@
 @page "/services/catalog"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
+@using AuraStay.Web.Common.Domain
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Features.Configuration.Categories.Models
 @using AuraStay.Web.Features.Services.Catalog.Services
 @using AuraStay.Web.Features.Services.GuestCare.Models
 @using AuraStay.Web.Features.Hospitality.Bookings.Models
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject ServiceCatalogService Store
+@inject ILogger<ServiceCatalog> Log
 
 <PageTitle>Catálogo de servicios · AuraStay</PageTitle>
 
@@ -14,7 +17,7 @@
         <div>
             <h1 class="page-title fw-medium fs-18 mb-0">Catálogo de servicios</h1>
             <span class="sc-page-intro text-muted">
-                Spa, asistencia y mantenimiento que el huésped pide desde el portal o por teléfono.
+                Lo que el huésped pide desde el portal o por teléfono, ordenado con tus categorías.
                 Los alimentos salen de la carta del restaurante.
             </span>
         </div>
@@ -61,13 +64,9 @@
                     <input id="sc-name" class="form-control" required maxlength="120" placeholder="Ej. Masaje relajante de 60 minutos" @bind="draft.Name" />
                 </div>
                 <div class="sc-editor-field">
-                    <label class="form-label fs-12" for="sc-category">Categoría</label>
-                    <select id="sc-category" class="form-select" @bind="draft.Category">
-                        @foreach (var category in ServiceCatalogRules.Categories)
-                        {
-                            <option value="@category">@CareLabels.Category(category)</option>
-                        }
-                    </select>
+                    <CategoryFields Id="sc" Catalog="CategoryCatalog.Services" Options="_categories"
+                                    CategoryId="draft.Category.CategoryId ?? Guid.Empty" SubcategoryId="draft.Category.SubcategoryId"
+                                    OnPick="pick => draft.Category = new(pick.CategoryId, pick.SubcategoryId)" />
                 </div>
                 <div class="sc-editor-field">
                     <label class="form-label fs-12" for="sc-description">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
@@ -121,6 +120,10 @@
 {
     <Skeleton Shape="SkeletonShape.Cards" Label="Cargando el catálogo…" Kpis="3" />
 }
+else if (_failure is not null)
+{
+    <LoadError Size="EmptySize.Page" What="el catálogo de servicios" Failure="_failure" Home="true" OnRetry="ReloadAsync" />
+}
 else
 {
     <KpiGrid Label="Indicadores del catálogo completo">
@@ -135,10 +138,14 @@ else
                  Value="@FreeCount.ToString("N0")" Period="Activos"
                  Segments="@FreeSegments" Caption="@(FreeCount == 0 ? "Sin atenciones de cortesía" : null)" />
     </KpiGrid>
-    <div class="service-catalog-section-label"><span>Servicios por categoría</span><span>@_items.Count servicios en el catálogo</span></div>
-    @foreach (var category in ServiceCatalogRules.Categories)
+    <div class="service-catalog-section-label"><span>Servicios por categoría</span><div class="d-flex flex-wrap align-items-center gap-3"><span>@_items.Count servicios en el catálogo</span><a class="category-pills__manage" href="@CategoryCatalogs.PathFor(CategoryCatalog.Services)"><i class="ti ti-category" aria-hidden="true"></i>Administrar categorías</a></div></div>
+    @if (_categories.Count == 0)
     {
-        <ServiceCategoryCard @key="category" Category="category" Items="_items" CanEdit="_canEdit"
+        <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Services" Title="Aún no hay categorías de servicios" Text="Crea la primera para ordenar lo que ofreces al huésped." Action="Crear una categoría" Href="@CategoryCatalogs.PathFor(CategoryCatalog.Services)" />
+    }
+    @foreach (var category in _categories)
+    {
+        <ServiceCategoryCard @key="category.Id" Category="category" Items="_items" CanEdit="_canEdit"
                              OnAdd="StartNew" OnEdit="OpenEdit" OnToggle="ToggleFromCardAsync" OnDelete="DeleteAsync" />
     }
     <div class="service-catalog-note"><i class="ti ti-info-circle" aria-hidden="true"></i><p>Los cambios de precio aplican a los pedidos nuevos. Los pedidos ya registrados conservan su nombre y precio original.</p></div>
@@ -146,7 +153,9 @@ else
 
 @code {
     private IReadOnlyList<ServiceItem> _items = [];
+    private IReadOnlyList<CategoryOption> _categories = [];
     private bool _loading = true;
+    private LoadFailure? _failure;
     private bool _canEdit;
     private bool _saving;
 
@@ -162,13 +171,14 @@ else
         new("Precio promedio", Money.Format(paid.Average(i => i.Price))),
         new("Rango", $"{Money.Format(paid.Min(i => i.Price))} – {Money.Format(paid.Max(i => i.Price))}")] : null;
     private IReadOnlyList<KpiSegment>? FreeSegments => FreeCount == 0 ? null : [
-        .. ServiceCatalogRules.Categories
-            .Select(c => (Category: c, Count: _items.Count(i => i.IsActive && i.Price == 0 && i.Category == c)))
+        .. _categories
+            .Select(c => (Category: c, Count: _items.Count(i => i.IsActive && i.Price == 0 && i.Category.Id == c.Id)))
             .Where(x => x.Count > 0)
-            .Select(x => new KpiSegment(CareLabels.Category(x.Category), x.Count.ToString("N0"), x.Count, x.Category switch
+            .Select(x => new KpiSegment(x.Category.Name, x.Count.ToString("N0"), x.Count, x.Category.Tone switch
             {
-                CareCategory.Spa => KpiTone.Purple,
-                CareCategory.Assistance => KpiTone.Info,
+                CategoryTone.Lilac or CategoryTone.Pink => KpiTone.Purple,
+                CategoryTone.Green => KpiTone.Success,
+                CategoryTone.Blue => KpiTone.Info,
                 _ => KpiTone.Warning
             }))];
 
@@ -178,13 +188,14 @@ else
         public Guid Id { get; set; }
         public string Name { get; set; } = "";
         public string? Description { get; set; }
-        public CareCategory Category { get; set; } = CareCategory.Spa;
+        public CategoryFilter Category { get; set; } = CategoryFilter.All;
         public string Area { get; set; } = "";
         public decimal Price { get; set; }
         public bool IsActive { get; set; } = true;
         public int SortOrder { get; set; }
 
-        public ServiceItem ToItem() => new(Id, Name, Description, Category, Area, Price, IsActive, SortOrder);
+        public ServiceItem ToItem(IReadOnlyList<CategoryOption> options) => new(Id, Name, Description,
+            options.FirstOrDefault(o => o.Id == Category.CategoryId)?.Tag(Category.SubcategoryId) ?? CategoryTag.None, Area, Price, IsActive, SortOrder);
     }
 
     protected override async Task OnInitializedAsync()
@@ -198,20 +209,22 @@ else
     {
         try
         {
+            _categories = await Store.CategoriesAsync();
             _items = await Store.ListAsync();
+            _failure = null;
         }
         catch (InvalidOperationException ex)
         {
-            Toasts.Error(ex.Message);
+            _failure = Log.ReportLoad(ex, "el catálogo de servicios");
         }
 
         _loading = false;
     }
 
     private void OpenNew()
-        => StartNew(CareCategory.Spa);
+        => StartNew(new CategoryFilter(_categories.FirstOrDefault()?.Id));
 
-    private void StartNew(CareCategory category)
+    private void StartNew(CategoryFilter category)
     {
         if (!_canEdit || _saving) return;
         _editorError = null;
@@ -228,7 +241,7 @@ else
         _editingName = item.Name;
         _draft = new Draft
         {
-            Id = item.Id, Name = item.Name, Description = item.Description, Category = item.Category,
+            Id = item.Id, Name = item.Name, Description = item.Description, Category = new(item.Category.Id, item.Category.SubcategoryId),
             Area = item.Area, Price = item.Price, IsActive = item.IsActive, SortOrder = item.SortOrder
         };
         _editorOverlay.RequestOpen();
@@ -241,11 +254,11 @@ else
         if (_saving || !_canEdit || _draft is not { } draft)
             return;
 
-        _editorError = ServiceCatalogRules.Validate(draft.ToItem());
+        _editorError = ServiceCatalogRules.Validate(draft.ToItem(_categories));
         if (_editorError is not null) return;
         _saving = true;
         string? error;
-        try { error = await Store.SaveAsync(draft.ToItem()); }
+        try { error = await Store.SaveAsync(draft.ToItem(_categories)); }
         finally { _saving = false; }
 
         if (error is not null)

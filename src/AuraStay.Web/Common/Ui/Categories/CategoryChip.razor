@@ -1,0 +1,6 @@
+<span class="category-chip @Label.Tone.Css()">@Label.Name@if (Subcategory is not null) { <span class="category-chip__sub">@Subcategory</span> }</span>
+
+@code {
+    [Parameter, EditorRequired] public CategoryLabel Label { get; set; } = default!;
+    [Parameter] public string? Subcategory { get; set; }
+}

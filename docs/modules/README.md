@@ -11,6 +11,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 | [Usuarios, roles y bitácora](users-and-roles.md) | `Features/Admin/Roles` | Implementado; ver límites y dependencias del módulo |
 | [Módulos contratados](contracted-modules.md) | `Features/Admin/Modules` | Implementado: sitio web (CMS) por propiedad, solo SuperAdmin |
 | [Apariencia y Centro de Marca](appearance.md) | `Features/Configuration/Appearance` | Implementado; ver límites y dependencias del módulo |
+| [Categorías y subcategorías](categories.md) | `Features/Configuration/Categories` | Implementado para los cinco catálogos |
 | [Dispositivos, placas y tags](devices.md) | `Features/Devices/Registry` | Implementado; ver límites y dependencias del módulo |
 | [Agenda de actividades](event-agenda.md) | `Features/Events/Agenda` | Implementado; ver límites y dependencias del módulo |
 | [Solicitudes de eventos e invitados](event-leads.md) | `Features/Events/Leads` | Implementado; ver límites y dependencias del módulo |

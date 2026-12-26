@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Ui.Categories;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Features.Services.GuestCare.Services;
@@ -13,7 +15,7 @@ public sealed record ServiceItem(
     Guid Id,
     string Name,
     string? Description,
-    CareCategory Category,
+    CategoryTag Category,
     string Area,
     decimal Price,
     bool IsActive,
@@ -28,10 +30,6 @@ public sealed record ServiceItem(
 /// </summary>
 public static class ServiceCatalogRules
 {
-    /// <summary>Las categorías que admite: los alimentos son de la carta del restaurante.</summary>
-    public static readonly IReadOnlyList<CareCategory> Categories =
-        [CareCategory.Spa, CareCategory.Assistance, CareCategory.Maintenance];
-
     public static string KeyFor(Guid id) => $"service:{id}";
 
     /// <summary>El primer motivo por el que un servicio no se puede guardar, o <c>null</c>.</summary>
@@ -43,8 +41,8 @@ public static class ServiceCatalogRules
         if (item.Name.Trim().Length > 120)
             return "El nombre admite 120 caracteres como máximo.";
 
-        if (!Categories.Contains(item.Category))
-            return "Los alimentos se ofrecen desde la carta del restaurante, no desde aquí.";
+        if (item.Category.Id == Guid.Empty)
+            return "Elige una categoría.";
 
         if (string.IsNullOrWhiteSpace(item.Area))
             return "Indica qué área lo atiende.";
@@ -62,14 +60,14 @@ public static class ServiceCatalogRules
     public static IEnumerable<CareCatalogItem> ToCatalog(IEnumerable<ServiceItem> items) =>
         items
             .Where(i => i.IsActive)
-            .OrderBy(i => i.Category)
+            .OrderByCategory(i => i.Category)
             .ThenBy(i => i.SortOrder)
             .ThenBy(i => i.Name)
             .Select(i => new CareCatalogItem(i.CatalogKey, i.Name, i.Price, i.Category, i.Area,
                 i.Area));
 
     internal static ServiceItem ToModel(E.ServiceCatalogItem row) => new(
-        row.Id, row.Name, row.Description, ServiceOrderMapping.ToView(row.Category), row.Area, row.Price,
+        row.Id, row.Name, row.Description, CategoryLookup.Tag(row.Category, row.Subcategory), row.Area, row.Price,
         row.IsActive, row.SortOrder);
 }
 
@@ -94,9 +92,18 @@ public sealed class ServiceCatalogService(
             throw new InvalidOperationException("Tu perfil no permite ver el catálogo de servicios.");
 
         await using var db = await factory.CreateDbContextAsync();
-        var rows = await db.ServiceCatalogItems.AsNoTracking().ToListAsync();
+        var rows = await db.ServiceCatalogItems.AsNoTracking()
+            .Include(i => i.Category).Include(i => i.Subcategory)
+            .ToListAsync();
 
-        return [.. rows.Select(ServiceCatalogRules.ToModel).OrderBy(i => i.Category).ThenBy(i => i.SortOrder).ThenBy(i => i.Name)];
+        return [.. rows.Select(ServiceCatalogRules.ToModel).OrderByCategory(i => i.Category).ThenBy(i => i.SortOrder).ThenBy(i => i.Name)];
+    }
+
+    /// <summary>Las categorías de servicios, en el orden que eligió el negocio.</summary>
+    public async Task<IReadOnlyList<CategoryOption>> CategoriesAsync()
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await CategoryLookup.OptionsAsync(db, CategoryCatalog.Services, tenant.PropertyId);
     }
 
     /// <summary>Si quien mira puede cambiar el catálogo: la pantalla esconde los botones si no.</summary>
@@ -110,6 +117,7 @@ public sealed class ServiceCatalogService(
     {
         await using var db = await factory.CreateDbContextAsync();
         var rows = await db.ServiceCatalogItems.IgnoreQueryFilters().AsNoTracking()
+            .Include(i => i.Category).Include(i => i.Subcategory)
             .Where(i => i.PropertyId == propertyId && i.IsActive)
             .ToListAsync();
 
@@ -133,13 +141,22 @@ public sealed class ServiceCatalogService(
         if (await db.ServiceCatalogItems.AnyAsync(i => i.Id != item.Id && i.Name.ToLower() == lowered))
             return $"Ya hay un servicio llamado «{name}».";
 
+        try
+        {
+            await CategoryLookup.ResolveAsync(db, CategoryCatalog.Services, actor.PropertyId, item.Category.Id, item.Category.SubcategoryId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ex.Message;
+        }
+
         var row = await db.ServiceCatalogItems.FirstOrDefaultAsync(i => i.Id == item.Id);
         var created = row is null;
 
         if (row is null)
         {
             var nextOrder = await db.ServiceCatalogItems
-                .Where(i => i.Category == ServiceOrderMapping.ToDomain(item.Category))
+                .Where(i => i.CategoryId == item.Category.Id)
                 .MaxAsync(i => (int?)i.SortOrder) ?? 0;
 
             row = new E.ServiceCatalogItem
@@ -156,7 +173,8 @@ public sealed class ServiceCatalogService(
 
         row.Name = name;
         row.Description = string.IsNullOrWhiteSpace(item.Description) ? null : item.Description.Trim();
-        row.Category = ServiceOrderMapping.ToDomain(item.Category);
+        row.CategoryId = item.Category.Id;
+        row.SubcategoryId = item.Category.SubcategoryId;
         row.Area = item.Area.Trim();
         row.Price = item.Price;
         row.IsActive = item.IsActive;

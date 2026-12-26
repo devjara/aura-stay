@@ -1,0 +1,46 @@
+<div class="category-fields">
+    <div class="category-fields__field">
+        <label class="form-label fs-12" for="@($"{Id}-category")">Categoría</label>
+        @if (Options.Count == 0)
+        {
+            <p id="@($"{Id}-category")" class="category-fields__empty" role="status">Primero crea una categoría de @Info.Plural.</p>
+        }
+        else
+        {
+            <select id="@($"{Id}-category")" class="form-select" value="@CategoryId" @onchange="PickCategoryAsync">
+                @if (Current is null) { <option value="@Guid.Empty">Elige una…</option> }
+                @foreach (var option in Options) { <option value="@option.Id" @key="option.Id">@option.Name</option> }
+            </select>
+        }
+    </div>
+    @if (Current is { Subcategories.Count: > 0 } current)
+    {
+        <div class="category-fields__field">
+            <label class="form-label fs-12" for="@($"{Id}-subcategory")">Subcategoría <span class="text-muted fw-normal">(opcional)</span></label>
+            <select id="@($"{Id}-subcategory")" class="form-select" value="@(SubcategoryId?.ToString() ?? "")" @onchange="PickSubcategoryAsync">
+                <option value="">Sin subcategoría</option>
+                @foreach (var option in current.Subcategories) { <option value="@option.Id" @key="option.Id">@option.Name</option> }
+            </select>
+        </div>
+    }
+    <a class="category-fields__manage" href="@CategoryCatalogs.PathFor(Catalog)" target="_blank" rel="noopener">Administrar categorías<i class="ti ti-external-link" aria-hidden="true"></i><span class="visually-hidden"> (se abre en otra pestaña)</span></a>
+</div>
+
+@code {
+    /// <summary>El prefijo de los identificadores: <c>dh</c> da <c>dh-category</c> y <c>dh-subcategory</c>.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public CategoryCatalog Catalog { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<CategoryOption> Options { get; set; } = [];
+    [Parameter] public Guid CategoryId { get; set; }
+    [Parameter] public Guid? SubcategoryId { get; set; }
+    [Parameter] public EventCallback<(Guid CategoryId, Guid? SubcategoryId)> OnPick { get; set; }
+
+    private CatalogInfo Info => CategoryCatalogs.For(Catalog);
+    private CategoryOption? Current => Options.FirstOrDefault(o => o.Id == CategoryId);
+
+    private Task PickCategoryAsync(ChangeEventArgs e) =>
+        Guid.TryParse(e.Value?.ToString(), out var id) ? OnPick.InvokeAsync((id, null)) : Task.CompletedTask;
+
+    private Task PickSubcategoryAsync(ChangeEventArgs e) =>
+        OnPick.InvokeAsync((CategoryId, Guid.TryParse(e.Value?.ToString(), out var id) ? id : null));
+}

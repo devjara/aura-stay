@@ -1,4 +1,5 @@
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Ui.Categories;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,6 +27,8 @@ public sealed class PublicMenuReader(IDbContextFactory<AppDbContext> factory)
 
         var dishes = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
             .Include(d => d.Tags)
+            .Include(d => d.Category)
+            .Include(d => d.Subcategory)
             .Where(d => d.RestaurantId == venueId && d.PropertyId == venue.PropertyId && d.IsAvailableToday)
             .ToListAsync(ct);
 
@@ -33,9 +36,8 @@ public sealed class PublicMenuReader(IDbContextFactory<AppDbContext> factory)
             MenuService.ToModel(venue, hasHistory: false),
             [
                 .. dishes
-                    .Select(d => new Dish(d.Id, d.RestaurantId, d.Name, d.Description, d.Category, d.Price,
-                        [.. d.Tags.Select(t => t.Tag).OrderBy(t => t)], d.PhotoUrl, d.IsAvailableToday))
-                    .OrderBy(d => d.Category)
+                    .Select(MenuService.ToModel)
+                    .OrderByCategory(d => d.Category)
                     .ThenBy(d => d.Name)
             ],
             venue.PropertyId);

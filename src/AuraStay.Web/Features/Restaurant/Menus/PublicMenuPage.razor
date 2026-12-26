@@ -70,9 +70,9 @@
         {
             <div class="restaurant-menu-navigation">
                 <nav class="restaurant-menu-category-links" aria-label="Categorías de la carta">
-                    @foreach (var category in menu.Dishes.Select(d => d.Category).Distinct())
+                    @foreach (var category in menu.Dishes.Select(d => d.Category).DistinctBy(c => c.Id))
                     {
-                        <a href="@($"{MenuPath}#cat-{category}")" data-menu-category="@category">@category.Label()</a>
+                        <a href="@($"{MenuPath}#cat-{category.Id}")" data-menu-category="@category.Id">@category.Name</a>
                     }
                 </nav>
             </div>
@@ -92,34 +92,41 @@
                 </div>
 
                 var number = 0;
-                @foreach (var group in menu.Dishes.GroupBy(d => d.Category))
+                @foreach (var group in menu.Dishes.GroupBy(d => d.Category.Id))
                 {
                     number++;
-                    <section class="restaurant-menu-category" data-menu-section="@group.Key" aria-labelledby="cat-@group.Key">
-                        <div class="restaurant-menu-category-heading"><div><span class="restaurant-menu-category-number" aria-hidden="true">@number.ToString("00")</span><h2 id="cat-@group.Key">@group.Key.Label()</h2></div><span data-menu-category-count>@group.Count() @(group.Count() == 1 ? "platillo" : "platillos")</span></div>
-                        <div class="restaurant-menu-dishes">
-                            @foreach (var dish in group)
-                            {
-                                <article class="restaurant-menu-dish" data-menu-dish data-menu-search="@($"{dish.Name} {dish.Description} {group.Key.Label()}")" data-menu-tags="@string.Join(",", dish.Tags)">
-                                    <div class="restaurant-menu-dish-main">
-                                        <div class="restaurant-menu-dish-copy"><h3>@dish.Name</h3>@if (!string.IsNullOrWhiteSpace(dish.Description)) { <p>@dish.Description</p> }</div>
-                                        @if (dish.HasPhoto)
-                                        {
-                                            <img class="restaurant-menu-dish-image" src="@dish.PhotoUrl" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
-                                        }
-                                    </div>
-                                    <div class="restaurant-menu-dish-bottom">
-                                        <ul class="restaurant-menu-tags" aria-label="Dietas y alérgenos">
-                                            @foreach (var tag in dish.Tags)
+                    var heading = group.First().Category;
+                    <section class="restaurant-menu-category @heading.Tone.Css()" data-menu-section="@group.Key" aria-labelledby="cat-@group.Key">
+                        <div class="restaurant-menu-category-heading"><div><span class="restaurant-menu-category-number" aria-hidden="true">@number.ToString("00")</span><h2 id="cat-@group.Key">@heading.Name</h2></div><span data-menu-category-count>@group.Count() @(group.Count() == 1 ? "platillo" : "platillos")</span></div>
+                        @foreach (var part in group.GroupBy(d => d.Category.SubcategoryId))
+                        {
+                            <div class="restaurant-menu-subcategory" data-menu-subgroup @key="part.Key ?? Guid.Empty">
+                            @if (part.First().Category.Subcategory is { } subcategory) { <h3 class="restaurant-menu-subcategory-title">@subcategory</h3> }
+                            <div class="restaurant-menu-dishes">
+                                @foreach (var dish in part)
+                                {
+                                    <article class="restaurant-menu-dish" data-menu-dish data-menu-search="@($"{dish.Name} {dish.Description} {dish.Category.Name} {dish.Category.Subcategory}")" data-menu-tags="@string.Join(",", dish.Tags)">
+                                        <div class="restaurant-menu-dish-main">
+                                            <div class="restaurant-menu-dish-copy"><h3>@dish.Name</h3>@if (!string.IsNullOrWhiteSpace(dish.Description)) { <p>@dish.Description</p> }</div>
+                                            @if (dish.HasPhoto)
                                             {
-                                                <li class="@(tag is DietTag.ContainsNuts or DietTag.Shellfish ? "restaurant-menu-tag--allergen" : "")"><i class="@tag.Icon()" aria-hidden="true"></i>@tag.Label()</li>
+                                                <img class="restaurant-menu-dish-image" src="@dish.PhotoUrl" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
                                             }
-                                        </ul>
-                                        <div class="restaurant-menu-dish-price @(dish.Price == 0 ? "restaurant-menu-dish-price--included" : "")"><strong>@(dish.Price == 0 ? "Incluido" : dish.Price.ToString("C2", Mx))</strong><span>@(dish.Price == 0 ? "en tu estancia" : "MXN")</span></div>
-                                    </div>
-                                </article>
-                            }
-                        </div>
+                                        </div>
+                                        <div class="restaurant-menu-dish-bottom">
+                                            <ul class="restaurant-menu-tags" aria-label="Dietas y alérgenos">
+                                                @foreach (var tag in dish.Tags)
+                                                {
+                                                    <li class="@(tag is DietTag.ContainsNuts or DietTag.Shellfish ? "restaurant-menu-tag--allergen" : "")"><i class="@tag.Icon()" aria-hidden="true"></i>@tag.Label()</li>
+                                                }
+                                            </ul>
+                                            <div class="restaurant-menu-dish-price @(dish.Price == 0 ? "restaurant-menu-dish-price--included" : "")"><strong>@(dish.Price == 0 ? "Incluido" : dish.Price.ToString("C2", Mx))</strong><span>@(dish.Price == 0 ? "en tu estancia" : "MXN")</span></div>
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+                            </div>
+                        }
                     </section>
                 }
                 <section class="restaurant-menu-no-results" data-menu-no-results hidden><span class="restaurant-menu-state-icon"><i class="ti ti-search" aria-hidden="true"></i></span><h2>No encontramos ese antojo</h2><p>Prueba con otro nombre o cambia tu preferencia de dieta.</p><button type="button" class="restaurant-menu-explore" data-menu-reset><i class="ti ti-filter-off" aria-hidden="true"></i>Ver toda la carta</button></section>

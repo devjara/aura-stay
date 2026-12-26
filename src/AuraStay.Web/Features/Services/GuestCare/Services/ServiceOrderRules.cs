@@ -34,7 +34,7 @@ public static class ServiceOrderRules
             if (pair.Value is < 1 or > MaxUnits)
                 throw new InvalidOperationException($"Cada servicio admite entre 1 y {MaxUnits} unidades.");
 
-            return new CareOrderLine(item.Key, item.Name, item.Price, pair.Value, item.Category, item.Area);
+            return new CareOrderLine(item.Key, item.Name, item.Price, pair.Value, item.Category.Label, item.Area);
         })];
     }
 
