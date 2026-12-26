@@ -1,4 +1,5 @@
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Modules;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Admin.Roles.Models;
@@ -18,6 +19,7 @@ public sealed class StaffAccessService(
     SessionUser session,
     PrincipalAccessor principal,
     AccessGrantCache grants,
+    PropertyModuleCache modules,
     AuraStay.Web.Features.Auth.Services.PasswordLinkService passwordLinks,
     ILogger<StaffAccessService> log)
 {
@@ -411,6 +413,40 @@ public sealed class StaffAccessService(
         grants.Invalidate();
 
         await AuditAsync($"Modificó permisos del rol {role.Name} · {permissions.Count(x => x.View)} módulos visibles", ct);
+    }
+
+    /// <summary>Los módulos que el negocio marcó como «No se usa».</summary>
+    public Task<IReadOnlySet<string>> GetModulesOffAsync(CancellationToken ct = default) =>
+        PropertyModuleCache.LoadOffAsync(db, PropertyId, ct);
+
+    /// <summary>
+    /// Marca un módulo como en uso o no para todo el negocio. No borra datos ni permisos: al volver a usarlo quedan como estaban.
+    /// </summary>
+    public async Task SetModuleInUseAsync(string module, bool inUse, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Critical);
+
+        if (!ModulesInUse.Optional.Contains(module))
+            throw new InvalidOperationException("Ese módulo no se puede apagar: los demás dependen de él.");
+
+        var propertyId = PropertyId;
+        var key = ModulesInUse.KeyFor(module);
+        var row = await db.PropertyModules.IgnoreQueryFilters().FirstOrDefaultAsync(m => m.PropertyId == propertyId && m.ModuleKey == key, ct);
+
+        if ((row?.IsEnabled ?? true) == inUse)
+            return;
+
+        if (row is null)
+        {
+            row = new E.PropertyModule { PropertyId = propertyId, ModuleKey = key };
+            db.PropertyModules.Add(row);
+        }
+
+        row.IsEnabled = inUse;
+        await db.SaveChangesAsync(ct);
+        modules.Invalidate(propertyId);
+
+        await AuditAsync($"Marcó {AccessCatalog.Modules.First(m => m.Key == module).ShortName} como {(inUse ? "en uso" : "no se usa")}", ct);
     }
 
     public async Task DeleteRoleAsync(Guid id, CancellationToken ct = default)

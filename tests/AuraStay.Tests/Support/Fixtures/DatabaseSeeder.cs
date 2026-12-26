@@ -16,7 +16,6 @@ using PlateDestinationView = AuraStay.Web.Features.Devices.Registry.Models.Plate
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using MAvail = AuraStay.Web.Features.Hospitality.Availability.Models;
-using MLuggage = AuraStay.Web.Features.Luggage.Storage.Models;
 using MBook = AuraStay.Web.Features.Hospitality.Bookings.Models;
 using MRate = AuraStay.Web.Features.Hospitality.RateRules.Models;
 
@@ -29,7 +28,7 @@ namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// Siembra la base de desarrollo con los mismos datos que hoy viven en los
-/// servicios mock.
+/// ficheros <c>*Seed</c>.
 /// </summary>
 public static class DatabaseSeeder
 {
@@ -60,26 +59,26 @@ public static class DatabaseSeeder
             return;
         }
 
-        var mockBookings = new BookingMockService();
-        var mockAvailability = new AvailabilityMockService(mockBookings);
-        var mockRules = new RateRuleMockService(mockBookings);
+        var bookings = new BookingSeed();
+        var blocks = new ManualBlockSeed(bookings);
+        var rules = RateRuleSeed.Rules(bookings.Units, bookings.Today);
 
         var property = SeedProperty(db);
         var users = SeedUsers(db);
-        var units = SeedInventory(db, mockBookings);
-        var addons = SeedAddons(db, mockBookings);
-        var promos = SeedPromoCodes(db, mockBookings);
+        var units = SeedInventory(db, bookings);
+        var addons = SeedAddons(db, bookings);
+        var promos = SeedPromoCodes(db, bookings);
 
-        var guests = SeedGuests(db, mockBookings);
-        SeedBookings(db, mockBookings, units, addons, promos, guests, users, property);
-        SeedManualBlocks(db, mockAvailability, units, users);
-        SeedRateRules(db, mockRules, units, users);
+        var guests = SeedGuests(db, bookings);
+        SeedBookings(db, bookings, units, addons, promos, guests, users, property);
+        SeedManualBlocks(db, blocks, units, users);
+        SeedRateRules(db, rules, units, users);
 
         var rows = await db.SaveChangesAsync(ct);
 
         log.LogInformation(
             "Semilla aplicada: {Rows} filas · {Units} unidades · {Bookings} reservas · {Blocks} bloqueos · {Rules} reglas.",
-            rows, units.Count, mockBookings.Snapshot.Count, mockAvailability.Blocks.Count, mockRules.Rules.Count);
+            rows, units.Count, bookings.Bookings.Count, blocks.Blocks.Count, rules.Count);
 
         await CompletePaymentsAsync(db, log, ct);
 
@@ -565,7 +564,7 @@ public static class DatabaseSeeder
 
     private readonly record struct StaffIds(Guid Management, Guid Reception, Guid System)
     {
-        /// <summary>Traduce el <c>CreatedBy</c> de texto de los mocks a una clave ajena.</summary>
+        /// <summary>Traduce el <c>CreatedBy</c> de texto de la semilla a una clave ajena.</summary>
         public Guid Resolve(string? createdBy) => createdBy switch
         {
             "Gerencia" => Management,
@@ -577,9 +576,9 @@ public static class DatabaseSeeder
     /// <summary>
     /// Categorías y unidades, con ids <b>deterministas</b>.
     /// </summary>
-    private static Dictionary<string, Guid> SeedInventory(AppDbContext db, BookingMockService mock)
+    private static Dictionary<string, Guid> SeedInventory(AppDbContext db, BookingSeed seed)
     {
-        var categories = mock.Units
+        var categories = seed.Units
             .Select(u => u.Category)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(name => name, StringComparer.Ordinal)
@@ -597,7 +596,7 @@ public static class DatabaseSeeder
         var categoryByName = categories.ToDictionary(c => c.Name, c => c.Id, StringComparer.Ordinal);
         var unitIdByName = new Dictionary<string, Guid>(StringComparer.Ordinal);
 
-        var units = mock.Units.Select((u, index) =>
+        var units = seed.Units.Select((u, index) =>
         {
             var id = DeterministicId(2, index);
             unitIdByName[u.Name] = id;
@@ -770,7 +769,7 @@ public static class DatabaseSeeder
     }
 
     /// <summary>
-    /// Lo que la ficha de una unidad necesita y el mock de reservas no tiene.
+    /// Lo que la ficha de una unidad necesita y la semilla de reservas no tiene.
     /// </summary>
     private sealed record UnitDetail(
         int AreaSqm,
@@ -886,11 +885,11 @@ public static class DatabaseSeeder
         _ => new(50, "", UnitStatus.Active, [], ["Wi-Fi"])
     };
 
-    private static Dictionary<string, Guid> SeedAddons(AppDbContext db, BookingMockService mock)
+    private static Dictionary<string, Guid> SeedAddons(AppDbContext db, BookingSeed seed)
     {
         var byName = new Dictionary<string, Guid>(StringComparer.Ordinal);
 
-        var addons = mock.AvailableAddons.Select((a, index) =>
+        var addons = seed.Addons.Select((a, index) =>
         {
             var id = DeterministicId(3, index);
             byName[a.Name] = id;
@@ -964,11 +963,11 @@ public static class DatabaseSeeder
     /// El catálogo de cupones: los tres que redimen las reservas sembradas,
     /// más cinco que existen para que la pantalla tenga los demás estados.
     /// </summary>
-    private static Dictionary<string, Guid> SeedPromoCodes(AppDbContext db, BookingMockService mock)
+    private static Dictionary<string, Guid> SeedPromoCodes(AppDbContext db, BookingSeed seed)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
 
-        var redeemed = mock.Snapshot
+        var redeemed = seed.Bookings
             .Where(b => !string.IsNullOrEmpty(b.CouponCode))
             .GroupBy(b => b.CouponCode!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
@@ -1056,12 +1055,12 @@ public static class DatabaseSeeder
     /// <summary>
     /// Un huésped por correo, no uno por reserva.
     /// </summary>
-    private static Dictionary<string, Guid> SeedGuests(AppDbContext db, BookingMockService mock)
+    private static Dictionary<string, Guid> SeedGuests(AppDbContext db, BookingSeed seed)
     {
         var byEmail = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         var index = 0;
 
-        foreach (var booking in mock.Snapshot.OrderBy(b => b.Code, StringComparer.Ordinal))
+        foreach (var booking in seed.Bookings.OrderBy(b => b.Code, StringComparer.Ordinal))
         {
             if (byEmail.ContainsKey(booking.GuestEmail))
                 continue;
@@ -1092,7 +1091,7 @@ public static class DatabaseSeeder
 
     private static void SeedBookings(
         AppDbContext db,
-        BookingMockService mock,
+        BookingSeed seed,
         Dictionary<string, Guid> units,
         Dictionary<string, Guid> addons,
         Dictionary<string, Guid> promos,
@@ -1100,7 +1099,7 @@ public static class DatabaseSeeder
         StaffIds users,
         E.Property property)
     {
-        foreach (var b in mock.Snapshot)
+        foreach (var b in seed.Bookings)
         {
             var createdAt = b.CreatedOn.ToDateTime(new TimeOnly(12, 0));
 
@@ -1258,11 +1257,11 @@ public static class DatabaseSeeder
 
     private static void SeedManualBlocks(
         AppDbContext db,
-        AvailabilityMockService mock,
+        ManualBlockSeed seed,
         Dictionary<string, Guid> units,
         StaffIds users)
     {
-        foreach (var block in mock.Blocks)
+        foreach (var block in seed.Blocks)
         {
             db.ManualBlocks.Add(new E.ManualBlock
             {
@@ -1287,11 +1286,11 @@ public static class DatabaseSeeder
 
     private static void SeedRateRules(
         AppDbContext db,
-        RateRuleMockService mock,
+        IReadOnlyList<MRate.RateRule> rules,
         Dictionary<string, Guid> units,
         StaffIds users)
     {
-        foreach (var rule in mock.Rules)
+        foreach (var rule in rules)
         {
             db.RateRules.Add(new E.RateRule
             {
@@ -1707,13 +1706,11 @@ public static class DatabaseSeeder
             return;
         }
 
-        var mock = new LuggageMockService();
-
         var racks = await db.StorageRacks.ToListAsync(ct);
 
         if (racks.Count == 0)
         {
-            foreach (var rack in await mock.RacksAsync())
+            foreach (var rack in LuggageSeed.Racks)
             {
                 var row = new E.StorageRack
                 {
@@ -1732,13 +1729,13 @@ public static class DatabaseSeeder
 
         if (!await db.LuggageTags.AnyAsync(ct))
         {
-            for (var n = 1; n <= LuggageMockService.TagPoolSize; n++)
+            for (var n = 1; n <= LuggageSeed.TagPoolSize; n++)
             {
                 db.LuggageTags.Add(new E.LuggageTag
                 {
                     Id = Guid.CreateVersion7(),
                     PropertyId = SeedIds.Property,
-                    Code = LuggageMockService.TagCode(n),
+                    Code = AuraStay.Web.Features.Luggage.Storage.Services.LuggageService.TagCode(n),
                     Kind = TagKind.Luggage,
                     Condition = TagCondition.Ok
                 });
@@ -1754,10 +1751,7 @@ public static class DatabaseSeeder
             })
             .ToListAsync(ct);
 
-        var tickets = await mock.QueryAsync(new MLuggage.LuggageFilter
-        {
-            Scope = MLuggage.TicketScope.All
-        });
+        var tickets = LuggageSeed.Tickets(DateTime.Now);
 
         var rows = new List<E.LuggageTicket>();
 
@@ -1806,13 +1800,13 @@ public static class DatabaseSeeder
         log.LogInformation(
             "Guardaequipaje sembrado: {Racks} bodegas · {Tags} tags · {Tickets} folios · {Pieces} bultos.",
             racks.Count,
-            LuggageMockService.TagPoolSize,
+            LuggageSeed.TagPoolSize,
             rows.Count,
             rows.Sum(r => r.Pieces.Count));
     }
 
     /// <summary>
-    /// Siembra los ocho hallazgos de <see cref="LostPropertyMockService"/>.
+    /// Siembra los ocho hallazgos de <see cref="LostPropertySeed"/>.
     /// </summary>
     private static async Task CompleteLostPropertyAsync(
         AppDbContext db,
@@ -1844,7 +1838,7 @@ public static class DatabaseSeeder
         var used = new HashSet<Guid>();
         var rows = new List<E.LostItem>();
 
-        foreach (var item in await new LostPropertyMockService().GetItemsAsync())
+        foreach (var item in LostPropertySeed.Items())
         {
             var found = DateOnly.FromDateTime(item.FoundAt);
 
@@ -1907,7 +1901,7 @@ public static class DatabaseSeeder
 
 
     /// <summary>
-    /// Siembra el almacén desde <see cref="SupplyMockService"/>: doce insumos,
+    /// Siembra el almacén desde <see cref="SupplySeed"/>: doce insumos,
     /// sus saldos de apertura, los movimientos de hoy y sus compras.
     /// </summary>
     private static async Task CompleteSuppliesAsync(AppDbContext db, ILogger log, CancellationToken ct)
@@ -1923,8 +1917,7 @@ public static class DatabaseSeeder
             .Select(u => new { u.Id, u.Name })
             .ToListAsync(ct);
 
-        var mock = new SupplyMockService([.. units.Select(u => u.Name)]);
-        var snapshot = await mock.GetSnapshotAsync();
+        var snapshot = new SupplySeed(DateTimeOffset.UtcNow, units.FirstOrDefault()?.Name);
         var purchases = snapshot.Purchases.Where(p => p.MovementId.HasValue).ToDictionary(p => p.MovementId!.Value);
         var now = DateTime.UtcNow;
 
@@ -1986,7 +1979,7 @@ public static class DatabaseSeeder
     }
 
     /// <summary>
-    /// Siembra el centro de notificaciones desde <see cref="NotificationCenterMockService"/>:
+    /// Siembra el centro de notificaciones desde <see cref="NotificationSeed"/>:
     /// las 14 reglas, los 2 endpoints de n8n, las 10 alertas del panel y las
     /// 12 entregas del historial.
     /// </summary>
@@ -2001,11 +1994,11 @@ public static class DatabaseSeeder
             return;
         }
 
-        var mock = new NotificationCenterMockService();
+        var seed = new NotificationSeed();
         var protector = services.GetRequiredService<IDataProtectionProvider>()
             .CreateProtector(NotificationCenterService.SecretPurpose);
 
-        foreach (var rule in await mock.GetRulesAsync())
+        foreach (var rule in seed.Rules)
         {
             db.EventRules.Add(new E.EventRule
             {
@@ -2018,7 +2011,7 @@ public static class DatabaseSeeder
             });
         }
 
-        var endpoints = await mock.GetEndpointsAsync();
+        var endpoints = seed.Endpoints;
         foreach (var endpoint in endpoints)
         {
             db.WebhookEndpoints.Add(new E.WebhookEndpoint
@@ -2036,7 +2029,7 @@ public static class DatabaseSeeder
             });
         }
 
-        foreach (var delivery in await mock.GetDeliveriesAsync())
+        foreach (var delivery in seed.Deliveries)
         {
             db.WebhookDeliveries.Add(new E.WebhookDelivery
             {
@@ -2078,7 +2071,7 @@ public static class DatabaseSeeder
             .FirstOrDefaultAsync(ct);
 
         var alerts = 0;
-        foreach (var alert in await mock.GetAlertsAsync())
+        foreach (var alert in seed.Alerts)
         {
             var message = alert.Message;
             var code = alert.Code;
@@ -2136,11 +2129,11 @@ public static class DatabaseSeeder
 
         log.LogInformation(
             "Notificaciones sembradas: {Rules} reglas · {Endpoints} endpoints · {Alerts} alertas · {Deliveries} entregas.",
-            NotificationCatalog.Events.Count, endpoints.Count, alerts, (await mock.GetDeliveriesAsync()).Count);
+            NotificationCatalog.Events.Count, endpoints.Count, alerts, seed.Deliveries.Count);
     }
 
     /// <summary>
-    /// Siembra los seis perfiles de <see cref="StaffAccessMockService"/> y se
+    /// Siembra los seis perfiles de <see cref="StaffRoleSeed"/> y se
     /// los asigna a las cuentas que ya existen.
     /// </summary>
     private static async Task CompleteStaffAccessAsync(
@@ -2153,11 +2146,10 @@ public static class DatabaseSeeder
             return;
         }
 
-        var mock = new StaffAccessMockService();
         var roles = new List<E.AccessRole>();
         var created = DateTime.UtcNow;
 
-        foreach (var (card, i) in (await mock.GetRolesAsync()).Select((c, i) => (c, i)))
+        foreach (var (card, i) in StaffRoleSeed.Roles.Select((c, i) => (c, i)))
         {
             var role = new E.AccessRole
             {
@@ -2200,7 +2192,7 @@ public static class DatabaseSeeder
     }
 
     /// <summary>
-    /// Siembra periféricos y placas desde <see cref="HardwareMockService"/>, y
+    /// Siembra periféricos y placas desde <see cref="HardwareSeed"/>, y
     /// completa los tags que ya existen.
     /// </summary>
     private static async Task CompleteDevicesAsync(
@@ -2213,9 +2205,9 @@ public static class DatabaseSeeder
             return;
         }
 
-        var mock = new HardwareMockService();
+        var peripherals = HardwareSeed.Peripherals();
 
-        foreach (var p in await mock.GetPeripheralsAsync())
+        foreach (var p in peripherals)
         {
             var connection = HardwareRules.ToDomain(p.Connection);
             db.Peripherals.Add(new E.Peripheral
@@ -2252,16 +2244,15 @@ public static class DatabaseSeeder
                 tag.Condition = n switch { 26 or 38 => TagCondition.Damaged, 39 => TagCondition.Lost, _ => tag.Condition };
         }
 
-        var wristbands = (await mock.GetTagsAsync()).Where(t => t.Kind == ReusableTagKindView.Wristband).ToList();
-        foreach (var (w, i) in wristbands.Select((w, i) => (w, i)))
+        foreach (var (code, i) in HardwareSeed.Wristbands.Select((w, i) => (w, i)))
         {
             db.LuggageTags.Add(new E.LuggageTag
             {
                 Id = Guid.CreateVersion7(),
                 PropertyId = SeedIds.Property,
-                Code = w.Code,
+                Code = code,
                 Kind = TagKind.Wristband,
-                Material = w.Material,
+                Material = HardwareSeed.WristbandMaterial,
                 Uid = $"04:A2:9F:1C:8C:{i + 1:00}:D7",
                 Condition = TagCondition.Ok
             });
@@ -2274,7 +2265,7 @@ public static class DatabaseSeeder
             .ToListAsync(ct);
 
         var nextUnit = 0;
-        foreach (var plate in await mock.GetPlatesAsync())
+        foreach (var plate in HardwareSeed.Plates)
         {
             var location = plate.Location;
             var target = plate.Target;
@@ -2304,6 +2295,6 @@ public static class DatabaseSeeder
 
         log.LogInformation(
             "Dispositivos sembrados: {Peripherals} periféricos · {Wristbands} pulseras · {Plates} placas · tags completados.",
-            (await mock.GetPeripheralsAsync()).Count, wristbands.Count, (await mock.GetPlatesAsync()).Count);
+            peripherals.Count, HardwareSeed.Wristbands.Count, HardwareSeed.Plates.Count);
     }
 }

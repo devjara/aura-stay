@@ -1,30 +1,23 @@
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 
-using AuraStay.Web.Features.Hospitality.Bookings.Services;
-
 namespace AuraStay.Tests.Support.Fixtures;
 
-/// <summary>
-/// Datos de prueba en memoria.
-/// </summary>
-public sealed class BookingMockService : IBookingStore
+/// <summary>Las unidades, los extras y las reservas que se siembran en la base de pruebas, con fechas alrededor de hoy.</summary>
+public sealed class BookingSeed
 {
-    private readonly List<Booking> _bookings;
-    private readonly List<Unit> _units;
+    public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Today);
+    public IReadOnlyList<Unit> Units { get; }
+    public IReadOnlyList<Booking> Bookings { get; }
 
-    /// <summary>Hoy, aislado en una propiedad para poder fijarlo en tests.</summary>
-    public DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
-
-    public BookingMockService()
+    public BookingSeed()
     {
-        _units = BuildUnits();
-        _bookings = BuildBookings(_units, Today);
+        var units = BuildUnits();
+        Units = units;
+        Bookings = BuildBookings(units, Today);
     }
 
-    public IReadOnlyList<Unit> Units => _units;
-
-    public IReadOnlyList<BookingAddon> AvailableAddons { get; } =
+    public IReadOnlyList<BookingAddon> Addons { get; } =
     [
         new("Desayuno buffet", 320m, 1),
         new("Traslado aeropuerto", 850m, 1),
@@ -32,150 +25,6 @@ public sealed class BookingMockService : IBookingStore
         new("Cena romántica", 1800m, 1),
         new("Cuna para bebé", 0m, 1)
     ];
-
-
-    public Task<IReadOnlyList<Unit>> GetUnitsAsync(CancellationToken ct = default) =>
-        Task.FromResult(Units);
-
-    /// <summary>
-    /// Los tres cupones de la semilla.
-    /// </summary>
-    public Task<IReadOnlyList<Coupon>> GetCouponsAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<Coupon>>(
-        [
-            new Coupon("AURA10", 10m),
-            new Coupon("VERANO15", 15m),
-            new Coupon("RESIDENTE20", 20m)
-        ]);
-
-    /// <summary>El horario de referencia del sector; el mock no tiene propiedad que leer.</summary>
-    public Task<StayTimes> GetStayTimesAsync(CancellationToken ct = default) =>
-        Task.FromResult(StayTimes.Fallback);
-
-    /// <summary>El 30% de costumbre. Mismo motivo: aquí no hay propiedad que leer.</summary>
-    public Task<decimal> GetDepositRateAsync(CancellationToken ct = default) =>
-        Task.FromResult(0.30m);
-
-    /// <summary>Encendido, que es como arranca una propiedad nueva.</summary>
-    public Task<bool> GetWhatsAppEnabledAsync(CancellationToken ct = default) =>
-        Task.FromResult(true);
-
-    public Task<IReadOnlyList<BookingAddon>> GetAddonsAsync(CancellationToken ct = default) =>
-        Task.FromResult(AvailableAddons);
-
-    public Task<BookingKpis> CalculateKpisAsync(
-        IReadOnlyList<Booking> scope,
-        CancellationToken ct = default) =>
-        Task.FromResult(CalculateKpis(scope));
-
-    public Task<Booking?> FindByIdAsync(Guid id, CancellationToken ct = default) =>
-        Task.FromResult(FindById(id));
-
-    public Task<IReadOnlyList<Booking>> QueryAsync(BookingFilter filter, CancellationToken ct = default)
-    {
-        var (from, to) = filter.ResolveRange(Today);
-
-        IEnumerable<Booking> query = _bookings.Where(b => b.OverlapsRange(from, to));
-
-        if (!string.IsNullOrWhiteSpace(filter.Search))
-        {
-            var term = filter.Search.Trim();
-            query = query.Where(b => b.MatchesSearch(term));
-        }
-
-        if (filter.Status is { } status)
-            query = query.Where(b => b.Status == status);
-
-        if (filter.Source is { } source)
-            query = query.Where(b => b.Source == source);
-
-        if (!string.IsNullOrWhiteSpace(filter.UnitName))
-            query = query.Where(b => b.UnitName == filter.UnitName);
-
-        var result = query
-            .OrderBy(b => b.CheckIn)
-            .ThenBy(b => b.Code, StringComparer.Ordinal)
-            .ToList();
-
-        return Task.FromResult<IReadOnlyList<Booking>>(result);
-    }
-
-    /// <summary>
-    /// KPIs sobre el conjunto ya filtrado, salvo "Check-ins hoy", que siempre
-    /// mira el día de hoy: recepción necesita ese número aunque esté filtrando otro rango.
-    /// </summary>
-    public BookingKpis CalculateKpis(IReadOnlyList<Booking> scope) => BookingKpis.From(
-        scope,
-        Today,
-        checkInsToday: _bookings.Count(b => b.CheckIn == Today && b.Status is BookingStatus.Confirmed or BookingStatus.CheckedIn),
-        arrivedToday: _bookings.Count(b => b.CheckIn == Today && b.Status == BookingStatus.CheckedIn));
-
-    public Booking? FindById(Guid id) => _bookings.FirstOrDefault(b => b.Id == id);
-
-    /// <summary>
-    /// La lista completa, sin filtrar y sin async.
-    /// </summary>
-    public IReadOnlyList<Booking> Snapshot => _bookings;
-
-    /// <summary>Aplica una transición si la máquina de estados la permite. Devuelve la reserva actualizada.</summary>
-    public Task<Booking?> TransitionAsync(Guid id, BookingStatus target, string? reason = null, CancellationToken ct = default)
-    {
-        var index = _bookings.FindIndex(b => b.Id == id);
-        if (index < 0)
-            return Task.FromResult<Booking?>(null);
-
-        var current = _bookings[index];
-        if (!BookingLifecycle.CanTransition(current.Status, target))
-            return Task.FromResult<Booking?>(current);
-
-        BookingPaymentRules.RequirePayment(target, current.Paid, current.Total);
-        if (target == BookingStatus.Cancelled) BookingCancellationRules.RequireReason(reason);
-        var updated = current with { Status = target };
-        _bookings[index] = updated;
-        return Task.FromResult<Booking?>(updated);
-    }
-
-    public Task<Booking?> RegisterPaymentAsync(Guid id, decimal amount, PaymentMethod method, string? reference, CancellationToken ct = default)
-    {
-        var index = _bookings.FindIndex(b => b.Id == id);
-        if (index < 0 || amount <= 0)
-            return Task.FromResult<Booking?>(index < 0 ? null : _bookings[index]);
-
-        var current = _bookings[index];
-        var payment = new BookingPayment(Guid.NewGuid(), Today, amount, method, reference);
-        var updated = current with { Payments = [.. current.Payments, payment] };
-
-        _bookings[index] = updated;
-        return Task.FromResult<Booking?>(updated);
-    }
-
-    public Task<Booking> CreateAsync(Booking draft, CancellationToken ct = default)
-    {
-        BookingDateRules.RequireNewStay(draft.CheckIn, draft.CheckOut, Today);
-        var created = draft with
-        {
-            Id = Guid.NewGuid(),
-            Code = NextCode(),
-            CreatedOn = Today
-        };
-
-        _bookings.Add(created);
-        return Task.FromResult(created);
-    }
-
-    private string NextCode()
-    {
-        var year = Today.Year;
-        var prefix = $"AUR-{year}-";
-
-        var last = _bookings
-            .Where(b => b.Code.StartsWith(prefix, StringComparison.Ordinal))
-            .Select(b => int.TryParse(b.Code[prefix.Length..], out var n) ? n : 0)
-            .DefaultIfEmpty(0)
-            .Max();
-
-        return $"{prefix}{last + 1:0000}";
-    }
 
     private static List<Unit> BuildUnits() =>
     [

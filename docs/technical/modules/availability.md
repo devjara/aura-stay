@@ -294,77 +294,11 @@ En `if (Nights > 90)`:
 90 noches es ya una baja de inventario, no un bloqueo operativo:
 a partir de ahí lo normal es retirar la unidad del catálogo.
 
-### [`tests/Support/Fixtures/AvailabilityMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/AvailabilityMockService.cs)
+### [`tests/Support/Fixtures/ManualBlockSeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/ManualBlockSeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
-#### `AvailabilityMockService`
-
-
-Las reservas **no** se duplican aquí: se piden a `BookingMockService`, que es su dueño. Si cada vista tuviera su copia, un check-in hecho desde el panel de detalle no se vería en el calendario y nadie sabría cuál de las dos miente.  Scoped, igual que el store de reservas, para que la demo de un usuario no se filtre a otra sesión.
-
-#### `AvailabilityMockService.AvailabilityMockService()`
-
-En `_blocks = BuildBlocks(bookings.Units, bookings.Snapshot, bookings.Today);`:
-
-El orden importa: las retenciones tienen que esquivar también los
-bloqueos, así que se siembran después y recibiéndolos.
-
-#### `AvailabilityMockService.BuildChartAsync()`
-
-En `var inWindow = await _bookings.QueryAsync(`:
-
-Se piden al dueño de las reservas, con su propio filtro de rango.
-
-En `var live = inWindow.Where(b => b.Status is not BookingStatus.Cancelled).ToList();`:
-
-Una cancelada no ocupa la unidad: en el calendario no existe.
-
-#### `AvailabilityMockService.Blocks`
-
-
-Este servicio es el **dueño** de los bloqueos: el calendario los pinta y la pantalla de Bloqueos manuales los lista, pero los dos leen de aquí. Con una copia en cada vista, liberar un bloqueo desde la lista no se vería en la cinta y nadie sabría cuál de las dos miente, que es el mismo motivo por el que las reservas se le piden a `BookingMockService` en vez de duplicarlas.
-
-#### `AvailabilityMockService.FindConflictsAsync()`
-
-
-Es la misma pregunta que contestará `AvailabilityService` contra SQL con `sp_getapplock`; aquí se resuelve en memoria pero con el mismo criterio de solape, que es lo que importa que sea correcto.
-
-**Parámetro `ignoreBlockId`:** Bloqueo que no cuenta como conflicto. Lo necesita la edición: un bloqueo siempre choca consigo mismo, y sin excluirlo no se podría alargar un día una obra ya registrada.
-
-En `foreach (var booking in all.Where(b =>`:
-
-Solape de intervalos semiabiertos: [a,b) choca con [c,d) si a<d y c<b.
-Con esta forma, un check-in el mismo día que el check-out de otro no
-es conflicto, que es justo lo que permite la mitad de celda.
-
-#### `AvailabilityMockService.CreateBlockAsync()`
-
-#### `AvailabilityMockService.CreateBlocksAsync()`
-
-
-Es **todo o nada**: si alguna unidad choca, no se crea ninguna. Una fumigación de cuatro cabañas en la que entran tres y falla una deja el trabajo a medias sin que nadie se dé cuenta, y la cuarta se seguiría vendiendo. Por eso se comprueban todas antes de escribir ninguna.  Vive aquí, con los datos, y no en la pantalla de Bloqueos manuales: el calendario crea bloqueos también, y la regla de todo-o-nada tiene que ser la misma vista desde donde se cree.
-
-En `conflicts.AddRange(reasons.Select(r => $"{unitName} · {r}"));`:
-
-El nombre de la unidad delante: con varias seleccionadas,
-"AUR-2026-0087 del 27 al 29" no dice en cuál está el problema.
-
-#### `AvailabilityMockService.UpdateBlockAsync()`
-
-
-La unidad no se puede cambiar. Mover un bloqueo de unidad es, en la práctica, liberar una y bloquear otra: dos decisiones operativas distintas, y quien lo haga debería ver los conflictos de la unidad destino antes de soltar la de origen.
-
-#### `AvailabilityMockService.ReleaseBlockAsync()`
-
-
-Las dos cosas son "liberar", y cuál toca depende de la fase:
-
-- Si todavía no ha empezado, se borra: nunca quitó nada de venta y dejar un bloqueo de cero noches sería basura en la tabla.
-- Si está en curso, se **acorta** poniendo `To` en hoy. Las noches ya transcurridas pasaron de verdad fuera de venta y el KPI del mes tiene que seguir contándolas; borrarlas falsearía el inventario perdido. Con `To` exclusivo, `To = hoy` deja la unidad vendible esta misma noche, que es lo que pide recepción cuando la obra acaba antes de lo previsto.
-- Si ya terminó, se borra: no hay nada que liberar y lo que se está pidiendo es quitar el registro.
-
-#### `AvailabilityMockService.BuildBlocks()`
+#### `ManualBlockSeed.BuildBlocks()`
 
 
 Hacen falta casos concretos — uno activo hoy para el punto rojo de mantenimiento, otro que cruce el borde izquierdo de la ventana para probar el recorte — así que no se sortean. Pero tampoco pueden ir en fechas fijas: el seed de reservas ocupa las unidades a su aire, y un bloqueo encima de una reserva pintaría dos barras superpuestas, que es justo lo que el calendario tiene que hacer imposible. Por eso cada uno se coloca buscando un hueco de verdad.
@@ -405,21 +339,12 @@ En `PlaceInPast(-6, 3, BlockKind.Maintenance, "Cambio de minisplit.", 14, "Marco
 
 Historial, para que el filtro "Finalizados" tenga algo que enseñar.
 
-#### `AvailabilityMockService.BuildHolds()`
-
-
-Caducan de verdad, así que se siembran relativas al reloj: al cargar la vista siempre quedan minutos, y si la pestaña se queda abierta se van soltando solas, que es lo que pasaría en producción.
-
-En `Place(2, 2, 4, "J. Rivas");`:
-
-Esta queda en ámbar: menos de 5 minutos enciende el punto de aviso.
-
 ### [`Features/Hospitality/Availability/Services/AvailabilityService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Availability/Services/AvailabilityService.cs)
 
 #### `AvailabilityService`
 
 
-Sustituye a `AvailabilityMockService` en las pantallas, que queda solo para la semilla y sus pruebas. Las reservas se piden a `IBookingStore` (SQL), los bloqueos y retenciones a `ManualBlockStore`: ninguna vista guarda su propia copia.
+Las reservas se piden a `IBookingStore` (SQL), los bloqueos y retenciones a `ManualBlockStore`: ninguna vista guarda su propia copia.
 
 **Permisos en el servidor**: ver pide `Reservas · ver`; crear, editar o liberar un bloqueo pide `Reservas · editar`, porque quita o devuelve inventario a la venta.
 
@@ -450,7 +375,7 @@ mantenimiento miran hoy aunque la ventana sea otra.
 
 Recibe la propiedad de forma explícita, para probarlo contra la base sin sesión. Los permisos los pone `AvailabilityService`.
 
-**Lo que sostiene aquí**, igual que hacía el mock:
+**Lo que sostiene aquí**:
 
 - El alta en lote es todo o nada: si una unidad choca, no se crea ninguna.
 - Choca con reservas vivas, con otros bloqueos y con retenciones web sin caducar, con el mismo solape semiabierto que el alta de reservas.
@@ -491,7 +416,7 @@ el 12 no estorba a quien entra el 12.
 #### `TapeChartBuilder`
 
 
-Pura y estática: la usan el servicio contra SQL (`AvailabilityService`) y el de la semilla (`AvailabilityMockService`), para que la cinta se pinte igual venga de donde venga. Una cancelada no ocupa la unidad y no debe llegar aquí.
+Pura y estática: la usa `AvailabilityService`. Una cancelada no ocupa la unidad y no debe llegar aquí.
 
 #### `TapeChartBuilder.BuildRow()`
 
@@ -572,67 +497,55 @@ tal cual, así que necesita también los tipos del slice de Reservaciones.
 
 ## Pruebas
 
-### [`tests/Availability/AvailabilityMockServiceTests.cs`](../../../tests/AuraStay.Tests/Availability/AvailabilityMockServiceTests.cs)
+### [`tests/Availability/AvailabilityServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Availability/AvailabilityServiceSqlTests.cs)
 
-#### `AvailabilityMockServiceTests.Within_a_row_no_bar_overlaps_another()`
+#### `AvailabilityServiceSqlTests.Within_a_row_no_bar_overlaps_another()`
 
-En `var (store, _) = Build();`:
+En `var (store, _) = await BuildAsync();`:
 
 Es la garantía que sostiene toda la vista: una unidad no puede estar
 vendida dos veces, y si lo estuviera el calendario lo taparía
 pintando una barra encima de la otra.
 
-#### `AvailabilityMockServiceTests.The_category_filter_leaves_only_its_family()`
+#### `AvailabilityServiceSqlTests.The_category_filter_leaves_only_its_family()`
 
 En `Assert.All(data.Days, d => Assert.Equal(data.Rows.Count, d.Total));`:
 
 El total de la columna baja con el filtro: si no, el porcentaje
 de ocupación estaría mintiendo sobre un inventario que no se ve.
 
-#### `AvailabilityMockServiceTests.The_seed_leaves_one_maintenance_active_today()`
+#### `AvailabilityServiceSqlTests.The_seed_leaves_one_maintenance_active_today()`
 
-En `var (store, _) = Build();`:
+En `var (store, _) = await BuildAsync();`:
 
 Es lo que enciende el punto rojo junto al nombre de la unidad. Sin
 un caso en los datos de prueba, ese detalle no se vería nunca.
 
-#### `AvailabilityMockServiceTests.Checking_in_the_day_another_checks_out_is_no_conflict()`
+#### `AvailabilityServiceSqlTests.Checking_in_the_day_another_checks_out_is_no_conflict()`
 
-En `var (store, bookings) = Build();`:
+En `var (store, bookings) = await BuildAsync();`:
 
 Mismo criterio que las medias celdas: [a,b) y [b,c) no se solapan.
 
-#### `AvailabilityMockServiceTests.A_created_block_shows_on_the_tape_and_vanishes_when_released()`
-
-En `var from = store.Today.AddDays(200);`:
-
-Un hueco lejano: con el seed a 75 días vista, el día 200 está libre.
-
-#### `AvailabilityMockServiceTests.An_invalid_range_creates_no_block()`
-
-En `[InlineData(0)]`:
-
-mismo día: cero noches
-
-En `[InlineData(-2)]`:
-
-al revés
-
-#### `AvailabilityMockServiceTests.Free_today_counts_only_what_can_be_sold_today()`
+#### `AvailabilityServiceSqlTests.Free_today_counts_only_what_can_be_sold_today()`
 
 En `Assert.InRange(data.Summary.FreeToday, 0, store.Units.Count - sold);`:
 
 Libres + vendidas no tiene que sumar el total (hay bloqueos y
 retenciones), pero libres nunca puede pasar de lo que queda.
 
-#### `AvailabilityMockServiceTests.Booking_bars_point_at_a_booking_that_exists()`
+#### `AvailabilityServiceSqlTests.Booking_bars_point_at_a_booking_that_exists()`
 
-En `var (store, bookings) = Build();`:
+En `var (store, bookings) = await BuildAsync();`:
 
 El clic en una barra abre el detalle buscando por SourceId: si el id
 no resolviera, el panel se abriría vacío.
 
-#### `AvailabilityMockServiceTests.The_window_moves_one_window_at_a_time()`
+Los bloqueos se guardan en su propia transacción, así que la prueba que crea uno lo quita al terminar. Las demás deshacen lo suyo con `SqlTestDatabase.Rollback()`.
+
+### [`tests/Availability/AvailabilityFilterTests.cs`](../../../tests/AuraStay.Tests/Availability/AvailabilityFilterTests.cs)
+
+#### `AvailabilityFilterTests.The_window_moves_one_window_at_a_time()`
 
 En `Assert.Equal(new DateOnly(2026, 11, 30), filter.LastDay);`:
 

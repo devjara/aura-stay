@@ -302,7 +302,7 @@ El filo de color dice el aforo y el borde completo dice si está seleccionada: d
 #### `TableBookingRules`
 
 
-Son las de `TableBookingMockService`, sacadas a funciones puras: el servicio SQL las aplica sobre las filas del día y las pruebas las usan sin base.
+Son funciones puras: el servicio SQL las aplica sobre las filas del día y las pruebas las usan sin base.
 
 #### `FirstReservableDate`, `ValidateDate` y `Fits`
 
@@ -335,7 +335,7 @@ El turno más cargado manda el color de la tira.
 #### `TableBookingService`
 
 
-Sustituye a `TableBookingMockService` con su misma API. Lee y escribe `restaurant.RestaurantReservations`; los restaurantes salen de `restaurant.Restaurants`, la misma tabla que edita la carta.
+Lee y escribe `restaurant.RestaurantReservations`; los restaurantes salen de `restaurant.Restaurants`, la misma tabla que edita la carta.
 
 **El aislamiento va por el restaurante.** Las reservas de mesa no llevan `PropertyId` (sección 8.3 de `staydatabase.md`): toda lectura se une a `Restaurants`, que sí tiene filtro por propiedad, y nunca se consulta la tabla suelta.
 
@@ -831,7 +831,7 @@ Vista local `http://localhost:5187`; evidencia
 #### `TableBookingTests`
 
 
-El alta, la edición y los cambios de estado no se prueban aquí: viven en `TableBookingMockService`, que es una lista en memoria y no tiene nada que descubrir. Lo que sí tiene lógica es todo lo que está debajo, y lo tiene por una razón concreta.
+El alta, la edición y los cambios de estado no se prueban aquí: van contra SQL en `RestaurantSqlTests`. Lo que sí tiene lógica es todo lo que está debajo, y lo tiene por una razón concreta.
 
 **Estas pruebas existen por un fallo real.** La semilla de la pantalla se escribió con cenas a las 19:00, 20:00 y 21:00 para un restaurante que abre de 18:30 a 23:00 y reparte las sentadas cada hora desde que abre: 18:30, 19:30, 20:30 y 21:30. Las siete reservas se descartaron en silencio —la guarda hizo lo correcto— y la agenda salió medio vacía sin un solo error. Un desfase de treinta minutos en `SlotPlan` no se ve mirando la pantalla: se ve aquí.
 

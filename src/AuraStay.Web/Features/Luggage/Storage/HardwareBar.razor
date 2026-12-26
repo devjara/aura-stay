@@ -2,7 +2,7 @@
     <div class="card-body py-2">
         <div class="row g-2 align-items-center">
 
-            <div class="col-xl-2 col-lg-3 col-md-6">
+            <div class="col-xl-3 col-md-6">
                 <button type="button"
                         class="btn btn-sm w-100 text-start d-flex align-items-center gap-2 @(Listening ? "bg-success-transparent text-success" : "bg-warning-transparent text-warning")"
                         title="@(Listening ? "Pausar el lector" : "Volver a escuchar")"
@@ -11,28 +11,13 @@
                     <span class="lh-sm">
                         <span class="d-block fs-11 fw-semibold">Lector NFC USB</span>
                         <span class="d-block fs-10 opacity-75">
-                            @(Listening ? "Conectado · Escuchando" : "Conectado · Pausado")
+                            @(Listening ? "Escuchando" : "En pausa")
                         </span>
                     </span>
                 </button>
             </div>
 
-            <div class="col-xl-2 col-lg-3 col-md-6">
-                <div class="d-flex align-items-center gap-2 px-2 py-1 rounded bg-success-transparent text-success">
-                    <span class="iot-led iot-led-on" aria-hidden="true"></span>
-                    <span class="lh-sm flex-fill min-w-0">
-                        <span class="d-block fs-11 fw-semibold text-truncate">Impresora 80 mm</span>
-                        <span class="d-block fs-10 opacity-75">Lista · Papel OK</span>
-                    </span>
-                    <button type="button" class="btn btn-sm btn-link p-0 fs-10 text-success text-decoration-underline"
-                            title="Enviar un corte de prueba a la impresora"
-                            @onclick="OnTestCut">
-                        Probar corte
-                    </button>
-                </div>
-            </div>
-
-            <div class="col-xl-3 col-lg-6 col-md-12">
+            <div class="col-xl-3 col-md-6">
                 <div class="px-2 py-1 rounded bg-light">
                     <div class="d-flex align-items-center justify-content-between gap-2">
                         <span class="fs-11 fw-semibold text-muted">
@@ -48,9 +33,8 @@
                 </div>
             </div>
 
-            <div class="col-xl-5 col-lg-12">
-                <div class="d-flex gap-2">
-                    <div class="input-group input-group-sm flex-fill">
+            <div class="col-xl-6 col-md-12">
+                    <div class="input-group input-group-sm">
                         <span class="input-group-text bg-transparent border-end-0 @(Listening ? "text-success" : "text-muted")">
                             <i class="ti ti-nfc @(Listening ? "nfc-pulse" : "")" aria-hidden="true"></i>
                         </span>
@@ -62,28 +46,6 @@
                                @oninput="e => _typed = e.Value?.ToString() ?? string.Empty"
                                @onkeydown="OnConsoleKey" />
                     </div>
-
-                    <div class="dropdown">
-                        <button type="button" class="btn btn-sm btn-light dropdown-toggle"
-                                data-bs-toggle="dropdown" aria-expanded="false"
-                                disabled="@(!Listening)">
-                            <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular lectura
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end fs-12">
-                            <li><h6 class="dropdown-header">Tags de prueba</h6></li>
-
-                            @foreach (var sample in Samples)
-                            {
-                                <li @key="sample.Tag">
-                                    <button type="button" class="dropdown-item" @onclick="() => Read(sample.Tag)">
-                                        <span class="fw-semibold font-monospace">@sample.Tag</span>
-                                        <span class="d-block fs-10 text-muted">@sample.Hint</span>
-                                    </button>
-                                </li>
-                            }
-                        </ul>
-                    </div>
-                </div>
 
                 @if (LastRead is { Length: > 0 } last)
                 {
@@ -97,9 +59,6 @@
 </div>
 
 @code {
-    /// <summary>Un tag que el desplegable ofrece, con lo que pasará al leerlo.</summary>
-    public sealed record SampleTag(string Tag, string Hint);
-
     [Parameter, EditorRequired]
     public bool Listening { get; set; }
 
@@ -112,15 +71,8 @@
     [Parameter]
     public string? LastRead { get; set; }
 
-    /// <summary>Los dos o tres tags que el desplegable ofrece para probar.</summary>
-    [Parameter]
-    public IReadOnlyList<SampleTag> Samples { get; set; } = [];
-
     [Parameter]
     public EventCallback OnToggleNfc { get; set; }
-
-    [Parameter]
-    public EventCallback OnTestCut { get; set; }
 
     /// <summary>Un tag llegó por la consola: el lector lo leyó o alguien lo tecleó.</summary>
     [Parameter]
@@ -147,12 +99,6 @@
         if (tag.Length == 0)
             return;
 
-        _typed = "";
-        await OnRead.InvokeAsync(tag);
-    }
-
-    private async Task Read(string tag)
-    {
         _typed = "";
         await OnRead.InvokeAsync(tag);
     }

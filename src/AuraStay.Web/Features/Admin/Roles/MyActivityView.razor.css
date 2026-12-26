@@ -1,0 +1,46 @@
+.my-activity { display: flex; flex-direction: column; gap: 1rem; padding-block: 1.25rem 1.5rem; font-size: .875rem; }
+.my-activity ::deep .kpi-grid { margin-bottom: 0; }
+.my-activity__head { display: flex; align-items: center; gap: .875rem; }
+.my-activity__head > div { min-width: 0; overflow-wrap: anywhere; }
+.my-activity__avatar { display: grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--menu-active-tint); color: var(--menu-active-ink); font-size: 1.0625rem; font-weight: 600; }
+.my-activity__alert { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem 1rem; border-radius: .75rem; background: var(--tone-tint); color: var(--tone-ink); }
+.my-activity__alert > i { font-size: 1.375rem; }
+.my-activity__alert-text { flex: 1 1 14rem; line-height: 1.4; }
+.my-activity__alert-text strong { display: block; font-weight: 600; }
+.my-activity__explain { display: flex; flex: 1 0 100%; flex-direction: column; gap: .5rem; }
+.my-activity__explain label { margin: 0; color: inherit; }
+.my-activity__columns { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 1rem; }
+.my-activity__columns[data-single] { grid-template-columns: minmax(0, 1fr); }
+.my-activity__side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.my-activity__title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.my-activity__title h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.my-activity__subtitle { margin: .875rem 0 .125rem; color: var(--text-muted); font-size: .8125rem; font-weight: 600; }
+.my-activity__goal { padding: .625rem 0; }
+.my-activity__goal .fw-medium { min-width: 0; overflow-wrap: anywhere; }
+.my-activity__bar { height: .5rem; margin: .5rem 0 .3125rem; overflow: hidden; border-radius: 99px; background: var(--light); }
+.my-activity__bar span { display: block; height: 100%; border-radius: 99px; background: #93d196; }
+.my-activity__bar[data-status="AtRisk"] span { background: #f3c56b; }
+.my-activity__bar[data-status="OffTarget"] span { background: #f2a5a5; }
+.my-activity__list { margin: 0; padding: 0; list-style: none; }
+.my-activity__list li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5625rem 0; }
+.my-activity__list li + li { border-top: 1px solid var(--default-border); }
+.my-activity__access-title { margin: 0; }
+.my-activity__access { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--default-text-color); font-size: 1rem; font-weight: 600; text-align: start; }
+.my-activity__access small { font-size: .875rem; font-weight: 400; }
+.my-activity__access:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 4px; border-radius: .5rem; }
+.my-activity__icon { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .625rem; background: var(--tone-tint); color: var(--tone-ink); font-size: 1.25rem; }
+.my-activity__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem; padding-top: 1.125rem; }
+.my-activity__group { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem; font-size: .875rem; font-weight: 600; }
+.my-activity__group i { color: var(--tone-ink); font-size: 1.125rem; }
+.my-activity__chip { flex: none; padding: .125rem .625rem; border-radius: 99px; background: var(--tone-tint); color: var(--tone-ink); font-size: .8125rem; font-weight: 500; }
+.my-activity__note { display: flex; gap: .5rem; margin: 0; font-size: .8125rem; line-height: 1.5; }
+.my-activity__note i { font-size: 1.125rem; }
+
+@media (max-width: 991.98px) {
+    .my-activity__columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 575.98px) {
+    .my-activity ::deep .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .my-activity ::deep .kpi-card__period { display: none; }
+}

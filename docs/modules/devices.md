@@ -39,7 +39,7 @@ La misma implementación corre en ambos ambientes. Usar identificadores y cuenta
 
 ## Pruebas automatizadas relacionadas
 
-- [tests/AuraStay.Tests/Devices/HardwareMockTests.cs](../../tests/AuraStay.Tests/Devices/HardwareMockTests.cs)
+- [tests/AuraStay.Tests/Devices/HardwareServiceSqlTests.cs](../../tests/AuraStay.Tests/Devices/HardwareServiceSqlTests.cs)
 - [tests/AuraStay.Tests/Devices/HardwareRulesTests.cs](../../tests/AuraStay.Tests/Devices/HardwareRulesTests.cs)
 - [tests/AuraStay.Tests/Configuration/BrandQrTests.cs](../../tests/AuraStay.Tests/Configuration/BrandQrTests.cs)
 

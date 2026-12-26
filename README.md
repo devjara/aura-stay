@@ -68,9 +68,9 @@ de cada uno están en el [índice funcional por módulo](docs/modules/README.md)
 manuales (apartado 61 de la bitácora), y Restaurantes y Reservas de mesa (apartado 64), que
 pasaron juntas: la agenda de mesas lee los restaurantes de la misma tabla que la carta.
 
-> **La aplicación no trae semilla ni mocks** (desde el 9 de diciembre de 2026). Los
-> `*MockService` y `DatabaseSeeder` viven en `tests/AuraStay.Tests/Support/Fixtures/` y solo
-> los usan las pruebas. Una base nueva, también la local, se prepara con `--setup` y se llena
+> **La aplicación no trae semilla ni mocks.** Las pruebas tampoco usan mocks: van contra los
+> servicios reales, y los datos de su base temporal están en los `*Seed` y `DatabaseSeeder` de
+> `tests/AuraStay.Tests/Support/Fixtures/`. Una base nueva, también la local, se prepara con `--setup` y se llena
 > desde las pantallas. Reservas exporta el **padrón de reservas activas en CSV**
 > (`ActiveBookingsExport`).
 
@@ -428,11 +428,9 @@ Features/Hospitality/Bookings/
     └── PricingEngineMock.cs    # Singleton sin estado: noches, fin de semana, cupón, impuestos
 ```
 
-**Datos de prueba** (solo en las pruebas, `tests/AuraStay.Tests/Support/Fixtures/`). `BookingMockService` siembra ocupación secuencial por unidad
+**Datos de prueba** (solo en las pruebas, `tests/AuraStay.Tests/Support/Fixtures/`). `BookingSeed` siembra ocupación secuencial por unidad
 sobre una ventana de −60/+75 días (8 unidades), con semilla fija para que la demo
-sea reproducible. El mes en curso muestra ~45 reservas. Es `Scoped`, así que cada
-circuito trabaja sobre su propia copia: lo que cambia un usuario no afecta a otro,
-y al refrescar se vuelve al estado sembrado.
+sea reproducible. El mes en curso muestra ~45 reservas.
 
 **Máquina de estados** (`BookingLifecycle`): Pendiente → [Confirmar, Cancelar];
 Confirmada → [Check-in, Cancelar]; Check-in → [Check-out]; Check-out y Cancelada
@@ -502,8 +500,8 @@ Availability/
 **Reutiliza, no duplica.** El panel de detalle (`BookingDetailPanel`) y el
 modal de alta (`NewBookingModal`) son los mismos del slice de Reservaciones:
 es la misma reserva, así que tiene que abrirse igual desde los dos sitios. Y
-`AvailabilityMockService` **no guarda reservas**: se las pide a
-`BookingMockService`, que es su dueño. Con dos copias, un check-in hecho desde
+`AvailabilityService` **no guarda reservas**: se las pide a
+`BookingService`, que es su dueño. Con dos copias, un check-in hecho desde
 el panel no se vería en el calendario y nadie sabría cuál de las dos miente.
 Lo propio de esta vista son solo los bloqueos y las retenciones.
 

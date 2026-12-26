@@ -221,12 +221,6 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
         return result;
     }
 
-    /// <summary>
-    /// El UID se lee con el lector, no lo genera el servidor.
-    /// </summary>
-    public Task<string> SimulateUidAsync() =>
-        throw new InvalidOperationException("Pon el cursor en el campo UID y acerca el tag al lector: el lector USB escribe el UID como si fuera un teclado.");
-
     public async Task SaveTagAsync(ReusableTagRow draft, CancellationToken ct = default)
     {
         await guard.RequireAsync(ModuleAccess.Devices);

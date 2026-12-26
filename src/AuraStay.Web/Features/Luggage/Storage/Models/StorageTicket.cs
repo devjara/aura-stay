@@ -2,6 +2,12 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Luggage.Storage.Models;
 
+/// <summary>Una reserva a la que se puede vincular el equipaje.</summary>
+public sealed record StayChoice(string Code, string GuestName, string UnitName, string? Phone)
+{
+    public string Label => $"{Code} · {GuestName} · {UnitName}";
+}
+
 
 /// <summary>En qué punto del resguardo está un folio.</summary>
 public enum TicketStatus

@@ -6,7 +6,7 @@ using Xunit;
 namespace AuraStay.Tests.Luggage;
 
 /// <summary>
-/// Las reglas que comparten el mock y el servicio sobre SQL.
+/// Las reglas de Objetos perdidos, sin base.
 /// </summary>
 public sealed class LostPropertyRulesTests
 {
@@ -25,7 +25,7 @@ public sealed class LostPropertyRulesTests
     }
 
     /// <summary>
-    /// La foto llega en base64 desde el formulario y escapada desde el mock;
+    /// La foto llega en base64 desde el formulario y escapada desde la semilla;
     /// de las dos salen el tipo y los bytes intactos.
     /// </summary>
     [Fact]
@@ -69,7 +69,7 @@ public sealed class LostPropertyRulesTests
     }
 
     /// <summary>
-    /// Las unidades válidas son las que se le pasan, no la lista del mock.
+    /// Las unidades válidas son las que se le pasan, no una lista fija.
     /// </summary>
     [Fact]
     public void Normalize_validates_against_the_units_it_is_given()

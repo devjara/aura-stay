@@ -36,7 +36,7 @@ public static class LostPropertyRules
         new Dictionary<string, NotifyChannel>
         {
             ["Correo"] = NotifyChannel.Email,
-            ["WhatsApp (n8n)"] = NotifyChannel.WhatsApp
+            ["WhatsApp"] = NotifyChannel.WhatsApp
         };
 
     public static readonly IReadOnlyDictionary<string, LostItemDelivery> DeliveryMethods =

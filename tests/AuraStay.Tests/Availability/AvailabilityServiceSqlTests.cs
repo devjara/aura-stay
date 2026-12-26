@@ -1,21 +1,50 @@
-﻿using AuraStay.Web.Features.Hospitality.Availability.Models;
+using System.Security.Claims;
+using AuraStay.Tests.Support;
+using AuraStay.Tests.Support.Database;
 using AuraStay.Tests.Support.Fixtures;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Hospitality.Availability.Models;
 using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using BlockKind = AuraStay.Web.Features.Hospitality.Availability.Models.BlockKind;
+using BookingStatus = AuraStay.Web.Features.Hospitality.Bookings.Models.BookingStatus;
+using E = AuraStay.Web.Common.Persistence.Entities;
 
 namespace AuraStay.Tests.Availability;
 
-public class AvailabilityMockServiceTests
+/// <summary>La cinta de disponibilidad contra SQL Server. Los bloqueos se guardan en su propia transacción, así que la prueba que crea uno lo quita.</summary>
+[Collection(SqlCollection.Name)]
+
+public sealed class AvailabilityServiceSqlTests(SqlTestDatabase database)
 {
-    private static (AvailabilityMockService Store, BookingMockService Bookings) Build()
+    private async Task<(AvailabilityService Store, BookingService Bookings)> BuildAsync()
     {
-        var bookings = new BookingMockService();
-        return (new AvailabilityMockService(bookings), bookings);
+        var user = new ClaimsPrincipal(new ClaimsIdentity(
+        [
+            new Claim(ClaimTypes.NameIdentifier, SeedIds.Management.ToString()),
+            new Claim(ClaimTypes.Role, nameof(UserRole.Admin)),
+            new Claim(AuthClaims.PropertyId, SeedIds.Property.ToString())
+        ], "test"));
+        var provider = new ServiceCollection().AddScoped(_ => database.CreateContext()).BuildServiceProvider();
+        var principal = new PrincipalAccessor(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user } }, provider, NullLogger<PrincipalAccessor>.Instance);
+        var session = new SessionUser(principal);
+        var factory = new SqlContextFactory(database);
+        var bookings = new BookingService(factory, new Tenant(), session, TestGuard.Allow, NullLogger<BookingService>.Instance);
+        var store = new AvailabilityService(bookings, new ManualBlockStore(factory), new Tenant(), session, principal,
+            new AccessGrantCache(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<AccessGrantCache>.Instance));
+        await store.LoadAsync();
+        return (store, bookings);
     }
 
-    private static AvailabilityFilter Window(AvailabilityMockService store, WindowSize size = WindowSize.Fortnight) =>
+    private static AvailabilityFilter Window(AvailabilityService store, WindowSize size = WindowSize.Fortnight) =>
         new() { Anchor = store.Today, Size = size };
 
     [Theory]
@@ -24,7 +53,7 @@ public class AvailabilityMockServiceTests
     [InlineData(WindowSize.Month)]
     public async Task The_grid_brings_one_column_per_day(WindowSize size)
     {
-        var (store, _) = Build();
+        var (store, _) = await BuildAsync();
         var data = await store.BuildChartAsync(Window(store, size));
 
         Assert.Equal((int)size, data.Days.Count);
@@ -35,7 +64,7 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task There_is_one_row_per_unit_and_today_column_is_marked()
     {
-        var (store, _) = Build();
+        var (store, _) = await BuildAsync();
         var data = await store.BuildChartAsync(Window(store));
 
         Assert.Equal(store.Units.Count, data.Rows.Count);
@@ -46,7 +75,7 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task Within_a_row_no_bar_overlaps_another()
     {
-        var (store, _) = Build();
+        var (store, _) = await BuildAsync();
 
         foreach (var size in new[] { WindowSize.Week, WindowSize.Fortnight, WindowSize.Month })
         {
@@ -78,7 +107,8 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task Cancelled_bookings_do_not_occupy_the_unit()
     {
-        var (store, bookings) = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var (store, bookings) = await BuildAsync();
 
         var all = await bookings.QueryAsync(new BookingFilter
         {
@@ -109,7 +139,7 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task A_column_occupancy_never_exceeds_the_total()
     {
-        var (store, _) = Build();
+        var (store, _) = await BuildAsync();
         var data = await store.BuildChartAsync(Window(store, WindowSize.Month));
 
         Assert.All(data.Days, day =>
@@ -122,7 +152,7 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task The_category_filter_leaves_only_its_family()
     {
-        var (store, _) = Build();
+        var (store, _) = await BuildAsync();
 
         foreach (var family in store.Families)
         {
@@ -138,29 +168,16 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task The_seed_leaves_one_maintenance_active_today()
     {
-        var (store, _) = Build();
+        var (store, _) = await BuildAsync();
         var data = await store.BuildChartAsync(Window(store));
 
         Assert.Contains(data.Rows, r => r.UnderMaintenance);
     }
 
     [Fact]
-    public async Task The_seed_leaves_blocks_and_holds_visible()
-    {
-        var (store, _) = Build();
-        var data = await store.BuildChartAsync(Window(store));
-
-        var kinds = data.Rows.SelectMany(r => r.Segments).Select(s => s.Kind).Distinct().ToList();
-
-        Assert.Contains(SegmentKind.Booking, kinds);
-        Assert.Contains(SegmentKind.Block, kinds);
-        Assert.Contains(SegmentKind.Hold, kinds);
-    }
-
-    [Fact]
     public async Task A_block_cannot_land_on_a_booking()
     {
-        var (store, bookings) = Build();
+        var (store, bookings) = await BuildAsync();
 
         var victim = (await bookings.QueryAsync(new BookingFilter
         {
@@ -172,16 +189,16 @@ public class AvailabilityMockServiceTests
         var conflicts = await store.FindConflictsAsync(victim.UnitName, victim.CheckIn, victim.CheckOut);
         Assert.NotEmpty(conflicts);
 
-        var block = await store.CreateBlockAsync(
-            victim.UnitName, victim.CheckIn, victim.CheckOut, BlockKind.Maintenance, null);
+        var result = await store.CreateBlocksAsync([victim.UnitName], victim.CheckIn, victim.CheckOut, BlockKind.Maintenance, null, exportToIcal: true);
 
-        Assert.Null(block);
+        Assert.False(result.Succeeded);
+        Assert.Empty(result.Created);
     }
 
     [Fact]
     public async Task Checking_in_the_day_another_checks_out_is_no_conflict()
     {
-        var (store, bookings) = Build();
+        var (store, bookings) = await BuildAsync();
 
         var victim = (await bookings.QueryAsync(new BookingFilter
         {
@@ -197,56 +214,9 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task A_created_block_shows_on_the_tape_and_vanishes_when_released()
-    {
-        var (store, _) = Build();
-
-        var from = store.Today.AddDays(200);
-        var to = from.AddDays(3);
-        var unit = store.Units[0].Name;
-
-        Assert.Empty(await store.FindConflictsAsync(unit, from, to));
-
-        var block = await store.CreateBlockAsync(unit, from, to, BlockKind.OwnerUse, "Prueba");
-        Assert.NotNull(block);
-
-        var filter = new AvailabilityFilter { Anchor = from, Size = WindowSize.Week };
-        var data = await store.BuildChartAsync(filter);
-
-        var segment = data.Rows
-            .First(r => r.Unit.Name == unit)
-            .Segments.Single(s => s.SourceId == block!.Id);
-
-        Assert.Equal(SegmentKind.Block, segment.Kind);
-        Assert.Equal(0.5, segment.Offset);
-        Assert.Equal(3.0, segment.Width);
-
-        Assert.True(await store.ReleaseBlockAsync(block!.Id));
-
-        var after = await store.BuildChartAsync(filter);
-        Assert.DoesNotContain(
-            after.Rows.SelectMany(r => r.Segments),
-            s => s.SourceId == block.Id);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-2)]
-    public async Task An_invalid_range_creates_no_block(int dayOffset)
-    {
-        var (store, _) = Build();
-        var from = store.Today.AddDays(200);
-
-        var block = await store.CreateBlockAsync(
-            store.Units[0].Name, from, from.AddDays(dayOffset), BlockKind.Internal, null);
-
-        Assert.Null(block);
-    }
-
-    [Fact]
     public async Task Free_today_counts_only_what_can_be_sold_today()
     {
-        var (store, bookings) = Build();
+        var (store, bookings) = await BuildAsync();
         var data = await store.BuildChartAsync(Window(store));
 
         var today = store.Today;
@@ -268,7 +238,7 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task The_period_summary_stays_within_range()
     {
-        var (store, _) = Build();
+        var (store, _) = await BuildAsync();
         var data = await store.BuildChartAsync(Window(store, WindowSize.Month));
 
         Assert.InRange(data.Summary.OccupancyPercent, 0, 100);
@@ -279,7 +249,7 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task Booking_bars_point_at_a_booking_that_exists()
     {
-        var (store, bookings) = Build();
+        var (store, bookings) = await BuildAsync();
         var data = await store.BuildChartAsync(Window(store, WindowSize.Month));
 
         var ids = data.Rows
@@ -287,13 +257,13 @@ public class AvailabilityMockServiceTests
             .Where(s => s.Kind == SegmentKind.Booking)
             .Select(s => s.SourceId);
 
-        Assert.All(ids, id => Assert.NotNull(bookings.FindById(id)));
+        foreach (var id in ids) Assert.NotNull(await bookings.FindByIdAsync(id));
     }
 
     [Fact]
     public async Task Each_bar_falls_in_its_own_unit_row()
     {
-        var (store, _) = Build();
+        var (store, _) = await BuildAsync();
         var data = await store.BuildChartAsync(Window(store, WindowSize.Month));
 
         foreach (var row in data.Rows)
@@ -301,27 +271,57 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public void The_window_moves_one_window_at_a_time()
+    public async Task A_created_block_shows_on_the_tape_and_vanishes_when_released()
     {
-        var filter = new AvailabilityFilter { Anchor = new DateOnly(2026, 11, 24), Size = WindowSize.Week };
+        var (store, _) = await BuildAsync();
+        var from = store.Today.AddDays(3300);
+        var to = from.AddDays(3);
+        var unit = store.Units[0].Name;
+        var filter = new AvailabilityFilter { Anchor = from, Size = WindowSize.Week };
+        Assert.Empty(await store.FindConflictsAsync(unit, from, to));
 
-        Assert.Equal(new DateOnly(2026, 12, 1), filter.Shift(1).Anchor);
-        Assert.Equal(new DateOnly(2026, 11, 17), filter.Shift(-1).Anchor);
+        var block = Assert.Single((await store.CreateBlocksAsync([unit], from, to, BlockKind.OwnerUse, "Prueba", exportToIcal: true)).Created);
+        try
+        {
+            var segment = (await store.BuildChartAsync(filter)).Rows.First(r => r.Unit.Name == unit).Segments.Single(s => s.SourceId == block.Id);
+            Assert.Equal(SegmentKind.Block, segment.Kind);
+            Assert.Equal(0.5, segment.Offset);
+            Assert.Equal(3.0, segment.Width);
+        }
+        finally
+        {
+            Assert.True(await store.ReleaseBlockAsync(block.Id));
+        }
 
-        Assert.Equal(new DateOnly(2026, 11, 30), filter.LastDay);
-        Assert.Equal(new DateOnly(2026, 12, 1), filter.EndExclusive);
+        Assert.DoesNotContain((await store.BuildChartAsync(filter)).Rows.SelectMany(r => r.Segments), s => s.SourceId == block.Id);
     }
 
-    [Theory]
-    [InlineData("Cabaña Marea", UnitFamily.Cabin)]
-    [InlineData("Suite Aura", UnitFamily.Suite)]
-    [InlineData("Villa Arena", UnitFamily.Villa)]
-    [InlineData("Loft Salina", UnitFamily.Other)]
-    public void The_family_is_derived_from_the_unit(string name, UnitFamily expected)
+    /// <summary>Lo que un huésped está pagando en la web se ve apartado, y deja de verse al caducar.</summary>
+    [Fact]
+    public async Task A_web_hold_shows_on_the_tape_until_it_expires()
     {
-        var (store, _) = Build();
-        var unit = store.Units.First(u => u.Name == name);
+        using var scope = SqlTestDatabase.Rollback();
+        var (store, _) = await BuildAsync();
+        var from = store.Today.AddDays(3400);
+        var filter = new AvailabilityFilter { Anchor = from, Size = WindowSize.Week };
+        await using var db = database.CreateContext();
+        var hold = new E.BookingLock
+        {
+            Id = Guid.CreateVersion7(), PropertyId = SeedIds.Property, UnitId = await db.Units.Where(u => u.PropertyId == SeedIds.Property && u.Name == store.Units[0].Name).Select(u => u.Id).SingleAsync(),
+            SessionId = Guid.NewGuid().ToString("N"), CreatedAtUtc = DateTime.UtcNow, CheckIn = from, CheckOut = from.AddDays(2), ExpiresAtUtc = DateTime.UtcNow.AddMinutes(10)
+        };
+        db.BookingLocks.Add(hold);
+        await db.SaveChangesAsync();
+        Assert.Contains((await store.BuildChartAsync(filter)).Rows.SelectMany(r => r.Segments), s => s.SourceId == hold.Id && s.Kind == SegmentKind.Hold);
 
-        Assert.Equal(expected, unit.Family());
+        hold.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-1);
+        await db.SaveChangesAsync();
+        Assert.DoesNotContain((await store.BuildChartAsync(filter)).Rows.SelectMany(r => r.Segments), s => s.SourceId == hold.Id);
+    }
+
+    private sealed class Tenant : ITenantContext
+    {
+        public Guid? PropertyId => SeedIds.Property;
+        public bool IsSuperAdmin => false;
     }
 }

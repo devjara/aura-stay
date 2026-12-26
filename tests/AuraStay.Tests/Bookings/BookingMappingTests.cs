@@ -420,7 +420,7 @@ public class BookingMappingTests
 
     /// <summary>
     /// Un folio con otro formato cuenta como cero y no bloquea el alta
-    /// siguiente, que es lo que hacía el mock.
+    /// siguiente.
     /// </summary>
     [Fact]
     public void An_imported_code_in_another_format_does_not_block_the_series()

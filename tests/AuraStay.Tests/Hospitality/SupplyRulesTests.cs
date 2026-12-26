@@ -6,8 +6,7 @@ using Xunit;
 namespace AuraStay.Tests.Hospitality;
 
 /// <summary>
-/// Las reglas del almacén que comparten el mock y el servicio sobre SQL, y el
-/// puente entre los enums de la pantalla y los de la base.
+/// Las reglas del almacén, sin base, y el puente entre los enums de la pantalla y los de la base.
 /// </summary>
 public class SupplyRulesTests
 {

@@ -1,0 +1,195 @@
+@using AuraStay.Web.Common.Security
+@using AuraStay.Web.Features.Hospitality.Payments.Services
+@using AuraStay.Web.Features.Hospitality.Reporting.Models
+
+<div class="my-activity">
+    <header class="my-activity__head">
+        <span class="my-activity__avatar" aria-hidden="true">@Card.Person.Initials</span>
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Mi actividad</h1>
+            <p class="text-muted mb-0">@Card.Person.Name · @Card.RoleName · @MyActivityRules.LongDay(Data.Today)</p>
+        </div>
+    </header>
+
+    @foreach (var cut in Data.PendingCuts)
+    {
+        <section class="my-activity__alert menu-tone" data-tone="notifications" @key="cut.Id">
+            <i class="ti ti-flag" aria-hidden="true"></i>
+            <div class="my-activity__alert-text"><strong>Tu corte @cut.Code cerró con @MyActivityRules.Signed(cut.Difference, plus: true)</strong><span>Pasó del tope del hotel. Deja el motivo para que lo revisen.</span></div>
+            @if (CanExplain && _explaining != cut.Id)
+            {
+                <button type="button" class="btn btn-light" @onclick="() => StartExplaining(cut.Id)">Explicar</button>
+            }
+            @if (_explaining == cut.Id)
+            {
+                <form class="my-activity__explain" @onsubmit="() => SendAsync(cut.Id)" @onsubmit:preventDefault>
+                    <label class="form-label" for="my-cut-note">Motivo de la diferencia</label>
+                    <textarea id="my-cut-note" class="form-control" rows="2" required maxlength="@CashCutRules.MaxNotes" disabled="@Busy" @bind="_note"></textarea>
+                    <small>Se guarda una sola vez.</small>
+                    @if (ExplainError is not null) { <p class="mb-0 fw-semibold" role="alert">@ExplainError</p> }
+                    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary" disabled="@Busy">@(Busy ? "Guardando…" : "Guardar explicación")</button><button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _explaining = null">Cancelar</button></div>
+                </form>
+            }
+        </section>
+    }
+
+    @if (MyActivityRules.HandlesCash(Card) && PinWarning is { } pin)
+    {
+        <section class="my-activity__alert menu-tone" data-tone="pricing">
+            <i class="ti ti-key" aria-hidden="true"></i>
+            <div class="my-activity__alert-text"><strong>@pin.Title</strong><span>@pin.Text</span></div>
+        </section>
+    }
+
+    <KpiGrid Label="Resumen de tu trabajo">
+        @foreach (var kpi in MyActivityRules.Kpis(Data))
+        {
+            <KpiCard @key="kpi.Key" Label="@kpi.Label" Value="@kpi.Value" Suffix="@kpi.Suffix" Icon="@kpi.Icon" Tone="kpi.Tone" Period="@kpi.Period" Caption="@kpi.Caption" />
+        }
+    </KpiGrid>
+
+    <div class="my-activity__columns" data-single="@(HasSide ? null : "true")">
+        <MyActivityTimeline Events="Data.Events" Today="Data.Today" />
+
+        @if (HasSide)
+        {
+            <div class="my-activity__side">
+                @if (Data.Goals.Count > 0)
+                {
+                    <section class="card custom-card mb-0"><div class="card-body">
+                        <div class="my-activity__title"><h2>Tus metas de @MyActivityRules.Month(Data.Today)</h2>@if (!Card.AllAccess) { <span class="text-muted">Las asigna tu superior</span> }</div>
+                        @foreach (var goal in Data.Goals)
+                        {
+                            <div class="my-activity__goal" @key="goal.Id">
+                                <div class="d-flex justify-content-between gap-2"><span class="fw-medium">@goal.Title</span><span class="my-activity__chip menu-tone align-self-start" data-tone="@ToneKey(TeamGoalRules.Tone(goal.Status))">@TeamGoalRules.Label(goal.Status)</span></div>
+                                <div class="my-activity__bar" data-status="@goal.Status" role="meter" aria-label="@goal.Title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Whole(goal.Progress)"><span style="width: @(Whole(goal.Progress))%"></span></div>
+                                <span class="text-muted">@MyActivityRules.GoalText(goal)</span>
+                            </div>
+                        }
+                    </div></section>
+                }
+
+                @if (Data.Tips.Last.Count > 0)
+                {
+                    <section class="card custom-card mb-0"><div class="card-body">
+                        <div class="my-activity__title"><h2>Tus propinas</h2><span class="text-muted">@MyActivityRules.Month(Data.Today): <strong>@MyActivityRules.Money(Data.Tips.MonthTotal)</strong></span></div>
+                        <ul class="my-activity__list">
+                            @foreach (var tip in Data.Tips.Last)
+                            {
+                                <li><span>@MyActivityRules.LongDay(tip.ServiceDate)</span><strong>@MyActivityRules.Money(tip.Amount)</strong></li>
+                            }
+                        </ul>
+                    </div></section>
+                }
+
+                @if (MyActivityRules.ShowsBox(Card))
+                {
+                    <section class="card custom-card mb-0"><div class="card-body">
+                        <div class="my-activity__title"><h2>Tu caja</h2><span class="my-activity__chip menu-tone" data-tone="@ToneKey(Card.Money.BoxOpen ? "success" : "secondary")">@(Card.Money.BoxOpen ? "Abierta" : "Cerrada")</span></div>
+                        <ul class="my-activity__list">
+                            <li><span class="text-muted">Fondo al abrir</span><span><strong>@MyActivityRules.Money(Card.Cash.Float)</strong> <span class="text-muted">@(Card.Cash.OwnFloat is null ? "el del hotel" : "propio")</span></span></li>
+                            <li><span class="text-muted">PIN de autorización</span><span class="my-activity__chip menu-tone" data-tone="@ToneKey(PinWarning is null ? "success" : "warning")">@(Card.Person.PinLocked ? "Bloqueado" : Card.Person.HasPin ? "Asignado" : "Sin PIN")</span></li>
+                        </ul>
+                        <h3 class="my-activity__subtitle">Últimos cortes</h3>
+                        @if (Card.Cash.LastCuts.Count == 0)
+                        {
+                            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Line" Icon="ti ti-lock" Title="Todavía no cierras ninguna caja" />
+                        }
+                        else
+                        {
+                            <ul class="my-activity__list">
+                                @foreach (var cut in Card.Cash.LastCuts)
+                                {
+                                    <li @key="cut.Id"><span><strong>@cut.Code</strong> <span class="text-muted">@(cut.IsFinal ? "" : "parcial · ")@cut.At.ToString("dd/MM HH:mm")</span>@if (cut.ReviewedByName is { } reviewer) { <small class="d-block text-muted">Lo revisó @reviewer</small> }</span><span class="my-activity__chip menu-tone" data-tone="@ToneKey(CutTone(cut))">@MyActivityRules.Signed(cut.Difference, plus: true)</span></li>
+                                }
+                            </ul>
+                        }
+                    </div></section>
+                }
+            </div>
+        }
+    </div>
+
+    <section class="card custom-card mb-0"><div class="card-body">
+        <h2 class="my-activity__access-title"><button type="button" class="my-activity__access" aria-expanded="@(_accessOpen ? "true" : "false")" aria-controls="my-access" @onclick="() => _accessOpen = !_accessOpen">
+            <span class="my-activity__icon menu-tone" data-tone="home" aria-hidden="true"><i class="ti ti-shield-check"></i></span>
+            <span class="flex-fill"><span class="d-block">Qué puedes hacer en AuraStay</span><small class="text-muted">@AccessSummary</small></span>
+            <i class="ti @(_accessOpen ? "ti-chevron-up" : "ti-chevron-down")" aria-hidden="true"></i>
+        </button></h2>
+        <div id="my-access" hidden="@(!_accessOpen)">
+            @if (Card.AllAccess)
+            {
+                <p class="mt-3 mb-0">Puedes ver y cambiar todo lo de tu propiedad.</p>
+            }
+            else
+            {
+                <div class="my-activity__groups">
+                    @foreach (var group in AccessGroups)
+                    {
+                        <div>
+                            <h3 class="my-activity__group"><i class="@group.Icon menu-tone" data-tone="@group.Tone" aria-hidden="true"></i>@group.Title</h3>
+                            <div class="d-flex flex-wrap gap-1">@foreach (var name in group.Names) { <span class="my-activity__chip menu-tone" data-tone="@group.Tone">@name</span> }</div>
+                        </div>
+                    }
+                </div>
+                <p class="text-muted mt-3 mb-0">¿Te falta algo? Pídelo a quien administra Usuarios y roles.</p>
+            }
+        </div>
+    </div></section>
+
+    <p class="my-activity__note text-muted"><i class="ti ti-info-circle" aria-hidden="true"></i><span>Aquí ves solo lo tuyo. Quien administra Usuarios y roles puede consultar en tu ficha lo que registras y lo que tu rol te permite. AuraStay no guarda sueldo, contrato ni horarios.</span></p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MyActivityData Data { get; set; } = default!;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? ExplainError { get; set; }
+    [Parameter] public EventCallback<CutExplanation> OnExplain { get; set; }
+
+    private Guid? _explaining;
+    private string _note = "";
+    private bool _accessOpen;
+
+    private StaffCard Card => Data.Card;
+    private bool CanExplain => OnExplain.HasDelegate && MyActivityRules.CanEdit(Card, ModuleAccess.Payments);
+    private bool HasSide => Data.Goals.Count > 0 || Data.Tips.Last.Count > 0 || MyActivityRules.ShowsBox(Card);
+
+    private (string Title, string Text)? PinWarning => MyActivityRules.PinWarning(Card);
+
+    private IReadOnlyList<StaffCardModule> Extra => [.. Card.Modules.Where(m => m is { FromException: true, EffectiveView: true })];
+    private IReadOnlyList<StaffCardModule> Edits => [.. Card.Modules.Where(m => m is { FromException: false, EffectiveEdit: true })];
+    private IReadOnlyList<StaffCardModule> Views => [.. Card.Modules.Where(m => m is { FromException: false, EffectiveView: true, EffectiveEdit: false })];
+
+    private string AccessSummary => Card.AllAccess ? "Tienes acceso total" : string.Join(" · ", new[]
+    {
+        Edits.Count > 0 ? $"Trabajas en {Edits.Count} {(Edits.Count == 1 ? "módulo" : "módulos")}" : null,
+        Views.Count > 0 ? $"Consultas {Views.Count}" : null,
+        Extra.Count > 0 ? $"{Extra.Count} {(Extra.Count == 1 ? "permiso extra" : "permisos extra")}" : null
+    }.OfType<string>().DefaultIfEmpty("Tu perfil todavía no abre ningún módulo"));
+
+    private IEnumerable<AccessGroup> AccessGroups => new AccessGroup[]
+    {
+        new("Registras y cambias", "ti ti-pencil", "supplies", [.. Edits.Select(m => m.Name)]),
+        new("Solo consultas", "ti ti-eye", "bookings", [.. Views.Select(m => m.Name)]),
+        new("Permisos extra", "ti ti-key", "pricing", [.. Extra.Select(ExtraName)])
+    }.Where(g => g.Names.Count > 0);
+
+    private string ExtraName(StaffCardModule module)
+    {
+        var until = Card.Exceptions.FirstOrDefault(x => x.Module == module.Key)?.ExpiresAtUtc;
+        var level = module.EffectiveEdit ? "" : " · solo ver";
+        return $"{module.Name}{level}{(until is { } end ? $" · hasta el {end.ToLocalTime():dd/MM}" : "")}";
+    }
+
+    private void StartExplaining(Guid cutId) { _explaining = cutId; _note = ""; }
+
+    private Task SendAsync(Guid cutId) => Busy ? Task.CompletedTask : OnExplain.InvokeAsync(new CutExplanation(cutId, _note));
+
+    private static int Whole(decimal progress) => (int)Math.Clamp(Math.Floor(progress), 0, 100);
+
+    private static string CutTone(StaffCardCut cut) => cut.IsFlagged ? "danger" : cut.Difference == 0 ? "success" : "warning";
+
+    private static string ToneKey(string tone) => tone switch { "success" => "supplies", "warning" => "pricing", "danger" => "notifications", _ => "devices" };
+
+    private sealed record AccessGroup(string Title, string Icon, string Tone, IReadOnlyList<string> Names);
+}

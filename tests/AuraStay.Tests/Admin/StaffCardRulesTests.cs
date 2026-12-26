@@ -79,14 +79,6 @@ public class StaffCardRulesTests
     public void Levels_read_the_way_the_dialog_offers_them(bool view, bool edit, bool critical, string expected) =>
         Assert.Equal(expected, StaffCardRules.Level((view, edit, critical)));
 
-    [Fact]
-    public void A_payment_reads_as_what_booking_and_how()
-    {
-        Assert.Equal("Saldo · BK-1042 · efectivo", StaffCardRules.PaymentText(PaymentType.Balance, PaymentProvider.Cash, PaymentStatus.Succeeded, "BK-1042"));
-        Assert.Equal("Reembolso · terminal", StaffCardRules.PaymentText(PaymentType.Refund, PaymentProvider.PosTerminal, PaymentStatus.Succeeded, null));
-        Assert.Equal("Anticipo · BK-1 · transferencia · no pasó", StaffCardRules.PaymentText(PaymentType.Deposit, PaymentProvider.Transfer, PaymentStatus.Failed, "BK-1"));
-    }
-
     /// <summary>Sin importe, la persona vuelve al fondo del hotel.</summary>
     [Fact]
     public void An_empty_float_means_the_hotel_default()

@@ -31,40 +31,37 @@ public static class StaffCardRules
                 var before = profile.TryGetValue(m.Key, out var p) ? p : default;
                 var after = effective.TryGetValue(m.Key, out var e) ? e : default;
                 return new StaffCardModule(m.Key, m.ShortName, m.Group,
-                    Level(before), Level(after), after.View, active.Any(x => x.Module == m.Key));
+                    Level(before), Level(after), after.View, active.Any(x => x.Module == m.Key)) { EffectiveEdit = after is { View: true, Edit: true } or { View: true, Critical: true }, EffectiveCritical = after is { View: true, Critical: true }, ProfileCritical = before is { View: true, Critical: true } };
             })
         ];
     }
 
+    /// <summary>El icono de cada módulo, el mismo que usa el menú.</summary>
+    public static string ModuleIcon(string module) => module switch
+    {
+        ModuleAccess.Bookings => "ti ti-calendar-event",
+        ModuleAccess.Pricing => "ti ti-tag",
+        ModuleAccess.Properties => "ti ti-building-community",
+        ModuleAccess.Units => "ti ti-bed",
+        ModuleAccess.Supplies => "ti ti-box",
+        ModuleAccess.Payments => "ti ti-credit-card",
+        ModuleAccess.Ical => "ti ti-refresh",
+        ModuleAccess.Reports => "ti ti-file-analytics",
+        ModuleAccess.Cms => "ti ti-layout-board",
+        ModuleAccess.Events => "ti ti-confetti",
+        ModuleAccess.Restaurant => "ti ti-tools-kitchen-2",
+        ModuleAccess.Luggage => "ti ti-luggage",
+        ModuleAccess.LostProperty => "ti ti-search",
+        ModuleAccess.Notifications => "ti ti-bell",
+        ModuleAccess.Devices => "ti ti-devices",
+        ModuleAccess.Users => "ti ti-user-shield",
+        ModuleAccess.Appearance => "ti ti-palette",
+        _ => "ti ti-puzzle"
+    };
+
     /// <summary>El nivel de un módulo como lo lee alguien de gerencia.</summary>
     public static string Level((bool View, bool Edit, bool Critical) grant) =>
         !grant.View ? "Sin acceso" : grant.Critical ? "Además, acciones críticas" : grant.Edit ? "Ver y editar" : "Ver";
-
-    /// <summary>Un pago como renglón de «Lo que registró hoy».</summary>
-    public static string PaymentText(PaymentType type, PaymentProvider provider, PaymentStatus status, string? bookingCode)
-    {
-        var what = type switch
-        {
-            PaymentType.Deposit => "Anticipo",
-            PaymentType.Full => "Pago completo",
-            PaymentType.Balance => "Saldo",
-            PaymentType.Refund => "Reembolso",
-            _ => "Propina"
-        };
-
-        var how = provider switch
-        {
-            PaymentProvider.Cash => "efectivo",
-            PaymentProvider.PosTerminal => "terminal",
-            PaymentProvider.Transfer => "transferencia",
-            PaymentProvider.Stripe => "Stripe",
-            _ => "Mercado Pago"
-        };
-
-        var booking = string.IsNullOrWhiteSpace(bookingCode) ? "" : $" · {bookingCode}";
-        var failed = status == PaymentStatus.Failed ? " · no pasó" : "";
-        return $"{what}{booking} · {how}{failed}";
-    }
 
     /// <summary>
     /// El fondo propio de una persona. Vacío quiere decir que recibe el del hotel.

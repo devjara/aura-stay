@@ -33,7 +33,6 @@ public sealed class StaffCardSqlTests(SqlTestDatabase database) : IAsyncLifetime
 
         Assert.True(card.IsSelf);
         Assert.False(card.CanGrant);
-        Assert.False(card.CanSetFloat);
         Assert.False(card.AllAccess);
         Assert.Equal("Recepción", card.RoleName);
     }
@@ -69,7 +68,6 @@ public sealed class StaffCardSqlTests(SqlTestDatabase database) : IAsyncLifetime
 
         Assert.False(card.IsSelf);
         Assert.True(card.CanGrant);
-        Assert.True(card.CanSetFloat);
         Assert.Equal(1, card.ActiveExceptions);
         Assert.Equal("Gerencia", card.Exceptions.Single().GrantedByName);
         Assert.Equal("Sin acceso", restaurant.ProfileLevel);
@@ -86,7 +84,6 @@ public sealed class StaffCardSqlTests(SqlTestDatabase database) : IAsyncLifetime
         Assert.True(card.AllAccess);
         Assert.True(card.IsSelf);
         Assert.False(card.CanGrant);
-        Assert.False(card.CanSetFloat);
         Assert.Empty(card.Modules);
     }
 
@@ -98,7 +95,6 @@ public sealed class StaffCardSqlTests(SqlTestDatabase database) : IAsyncLifetime
         var card = await Service(SeedIds.Management, UserRole.Admin).GetAsync(SeedIds.Reception);
 
         Assert.True(card.Money.BoxOpen);
-        Assert.Contains(card.Today, a => a.Text == "Abrió su caja" && a.Amount == 700m);
     }
 
     /// <summary>

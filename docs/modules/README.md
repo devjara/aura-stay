@@ -43,7 +43,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 - Las páginas coordinan servicios y componentes; los componentes presentacionales reciben datos y emiten eventos.
 - La propiedad de la sesión delimita los datos; los permisos diferencian consulta, edición y acciones críticas. La ausencia de alcance no debe abrir datos de otra propiedad.
 - La persistencia de una pantalla no implica integración externa completa: correo, hardware, redes y calendarios tienen límites propios documentados.
-- Los servicios con nombre Mock pueden seguir como soporte de semilla o pruebas; su existencia no significa que el panel use datos en memoria.
+- No quedan servicios Mock, tampoco en las pruebas: los datos de la base de pruebas están en ficheros Seed y las pruebas usan los servicios reales.
 
 ## Ambientes y entrega
 

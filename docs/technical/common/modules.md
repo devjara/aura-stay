@@ -22,6 +22,23 @@ Solo `cms` está conectado. La tabla también tiene filas `events`, `restaurant`
 Esos módulos ya tienen pantallas en uso: conectarlos aquí los ocultaría a todo
 el mundo de golpe. Se suman cuando se decida venderlos por separado.
 
+### [`Common/Modules/ModulesInUse.cs`](../../../src/AuraStay.Web/Common/Modules/ModulesInUse.cs)
+
+Qué módulos usa cada negocio, desde el 25 de diciembre de 2026. Se cambia en la
+columna «En tu negocio» de «Roles y matriz de permisos», con el crítico de
+Usuarios, y queda en la bitácora.
+
+- **Todos empiezan en uso.** Solo una fila `use:<módulo>` apagada en
+  `core.PropertyModules` lo quita. El prefijo la separa de las claves del módulo
+  contratado: `restaurant` y `events` están sembradas apagadas y no significan esto.
+- **Se apagan** Insumos, iCal, Reportes, Eventos, Restaurante, Equipaje, Objetos
+  perdidos y Dispositivos (`Optional`). Los demás no, porque otros dependen de ellos.
+- **Dónde se aplica:** `ModuleAccessHandler` (rutas y tarjetas del Inicio), el menú
+  (`Restrict`), la ficha y sus excepciones. También para el Administrador.
+- **No borra nada:** ni datos ni permisos. Los servicios siguen mirando solo el
+  permiso, y las páginas públicas no cambian.
+- **Si la base no responde, no se apaga nada** (al revés que lo contratado).
+
 ### [`Common/Modules/PropertyModuleCache.cs`](../../../src/AuraStay.Web/Common/Modules/PropertyModuleCache.cs)
 
 #### `PropertyModuleCache`
@@ -63,11 +80,11 @@ por el nombre de su perfil: los perfiles los inventa el dueño.
 
 | Pantallas | Menú |
 |---|---|
-| Hasta 12 | Una cinta. Con 6 o menos, tarjetas anchas con descripción |
-| De 13 a 20 | Cinta con una pestaña por sección; el Dashboard sale en todas |
-| Más de 20 | El menú lateral de siempre |
+| Hasta 12 | Una cinta. Con 7 o menos llena el ancho (`FillsWidth`) |
+| Más de 12 | Cinta con una pestaña por sección; el Dashboard sale en todas |
 
-- **SuperAdmin y Admin** pueden abrirlo todo, así que conservan el menú lateral.
+- **Todos los perfiles usan la cinta** desde el 25 de diciembre de 2026, también Dueño, Gerencia y SuperAdmin. Antes, con más de 20 pantallas salía el menú lateral, y parecían dos productos distintos.
+- **Restaurante tiene sección propia.** Dentro de Módulos, con acceso completo, sumaban 13 opciones y no cabían en una fila. Dos pruebas vigilan que ninguna pestaña pase de 12.
 - **`Find`** marca también las rutas hijas, como la ficha de una persona.
 - **`BarScreens`** es la barra del teléfono: si caben cinco van todas; si no,
   cuatro (primero las `IsDaily`) y «Más».

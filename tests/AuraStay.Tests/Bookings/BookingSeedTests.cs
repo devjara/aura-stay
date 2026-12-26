@@ -1,24 +1,21 @@
-﻿using AuraStay.Web.Common.Input;
+using AuraStay.Web.Common.Input;
 using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
-using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace AuraStay.Tests.Bookings;
 
 /// <summary>
-/// Comprobaciones sobre el seed de datos de prueba. No validan reglas de
-/// negocio reales (todavía no existen), sino que el dataset que ve la vista
-/// sea variado, denso y coherente.
+/// Las reservas que se siembran en la base de pruebas son variadas y coherentes.
 /// </summary>
-public class BookingMockServiceTests(ITestOutputHelper output)
+public class BookingSeedTests(ITestOutputHelper output)
 {
     [Fact]
-    public async Task Seed_covers_all_four_sources()
+    public void Seed_covers_all_four_sources()
     {
-        var store = new BookingMockService();
-        var all = await AllBookingsAsync(store);
+        var seed = new BookingSeed();
+        var all = seed.Bookings;
 
         var bySource = all
             .GroupBy(b => b.Source)
@@ -31,10 +28,10 @@ public class BookingMockServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Seed_covers_all_five_statuses()
+    public void Seed_covers_all_five_statuses()
     {
-        var store = new BookingMockService();
-        var all = await AllBookingsAsync(store);
+        var seed = new BookingSeed();
+        var all = seed.Bookings;
 
         var byStatus = all
             .GroupBy(b => b.Status)
@@ -47,12 +44,12 @@ public class BookingMockServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task The_current_month_has_enough_volume_for_the_view()
+    public void The_current_month_has_enough_volume_for_the_view()
     {
-        var store = new BookingMockService();
+        var seed = new BookingSeed();
 
-        var thisMonth = await store.QueryAsync(
-            new BookingFilter { Preset = DateRangePreset.ThisMonth });
+        var (from, to) = new BookingFilter { Preset = DateRangePreset.ThisMonth }.ResolveRange(seed.Today);
+        var thisMonth = seed.Bookings.Where(b => b.OverlapsRange(from, to)).ToList();
 
         output.WriteLine($"Reservas en el mes en curso: {thisMonth.Count}");
 
@@ -66,10 +63,10 @@ public class BookingMockServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task No_unit_is_double_booked()
+    public void No_unit_is_double_booked()
     {
-        var store = new BookingMockService();
-        var active = (await AllBookingsAsync(store))
+        var seed = new BookingSeed();
+        var active = seed.Bookings
             .Where(b => b.Status != BookingStatus.Cancelled)
             .ToList();
 
@@ -86,11 +83,11 @@ public class BookingMockServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task The_amounts_match_the_breakdown()
+    public void The_amounts_match_the_breakdown()
     {
-        var store = new BookingMockService();
+        var seed = new BookingSeed();
 
-        foreach (var b in await AllBookingsAsync(store))
+        foreach (var b in seed.Bookings)
         {
             var expected = b.RoomSubtotal - b.DiscountAmount + b.AddonsTotal + b.Taxes;
 
@@ -102,10 +99,10 @@ public class BookingMockServiceTests(ITestOutputHelper output)
 
 
     [Fact]
-    public async Task Companions_never_exceed_the_declared_occupancy()
+    public void Companions_never_exceed_the_declared_occupancy()
     {
-        var store = new BookingMockService();
-        var all = await AllBookingsAsync(store);
+        var seed = new BookingSeed();
+        var all = seed.Bookings;
 
         foreach (var b in all)
         {
@@ -125,35 +122,16 @@ public class BookingMockServiceTests(ITestOutputHelper output)
         Assert.True(conRoster > 0, "Ninguna reserva trae acompañantes.");
         Assert.True(incompletos > 0, "Ninguna reserva muestra el aviso de nombres pendientes.");
     }
-
-    /// <summary>Rango amplio para recuperar todo el seed de una vez.</summary>
-    private static Task<IReadOnlyList<Booking>> AllBookingsAsync(BookingMockService store) =>
-        store.QueryAsync(new BookingFilter
-        {
-            Preset = DateRangePreset.Custom,
-            CustomFrom = store.Today.AddYears(-2),
-            CustomTo = store.Today.AddYears(2)
-        });
 }
 
 public class BookingSeedPhoneTests
 {
-    private static Task<IReadOnlyList<Booking>> LoadAsync()
-    {
-        var store = new BookingMockService();
-
-        return store.QueryAsync(new BookingFilter
-        {
-            Preset = DateRangePreset.Custom,
-            CustomFrom = store.Today.AddYears(-2),
-            CustomTo = store.Today.AddYears(2)
-        });
-    }
+    private static IReadOnlyList<Booking> Load() => new BookingSeed().Bookings;
 
     [Fact]
-    public async Task There_are_guests_from_several_countries()
+    public void There_are_guests_from_several_countries()
     {
-        var bookings = await LoadAsync();
+        var bookings = Load();
         var countries = bookings.Select(b => b.GuestPhoneCountry).Distinct().ToList();
 
         Assert.True(countries.Count >= 5, $"Solo salieron {countries.Count} países: {string.Join(", ", countries)}");
@@ -161,9 +139,9 @@ public class BookingSeedPhoneTests
     }
 
     [Fact]
-    public async Task Every_seeded_phone_is_complete_for_its_country()
+    public void Every_seeded_phone_is_complete_for_its_country()
     {
-        var bookings = await LoadAsync();
+        var bookings = Load();
 
         var broken = bookings
             .Where(b => !InputSanitizer.IsCompletePhone(b.GuestPhone, b.PhoneCountry))
@@ -174,9 +152,9 @@ public class BookingSeedPhoneTests
     }
 
     [Fact]
-    public async Task Phones_are_digits_only_without_the_dialling_code()
+    public void Phones_are_digits_only_without_the_dialling_code()
     {
-        var bookings = await LoadAsync();
+        var bookings = Load();
 
         foreach (var booking in bookings)
         {
@@ -188,9 +166,9 @@ public class BookingSeedPhoneTests
     }
 
     [Fact]
-    public async Task Everyone_can_be_reached_on_whatsapp()
+    public void Everyone_can_be_reached_on_whatsapp()
     {
-        var bookings = await LoadAsync();
+        var bookings = Load();
 
         Assert.All(bookings, b => Assert.True(b.HasReachablePhone, $"{b.Code} no da enlace."));
         Assert.All(bookings, b => Assert.StartsWith("+", b.PhoneDisplay));

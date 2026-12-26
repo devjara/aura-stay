@@ -15,7 +15,7 @@ Administrar artículos de almacén, entradas, salidas y compras; capturar conteo
 
 ops.SupplyItems, ops.SupplyMovements, ops.SupplyCounts y ops.SupplyCountLines; las compras en efectivo se integran con caja.
 
-Conteos y caja ya están conectados a SQL; las notas históricas sobre mocks no describen el estado actual. Un conteo imprimible no demuestra la impresión física.
+Conteos y caja ya están conectados a SQL. Un conteo imprimible no demuestra la impresión física.
 
 ## Casos de uso
 
@@ -52,7 +52,7 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - Slice: [src/AuraStay.Web/Features/Hospitality/Supplies](../../src/AuraStay.Web/Features/Hospitality/Supplies)
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountService.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountService.cs)
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountStore.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountStore.cs)
-- [tests/AuraStay.Tests/Support/Fixtures/SupplyMockService.Counts.cs](../../tests/AuraStay.Tests/Support/Fixtures/SupplyMockService.Counts.cs)
+- [tests/AuraStay.Tests/Hospitality/SupplyServiceSqlTests.cs](../../tests/AuraStay.Tests/Hospitality/SupplyServiceSqlTests.cs)
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyRules.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyRules.cs)
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyService.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyService.cs)
 - [Modelo relacional](../../staydatabase.md)

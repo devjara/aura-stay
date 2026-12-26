@@ -43,29 +43,11 @@
     </div>
 </div>
 
-@if (_showStorageNotice)
-{
-    <div class="alert alert-success alert-dismissible fade show py-2 fs-12" role="alert">
-        <i class="ti ti-database me-2" aria-hidden="true"></i>
-        <b>Esto se guarda de verdad.</b>
-        Los folios, los bultos, el pool de tags y las bodegas viven en el esquema
-        <code>ops</code> —<code>LuggageTickets</code>, <code>LuggagePieces</code>,
-        <code>LuggageTags</code> y <code>StorageRacks</code>—, así que
-        <b>un resguardo sobrevive al recargado</b> y una entrega no se deshace sola.
-        El estado de un tag y el de un folio siguen <b>deduciéndose</b>: no hay columna
-        que pueda contradecirlos.
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _showStorageNotice = false"></button>
-    </div>
-}
-
 <HardwareBar Listening="Store.NfcListening"
              InUse="_kpis.TagsInUse"
              Total="_kpis.TagsTotal"
              LastRead="@Store.LastRead"
-             Samples="_samples"
              OnToggleNfc="ToggleNfcAsync"
-             OnTestCut="TestCut"
              OnRead="OnConsoleRead" />
 
 <LuggageKpiRow Kpis="_kpis" Loading="_loading" />
@@ -141,14 +123,12 @@ else
     private IReadOnlyList<RackOccupancy> _occupancy = [];
     private IReadOnlyList<TagSlot> _tagPool = [];
     private LuggageKpis _kpis = LuggageKpis.Empty;
-    private IReadOnlyList<LuggageModal.StayChoice> _stays = [];
-    private IReadOnlyList<HardwareBar.SampleTag> _samples = [];
+    private IReadOnlyList<StayChoice> _stays = [];
 
     /// <summary>La hora de la que habla toda la pantalla en esta recarga.</summary>
     private DateTime _now = DateTime.Now;
 
     private bool _loading = true;
-    private bool _showStorageNotice = true;
 
     private bool _showCreate;
     private bool _showTagPool;
@@ -159,13 +139,6 @@ else
     {
         _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
         _racks = await Store.RacksAsync();
-
-        _stays =
-        [
-            new("AUR-2026-0092", "Noa Medina", "Suite Poniente", "+52 81 2200 1133"),
-            new("AUR-2026-0088", "Gabriel Sandoval", "Cabaña Jardín", "+52 55 7788 9900"),
-            new("AUR-2026-0081", "Sofía Álvarez", "Loft Salina", "+34 666 112 233")
-        ];
 
         await ReloadAsync();
         _loading = false;
@@ -186,6 +159,7 @@ else
         var kpis = await Store.KpisAsync();
         var occupancy = await Store.OccupancyAsync();
         var tagPool = await Store.TagPoolAsync();
+        var stays = await Store.StaysAsync();
         if (!ticket.IsCurrent) return;
 
         _now = now;
@@ -193,32 +167,8 @@ else
         _kpis = kpis;
         _occupancy = occupancy;
         _tagPool = tagPool;
-
-        await BuildSamplesAsync(ticket);
+        _stays = stays;
     });
-
-    /// <summary>
-    /// Arma los tags que ofrece el desplegable de simulación.
-    /// </summary>
-    private async Task BuildSamplesAsync(AuraStay.Web.Common.Ui.LatestLoad.Ticket ticket)
-    {
-        var samples = new List<HardwareBar.SampleTag>(3);
-
-        var active = _tickets.FirstOrDefault(t => !t.IsDelivered);
-
-        if (active is null && _tagPool.FirstOrDefault(s => !s.IsFree) is { } taken)
-            active = await Store.TicketByTagAsync(taken.Code);
-
-        if (active?.Missing.FirstOrDefault() is { } pending)
-            samples.Add(new(pending.Tag, $"En resguardo · abre la entrega de {active.Code}"));
-
-        if (Store.NextFreeTag() is { } free)
-            samples.Add(new(free, "Libre · ofrece iniciar un resguardo nuevo"));
-
-        samples.Add(new("TAG-99", "No existe en el pool · comprueba el aviso"));
-
-        if (ticket.IsCurrent) _samples = samples;
-    }
 
     private async Task OnFilterChanged(LuggageFilter filter)
     {
@@ -241,10 +191,6 @@ else
 
         await Task.CompletedTask;
     }
-
-    private void TestCut() =>
-        Toasts.Success(
-            "Corte de prueba enviado a la impresora de 80 mm.");
 
     /// <summary>
     /// Llegó una lectura por la consola del mostrador.

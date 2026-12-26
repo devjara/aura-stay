@@ -65,6 +65,22 @@ public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
         return [.. rows.Select(ToModel)];
     }
 
+    /// <summary>Las metas de una sola persona en el mes, para que las vea en «Mi actividad».</summary>
+    public async Task<IReadOnlyList<StaffGoal>> MemberGoalsAsync(Guid propertyId, Guid userId, DateOnly month, CancellationToken ct = default)
+    {
+        var first = FirstOfMonth(month);
+        var last = first.AddMonths(1).AddDays(-1);
+
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var rows = await db.StaffGoals.AsNoTracking().IgnoreQueryFilters()
+            .Where(g => g.PropertyId == propertyId && g.UserId == userId && g.StartDate <= last && g.EndDate >= first)
+            .OrderByDescending(g => g.Priority)
+            .ThenBy(g => g.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        return [.. rows.Select(ToModel)];
+    }
+
     public async Task<string> NoteAsync(Guid propertyId, Guid userId, DateOnly month, CancellationToken ct = default)
     {
         var first = FirstOfMonth(month);

@@ -177,7 +177,11 @@ Crear la base, migrarla y sembrarla lleva segundos; hacerlo por clase multiplica
 
 ### Datos de prueba: `tests/Support/Fixtures/`
 
-Desde el 9 de diciembre de 2026 la aplicación no trae semilla ni mocks: no existe `--seed` y una base nueva solo se prepara con `--setup`. Lo que antes vivía en `Common/Persistence/Seed/` y en los `*MockService` de cada módulo está aquí, en el proyecto de pruebas, y solo lo usan las pruebas: `SqlTestDatabase` llena con `DatabaseSeeder` la base del contenedor, y las pruebas de reglas construyen los mocks con `new`. Los mocks siguen delegando en las clases `*Rules` reales, así que sus pruebas cubren código de producción.
+Desde el 9 de diciembre de 2026 la aplicación no trae semilla ni mocks: no existe `--seed` y una base nueva solo se prepara con `--setup`. Los datos viven aquí y solo los usan las pruebas: `SqlTestDatabase` llena la base temporal con `DatabaseSeeder`.
+
+Desde el 25 de diciembre de 2026 tampoco hay servicios `*MockService` en las pruebas. Los datos están en ficheros `*Seed`, sin lógica, y lo que hace un servicio se prueba con el servicio real contra SQL Server. Lo puro (`*Rules`) se prueba sin base.
+
+**Cada prueba deshace lo que escribe** con `using var scope = SqlTestDatabase.Rollback();`. No sirve con los servicios que abren su propia transacción (`ManualBlockStore`, `StaffGoalStore`, `TableBookingService`, `TableCheckStore`): ahí la prueba usa fechas lejanas o limpia al terminar.
 
 `SeedIds` también vive aquí. La aplicación solo conserva `SystemIds.SystemUser`, el usuario de sistema que crea `--setup`.
 
@@ -186,7 +190,7 @@ Desde el 9 de diciembre de 2026 la aplicación no trae semilla ni mocks: no exis
 #### `DatabaseSeeder`
 
 
-**Los datos los generan los propios mocks**, no una copia de su lógica: el sembrador construye `BookingMockService`, `AvailabilityMockService` y `RateRuleMockService`, lee su semilla y la traduce a filas. Así lo que devuelve un `SELECT` es exactamente lo que pintan las cuatro vistas, y la comparación entre las dos sirve de prueba al sustituir cada servicio por EF Core. Reimplementar aquí la generación daría dos datasets parecidos y ninguna forma de saber cuál está mal.  Es idempotente: si ya hay una propiedad, no hace nada.
+Traduce a filas lo que dan los ficheros `*Seed`: `BookingSeed`, `ManualBlockSeed`, `RateRuleSeed` y los de cada módulo. Es idempotente: si ya hay una propiedad, no hace nada.
 
 #### `DatabaseSeeder.RunAsync()`
 
@@ -199,10 +203,9 @@ sembradas antes se quedarían sin él para siempre. Rehacer la
 base no es alternativa: se llevaría por delante las reservas,
 los bloqueos y los cupones que ya haya.
 
-En `var mockBookings = new BookingMockService();`:
+En `var bookings = new BookingSeed();`:
 
-Los tres mocks, con el dueño de cada dato en su sitio: las reservas
-las tiene BookingMockService, y los otros dos se las piden.
+Las reservas son de `BookingSeed`; los bloqueos y las reglas se colocan alrededor de ellas.
 
 En `await CompletePaymentsAsync(db, log, ct);`:
 
@@ -320,7 +323,7 @@ webhook y necesita un responsable en la tabla.
 #### `DatabaseSeeder.CompleteIcalFeedsAsync()`
 
 
-Los pagos que salen de las reservas son todos `Succeeded`, de un solo proveedor y sin `ProviderEventId`, porque el mock de reservas solo guarda importe, fecha y método. Con eso, tres de los cinco bloques del corte y dos de los cuatro estados nacen vacíos.
+Los pagos que salen de las reservas son todos `Succeeded`, de un solo proveedor y sin `ProviderEventId`, porque la semilla de reservas solo guarda importe, fecha y método. Con eso, tres de los cinco bloques del corte y dos de los cuatro estados nacen vacíos.
 
 **Hace tres cosas, y cada una se salta sola si ya está hecha:** rellena el `ProviderEventId` de los cobros de pasarela que no lo tengan; pasa a Mercado Pago uno de cada tres cobros de Stripe, pero solo si no hay ya ninguno; y añade unos pocos movimientos fallidos y pendientes, también solo si no hay ninguno.
 
@@ -364,7 +367,7 @@ inútil justo cuando hace falta.
 
 En `if (string.IsNullOrWhiteSpace(payment.ProviderPaymentRef)`:
 
-La referencia del mock es un "PAY-123456" genérico. Se sustituye
+La referencia de la semilla es un "PAY-123456" genérico. Se sustituye
 solo en los cobros de pasarela: en los de recepción ese folio es
 el que el recepcionista apuntó, y ahí sí es el dato bueno.
 
@@ -460,7 +463,7 @@ pisarlo.
 #### `DatabaseSeeder.UnitDetail`
 
 
-Vive aquí y no en `BookingMockService`, al revés que el resto de la semilla, y es deliberado: aquel modela la unidad **vista desde la venta** —nombre, categoría, tarifa y capacidad, lo justo para cotizar— y cargarlo con fotos y metros cuadrados obligaría a la rejilla del calendario a arrastrar datos que no pinta.
+Vive aquí y no en `BookingSeed`, al revés que el resto de la semilla, y es deliberado: aquel modela la unidad **vista desde la venta** —nombre, categoría, tarifa y capacidad, lo justo para cotizar— y cargarlo con fotos y metros cuadrados obligaría a la rejilla del calendario a arrastrar datos que no pinta.
 
 **Dos unidades no nacen activas**, y hace falta que así sea: con las ocho en venta, el KPI de «fuera de servicio» marca cero y las tres pastillas de color de la tabla no tienen ninguna fila que enseñar. Es el mismo motivo por el que la semilla ganó «Limpieza diaria», el único extra por noche del catálogo.
 
@@ -487,7 +490,7 @@ dado de alta del todo, y la columna de media existe para localizarlo.
 
 En `addons.Add(new E.Addon`:
 
-«Limpieza diaria» no sale del mock: ninguna reserva sembrada la
+«Limpieza diaria» no sale de la semilla: ninguna reserva sembrada la
 contrató, y por eso no está en su catálogo. Entra aquí porque es el
 único extra «por noche» del negocio, y sin ella la columna de tipo
 de cobro de la pantalla no tendría ninguna fila azul que enseñar
@@ -511,18 +514,18 @@ cabeza, y así los cotiza ya el motor.
 #### `DatabaseSeeder.DescriptionFor()`
 
 
-El catálogo del mock solo tiene nombre y precio, así que la columna quedaba en `null` en las seis filas. Con todas vacías, la pantalla de servicios premium enseñaría «Sin descripción» seis veces y no se vería ni el truncado ni el buscador por descripción.
+El catálogo de la semilla solo tiene nombre y precio, así que la columna quedaba en `null` en las seis filas. Con todas vacías, la pantalla de servicios premium enseñaría «Sin descripción» seis veces y no se vería ni el truncado ni el buscador por descripción.
 
 #### `DatabaseSeeder.SeedPromoCodes()`
 
 
-Los tres primeros —`AURA10`, `VERANO15` y `RESIDENTE20`— no se pueden tocar de código ni de porcentaje: `BookingMockService` los reparte entre las reservas que esta misma semilla escribe, y `PricingCatalog` y varias pruebas los nombran. Lo que sí se les da aquí es **forma distinta**, porque tres cupones idénticos dejaban la pantalla de Cupones con los seis filtros y los cuatro indicadores vacíos.
+Los tres primeros —`AURA10`, `VERANO15` y `RESIDENTE20`— no se pueden tocar de código ni de porcentaje: `BookingSeed` los reparte entre las reservas que esta misma semilla escribe, y `PricingCatalog` y varias pruebas los nombran. Lo que sí se les da aquí es **forma distinta**, porque tres cupones idénticos dejaban la pantalla de Cupones con los seis filtros y los cuatro indicadores vacíos.
 
 **`CurrentUses` sale de las reservas**, no de un número inventado. Es un contador derivado: si dijera siete y hubiera seis reservas apuntando al cupón, la barra de usos mentiría desde el primer arranque. Los cinco cupones nuevos son la excepción, y se dice por qué en cada uno.
 
 Las fechas de calendario (Navidad, Semana Santa) van en su fecha de verdad y el resto es relativo a hoy, igual que en las reglas de tarifa.
 
-En `var redeemed = mock.Snapshot`:
+En `var redeemed = seed.Bookings`:
 
 Cuántas veces redime cada código el lote de reservas que se siembra
 a continuación. Es la fuente de CurrentUses.
@@ -587,7 +590,7 @@ Sin canjes, así que además es el que sí se puede borrar.
 #### `DatabaseSeeder.SeedGuests()`
 
 
-Es la primera decisión de normalización del modelo: si dos reservas traen el mismo correo, comparten fila y el historial del huésped existe. Los mocks no distinguen, así que aquí es donde se ve el efecto.
+Es la primera decisión de normalización del modelo: si dos reservas traen el mismo correo, comparten fila y el historial del huésped existe. La semilla no distingue, así que aquí es donde se ve el efecto.
 
 En `PhoneNational = booking.GuestPhone,`:
 
@@ -596,7 +599,7 @@ igual que en el modelo de los slices.
 
 En `NationalityCode = null,`:
 
-NationalityCode queda null a propósito: los mocks no
+NationalityCode queda null a propósito: los datos no
 capturan nacionalidad, y es un dato distinto del país del
 teléfono. Rellenarlo con el del teléfono sería inventar.
 
@@ -609,7 +612,7 @@ Lo que entra por web o por iCal no tiene autor humano.
 #### `DatabaseSeeder.SeedNightlyRates()`
 
 
-El mock guarda una sola `RatePerNight` plana, así que todas las noches salen iguales y con `AppliedRuleName = "Tarifa Base"`. No se reparte el `+25%` de viernes y sábado de `PricingEngineMock` porque la reserva sembrada no lo cobró: esa columna es un *snapshot* de lo que se facturó, y rellenarla con lo que hoy diría el motor desajustaría la suma contra `SubtotalAmount`.
+La semilla guarda una sola `RatePerNight` plana, así que todas las noches salen iguales y con `AppliedRuleName = "Tarifa Base"`. No se reparte el `+25%` de viernes y sábado de `PricingEngineMock` porque la reserva sembrada no lo cobró: esa columna es un *snapshot* de lo que se facturó, y rellenarla con lo que hoy diría el motor desajustaría la suma contra `SubtotalAmount`.
 
 #### `DatabaseSeeder.SeedBookingAddons()`
 
@@ -638,7 +641,7 @@ Cobrado en recepción salvo que haya entrado por pasarela.
 #### `DatabaseSeeder.SeedStatusHistory()`
 
 
-La semilla **no reconstruye las transiciones intermedias** porque no las conoce: los mocks guardan el estado final y nada más. Inventar una cadena `pending → confirmed → checked_in` con fechas fabricadas llenaría de ficción la única tabla que existe para saber qué pasó de verdad.
+La semilla **no reconstruye las transiciones intermedias** porque no las conoce: los datos guardan el estado final y nada más. Inventar una cadena `pending → confirmed → checked_in` con fechas fabricadas llenaría de ficción la única tabla que existe para saber qué pasó de verdad.
 
 #### `DatabaseSeeder.SeedManualBlocks()`
 
@@ -765,11 +768,11 @@ alguien diga lo contrario, y lo que había que saber de ellos
 #### `DatabaseSeeder.CompleteLuggageAsync()`
 
 
-**Los datos los genera `LuggageMockService`**, igual que el resto de este archivo: el mock se construye, se lee su semilla y se traduce a filas. Reimplementar aquí los cinco folios daría dos datasets parecidos y ninguna forma de saber cuál está mal.
+Los datos salen de `LuggageSeed`.
 
-**El nombre del huésped sale de la reserva cuando hay reserva, no del mock.** El mock inventó sus propios nombres y no cuadran con los códigos que cita: `AUR-2026-0087` es de Camila Castro en la Suite Poniente, y el mock lo daba como Camila Toledo en la Suite Aura. Al leer de la FK, la pantalla saca el código y la unidad de la estancia real, así que dejar el nombre inventado pintaría un folio que se contradice solo. Los que no tienen reserva —el único externo— sí conservan el nombre del mock.
+**El nombre del huésped sale de la reserva cuando hay reserva, no de la semilla.** La semilla inventó sus propios nombres y no cuadran con los códigos que cita: `AUR-2026-0087` es de Camila Castro en la Suite Poniente, y la semilla lo daba como Camila Toledo en la Suite Aura. Al leer de la FK, la pantalla saca el código y la unidad de la estancia real, así que dejar el nombre inventado pintaría un folio que se contradice solo. Los que no tienen reserva —el único externo— sí conservan el nombre de la semilla.
 
-Las horas del mock son relativas a «ahora» y locales; las columnas son UTC. La conversión ocurre aquí.
+Las horas de la semilla son relativas a «ahora» y locales; las columnas son UTC. La conversión ocurre aquí.
 
 En `var racks = await db.StorageRacks.ToListAsync(ct);`:
 
@@ -792,20 +795,20 @@ En `var stays = await db.Bookings`:
 
 En `GuestName = stay?.Guest ?? ticket.GuestName,`:
 
-El de la estancia si la hay; si no, el que trae el mock.
+El de la estancia si la hay; si no, el que trae la semilla.
 
 #### `DatabaseSeeder.CompleteLostPropertyAsync()`
 
 
-**Las estancias del mock no se copian.** Cita códigos que en la base son otra cosa: `AUR-2026-0093` y `AUR-2026-0095` son reservas *futuras*, y nadie olvida un reloj en una cabaña en la que todavía no ha dormido. Es el mismo problema que tuvo la semilla del guardaequipaje con los nombres. Cada hallazgo vinculado se ata a una estancia real que estaba en curso el día que se encontró —o, si no hay ninguna, a la última que había terminado—, y su lugar pasa a ser la unidad de esa estancia. Así el huésped, el teléfono y la unidad que pinta la pantalla cuentan la misma historia.
+**Las estancias de la semilla no se copian.** Cita códigos que en la base son otra cosa: `AUR-2026-0093` y `AUR-2026-0095` son reservas *futuras*, y nadie olvida un reloj en una cabaña en la que todavía no ha dormido. Es el mismo problema que tuvo la semilla del guardaequipaje con los nombres. Cada hallazgo vinculado se ata a una estancia real que estaba en curso el día que se encontró —o, si no hay ninguna, a la última que había terminado—, y su lugar pasa a ser la unidad de esa estancia. Así el huésped, el teléfono y la unidad que pinta la pantalla cuentan la misma historia.
 
-Lo demás —descripción, categoría, antigüedad, estado, foto— sí sale del mock, que es como se siembra todo en este proyecto.
+Lo demás —descripción, categoría, antigüedad, estado, foto— sí sale de la semilla, que es como se siembra todo en este proyecto.
 
 Va después de las reservas por lo mismo que el guardaequipaje: sin ellas no habría estancias con las que vincular.
 
 En `NotifyChannel = item.NotifiedAtUtc.HasValue ? NotifyChannel.WhatsApp : null,`:
 
-El mock marca notificados sin decir por dónde; la base
+La semilla marca notificados sin decir por dónde; la base
 exige que un aviso diga su canal para poder auditarlo.
 
 #### `DatabaseSeeder.CompleteSuppliesAsync()`
@@ -813,26 +816,26 @@ exige que un aviso diga su canal para poder auditarlo.
 
 **El saldo concilia.** Cada insumo abre con una entrada y los movimientos de después lo llevan hasta la existencia que se guarda: la suma del historial y la columna `Stock` dicen lo mismo.
 
-**Las tres compras «previas a la apertura» del mock no se siembran.** No tienen movimiento, y en la base una compra es una entrada con pago: sembrarlas obligaría a inventar entradas que sumarían existencias que ya están en el saldo de apertura. Las importaciones históricas sin movimiento quedan fuera hasta que alguien las pida.
+**No hay compras «previas a la apertura».** No tendrían movimiento, y en la base una compra es una entrada con pago: sembrarlas obligaría a inventar entradas que sumarían existencias que ya están en el saldo de apertura. Las importaciones históricas sin movimiento quedan fuera hasta que alguien las pida.
 
-Las salidas a unidades se atan a una unidad real por su nombre: el mock se construye con los nombres de la base.
+Las salidas a unidades se atan a una unidad real por su nombre: la semilla se construye con los nombres de la base.
 
 #### `DatabaseSeeder.CompleteNotificationsAsync()`
 
 
-**Las alertas no se copian tal cual.** Nombran huéspedes y unidades del mock que no cuadran con los folios que citan: «Camila Toledo en Suite Aura» es, en la base, Camila Castro en Suite Poniente. El texto se corrige con el dato real de cada folio, igual que hizo la semilla del guardaequipaje con los nombres. La reserva de mesa no se toca porque las mesas siguen en mock y no hay con qué contrastarla.
+**Las alertas no se copian tal cual.** Nombran huéspedes y unidades de la semilla que no cuadran con los folios que citan: «Camila Toledo en Suite Aura» es, en la base, Camila Castro en Suite Poniente. El texto se corrige con el dato real de cada folio, igual que hizo la semilla del guardaequipaje con los nombres.
 
 **Los endpoints apuntan a `*.aurastay.example`, que no existe.** El historial sembrado dice que respondieron 200, y es solo muestra: en cuanto alguien pulse «Probar», el envío real fallará por DNS y el endpoint pasará a rojo, que es la verdad. Los secretos se guardan cifrados con Data Protection, como los que se den de alta a mano.
 
-En `foreach (var rule in await mock.GetRulesAsync())`:
+En `foreach (var rule in seed.Rules)`:
 
 ── Reglas ──
 
-En `var endpoints = await mock.GetEndpointsAsync();`:
+En `var endpoints = seed.Endpoints;`:
 
 ── Endpoints y suscripciones ──
 
-En `foreach (var delivery in await mock.GetDeliveriesAsync())`:
+En `foreach (var delivery in seed.Deliveries)`:
 
 ── Historial de entregas ──
 
@@ -848,21 +851,21 @@ confirmada. Se ata a la última reserva que de verdad se canceló.
 #### `DatabaseSeeder.CompleteStaffAccessAsync()`
 
 
-**Las personas del mock no se siembran.** «Andrea Morales» o «Camila Ruiz» serían cuentas de verdad en `auth.Users`, con las que alguien podría intentar entrar. Las cuentas son las que ya había: Gerencia pasa a Administrador y Recepción al perfil Recepción. La bitácora empieza vacía: la del mock contaba cosas que nunca pasaron.
+**No se siembran personas de muestra.** Serían cuentas de verdad en `auth.Users`, con las que alguien podría intentar entrar. Las cuentas son las que ya había: Gerencia pasa a Administrador y Recepción al perfil Recepción. La bitácora empieza vacía.
 
 En `CreatedAtUtc = created.AddMilliseconds(i)`:
 
 Un milisegundo de diferencia para que el orden de la
-pantalla sea el del mock.
+pantalla sea el de la semilla.
 
 #### `DatabaseSeeder.CompleteDevicesAsync()`
 
 
-**Los tags no se crean: se completan.** Los cuarenta del guardaequipaje ya están en `ops.LuggageTags`; aquí reciben el material y el UID que el mock les daba por número, y tres pasan a dañado o extraviado como en el mock (solo si ningún folio los tiene). Se añaden además las 12 pulseras del mock. Lo que no se copia es qué tag está en uso ni a quién: eso lo deducen los folios reales.
+**Los tags no se crean: se completan.** Los cuarenta del guardaequipaje ya están en `ops.LuggageTags`; aquí reciben el material y el UID que la semilla les daba por número, y tres pasan a dañado o extraviado como en la semilla (solo si ningún folio los tiene). Se añaden además las 12 pulseras de la semilla. Lo que no se copia es qué tag está en uso ni a quién: eso lo deducen los folios reales.
 
-Las placas de alojamiento del mock citaban unidades inventadas («Habitación 204», «Villa Palma»). Se reasignan a unidades reales y su ruta toma el slug de cada una. Los escaneos no se siembran: no hay página pública que los registre, y una cifra sembrada sería inventada.
+Las placas de alojamiento de la semilla citaban unidades inventadas («Habitación 204», «Villa Palma»). Se reasignan a unidades reales y su ruta toma el slug de cada una. Los escaneos no se siembran: no hay página pública que los registre, y una cifra sembrada sería inventada.
 
-En `foreach (var p in await mock.GetPeripheralsAsync())`:
+En `foreach (var p in peripherals)`:
 
 ── Periféricos ──
 
@@ -870,7 +873,7 @@ En `var held = await db.LuggageTickets`:
 
 ── Tags existentes: material, UID y estado físico ──
 
-En `var wristbands = (await mock.GetTagsAsync()).Where(t => t.Kind == ReusableTagKindView.Wristband).ToList();`:
+En `foreach (var (code, i) in HardwareSeed.Wristbands.Select(…))`:
 
 ── Pulseras ──
 
@@ -883,7 +886,7 @@ En `var units = await db.Units`:
 #### `RestaurantSeed`
 
 
-Son los datos que vivían en `MenuMockService`, traídos a un sitio que no es un servicio: los escribe `DatabaseSeeder` en `restaurant.*` y las pruebas los usan como catálogo en memoria. Un solo origen, para que lo sembrado y lo probado no se separen.
+Los escribe `DatabaseSeeder` en `restaurant.*` y las pruebas los usan como catálogo en memoria. Un solo origen, para que lo sembrado y lo probado no se separen.
 
 **Los ids son fijos**, también los de los platillos. Un pedido de Atención al huésped guarda la clave `dish:{id}`; con ids al azar cambiaría en cada base nueva.
 
@@ -931,4 +934,8 @@ El spa ya no sale de los extras de reserva. Aquellos incluían «Traslado aeropu
 
 
 Cada prueba trae la suya para no depender de lo que dejó otra ni del estado de la semilla, que se calcula relativo a hoy. Cuelgan de una unidad sembrada; `core.Bookings` no impide dos reservas en la misma unidad —eso lo hace `core.BookingLocks` al reservar—, así que no chocan.
+
+#### `TestStays.RetireAsync()`
+
+Las clases que usan `TestStays` lo llaman en su `DisposeAsync`. Una estancia de hoy que se queda viva en la base compartida sale en la cinta de disponibilidad y en el desplegable de equipaje, y hace fallar esas pruebas según el orden de ejecución. Se cancela en lugar de borrarla porque de ella cuelgan pedidos y cobros. Por lo mismo, `GuestPortalPinSqlTests` deja la suya cancelada y no con la salida hecha: una estancia terminada sigue ocupando sus noches.
 

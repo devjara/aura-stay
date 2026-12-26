@@ -188,6 +188,7 @@ public sealed class ManualBlockStoreSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Releasing_an_in_progress_block_cuts_it_at_today()
     {
+        using var scope = SqlTestDatabase.Rollback();
         var id = await RawBlockAsync(Today.AddDays(-2), Today.AddDays(3));
 
         Assert.True(await Store.ReleaseAsync(Property, id, Today, Actor));

@@ -165,7 +165,7 @@ public sealed class GuestPortalPinSqlTests(SqlTestDatabase database)
             await using var cleanup = database.CreateContext();
             await cleanup.GuestPortalAccess.Where(a => a.BookingId == id).ExecuteDeleteAsync();
             await cleanup.Bookings.IgnoreQueryFilters().Where(b => b.Id == id)
-                .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.CheckedOut));
+                .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.Cancelled));
         }
     }
 

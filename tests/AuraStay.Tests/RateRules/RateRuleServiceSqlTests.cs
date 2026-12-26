@@ -1,7 +1,11 @@
-﻿using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using AuraStay.Tests.Support;
+using AuraStay.Tests.Support.Database;
 using AuraStay.Tests.Support.Fixtures;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Models;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace AuraStay.Tests.RateRules;
@@ -12,9 +16,19 @@ namespace AuraStay.Tests.RateRules;
 /// se cobra, y que el aviso del formulario diga lo mismo que acabará cobrando
 /// el motor.
 /// </summary>
-public class RateRuleServiceTests
+[Collection(SqlCollection.Name)]
+public sealed class RateRuleServiceSqlTests(SqlTestDatabase database)
 {
-    private static RateRuleMockService Build() => new(new BookingMockService());
+    /// <summary>No es <c>async</c>: la sesión de prueba vive en un <c>AsyncLocal</c> y se perdería al volver.</summary>
+    private Task<RateRuleService> BuildAsync() =>
+        LoadAsync(new RateRuleService(new SqlContextFactory(database), new Tenant(), StaffMailFixture.Session(SeedIds.Management),
+            TestGuard.Allow, NullLogger<RateRuleService>.Instance));
+
+    private static async Task<RateRuleService> LoadAsync(RateRuleService store)
+    {
+        await store.EnsureLoadedAsync();
+        return store;
+    }
 
     [Theory]
     [InlineData(0)]
@@ -22,22 +36,23 @@ public class RateRuleServiceTests
     [InlineData(100)]
     public async Task Priorities_outside_one_to_ten_cannot_be_created_or_saved(int priority)
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
         var rule = await SeedRuleAsync(store, unit, far, far.AddDays(5), 1000m, 10);
         var count = store.Rules.Count;
-        Assert.Empty(await store.CreateManyAsync([unit], "Prueba", far, far.AddDays(5), RuleDays.All, 1000m, 1, priority, true, "Gerencia"));
+        Assert.Empty(await store.CreateManyAsync([unit], "Prueba", far, far.AddDays(5), RuleDays.All, 1000m, 1, priority, true));
         Assert.Null(await store.UpdateAsync(rule.Id, rule.Name, far, far.AddDays(5), RuleDays.All, 1000m, 1, priority, true));
         Assert.Equal(count, store.Rules.Count);
         Assert.Equal(10, store.FindRule(rule.Id)!.Priority);
     }
 
     /// <summary>Una ventana lejana y libre de reglas sembradas.</summary>
-    private static DateOnly FarFuture(RateRuleMockService store) => store.Today.AddDays(900);
+    private static DateOnly FarFuture(RateRuleService store) => store.Today.AddDays(900);
 
     private static async Task<RateRule> SeedRuleAsync(
-        RateRuleMockService store,
+        RateRuleService store,
         string unit,
         DateOnly from,
         DateOnly through,
@@ -48,7 +63,7 @@ public class RateRuleServiceTests
         string name = "Regla")
     {
         var created = await store.CreateManyAsync(
-            [unit], name, from, through, days, rate, 1, priority, active, "Gerencia");
+            [unit], name, from, through, days, rate, 1, priority, active);
 
         return created.Single();
     }
@@ -58,9 +73,10 @@ public class RateRuleServiceTests
     /// hace honesto el aviso de cobertura incompleta.
     /// </summary>
     [Fact]
-    public void With_no_rule_applying_the_base_rate_is_charged()
+    public async Task With_no_rule_applying_the_base_rate_is_charged()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[^1];
 
@@ -71,7 +87,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task The_highest_priority_rule_wins()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -96,7 +113,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task On_equal_priority_the_most_recent_wins()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -104,7 +122,7 @@ public class RateRuleServiceTests
         await store.UpdateAsync(old.Id, "Vieja", far, far.AddDays(10), RuleDays.All, 1000m, 1, 5, true);
 
         var olderOnDisk = store.Rules.Single(r => r.Id == old.Id);
-        Assert.Equal(store.Today, olderOnDisk.CreatedOn);
+        Assert.Equal(old.CreatedOn, olderOnDisk.CreatedOn);
 
         var newer = await SeedRuleAsync(store, unit, far, far.AddDays(10), 1500m, priority: 5, name: "Nueva");
 
@@ -119,7 +137,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task A_switched_off_rule_never_wins()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -135,7 +154,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task A_rule_does_not_reach_a_different_unit()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
 
         await SeedRuleAsync(store, store.Units[0].Name, far, far.AddDays(10), 9000m, priority: 10);
@@ -146,7 +166,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task The_weekdays_decide_which_nights_it_charges()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var unit = store.Units[0].Name;
 
         var far = FarFuture(store);
@@ -172,7 +193,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task The_warning_verdict_agrees_with_who_charges()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -199,7 +221,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task An_overlap_between_disjoint_days_is_not_reported()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -215,7 +238,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task The_overlap_counts_only_the_truly_shared_nights()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var unit = store.Units[0].Name;
 
         var monday = FarFuture(store);
@@ -239,7 +263,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task When_editing_a_rule_it_is_not_reported_against_itself()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -258,7 +283,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task Switched_off_rules_raise_no_overlap_warning()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -272,7 +298,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task A_malformed_draft_reports_no_overlaps()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -288,16 +315,17 @@ public class RateRuleServiceTests
     [Fact]
     public async Task A_bulk_create_makes_the_same_rule_on_every_unit()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var units = store.Units.Take(4).Select(u => u.Name).ToList();
 
         var created = await store.CreateManyAsync(
             units, "Navidad", far, far.AddDays(10), RuleDays.All,
-            4000m, 3, 10, true, "Gerencia");
+            4000m, 3, 10, true);
 
         Assert.Equal(4, created.Count);
-        Assert.Equal(units, created.Select(r => r.UnitName).ToList());
+        Assert.Equal(units.Order(), created.Select(r => r.UnitName).Order());
         Assert.All(created, r =>
         {
             Assert.Equal("Navidad", r.Name);
@@ -306,7 +334,7 @@ public class RateRuleServiceTests
             Assert.Equal(10, r.Priority);
             Assert.Equal(3, r.MinNights);
             Assert.Equal("Gerencia", r.CreatedBy);
-            Assert.Equal(store.Today, r.CreatedOn);
+            Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow), r.CreatedOn);
         });
     }
 
@@ -318,7 +346,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task An_overlap_does_not_prevent_creating_the_rule()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -326,7 +355,7 @@ public class RateRuleServiceTests
 
         var created = await store.CreateManyAsync(
             [unit], "Festivo", far.AddDays(5), far.AddDays(7), RuleDays.All,
-            3000m, 1, 10, true, "Gerencia");
+            3000m, 1, 10, true);
 
         Assert.Single(created);
         Assert.Equal(2, store.Rules.Count(r => r.UnitName == unit && r.From >= far));
@@ -337,12 +366,13 @@ public class RateRuleServiceTests
     [InlineData(-500)]
     public async Task A_non_positive_rate_creates_no_rule(decimal rate)
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
 
         var created = await store.CreateManyAsync(
             [store.Units[0].Name], "Mala", far, far.AddDays(3), RuleDays.All,
-            rate, 1, 1, true, "Gerencia");
+            rate, 1, 1, true);
 
         Assert.Empty(created);
     }
@@ -350,18 +380,19 @@ public class RateRuleServiceTests
     [Fact]
     public async Task A_draft_with_no_units_or_no_days_creates_no_rule()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
         Assert.Empty(await store.CreateManyAsync(
-            [], "X", far, far.AddDays(3), RuleDays.All, 1000m, 1, 1, true, "Gerencia"));
+            [], "X", far, far.AddDays(3), RuleDays.All, 1000m, 1, 1, true));
 
         Assert.Empty(await store.CreateManyAsync(
-            [unit], "X", far, far.AddDays(3), RuleDays.None, 1000m, 1, 1, true, "Gerencia"));
+            [unit], "X", far, far.AddDays(3), RuleDays.None, 1000m, 1, 1, true));
 
         Assert.Empty(await store.CreateManyAsync(
-            [unit], "X", far.AddDays(3), far, RuleDays.All, 1000m, 1, 1, true, "Gerencia"));
+            [unit], "X", far.AddDays(3), far, RuleDays.All, 1000m, 1, 1, true));
     }
 
     /// <summary>
@@ -371,7 +402,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task Editing_changes_neither_the_unit_nor_the_creation_date()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
 
         var rule = await SeedRuleAsync(store, store.Units[0].Name, far, far.AddDays(5), 1000m, 5);
@@ -397,7 +429,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task Editing_with_invalid_data_does_not_touch_the_rule()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
 
         var rule = await SeedRuleAsync(store, store.Units[0].Name, far, far.AddDays(5), 1000m, 5);
@@ -419,7 +452,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task Editing_something_that_does_not_exist_returns_null()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var before = store.Rules.Count;
 
@@ -432,7 +466,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task Switching_a_rule_off_removes_it_from_pricing_without_deleting_it()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -453,7 +488,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task Deleting_a_rule_hands_its_nights_to_the_next_one()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
@@ -472,7 +508,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task Deleting_something_that_does_not_exist_does_not_blow_up()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
 
         Assert.False(await store.DeleteAsync(Guid.NewGuid()));
     }
@@ -485,7 +522,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task The_list_sorts_by_phase_then_by_priority()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var today = store.Today;
 
         var list = await store.QueryAsync(new RateRuleFilter { Scope = RuleListScope.Active });
@@ -505,7 +543,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task The_kpis_do_not_change_when_filtering()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
 
         var before = store.CalculateKpis();
         _ = await store.QueryAsync(new RateRuleFilter { Scope = RuleListScope.Expired });
@@ -519,9 +558,10 @@ public class RateRuleServiceTests
     /// diría que se está cobrando algo que no se cobra.
     /// </summary>
     [Fact]
-    public void Current_today_counts_only_what_charges_tonight()
+    public async Task Current_today_counts_only_what_charges_tonight()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var today = store.Today;
 
         var kpis = store.CalculateKpis();
@@ -531,9 +571,10 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public void The_next_season_is_the_nearest_future_rule()
+    public async Task The_next_season_is_the_nearest_future_rule()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var today = store.Today;
 
         var kpis = store.CalculateKpis();
@@ -551,9 +592,10 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public void Coverage_counts_units_with_at_least_one_rule_switched_on()
+    public async Task Coverage_counts_units_with_at_least_one_rule_switched_on()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var kpis = store.CalculateKpis();
 
         var expected = store.Rules
@@ -574,7 +616,8 @@ public class RateRuleServiceTests
     [Fact]
     public async Task Switching_off_the_last_rule_of_a_unit_leaves_it_uncovered()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var far = FarFuture(store);
 
         var naked = store.Units[^1].Name;
@@ -592,9 +635,10 @@ public class RateRuleServiceTests
     /// los cinco estados del filtro y el aviso de cobertura.
     /// </summary>
     [Fact]
-    public void The_seed_covers_the_cases_the_screen_must_be_able_to_show()
+    public async Task The_seed_covers_the_cases_the_screen_must_be_able_to_show()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
         var today = store.Today;
         var rules = store.Rules;
 
@@ -617,9 +661,10 @@ public class RateRuleServiceTests
     /// aclarar: si el seed no lo tuviera, la demo no podría enseñarla.
     /// </summary>
     [Fact]
-    public void The_seed_brings_a_real_overlap_that_priority_resolves()
+    public async Task The_seed_brings_a_real_overlap_that_priority_resolves()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
 
         var pairs = store.Rules
             .Where(r => r.IsActive)
@@ -638,9 +683,10 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public void Every_seeded_rule_has_a_name_an_author_and_a_positive_rate()
+    public async Task Every_seeded_rule_has_a_name_an_author_and_a_positive_rate()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
 
         Assert.All(store.Rules, r =>
         {
@@ -659,13 +705,20 @@ public class RateRuleServiceTests
     /// empuja Navidad al año siguiente cuando hace falta.
     /// </summary>
     [Fact]
-    public void The_seeded_christmas_season_never_ends_up_expired()
+    public async Task The_seeded_christmas_season_never_ends_up_expired()
     {
-        var store = Build();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = await BuildAsync();
 
         var christmas = store.Rules.Where(r => r.Name == "Temporada Alta Invierno").ToList();
 
         Assert.NotEmpty(christmas);
         Assert.All(christmas, r => Assert.NotEqual(RulePhase.Expired, r.Phase(store.Today)));
+    }
+
+    private sealed class Tenant : ITenantContext
+    {
+        public Guid? PropertyId => SeedIds.Property;
+        public bool IsSuperAdmin => false;
     }
 }

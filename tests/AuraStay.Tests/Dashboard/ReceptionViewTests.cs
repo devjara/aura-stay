@@ -293,6 +293,23 @@ public sealed class ReceptionViewTests
         Assert.Contains($"/services/guest-care?bookingId={stay.BookingId}", html);
     }
 
+    /// <summary>Sin pedidos, la tarjeta conserva su encabezado y dice cómo puede pedir el huésped.</summary>
+    [Theory]
+    [InlineData(true, "desde su portal o por teléfono")]
+    [InlineData(false, "aún no tiene acceso al portal")]
+    public async Task A_stay_without_orders_says_how_they_arrive(bool portal, string expected)
+    {
+        var stay = Stay(Today.AddDays(-1), Today.AddDays(2), BookingStatus.CheckedIn) with { PortalActive = portal };
+        var unit = new DashboardUnitToday(Guid.NewGuid(), "Cabaña 1", "Jardín", DoorStyle.Standard, Today, DoorState.Occupied,
+            new UnitStay(stay, [new(stay.Guest, StayPersonRole.Holder)], []), []);
+
+        var html = await RenderAsync<DashboardUnitDetail>(new() { ["Unit"] = unit });
+
+        Assert.Contains("Nada pedido en esta estancia", html);
+        Assert.Contains(expected, html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "Atención al huésped</a>"));
+    }
+
     /// <summary>Sin estancia hoy, el detalle lo dice y ofrece vender la unidad libre.</summary>
     [Fact]
     public async Task A_free_unit_detail_offers_a_new_booking()

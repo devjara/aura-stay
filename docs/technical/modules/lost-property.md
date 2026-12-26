@@ -10,29 +10,24 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 En `private IReadOnlyList<LostPropertyCard> _items = [];`:
 
-Lee y escribe en ops.LostItems. El mock de Codex sigue existiendo como
-fuente de la semilla y banco de pruebas, pero ya no sirve esta pantalla.
+Lee y escribe en ops.LostItems.
+
+El aviso al huésped se copia y se envía a mano; «Registrar aviso» solo deja constancia.
 
 En `private void NewDraft() => _draft = new() { Location = _units.FirstOrDefault() ?? "" };`:
 
-El borrador nace en la primera unidad real: el valor por defecto de la
-tarjeta es un nombre del mock, que puede no existir en esta propiedad.
+El borrador nace en la primera unidad real de la propiedad.
 
-### [`tests/Support/Fixtures/LostPropertyMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/LostPropertyMockService.cs)
+### [`tests/Support/Fixtures/LostPropertySeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/LostPropertySeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
-
-#### `LostPropertyMockService`
-
-
-Ya no la sirve: la pantalla lee de `LostPropertyService`. Sigue existiendo como **fuente de la semilla** —`DatabaseSeeder` la construye con `new`— y como banco de pruebas. Las reglas no están aquí sino en `LostPropertyRules`, compartidas con el servicio real, para que las pruebas de este mock cubran también lo que se ejecuta.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
 ### [`Features/Luggage/LostProperty/Services/LostPropertyRules.cs`](../../../src/AuraStay.Web/Features/Luggage/LostProperty/Services/LostPropertyRules.cs)
 
 #### `LostPropertyRules`
 
 
-**Existe para no repetir lo que pasó en el guardaequipaje.** Allí las reglas quedaron escritas dos veces —en el mock y en el servicio sobre SQL— y las pruebas, que ejercitan el mock, dejaron de cubrir el código que se ejecuta (apartado 34 de la bitácora). Aquí el mock y `LostPropertyService` llaman a estas mismas funciones, así que las pruebas del mock prueban también la regla real.
+Puras y en un solo sitio: las usa `LostPropertyService` y se prueban sin base.
 
 Todo es puro: recibe el borrador o el objeto y devuelve el valor saneado, o lanza `InvalidOperationException` con el texto que la pantalla enseña tal cual.
 
@@ -42,13 +37,12 @@ Todo es puro: recibe el borrador o el objeto y devuelve el valor saneado, o lanz
 etiquetas ↔ dominio 
 
 La pantalla habla con etiquetas en castellano y la base con enums que se
-guardan en snake_case. La traducción vive aquí para que el mock y el
-servicio no puedan discrepar sobre qué significa «Correo».
+guardan en snake_case. La traducción vive aquí en un solo sitio.
 
 #### `LostPropertyRules.Normalize()`
 
 
-**Parámetro `units`:** Las unidades válidas. El mock pasa su lista fija; el servicio, las de `core.Units`. Por eso no se lee de `PropertyOptions`.
+**Parámetro `units`:** Las unidades válidas. El servicio pasa las de `core.Units`. Por eso no se lee de `PropertyOptions`.
 
 En `if (clean.HighValue)`:
 
@@ -65,16 +59,16 @@ Mismo criterio que el folio del guardaequipaje: una columna de estado que dijera
 #### `LostPropertyRules.DecodePhoto()`
 
 
-Acepta las dos formas que llegan: base64, que es lo que produce la carga de imágenes del formulario, y texto escapado, que es como vienen los SVG de muestra del mock.
+Acepta las dos formas que llegan: base64, que es lo que produce la carga de imágenes del formulario, y texto escapado, que es como vienen los SVG de muestra de la semilla.
 
 ### [`Features/Luggage/LostProperty/Services/LostPropertyService.cs`](../../../src/AuraStay.Web/Features/Luggage/LostProperty/Services/LostPropertyService.cs)
 
 #### `LostPropertyService`
 
 
-**Misma superficie pública que `LostPropertyMockService`**, más `GetUnitsAsync`: el mock tenía las unidades clavadas en `PropertyOptions.Units` y aquí salen de `core.Units`.
+Las unidades salen de `core.Units` (`GetUnitsAsync`).
 
-**Las reglas no están aquí** sino en `LostPropertyRules`, compartidas con el mock. Este archivo solo traduce entre filas y tarjetas.
+**Las reglas no están aquí** sino en `LostPropertyRules`. Este archivo solo traduce entre filas y tarjetas.
 
 **El aislamiento tampoco.** `LostItems` y sus fotos llevan filtro global por propiedad en `AppDbContext`; ninguna lectura nombra `PropertyId`. Al escribir sale de `ITenantContext`.
 

@@ -111,7 +111,7 @@ public sealed class CashFrontendTests
         var card = Card(locked, edit, self);
         var html = await host.Render<StaffCardView>(new()
         {
-            ["Card"] = card, ["OnUnlockPin"] = EventCallback.Factory.Create(this, () => { })
+            ["Data"] = Activity(card), ["OnUnlockPin"] = EventCallback.Factory.Create(this, () => { })
         });
         Assert.Equal(visible, html.Contains(">Desbloquear PIN</button>"));
         Assert.Equal(locked, html.Contains(">PIN bloqueado</strong>"));
@@ -121,16 +121,17 @@ public sealed class CashFrontendTests
     public async Task A_card_without_actions_does_not_show_write_buttons()
     {
         await using var host = new RenderHost();
-        var html = await host.Render<StaffCardView>(new() { ["Card"] = Card(true, true, false) with { CanGrant = true, CanSetFloat = true } });
+        var html = await host.Render<StaffCardView>(new() { ["Data"] = Activity(Card(true, true, false) with { CanGrant = true }) });
         Assert.DoesNotContain(">Editar cuenta</button>", html);
         Assert.DoesNotContain(">Agregar excepción</button>", html);
         Assert.DoesNotContain(">Desbloquear PIN</button>", html);
-        Assert.DoesNotContain(">Darle otro</button>", html);
     }
 
     private static StaffCard Card(bool locked, bool edit, bool self) => new(
         new StaffCardPerson(Guid.NewGuid(), "Mariana", "mariana@example.test", Guid.NewGuid(), true, false, true, null) { PinLocked = locked },
-        self, false, edit, false, false, "Recepción", "primary", [], [], new(0, 0, 0, false, null, 0, 0, 0, []), new(null, 0, []), []);
+        self, false, edit, false, "Recepción", "primary", [], [], new(false, null), new(null, 0, []));
+
+    private static StaffSheet Activity(StaffCard card) => new(card, new(2026, 12, 25), new(2026, 12, 1), new(2026, 12, 25), []);
 
     [Theory]
     [InlineData(0, false, false)]

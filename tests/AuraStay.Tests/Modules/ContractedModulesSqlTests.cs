@@ -6,6 +6,7 @@ using AuraStay.Web.Common.Persistence;
 using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Admin.Modules.Services;
+using AuraStay.Web.Features.Admin.Roles.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -111,6 +112,49 @@ public sealed class ContractedModulesSqlTests(SqlTestDatabase database)
             Assert.False(await db.PropertyModules.IgnoreQueryFilters()
                 .AnyAsync(m => m.PropertyId == propertyId && m.IsEnabled));
         });
+    }
+
+    /// <summary>
+    /// Apagar un módulo lo cierra al momento hasta para el administrador, y al volver a usarlo se abre igual que antes.
+    /// </summary>
+    [Fact]
+    public async Task A_module_the_business_does_not_use_is_closed_until_it_is_used_again()
+    {
+        await WithPropertyAsync(cmsRow: false, async propertyId =>
+        {
+            var (handler, cache) = Handler();
+            var user = Admin(propertyId);
+            await using var db = database.CreateContext();
+            var service = Access(db, cache, user, propertyId);
+
+            Assert.True(await AllowsAsync(handler, user, ModuleAccess.Restaurant));
+
+            await service.SetModuleInUseAsync(ModuleAccess.Restaurant, inUse: false);
+            Assert.False(await AllowsAsync(handler, user, ModuleAccess.Restaurant));
+            Assert.True(await AllowsAsync(handler, user, ModuleAccess.Luggage));
+            Assert.Equal([ModuleAccess.Restaurant], await service.GetModulesOffAsync());
+
+            await service.SetModuleInUseAsync(ModuleAccess.Restaurant, inUse: true);
+            Assert.True(await AllowsAsync(handler, user, ModuleAccess.Restaurant));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.SetModuleInUseAsync(ModuleAccess.Users, inUse: false));
+        });
+    }
+
+    private static StaffAccessService Access(AppDbContext db, PropertyModuleCache cache, ClaimsPrincipal user, Guid propertyId)
+    {
+        var principal = new PrincipalAccessor(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user } },
+            new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
+        var empty = new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+
+        return new StaffAccessService(db, null!, new OwnTenant(propertyId), new SessionUser(principal), principal,
+            new AccessGrantCache(empty, NullLogger<AccessGrantCache>.Instance), cache, null!, NullLogger<StaffAccessService>.Instance);
+    }
+
+    private sealed class OwnTenant(Guid propertyId) : ITenantContext
+    {
+        public Guid? PropertyId => propertyId;
+        public bool IsSuperAdmin => false;
     }
 
     private static async Task<bool> AllowsAsync(ModuleAccessHandler handler, ClaimsPrincipal user, string module,

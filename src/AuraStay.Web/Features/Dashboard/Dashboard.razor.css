@@ -41,13 +41,19 @@
 .dash ::deep .text-danger { color: var(--dash-red) !important; }
 
 .dash ::deep .dash-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem 1.5rem;
     margin: .25rem 0 var(--dash-gap);
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--dash-line);
+    border-radius: var(--dash-radius);
+    background: var(--dash-surface);
 }
+
+.dash ::deep .dash-head-title { display: flex; align-items: center; gap: .875rem; min-width: 0; }
+.dash ::deep .dash-head .dash-eyebrow { margin-bottom: .125rem; }
 
 .dash ::deep .dash-eyebrow {
     display: block;
@@ -60,13 +66,16 @@
     font-size: 1.75rem;
     font-weight: 600;
     letter-spacing: -.02em;
+    line-height: 1.25;
     margin: 0;
 }
 
 .dash ::deep .dash-actions {
+    grid-column: 3;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: .75rem;
 }
 
@@ -1454,21 +1463,6 @@
 .dash ::deep .dash-alert-more::before { display: none; }
 .dash ::deep .dash-alert-more .dash-alert-icon { background: rgba(var(--tone), .14); }
 
-@media (min-width: 1400px) {
-    .dash ::deep .dash-grid-attention > .dash-card-block { min-height: 0; }
-    .dash ::deep .dash-grid-attention .dash-attention-groups {
-        flex: 1 1 auto;
-        contain: size;
-        min-height: 24rem;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        margin: 0 -.75rem 0 -.25rem;
-        padding: .25rem .75rem .25rem .25rem;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(var(--dash-neutral), .35) transparent;
-    }
-}
-
 @media (max-width: 1399.98px) {
     .dash ::deep .dash-grid-attention { grid-template-columns: minmax(0, 1fr); }
     .dash ::deep .dash-grid-attention > * { grid-column: 1 / -1; }
@@ -1548,6 +1542,19 @@
     .dash ::deep .dash-segment { display: flex; }
     .dash ::deep .dash-segment button { flex: 1 1 0; min-width: 0; }
     .dash ::deep .dash-title { font-size: 1.375rem; }
+    .dash ::deep .dash-head { padding: 1rem; }
+}
+
+@media (max-width: 1199.98px) {
+    .dash ::deep .dash-head { grid-template-columns: minmax(0, 1fr) auto; }
+    .dash ::deep .dash-head .dash-views { grid-row: 2; grid-column: 1 / -1; justify-self: center; justify-content: center; }
+    .dash ::deep .dash-actions { grid-column: 2; }
+}
+
+@media (max-width: 767.98px) {
+    .dash ::deep .dash-head { grid-template-columns: minmax(0, 1fr); }
+    .dash ::deep .dash-head .dash-views { grid-row: auto; }
+    .dash ::deep .dash-actions { grid-column: 1; justify-content: center; }
 }
 
 .dash ::deep .dash-figure-row {

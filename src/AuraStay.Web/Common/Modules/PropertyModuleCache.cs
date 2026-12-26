@@ -14,7 +14,7 @@ public sealed class PropertyModuleCache(IServiceScopeFactory scopes, ILogger<Pro
 
     private static readonly IReadOnlySet<string> Nothing = new HashSet<string>();
 
-    private readonly ConcurrentDictionary<Guid, (DateTime At, IReadOnlySet<string> Enabled)> _entries = new();
+    private readonly ConcurrentDictionary<Guid, (DateTime At, IReadOnlySet<string> Enabled, IReadOnlySet<string> Off)> _entries = new();
 
     /// <summary>
     /// Si la sesión puede usar un módulo contratado. SuperAdmin siempre: es
@@ -32,24 +32,32 @@ public sealed class PropertyModuleCache(IServiceScopeFactory scopes, ILogger<Pro
     }
 
     /// <summary>Las claves activas de la propiedad. Si la base no responde, ninguna.</summary>
-    public async Task<IReadOnlySet<string>> EnabledAsync(Guid propertyId, CancellationToken ct = default)
+    public async Task<IReadOnlySet<string>> EnabledAsync(Guid propertyId, CancellationToken ct = default) =>
+        (await ReadAsync(propertyId, ct)).Enabled;
+
+    /// <summary>Los módulos que el negocio marcó como «No se usa». Si la base no responde, ninguno.</summary>
+    public async Task<IReadOnlySet<string>> OffAsync(Guid propertyId, CancellationToken ct = default) =>
+        (await ReadAsync(propertyId, ct)).Off;
+
+    private async Task<(IReadOnlySet<string> Enabled, IReadOnlySet<string> Off)> ReadAsync(Guid propertyId, CancellationToken ct)
     {
         if (_entries.TryGetValue(propertyId, out var entry) && DateTime.UtcNow - entry.At < Lifetime)
-            return entry.Enabled;
+            return (entry.Enabled, entry.Off);
 
         try
         {
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var enabled = await LoadAsync(db, propertyId, ct);
+            var off = await LoadOffAsync(db, propertyId, ct);
 
-            _entries[propertyId] = (DateTime.UtcNow, enabled);
-            return enabled;
+            _entries[propertyId] = (DateTime.UtcNow, enabled, off);
+            return (enabled, off);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             log.LogWarning(ex, "No se pudieron leer los módulos contratados de la propiedad {PropertyId}: se ocultan hasta poder leerlos.", propertyId);
-            return Nothing;
+            return (Nothing, Nothing);
         }
     }
 
@@ -62,6 +70,17 @@ public sealed class PropertyModuleCache(IServiceScopeFactory scopes, ILogger<Pro
             .ToListAsync(ct);
 
         return keys.ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Lo que el negocio apagó, leído de la base sin pasar por la caché.</summary>
+    public static async Task<IReadOnlySet<string>> LoadOffAsync(AppDbContext db, Guid propertyId, CancellationToken ct = default)
+    {
+        var rows = await db.PropertyModules.IgnoreQueryFilters().AsNoTracking()
+            .Where(m => m.PropertyId == propertyId && !m.IsEnabled)
+            .Select(m => m.ModuleKey)
+            .ToListAsync(ct);
+
+        return ModulesInUse.Off(rows.Select(key => (key, false)));
     }
 
     /// <summary>Olvida lo guardado de la propiedad: la próxima comprobación vuelve a leer.</summary>

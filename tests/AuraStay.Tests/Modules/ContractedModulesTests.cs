@@ -43,6 +43,29 @@ public sealed class ContractedModulesTests
         Assert.Contains(menu.GetMenuData(), i => i.Title == "Reservas");
     }
 
+    /// <summary>Lo que el negocio no usa desaparece hasta para el administrador; lo demás sigue.</summary>
+    [Fact]
+    public void The_menu_hides_what_the_business_does_not_use()
+    {
+        var menu = new MenuDataService();
+
+        menu.Restrict(isSuperAdmin: false, NoModules, UserGrants.Everything, new HashSet<string> { ModuleAccess.Restaurant });
+
+        var modules = menu.GetMenuData().SelectMany(i => (i.Children ?? []).Select(c => c.Module).Append(i.Module)).ToHashSet();
+        Assert.DoesNotContain(ModuleAccess.Restaurant, modules);
+        Assert.Contains(ModuleAccess.Luggage, modules);
+    }
+
+    /// <summary>Solo cuentan las filas propias de este ajuste: las que sembró la instalación no apagan nada.</summary>
+    [Fact]
+    public void Only_its_own_rows_turn_a_module_off()
+    {
+        var off = ModulesInUse.Off([("restaurant", false), ("events", false), (ModulesInUse.KeyFor(ModuleAccess.Luggage), false),
+            (ModulesInUse.KeyFor(ModuleAccess.Reports), true), (ModulesInUse.KeyFor(ModuleAccess.Users), false)]);
+
+        Assert.Equal([ModuleAccess.Luggage], off);
+    }
+
     /// <summary>
     /// Con el sitio web contratado aparece el CMS, pero no la pantalla de SuperAdmin.
     /// </summary>

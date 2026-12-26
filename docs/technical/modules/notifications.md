@@ -30,8 +30,7 @@ El cuerpo de cada webhook lleva en `propertyId` la propiedad que lo envía. Hast
 
 En `private IReadOnlyList<AlertCard> _alerts = [];`:
 
-Lee y escribe en notify.* y envía los webhooks de verdad. El mock vive en
-el proyecto de pruebas.
+Lee y escribe en notify.* y envía los webhooks de verdad.
 
 En `private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync()...`:
 
@@ -56,7 +55,7 @@ Ya hay a dónde ir: las rutas del catálogo son pantallas que existen.
 
 **Es código y no una tabla**, porque cada evento existe solo si hay un punto del programa que lo dispara. Una fila nueva en la base no haría que nadie lo emitiera. Lo que sí es de cada propiedad —qué canales tiene encendidos— vive en `notify.EventRules`.
 
-Los canales de aquí son los **valores por defecto**: los que ve una propiedad que todavía no ha tocado esa regla. Lo usan el mock, el servicio y la semilla, para que no haya tres listas que acaben discrepando.
+Los canales de aquí son los **valores por defecto**: los que ve una propiedad que todavía no ha tocado esa regla. Lo usan el servicio y la semilla, para que no haya tres listas que acaben discrepando.
 
 La prioridad sale del evento y no se guarda por alerta: un error de iCal siempre pide acción y una unidad lista nunca la pide.
 
@@ -82,21 +81,11 @@ El webhook llega apagado a propósito: estos dos eventos se emiten
 dentro de la petición del huésped, así que encenderlo hace que su
 mensaje espere al POST (hasta WebhookSender.Timeout, 5 s).
 
-### [`tests/Support/Fixtures/NotificationCenterMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/NotificationCenterMockService.cs)
+### [`tests/Support/Fixtures/NotificationSeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/NotificationSeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
-#### `NotificationCenterMockService`
-
-
-Ya no la sirve: la pantalla lee de `NotificationCenterService`. Sigue existiendo como **fuente de la semilla** y banco de pruebas. Los eventos salen de `NotificationCatalog` y la validación de endpoints de `NotificationRules`, compartidos con el servicio real.
-
-#### `NotificationCenterMockService.NotificationCenterMockService()`
-
-En `AddAlert("Mensaje del huésped · Cabaña Marea", "Cabaña Marea escribió en el chat. El mensaje está en Atenci...`:
-
-Los dos del chat del huésped nombran la unidad y el folio, y mandan
-al hilo: lo que escribió el huésped no se copia aquí.
+Los dos avisos del chat del huésped nombran la unidad y el folio, y mandan al hilo: lo que escribió el huésped no se copia aquí.
 
 ### [`Features/Notifications/Center/Services/NotificationCenterService.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/NotificationCenterService.cs)
 
@@ -105,7 +94,7 @@ al hilo: lo que escribió el huésped no se copia aquí.
 **La emisión abre su propio contexto** (15 de diciembre de 2026). `PublishAsync` y `GetRulesAsync(propertyId)` los llaman el chat del huésped, iCal y otros módulos, a veces mientras la pantalla tiene otra consulta en curso: por eso piden un contexto a la fábrica. `DeliverAsync` recibe el contexto que trajo el endpoint, porque apunta la entrega y toca `LastTriggeredAtUtc` en esa misma entidad. Las pantallas de configuración siguen con el contexto del circuito hasta que se migre el módulo.
 
 
-**Misma superficie pública que `NotificationCenterMockService`**. Lo que cambia es que ya nada está simulado salvo lo que se dice:
+Nada está simulado salvo lo que se dice:
 
 - **Panel:** filas `in_app` de `notify.Notifications`.
 - **Webhooks:** POST firmado de verdad, vía `WebhookSender`, y el resultado real queda en `notify.WebhookDeliveries`.
@@ -262,7 +251,7 @@ Una prueba nunca pide acción, aunque el evento real sí la pida.
 #### `NotificationRules`
 
 
-Mismo motivo que `LostPropertyRules`: escritas una sola vez, las pruebas del mock cubren también lo que se ejecuta contra la base.
+Mismo motivo que `LostPropertyRules`: puras y en un solo sitio, se prueban sin base.
 
 #### `NotificationRules.NormalizeEndpoint()`
 
