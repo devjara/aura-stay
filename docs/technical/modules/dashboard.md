@@ -69,7 +69,7 @@ La página cuenta una historia de arriba abajo:
 2. **Qué requiere atención.** `DashboardAttention` muestra solo los asuntos con algo pendiente, en tarjetas con fondo según la gravedad: rojo, ámbar, azul o morado. Van ordenados de lo que cuesta dinero a lo que espera respuesta. Si no hay nada, sale una sola línea verde. `Build` es estático y público para probar el orden sin renderizar.
 3. **Hoy.** «Hoy en el hotel» (`DashboardMovements`) tiene cuatro cifras con fondo de color y la tabla de llegadas y salidas. Al lado van la semana (`DashboardWeek`) y, si hay mesas, el restaurante.
 4. **Negocio.** Dinero, venta, eventos y metas, en una fila de cuatro.
-5. **Estado de las áreas.** `DashboardAreas` es una franja compacta con un punto de color por módulo, en lugar de tarjetas grandes con ceros.
+5. **Estado de las áreas.** `DashboardAreas`: una tarjeta por módulo, con la misma estructura que Dinero, Venta y Eventos.
 
 Decisiones:
 
@@ -100,22 +100,26 @@ Decisiones:
 - `Sales.Trend`: lo vendido en cada uno de los últimos 7 días, por la fecha de creación de la reserva y sin las canceladas.
 - `Events.Trend`: las solicitudes recibidas por semana, las últimas 6, con semanas de lunes a domingo.
 
-**Estado de las áreas.** `DashboardAreas` pone cada área en su contenedor, con su salud (Crítico, Atención, Pendiente, Saludable o Sin actividad) y hasta 4 renglones de detalle:
+**Estado de las áreas.** `DashboardAreas` usa las piezas de Dinero de hoy (`dash-biz-band`, `dash-biz-tiles`, `dash-list`). Aprobado el 26 de diciembre de 2026, sin degradados:
 
-- **Insumos:** el producto, su categoría y ubicación, la existencia contra el mínimo y el último registro. Ese nombre es el último en mover el insumo según `ops.SupplyMovements`; el insumo no tiene un responsable asignado.
+- **Color:** cada área tiene el suyo (`Tone`). La salud (`Status`: Crítico, Atención, Pendiente, Saludable o Sin actividad) va solo en la etiqueta y decide el orden.
+- **Recuadro:** la cifra y una barra por partes (`Mix`) con su leyenda. Sin nada que repartir, la barra es verde si el área está al día, o gris si no hay actividad, y lo dice.
+- **Tres datos** y una lista de 3 renglones (`Details`). «Y N más en…» dice cuántos quedan.
+- **Resumen:** la cabecera cuenta las áreas por estado.
+- **Sin pendientes:** se conserva la ilustración del área (`DashboardEmpty` con su `EmptyArt`).
+
+Qué enseña cada una:
+
+- **Insumos:** categoría, ubicación, último registro, existencia y mínimo. Ese nombre es el último en mover el insumo según `ops.SupplyMovements`; el insumo no tiene un responsable asignado.
 - **Equipaje:** huésped, folio, rack, piezas y tiempo en bodega.
-- **Objetos perdidos:** primero los de alto valor, con dónde se encontraron y quién los encontró.
-- **Restaurante:** las mesas de hoy.
-- **Avisos y atención al huésped.**
-
-El restaurante ya no tiene tarjeta lateral: vive solo en su contenedor.
-
-Cada contenedor tiene una cabecera con fondo de su color, el icono sobre ese color, el estado de salud, la cifra grande y pastillas con el desglose. Los renglones llevan un icono del color de su estado, los datos con sus iconos (categoría, ubicación, quién lo registró) y el valor en una pastilla; en insumos, además, una barra de existencia contra el mínimo. Los contenedores se ordenan por gravedad (primero lo crítico, al final lo que no tiene actividad), todos tienen la misma altura y el pie dice cuántos renglones más hay en el módulo.
+- **Objetos perdidos:** dónde se encontraron y quién los encontró. `OldestAt` se consulta aparte, porque la lista trae solo los 10 primeros.
+- **Restaurante:** las mesas de hoy. No tiene tarjeta lateral.
+- **Avisos, Atención al huésped** y **Caja**, esta última solo si no se ve Dinero de hoy.
 
 **Metas.** El buscador y el paginador están siempre visibles. El buscador busca por meta, responsable o área.
 
 
-**Diez por lista, por estatus y luego lo más reciente.** Hoy en el hotel, Metas, Por persona y cada contenedor de área muestran 10 renglones. Las tablas tienen buscador y paginador siempre visibles. El orden de cada lista es este:
+**Por estatus y luego lo más reciente.** Hoy en el hotel, Metas y Por persona muestran 10 renglones; cada área, 3. Las tablas tienen buscador y paginador siempre visibles. El orden de cada lista es este:
 
 - **Movimientos:** primero los pendientes; entre ellos, las reservas sin confirmar, luego las que tienen saldo, y después por hora.
 - **Metas y personas:** de la que va más atrasada a la que va mejor.

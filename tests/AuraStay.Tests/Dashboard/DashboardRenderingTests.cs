@@ -259,6 +259,29 @@ public sealed class DashboardRenderingTests
         Assert.DoesNotContain("Metas del equipo", html);
     }
 
+    /// <summary>Cada área enseña tres renglones y dice cuántos quedan en su módulo; el resumen cuenta las áreas por estado.</summary>
+    [Fact]
+    public async Task An_area_lists_three_rows_and_counts_the_rest()
+    {
+        var items = Enumerable.Range(1, 5).Select(i => new DashboardSupplyAlert($"Insumo {i}", 0, 10, true)).ToList();
+        var html = await RenderAsync(Empty() with { Supplies = new(5, 5, items), GuestCare = new(0, 0) });
+        Assert.Contains("Insumo 3", html);
+        Assert.DoesNotContain("Insumo 4", html);
+        Assert.Contains("Y 2 más en Inventario", html);
+        Assert.Contains("1 crítica", html);
+        Assert.Contains("1 saludable", html);
+    }
+
+    /// <summary>Un área sin pendientes conserva su ilustración y su mensaje.</summary>
+    [Fact]
+    public async Task An_area_with_nothing_pending_keeps_its_illustration()
+    {
+        var html = await RenderAsync(Empty() with { Supplies = new(0, 0, []) });
+        Assert.Contains("Inventario en orden", html);
+        Assert.Contains("Todo por encima del mínimo", html);
+        Assert.Contains("empty-state__scene", html);
+    }
+
     /// <summary>Las mini gráficas marcan el periodo en curso y no se caen con días en cero.</summary>
     [Fact]
     public async Task Business_cards_draw_a_mini_chart_beside_the_main_figure()

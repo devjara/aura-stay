@@ -119,7 +119,7 @@ public sealed record DashboardLuggage(
     IReadOnlyList<DashboardLuggageTicket>? Tickets = null);
 
 /// <summary>Objetos perdidos sin entregar, con los primeros para la tarjeta.</summary>
-public sealed record DashboardLostProperty(int OpenItems, IReadOnlyList<DashboardLostItem>? Items = null);
+public sealed record DashboardLostProperty(int OpenItems, IReadOnlyList<DashboardLostItem>? Items = null, DateTimeOffset? OldestAt = null);
 
 /// <summary>Insumos bajo mínimo, con los primeros nombres para la tarjeta.</summary>
 public sealed record DashboardSupplies(int LowItems, int ExhaustedItems, IReadOnlyList<DashboardSupplyAlert> Items);

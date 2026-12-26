@@ -294,9 +294,14 @@ public sealed class DashboardService(
             .Select(i => new { i.Id, i.Code, i.Description, i.Area, i.FoundBy, i.FoundAtUtc, i.IsHighValue })
             .ToListAsync(ct);
 
+        var oldest = await db.LostItems.AsNoTracking().Where(i => i.PropertyId == propertyId)
+            .Where(i => i.ClaimedAtUtc == null && i.DisposedAtUtc == null)
+            .MinAsync(i => (DateTime?)i.FoundAtUtc, ct);
+
         return new DashboardLostProperty(open,
             [.. lost.Select(i => new DashboardLostItem(i.Id, i.Code, i.Description, i.Area, i.FoundBy,
-                new DateTimeOffset(DateTime.SpecifyKind(i.FoundAtUtc, DateTimeKind.Utc)), i.IsHighValue))]);
+                new DateTimeOffset(DateTime.SpecifyKind(i.FoundAtUtc, DateTimeKind.Utc)), i.IsHighValue))],
+            oldest is { } at ? new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc)) : null);
     }
 
     private async Task<DashboardSupplies> SuppliesAsync(AppDbContext db, Guid propertyId, CancellationToken ct)

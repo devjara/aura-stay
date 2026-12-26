@@ -11130,3 +11130,13 @@ Pedido: que cada negocio ponga las letras de sus códigos de reserva, sin una vi
 
 **En espera:** etiquetas e impresora, hasta que se compre el equipo.
 
+## 175. Estado de las áreas como Dinero, Venta y Eventos · Claude · 26 de diciembre de 2026
+
+Pedido: que ese bloque del panel se vea como Dinero de hoy, Venta y Eventos, sin degradados. Maqueta aprobada (versión A, un color por área).
+
+- **Tarjetas:** cifra con barra por partes, tres datos y 3 renglones con «Y N más en…». El estado va en la etiqueta y decide el orden.
+- **Cabecera:** cuenta las áreas por estado.
+- **Sin pendientes:** siguen las ilustraciones de cada área.
+- **Dinero, Venta, Eventos, Semana y Por cobrar:** su recuadro también queda en color liso.
+
+**Comprobado en el navegador** con datos de `AuraStay`: claro, oscuro y ancho de teléfono.
