@@ -1,4 +1,3 @@
-using System.Data;
 using System.Security.Claims;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
@@ -154,7 +153,7 @@ public sealed class TableBookingService(
         if (booking.BookingId is { } stayId && !await db.Bookings.AnyAsync(b => b.Id == stayId))
             return "Esa estancia ya no está en Reservaciones.";
 
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Seats(booking.VenueId, booking.Date));
 
         if (TableBookingRules.Occupies(booking.Status))
         {

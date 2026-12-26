@@ -33,7 +33,6 @@ public sealed record RoleTemplate(string Name, string Description, string Color,
 /// </summary>
 public static class RoleTemplates
 {
-    public const string Management = "Gerencia";
     public const string Reception = "Recepción";
     public const string Housekeeping = "Housekeeping";
     public const string BellDesk = "Bell Desk / Equipaje";
@@ -44,10 +43,6 @@ public static class RoleTemplates
 
     public static readonly IReadOnlyList<RoleTemplate> All =
     [
-        new(Management, "Ve toda la operación, sus reportes y autoriza las acciones críticas.", "purple",
-            [],
-            [.. ModuleAccess.Keys],
-            [.. ModuleAccess.Keys.Except([ModuleAccess.Cms, ModuleAccess.Devices, ModuleAccess.Ical, ModuleAccess.Notifications, ModuleAccess.Users])]),
         new(Reception, "Reservas, cobros y operación de recepción", "info",
             [ModuleAccess.Pricing, ModuleAccess.Reports],
             [ModuleAccess.Bookings, ModuleAccess.Properties, ModuleAccess.Units, ModuleAccess.Supplies, ModuleAccess.Payments,

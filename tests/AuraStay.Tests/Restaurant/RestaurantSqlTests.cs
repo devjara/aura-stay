@@ -383,7 +383,7 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
-    /// Varias personas reservan el mismo turno a la vez: ninguna ve un error técnico y nunca se pasa de la capacidad.
+    /// Varias personas reservan el mismo turno a la vez: pasan una por una, se llena la capacidad justa y ninguna ve un error técnico.
     /// </summary>
     [Fact]
     public async Task Simultaneous_bookings_never_overfill_or_break()
@@ -397,8 +397,9 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         await using var db = database.CreateContext();
         var seated = await db.RestaurantReservations.Where(r => r.RestaurantId == venue.Id).SumAsync(r => r.PartySize);
 
-        Assert.InRange(seated, 2, 6);
-        Assert.Equal(seated / 2, answers.Count(a => a is null));
+        Assert.Equal(6, seated);
+        Assert.Equal(3, answers.Count(a => a is null));
+        Assert.All(answers.Where(a => a is not null), a => Assert.Contains("están llenas", a));
     }
 
     private static readonly DateOnly Tomorrow = DateOnly.FromDateTime(DateTime.Today).AddDays(1);

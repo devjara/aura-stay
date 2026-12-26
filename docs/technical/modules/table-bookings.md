@@ -339,7 +339,7 @@ Lee y escribe `restaurant.RestaurantReservations`; los restaurantes salen de `re
 
 **El aislamiento va por el restaurante.** Las reservas de mesa no llevan `PropertyId` (sección 8.3 de `staydatabase.md`): toda lectura se une a `Restaurants`, que sí tiene filtro por propiedad, y nunca se consulta la tabla suelta.
 
-**El cupo se comprueba dentro de una transacción serializable.** Dos hostess que reservan el último lugar del mismo turno a la vez no pueden pasar las dos: la segunda espera a la primera y ya ve el turno lleno.
+**El cupo se comprueba con el turno del restaurante y el día tomado (`DbLocks.Seats`).** Dos hostess que reservan el último lugar del mismo turno a la vez no pueden pasar las dos: la segunda espera a la primera y ya ve el turno lleno.
 
 Leer pide `Restaurante · ver`; escribir, `Restaurante · editar`.
 
