@@ -1,3 +1,4 @@
+@inject ILogger<MemberEditor> Log
 <AccessDialog Title="@(IsNew ? "Invitar usuario" : "Editar usuario")" CssClass="access-editor member-editor" OnClose="OnClose">
     <Header>
         <div class="access-editor-heading"><span class="access-editor-icon"><i class="ri-user-add-line" aria-hidden="true"></i></span><div><h2 class="modal-title">@(IsNew ? "Invitar usuario" : "Editar usuario")</h2><p>@(IsNew ? "Crea su cuenta y define cómo se incorporará al equipo." : "Actualiza el contacto y revisa los accesos de esta persona.")</p></div></div>
@@ -68,5 +69,5 @@
     private string? _error;
     private RoleProfileCard? SelectedRole => Roles.FirstOrDefault(x => x.Id == Draft.RoleId);
     private void GeneratePin() { Draft.Pin = StaffAccessRules.GeneratePin(); _showPin = true; }
-    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(new(Draft, _sendInvitation)); } catch (InvalidOperationException ex) { _error = ex.Message; } }
+    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(new(Draft, _sendInvitation)); } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }
 }

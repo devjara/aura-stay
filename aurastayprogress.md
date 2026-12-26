@@ -11046,3 +11046,17 @@ Pedido al ver «No se pudieron cargar las categorías»: mejorar esa vista y usa
 - **Sin hacer:** «Llamar a recepción», que estaba en la maqueta. No hay dónde guardar un teléfono de la propiedad.
 
 **Comprobado** en Chrome con fallos reales sobre una copia temporal, ya borrada: páginas, Inicio con datos y sin ellos, Metas, cargos de una reserva, campana, carta pública, tema oscuro y recuperación al reintentar.
+
+## 171. Revisión del manejo de excepciones · Claude · 26 de diciembre de 2026
+
+Se revisaron las 273 capturas de error de la aplicación. Los cuatro trabajos en segundo plano ya cumplían la regla.
+
+- **Mensajes técnicos en pantalla:** ante un corte de SQL Server, más de 50 acciones podían enseñar el texto en inglés de EF o cerrar la ventana. Ahora usan `Log.ReportAction`: el motivo si es nuestro, o un código que está en el log.
+- **Errores que no se registraban:** cobros, cortes, altas y cancelaciones de reserva, metas, insumos, Apariencia y Atención al huésped avisaban sin dejar rastro. Ahora quedan en el log.
+- **Nota privada del personal:** si no cargaba, salía vacía y al guardar se borraba la anterior. Ahora se bloquea hasta poder leerla.
+- **Portal del huésped:** un corte de la base cerraba la sesión con «Tu sesión expiró». Ahora conserva la conversación.
+- **Reservas de mesa simultáneas:** daban un error técnico por interbloqueo. La prueba nueva falla con el código anterior.
+- **Cotizador:** callaba si no podía comprobar la disponibilidad. Ahora lo dice.
+- **Culpas falsas:** nombre repetido, pulsera ocupada, cuenta con registros y reglas de tarifa solo se dicen cuando ese es el motivo.
+
+**Sin comprobar en el navegador:** los avisos nuevos están cubiertos por pruebas.

@@ -207,7 +207,7 @@ public sealed class TableBookingService(
             await db.SaveChangesAsync();
             await tx.CommitAsync();
         }
-        catch (DbUpdateException)
+        catch (Exception ex) when (SqlConflicts.IsRace(ex))
         {
             return "Otra persona estaba reservando ese mismo turno. Vuelve a intentarlo.";
         }

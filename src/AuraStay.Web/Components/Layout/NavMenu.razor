@@ -454,8 +454,9 @@
         catch (JSDisconnectedException)
         {
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.LogWarning(ex, "El menú no se pudo ajustar en el navegador.");
         }
 
     }

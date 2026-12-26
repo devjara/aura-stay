@@ -131,7 +131,7 @@ public sealed class WristbandService(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException ex) when (SqlConflicts.IsDuplicate(ex))
         {
             log.LogWarning(ex, "Pulsera {Pulsera} para {Reserva}: otra sesión la puso antes.", tag.Code, booking.BookingCode);
             db.ChangeTracker.Clear();

@@ -139,7 +139,7 @@
             else
                 _turn = CurrentTurn();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             failure = Log.ReportLoad(ex, "el servicio");
         }
@@ -243,9 +243,9 @@
         {
             await action();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = ex.Message;
+            _error = Log.ReportAction(ex);
         }
         finally
         {

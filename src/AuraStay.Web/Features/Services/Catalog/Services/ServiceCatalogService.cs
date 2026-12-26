@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Ui.Categories;
 using AuraStay.Web.Common.Security;
@@ -145,7 +146,7 @@ public sealed class ServiceCatalogService(
         {
             await CategoryLookup.ResolveAsync(db, CategoryCatalog.Services, actor.PropertyId, item.Category.Id, item.Category.SubcategoryId);
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex.IsExplained())
         {
             return ex.Message;
         }
@@ -232,7 +233,7 @@ public sealed class ServiceCatalogService(
             await db.SaveChangesAsync();
             return null;
         }
-        catch (DbUpdateException) when (duplicateMessage is not null)
+        catch (DbUpdateException ex) when (duplicateMessage is not null && SqlConflicts.IsDuplicate(ex))
         {
             return duplicateMessage;
         }

@@ -257,7 +257,7 @@
             if (_view is { } view)
                 _mode = GuessMode(view);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             failure = Log.ReportLoad(ex, "la cuenta");
         }
@@ -320,9 +320,9 @@
             _view = await action();
             _drafts.Clear();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = ex.Message;
+            _error = Log.ReportAction(ex);
         }
         finally
         {

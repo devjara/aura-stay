@@ -62,7 +62,7 @@
             _access = await Desk.AccessAsync();
             await LoadAsync();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _failure = Log.ReportLoad(ex, "las propinas");
         }
@@ -95,9 +95,9 @@
         {
             await LoadAsync();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = ex.Message;
+            _error = Log.ReportAction(ex);
         }
     }
 
@@ -153,9 +153,9 @@
             Toasts.Success($"Reparto de {T.Money(payout.Total)} registrado: salió de la caja.");
             await LoadAsync();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = ex.Message;
+            _error = Log.ReportAction(ex);
         }
         finally
         {

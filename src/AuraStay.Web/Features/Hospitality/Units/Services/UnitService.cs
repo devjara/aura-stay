@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Units.Models;
 using Microsoft.EntityFrameworkCore;
@@ -590,7 +591,7 @@ public sealed class UnitService
             await CategoryLookup.ResolveAsync(db, D.CategoryCatalog.Units, propertyId, draft.CategoryId, draft.SubcategoryId, ct);
             return null;
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex.IsExplained())
         {
             return ex.Message;
         }

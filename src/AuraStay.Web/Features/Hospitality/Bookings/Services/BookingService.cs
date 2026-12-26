@@ -495,8 +495,7 @@ public sealed class BookingService : IBookingStore
             _log.LogError(ex, "No se pudo guardar la reserva {Codigo}.", row.BookingCode);
 
             throw new InvalidOperationException(
-                $"No se pudo guardar la reserva {row.BookingCode}. Vuelve a intentarlo.",
-                ex);
+                $"No se pudo guardar la reserva {row.BookingCode}. Vuelve a intentarlo.");
         }
 
         _log.LogInformation(

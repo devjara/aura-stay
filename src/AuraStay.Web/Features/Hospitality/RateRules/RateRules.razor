@@ -3,6 +3,7 @@
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject RateRuleService Store
+@inject ILogger<RateRules> Log
 
 <PageTitle>Reglas de tarifa · AuraStay</PageTitle>
 
@@ -190,6 +191,12 @@ else
     /// Alta, duplicado o edición. Devuelve los errores que impiden guardar.
     /// </summary>
     private async Task<IReadOnlyList<string>> SubmitRuleAsync(RateRuleModal.RuleRequest request)
+    {
+        try { return await SaveRuleAsync(request); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return [Log.ReportAction(ex)]; }
+    }
+
+    private async Task<IReadOnlyList<string>> SaveRuleAsync(RateRuleModal.RuleRequest request)
     {
         if (request.EditingId is { } id)
         {

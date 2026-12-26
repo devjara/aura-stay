@@ -34,7 +34,7 @@ else
     private async Task LoadAsync()
     {
         try { _data = await Activity.GetAsync(); }
-        catch (InvalidOperationException ex) { _failure = Log.ReportLoad(ex, "tu actividad"); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _failure = Log.ReportLoad(ex, "tu actividad"); }
     }
 
     private async Task ExplainAsync(CutExplanation explanation)
@@ -49,7 +49,7 @@ else
             Toasts.Success("Explicación guardada en el corte.");
             _data = await Activity.GetAsync();
         }
-        catch (InvalidOperationException ex) { _explainError = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _explainError = Log.ReportAction(ex); }
         finally { _busy = false; }
     }
 }
