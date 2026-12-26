@@ -100,6 +100,7 @@ public sealed class DashboardRenderingTests
         Assert.Contains("todas por vender", html);
         Assert.DoesNotContain("la más floja", html);
         Assert.Contains("/hospitality/bookings?nueva=1", html);
+        Assert.DoesNotContain("nueva=1", await RenderAsync(NewProperty(units: 5), canBook: false));
     }
 
     /// <summary>Con un solo día con movimiento la gráfica ya dice algo: el rótulo de vacío se va.</summary>
@@ -616,15 +617,16 @@ public sealed class DashboardRenderingTests
 
     private static DashboardStay Stay() => new(Guid.NewGuid(), "RES-001", "Huésped de prueba", "Unidad 1", BookingStatus.Confirmed, 2, 1, 100, new(15, 0), null, false);
 
-    private static ServiceProvider Services() => new ServiceCollection()
+    private static ServiceProvider Services(bool canBook = true) => new ServiceCollection()
         .AddLogging()
         .AddSingleton<IJSRuntime, NoBrowserJs>()
         .AddSingleton<NavigationManager, TestNavigation>()
+        .AddCascadingValue("CanBook", _ => canBook)
         .BuildServiceProvider();
 
-    private static async Task<string> RenderAsync(DashboardSnapshot snapshot, bool decode = true)
+    private static async Task<string> RenderAsync(DashboardSnapshot snapshot, bool decode = true, bool canBook = true)
     {
-        await using var services = Services();
+        await using var services = Services(canBook);
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {

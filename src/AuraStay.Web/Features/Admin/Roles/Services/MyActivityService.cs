@@ -79,6 +79,7 @@ public sealed class MyActivityService(
         [
             .. await MoneyEventsAsync(db, propertyId, me, from, to, ct),
             .. await GuestEventsAsync(db, propertyId, me, from, to, ct),
+            .. await LuggageEventsAsync(db, propertyId, me, from, to, ct),
             .. await StockEventsAsync(db, propertyId, me, from, to, ct),
             .. await ApprovalEventsAsync(db, propertyId, me, from, to, ct),
             .. await ChangeEventsAsync(db, propertyId, me, from, to, ct)
@@ -237,6 +238,32 @@ public sealed class MyActivityService(
                 .Select(s => new MyActivityEvent(Local(s.At!.Value), s.Kind, s.Icon, s.What, s.Reference)),
             .. checks.Select(c => new MyActivityEvent(Local(c.ClosedAtUtc!.Value), MyActivityKind.Tables, "ti ti-receipt",
                 "Cerraste una cuenta", $"{c.Code} · {c.Label}", c.Total))
+        ];
+    }
+
+    private async Task<IEnumerable<MyActivityEvent>> LuggageEventsAsync(AppDbContext db, Guid propertyId, Guid me, DateTime from, DateTime to, CancellationToken ct)
+    {
+        var received = await db.LuggageTickets.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => t.PropertyId == propertyId && t.ReceivedByUserId == me && t.ReceivedAtUtc >= from && t.ReceivedAtUtc < to)
+            .OrderByDescending(t => t.ReceivedAtUtc)
+            .Take(EventsPerSource)
+            .Select(t => new { t.ReceivedAtUtc, t.Code, Pieces = t.Pieces.Count })
+            .ToListAsync(ct);
+
+        var delivered = await db.LuggageTickets.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => t.PropertyId == propertyId && t.DeliveredByUserId == me && t.DeliveredAtUtc >= from && t.DeliveredAtUtc < to)
+            .OrderByDescending(t => t.DeliveredAtUtc)
+            .Take(EventsPerSource)
+            .Select(t => new { t.DeliveredAtUtc, t.Code, t.PartialReason, Pieces = t.Pieces.Count, Verified = t.Pieces.Count(p => p.VerifiedAtUtc != null) })
+            .ToListAsync(ct);
+
+        return
+        [
+            .. received.Select(t => new MyActivityEvent(Local(t.ReceivedAtUtc), MyActivityKind.Luggage, "ti ti-luggage", "Recibiste equipaje",
+                $"{t.Code} · {MyActivityRules.PiecesText(t.Pieces, t.Pieces)}")),
+            .. delivered.Select(t => new MyActivityEvent(Local(t.DeliveredAtUtc!.Value), MyActivityKind.Luggage, "ti ti-checks",
+                t.PartialReason is null ? "Entregaste equipaje" : "Entregaste equipaje incompleto",
+                $"{t.Code} · {MyActivityRules.PiecesText(t.Verified, t.Pieces)}"))
         ];
     }
 

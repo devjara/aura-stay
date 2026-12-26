@@ -260,7 +260,7 @@ else
 
         var saved = _tickets.FirstOrDefault(t => t.Id == draft.Id);
 
-        var text = $"Resguardo {saved?.Code ?? ""} de {draft.GuestName}: {draft.PieceCount} piezas en {Store.RackName(draft.RackId)}.";
+        var text = $"Resguardo {saved?.Code ?? ""} de {draft.GuestName}: {(draft.PieceCount == 1 ? "1 pieza" : $"{draft.PieceCount} piezas")} en {Store.RackName(draft.RackId)}.";
 
         if (saved is null)
             text += " No entra en los filtros activos, así que no se ve en la lista.";
@@ -337,7 +337,7 @@ else
                 $"Folio {ticket.Code} cerrado con entrega parcial. El motivo quedó escrito.");
         else
             Toasts.Success(
-                $"Folio {ticket.Code} entregado completo. Sus {ticket.PieceCount} tags volvieron al pool.");
+                $"Folio {ticket.Code} entregado completo. {(ticket.PieceCount == 1 ? "Su tag volvió" : $"Sus {ticket.PieceCount} tags volvieron")} al pool.");
 
         StateHasChanged();
         return null;

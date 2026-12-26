@@ -32,7 +32,7 @@
                         </div>
                         <span class="dash-bar-day">@(night.Date == Today ? "Hoy" : night.Date.ToString("ddd d", DashboardText.Spanish))</span>
                         <span class="dash-week-tip" aria-hidden="true">
-                            <small>@night.Date.ToString("dddd d 'de' MMMM", DashboardText.Spanish)</small>
+                            <small>@DashboardText.LongDay(night.Date)</small>
                             <strong>@DashboardText.Percent(night.OccupancyPct) · @level.Label</strong>
                             <span><i class="ti ti-bed" aria-hidden="true"></i>@night.Occupied de @night.Available ocupadas</span>
                             <span><i class="ti ti-door" aria-hidden="true"></i>@DashboardText.Count(Free(night), "libre", "libres") por vender</span>

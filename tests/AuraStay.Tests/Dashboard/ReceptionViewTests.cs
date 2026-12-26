@@ -213,6 +213,19 @@ public sealed class ReceptionViewTests
         });
     }
 
+    /// <summary>Quien solo ve Reservas revisa los cuartos libres, sin el botón que no podría guardar. La fecha lleva una sola mayúscula.</summary>
+    [Fact]
+    public async Task View_only_people_browse_free_rooms_without_the_booking_button()
+    {
+        await WithDoorsAsync(new(Today, [Unit("Cabaña Jardín", DoorStyle.Standard, DoorState.Free, null)]), async (component, html) =>
+        {
+            await component.ActAsync("ChangeState", DoorState.Free);
+            Assert.DoesNotContain("Nueva reserva", html());
+            Assert.Contains("Consultar calendario", html());
+            Assert.Contains(DashboardText.LongDay(Today), html());
+        }, canBook: false);
+    }
+
     /// <summary>La ficha del futuro corresponde al día elegido y no abre por error el detalle de hoy.</summary>
     [Fact]
     public async Task Future_days_use_their_own_stay_and_refresh_clamps_the_page()
@@ -251,9 +264,9 @@ public sealed class ReceptionViewTests
         });
     }
 
-    private static async Task WithDoorsAsync(DashboardDoorMap doors, Func<InteractiveDoors, Func<string>, Task> check)
+    private static async Task WithDoorsAsync(DashboardDoorMap doors, Func<InteractiveDoors, Func<string>, Task> check, bool canBook = true)
     {
-        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().AddCascadingValue("CanBook", _ => canBook).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
@@ -318,6 +331,7 @@ public sealed class ReceptionViewTests
         var html = await RenderAsync<DashboardUnitDetail>(new() { ["Unit"] = unit });
         Assert.Contains("Hoy no hay estancia en Cabaña 4", html);
         Assert.Contains("/hospitality/bookings?nueva=1&unidad=Caba%C3%B1a%204&entrada=2026-12-10", html);
+        Assert.DoesNotContain("nueva=1", await RenderAsync<DashboardUnitDetail>(new() { ["Unit"] = unit }, canBook: false));
     }
 
     /// <summary>Cada anillo toma la regla de las metas: un tope rebasado queda fuera de meta.</summary>
@@ -351,9 +365,9 @@ public sealed class ReceptionViewTests
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => ValueTask.FromResult(default(TValue)!);
     }
 
-    private static async Task<string> RenderAsync<T>(Dictionary<string, object?> parameters) where T : IComponent
+    private static async Task<string> RenderAsync<T>(Dictionary<string, object?> parameters, bool canBook = true) where T : IComponent
     {
-        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().AddCascadingValue("CanBook", _ => canBook).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {

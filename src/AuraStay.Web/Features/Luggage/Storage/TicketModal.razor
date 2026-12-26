@@ -101,7 +101,7 @@
                         <div class="thermal-rule"></div>
 
                         <div class="text-center">
-                            <div>@ticket.PieceCount bultos recibidos</div>
+                            <div>@(ticket.PieceCount == 1 ? "1 bulto recibido" : $"{ticket.PieceCount} bultos recibidos")</div>
                             <div>Conserve este comprobante</div><BrandTicketFooter Text="@Brand.Settings.TicketFooter" />
                         </div>
                     </div>

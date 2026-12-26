@@ -140,6 +140,7 @@ public static class MyActivityRules
         {
             MyActivityKind.Payments or MyActivityKind.Cash or MyActivityKind.Approvals => ModuleAccess.Payments,
             MyActivityKind.Bookings or MyActivityKind.Orders => ModuleAccess.Bookings,
+            MyActivityKind.Luggage => ModuleAccess.Luggage,
             MyActivityKind.Tables => ModuleAccess.Restaurant,
             MyActivityKind.Supplies or MyActivityKind.Counts => ModuleAccess.Supplies,
             _ => null
@@ -149,6 +150,10 @@ public static class MyActivityRules
         return module is null ? ("devices", item.Reference) : (module.Key, module.ShortName);
     }
 
+    /// <summary>«1 pieza», «3 piezas» o, si faltó alguna, «2 de 3 piezas».</summary>
+    public static string PiecesText(int handled, int total) =>
+        $"{(handled == total ? "" : $"{handled} de ")}{total} {(total == 1 ? "pieza" : "piezas")}";
+
     /// <summary>El nombre del filtro de cada tipo.</summary>
     public static string KindLabel(MyActivityKind kind) => kind switch
     {
@@ -156,6 +161,7 @@ public static class MyActivityRules
         MyActivityKind.Cash => "Caja",
         MyActivityKind.Bookings => "Reservas",
         MyActivityKind.Orders => "Pedidos",
+        MyActivityKind.Luggage => "Equipaje",
         MyActivityKind.Tables => "Restaurante",
         MyActivityKind.Supplies => "Insumos",
         MyActivityKind.Counts => "Conteos",
@@ -169,7 +175,8 @@ public static class MyActivityRules
         MyActivityKind.Payments => "payments",
         MyActivityKind.Cash => "home",
         MyActivityKind.Bookings => "bookings",
-        MyActivityKind.Orders => "luggage",
+        MyActivityKind.Orders => "events",
+        MyActivityKind.Luggage => "luggage",
         MyActivityKind.Tables => "restaurant",
         MyActivityKind.Supplies => "pricing",
         MyActivityKind.Counts => "supplies",

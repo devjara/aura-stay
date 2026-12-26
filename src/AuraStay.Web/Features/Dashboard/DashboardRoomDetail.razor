@@ -35,7 +35,7 @@
             <strong>@(Day.State == DoorState.Free ? "Listo para una nueva estancia" : "Cuarto fuera de venta")</strong>
             <p>@(Day.State == DoorState.Free ? "Sin reserva este día. Consulta el calendario para elegir la estancia completa." : Day.State == DoorState.Maintenance ? "Fuera de venta por mantenimiento." : "Bloqueado para este día.")</p>
         </div>
-        @if (Day.State == DoorState.Free)
+        @if (CanBook && Day.State == DoorState.Free)
         {
             <a class="btn btn-primary" href="@($"/hospitality/bookings?nueva=1&unidad={Uri.EscapeDataString(Unit.Name)}&entrada={Day.Date:yyyy-MM-dd}&salida={Day.Date.AddDays(1):yyyy-MM-dd}")">Nueva reserva<i class="ti ti-plus ms-2" aria-hidden="true"></i></a>
         }
@@ -44,6 +44,9 @@
 </div>
 
 @code {
+    /// <summary>Si puede crear reservas; lo pone el panel para todas sus tarjetas.</summary>
+    [CascadingParameter(Name = "CanBook")] public bool CanBook { get; set; }
+
     [Parameter, EditorRequired] public DoorUnit Unit { get; set; } = default!;
     [Parameter, EditorRequired] public DoorDay Day { get; set; } = default!;
     [Parameter] public bool Today { get; set; }

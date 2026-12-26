@@ -16,11 +16,11 @@
 <PageTitle>Dispositivos y hardware IoT · AuraStay</PageTitle>
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Dispositivos y hardware IoT</h1><p class="fs-12 text-muted mb-0">Inventario de lectores NFC, impresoras térmicas, tags reutilizables de equipaje y placas QR/NFC de la propiedad</p></div><div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3 justify-content-md-end"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Dispositivos</li></ol></nav><button type="button" class="btn btn-sm btn-light" @onclick="() => NewTag(true)"><i aria-hidden="true" class="ri-stack-line me-1"></i>Alta por lote (Tags)</button><button type="button" class="btn btn-sm btn-primary" @onclick="NewPeripheral"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo dispositivo</button></div></div>
 <KpiGrid Label="Resumen de dispositivos" Loading="!_loaded">
-    <KpiCard Label="Periféricos en línea" Icon="ri-device-line"
+    <KpiCard Label="Periféricos que responden" Icon="ri-device-line"
              Tone="@(_kpis.Peripherals == 0 ? KpiTone.Neutral : _kpis.Connected == _kpis.Peripherals ? KpiTone.Success : KpiTone.Warning)"
-             Value="@_kpis.Connected.ToString("N0")" Suffix="@($"de {_kpis.Peripherals:N0}")" Period="Ahora"
+             Value="@_kpis.Connected.ToString("N0")" Suffix="@($"de {_kpis.Peripherals:N0}")" Period="Última prueba"
              Meter="@(_kpis.Peripherals == 0 ? null : _kpis.Connected * 100d / _kpis.Peripherals)"
-             Caption="Lectores e impresoras de la propiedad" />
+             Caption="Respondieron bien la última vez que se probaron" />
     <KpiCard Label="Tags y pulseras" Icon="ri-rfid-line" Tone="@(_kpis.Tags == 0 ? KpiTone.Neutral : KpiTone.Primary)"
              Value="@_kpis.Tags.ToString("N0")" Suffix="vigentes" Period="Pool"
              Segments="@TagSegments" />

@@ -62,6 +62,40 @@ public sealed class LuggageStaysSqlTests(SqlTestDatabase database)
         }
     }
 
+    /// <summary>Recibe una persona y entrega otra: cada una queda en lo suyo. Con el folio cerrado, nadie más se lo apropia.</summary>
+    [Fact]
+    public async Task A_ticket_remembers_who_received_it_and_who_handed_it_over()
+    {
+        var receiver = Service(SeedIds.Reception);
+        var draft = await DraftAsync(receiver, (await receiver.RacksAsync())[0].Id, (await receiver.StaysAsync())[0].Code);
+
+        try
+        {
+            Assert.Null(await receiver.CreateAsync(draft));
+            Assert.Equal((SeedIds.Reception, (Guid?)null), await AuthorsAsync(draft.Id));
+
+            Assert.Contains("Falta 1 pieza por verificar", await Service(SeedIds.Management).DeliverAsync(draft.Id));
+            await Service(SeedIds.Management).VerifyPieceAsync(draft.Id, draft.Pieces[0].Tag);
+            Assert.Null(await Service(SeedIds.Management).DeliverAsync(draft.Id));
+            Assert.NotNull(await receiver.DeliverAsync(draft.Id));
+
+            Assert.Equal((SeedIds.Reception, (Guid?)SeedIds.Management), await AuthorsAsync(draft.Id));
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.LuggagePieces.IgnoreQueryFilters().Where(p => p.LuggageTicketId == draft.Id).ExecuteDeleteAsync();
+            await db.LuggageTickets.IgnoreQueryFilters().Where(t => t.Id == draft.Id).ExecuteDeleteAsync();
+        }
+    }
+
+    private async Task<(Guid? ReceivedBy, Guid? DeliveredBy)> AuthorsAsync(Guid id)
+    {
+        await using var db = database.CreateContext();
+        var row = await db.LuggageTickets.IgnoreQueryFilters().Where(t => t.Id == id).Select(t => new { t.ReceivedByUserId, t.DeliveredByUserId }).SingleAsync();
+        return (row.ReceivedByUserId, row.DeliveredByUserId);
+    }
+
     private static async Task<StorageTicket> DraftAsync(LuggageService service, Guid rack, string booking)
     {
         await service.TagPoolAsync();
@@ -69,8 +103,8 @@ public sealed class LuggageStaysSqlTests(SqlTestDatabase database)
             [new StoragePiece(Guid.NewGuid(), service.NextFreeTag()!, LuggagePieceKind.Suitcase, false, null)]) { BookingCode = booking };
     }
 
-    private LuggageService Service() =>
-        new(new SqlContextFactory(database), new Tenant(), TestGuard.Allow, NullLogger<LuggageService>.Instance);
+    private LuggageService Service(Guid? user = null) =>
+        new(new SqlContextFactory(database), new Tenant(), TestSession.For(user), TestGuard.Allow, NullLogger<LuggageService>.Instance);
 
     private sealed class Tenant : ITenantContext
     {

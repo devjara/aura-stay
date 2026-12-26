@@ -30,7 +30,7 @@
 
                     <div class="d-flex align-items-baseline justify-content-between mb-1">
                         <span class="fw-semibold fs-13">
-                            @ticket.VerifiedCount / @ticket.PieceCount piezas verificadas
+                            @ticket.VerifiedCount / @(ticket.PieceCount == 1 ? "1 pieza verificada" : $"{ticket.PieceCount} piezas verificadas")
                         </span>
                         <span class="fs-11 text-muted">@ticket.Progress %</span>
                     </div>
@@ -178,7 +178,7 @@
 
                 <div class="modal-footer justify-content-between">
                     <span class="fs-11 text-muted">
-                        Al confirmar, los @ticket.PieceCount tags vuelven al pool.
+                        @(ticket.PieceCount == 1 ? "Al confirmar, el tag vuelve al pool." : $"Al confirmar, los {ticket.PieceCount} tags vuelven al pool.")
                     </span>
 
                     <div class="btn-list">

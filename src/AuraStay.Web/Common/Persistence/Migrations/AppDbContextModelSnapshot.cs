@@ -17,7 +17,7 @@ namespace AuraStay.Web.Common.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1864,6 +1864,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<DateTime?>("DeliveredAtUtc")
                         .HasColumnType("datetime2(3)");
 
+                    b.Property<Guid?>("DeliveredByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("GuestName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1890,6 +1893,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("datetime2(3)")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<Guid?>("ReceivedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("StorageRackId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1900,6 +1906,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BookingId");
+
+                    b.HasIndex("DeliveredByUserId");
+
+                    b.HasIndex("ReceivedByUserId");
 
                     b.HasIndex("StorageRackId");
 
@@ -5241,11 +5251,21 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReceivedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.StorageRack", null)
                         .WithMany()

@@ -3,6 +3,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject AuraStay.Web.Common.Ui.EditGate Gate
+@inject AuraStay.Web.Common.Security.IEditGuard Guard
 @inject IBookingStore Store
 @inject BookingService ServiceCharges
 @inject ActiveBookingsExport Register
@@ -27,9 +28,12 @@
                     @onclick="ExportRegisterAsync">
                 <i class="ti ti-file-spreadsheet me-1"></i>Padrón (CSV)
             </button>
-            <button type="button" class="btn btn-primary btn-sm" disabled="@(_loading || _openingNewBooking)" @onclick="OpenNewBooking">
-                <i class="ti ti-plus me-1"></i>Nueva reserva
-            </button>
+            @if (_canEdit)
+            {
+                <button type="button" class="btn btn-primary btn-sm" disabled="@(_loading || _openingNewBooking)" @onclick="OpenNewBooking">
+                    <i class="ti ti-plus me-1"></i>Nueva reserva
+                </button>
+            }
         </div>
     </div>
 </div>
@@ -46,12 +50,12 @@
 }
 else
 {
-    <BookingTable Empty="EmptyView" Bookings="_bookings"
+    <BookingTable Empty="EmptyView" Bookings="_bookings" CanEdit="_canEdit" Today="Store.Today"
                   OnSelect="OpenDetail"
                   OnTransition="ApplyTransitionAsync" />
 }
 
-<BookingDetailPanel Booking="_selected" Charges="_serviceCharges" ChargesLoading="_chargesLoading" ChargesError="@_chargesError" OnRetryCharges="LoadServiceChargesAsync"
+<BookingDetailPanel Booking="_selected" CanEdit="_canEdit" Today="Store.Today" Charges="_serviceCharges" ChargesLoading="_chargesLoading" ChargesError="@_chargesError" OnRetryCharges="LoadServiceChargesAsync"
                     OnClose="CloseDetail"
                     OnTransition="ApplyTransitionAsync"
                     OnRegisterPayment="RegisterPaymentAsync"
@@ -149,6 +153,9 @@ else
     private bool _loading = true;
     private string _rangeCaption = "";
 
+    /// <summary>Si la sesión puede cambiar reservas. El servicio lo vuelve a exigir al guardar.</summary>
+    private bool _canEdit;
+
     private bool _exporting;
 
     /// <summary>
@@ -178,6 +185,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _canEdit = await Guard.AllowsAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings);
         _usesWristbands = await Wristbands.UsesAsync();
         _units = await Store.GetUnitsAsync();
         _addons = await Store.GetAddonsAsync();

@@ -34,8 +34,8 @@ public sealed class BookingDetailPanelTests
         };
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var detail = await renderer.RenderComponentAsync<BookingDetailPanel>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Booking"] = booking }));
-            var table = await renderer.RenderComponentAsync<BookingTable>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Bookings"] = new[] { booking } }));
+            var detail = await renderer.RenderComponentAsync<BookingDetailPanel>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Booking"] = booking, ["CanEdit"] = true, ["Today"] = booking.CheckIn }));
+            var table = await renderer.RenderComponentAsync<BookingTable>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Bookings"] = new[] { booking }, ["CanEdit"] = true, ["Today"] = booking.CheckIn }));
             foreach (var html in new[] { detail.ToHtmlString(), table.ToHtmlString() })
             {
                 var buttons = Regex.Matches(html, "<button\\b[^>]*>.*?</button>", RegexOptions.Singleline)
@@ -60,7 +60,8 @@ public sealed class BookingDetailPanelTests
         {
             var root = await renderer.RenderComponentAsync<BookingDetailPanel>(ParameterView.FromDictionary(new Dictionary<string, object?>
             {
-                ["Booking"] = booking
+                ["Booking"] = booking,
+                ["CanEdit"] = true
             }));
             var html = WebUtility.HtmlDecode(root.ToHtmlString());
             var payment = Regex.Match(html, "<button[^>]*>\\s*<i[^>]*></i>Registrar pago en recepción\\s*</button>").Value;
@@ -82,6 +83,7 @@ public sealed class BookingDetailPanelTests
             var root = await renderer.RenderComponentAsync<InteractivePanel>(ParameterView.FromDictionary(new Dictionary<string, object?>
             {
                 ["Booking"] = booking,
+                ["CanEdit"] = true,
                 ["OnRegisterPayment"] = EventCallback.Factory.Create<(Booking, decimal, PaymentMethod, string?)>(new object(),
                     (Action<(Booking, decimal, PaymentMethod, string?)>)(_ => payments++))
             }));
@@ -97,6 +99,57 @@ public sealed class BookingDetailPanelTests
             await panel.TriggerAsync("SubmitPaymentAsync");
             Assert.DoesNotContain("payment-amount", root.ToHtmlString());
             Assert.Equal(0, payments);
+        });
+    }
+
+    /// <summary>Quien solo ve Reservas consulta la lista y el detalle, sin botones que el servicio le va a negar.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task View_only_people_get_no_buttons_to_change_a_booking(bool canEdit)
+    {
+        var booking = await SampleAsync(BookingStatus.Confirmed);
+        var (detail, table) = await RenderBothAsync(booking, canEdit, booking.CheckIn);
+
+        foreach (var label in new[] { "Registrar Check-in", "Cancelar" })
+        {
+            Assert.Equal(canEdit, detail.Contains(label));
+            Assert.Equal(canEdit, table.Contains(label));
+        }
+        Assert.Equal(canEdit, detail.Contains("Registrar pago en recepción"));
+        Assert.Contains("Ver detalle", table);
+        Assert.Contains(booking.GuestName, detail);
+    }
+
+    /// <summary>Antes de su día, el check-in sale apagado y dice cuándo se podrá.</summary>
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    public async Task Arrival_stays_off_until_its_day(int daysFromArrival, bool blocked)
+    {
+        var sample = await SampleAsync(BookingStatus.Confirmed);
+        var booking = sample with { Payments = [new BookingPayment(Guid.NewGuid(), sample.CheckIn, sample.Total, PaymentMethod.Transfer, null)] };
+        var (detail, table) = await RenderBothAsync(booking, true, booking.CheckIn.AddDays(daysFromArrival));
+
+        foreach (var html in new[] { detail, table })
+        {
+            var button = Regex.Matches(html, "<button\\b[^>]*>.*?</button>", RegexOptions.Singleline).Select(m => m.Value).First(b => b.Contains("Registrar Check-in"));
+            Assert.Equal(blocked, button.Contains("disabled"));
+            Assert.Equal(blocked, html.Contains("a partir de ese día"));
+        }
+    }
+
+    private static async Task<(string Detail, string Table)> RenderBothAsync(Booking booking, bool canEdit, DateOnly today)
+    {
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        return await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var detail = await renderer.RenderComponentAsync<BookingDetailPanel>(ParameterView.FromDictionary(new Dictionary<string, object?>
+                { ["Booking"] = booking, ["CanEdit"] = canEdit, ["Today"] = today }));
+            var table = await renderer.RenderComponentAsync<BookingTable>(ParameterView.FromDictionary(new Dictionary<string, object?>
+                { ["Bookings"] = new[] { booking }, ["CanEdit"] = canEdit, ["Today"] = today }));
+            return (WebUtility.HtmlDecode(detail.ToHtmlString()), WebUtility.HtmlDecode(table.ToHtmlString()));
         });
     }
 

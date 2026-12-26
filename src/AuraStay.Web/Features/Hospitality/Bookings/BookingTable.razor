@@ -134,17 +134,25 @@
     [Parameter] public RenderFragment? Empty { get; set; }
 
     private IEnumerable<RowAction?> ActionsFor(Booking booking) =>
-        BookingLifecycle.AllowedFrom(booking.Status)
+        (CanEdit ? BookingLifecycle.AllowedFrom(booking.Status) : [])
             .Select(t => new RowAction(t.Label, t.Icon,
                 t.Target == BookingStatus.Cancelled ? ActionTone.Danger : ActionTone.Positive,
                 () => OnTransition.InvokeAsync((booking, t.Target)),
-                Disabled: BookingPaymentRules.TransitionError(booking, t.Target) is not null,
-                Hint: BookingPaymentRules.TransitionError(booking, t.Target),
+                Disabled: BookingLifecycle.BlockReason(booking, t.Target, Today) is not null,
+                Hint: BookingLifecycle.BlockReason(booking, t.Target, Today),
                 AriaLabel: $"{t.Label} {booking.Code}"))
             .Prepend(new RowAction("Ver detalle", "ti ti-eye", ActionTone.View,
                 () => OnSelect.InvokeAsync(booking), AriaLabel: $"Ver detalle de {booking.Code}"));
 
     private const int PageSize = 8;
+
+    /// <summary>Si puede cambiar reservas. Sin eso solo se consultan.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>El día de hoy en la propiedad: antes de la llegada no hay check-in.</summary>
+    [Parameter]
+    public DateOnly Today { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
     [Parameter, EditorRequired]
     public IReadOnlyList<Booking> Bookings { get; set; } = [];

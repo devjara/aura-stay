@@ -79,6 +79,43 @@ public sealed class MyActivitySqlTests(SqlTestDatabase database) : IAsyncLifetim
         Assert.Contains(mine, e => e is { What: "Registraste una salida" } && e.Reference == $"{Mark} · 3");
     }
 
+    /// <summary>Recibir y entregar son dos registros, cada uno de quien lo hizo. Un folio sin autor no es de nadie.</summary>
+    [Fact]
+    public async Task Luggage_shows_who_received_it_and_who_handed_it_over()
+    {
+        await using (var db = database.CreateContext())
+        {
+            var rack = await db.StorageRacks.IgnoreQueryFilters().Where(r => r.PropertyId == SeedIds.Property).Select(r => r.Id).FirstAsync();
+            db.LuggageTickets.AddRange(
+                Ticket(rack, "1", SeedIds.Reception, SeedIds.Management, "Se quedó una bolsa", verified: 1, pieces: 2),
+                Ticket(rack, "2", SeedIds.Reception, null, null, verified: 0, pieces: 1),
+                Ticket(rack, "3", null, null, null, verified: 0, pieces: 1));
+            await db.SaveChangesAsync();
+        }
+
+        var receiver = await LuggageOfAsync(SeedIds.Reception);
+        var deliverer = await LuggageOfAsync(SeedIds.Management);
+
+        Assert.Equal([$"Recibiste equipaje|{Mark}-1 · 2 piezas", $"Recibiste equipaje|{Mark}-2 · 1 pieza"], receiver);
+        Assert.Equal([$"Entregaste equipaje incompleto|{Mark}-1 · 1 de 2 piezas"], deliverer);
+    }
+
+    private async Task<IReadOnlyList<string>> LuggageOfAsync(Guid user) =>
+        [.. (await Service(user).GetAsync()).Events
+            .Where(e => e.Kind == MyActivityKind.Luggage && e.Reference.StartsWith(Mark))
+            .Select(e => $"{e.What}|{e.Reference}").Order(StringComparer.Ordinal)];
+
+    private static E.LuggageTicket Ticket(Guid rack, string number, Guid? receivedBy, Guid? deliveredBy, string? reason, int verified, int pieces) => new()
+    {
+        Id = Guid.CreateVersion7(), PropertyId = SeedIds.Property, Code = $"{Mark}-{number}", GuestName = Mark, StorageRackId = rack,
+        ReceivedAtUtc = DateTime.UtcNow, ReceivedByUserId = receivedBy,
+        DeliveredAtUtc = deliveredBy is null ? null : DateTime.UtcNow.AddSeconds(1), DeliveredByUserId = deliveredBy, PartialReason = reason,
+        Pieces = [.. Enumerable.Range(1, pieces).Select(n => new E.LuggagePiece
+        {
+            Id = Guid.CreateVersion7(), Tag = $"{Mark}{number}{n}", VerifiedAtUtc = n <= verified ? DateTime.UtcNow : null
+        })]
+    };
+
     /// <summary>
     /// Un corte con bandera pide su motivo hasta que lo tiene. Lo de más de siete días ya no sale en la lista.
     /// </summary>
@@ -224,6 +261,7 @@ public sealed class MyActivitySqlTests(SqlTestDatabase database) : IAsyncLifetim
             await db.TipPayouts.IgnoreQueryFilters().Where(t => outflows.Any(o => o.Id == t.CashOutflowId)).ExecuteDeleteAsync();
             await outflows.ExecuteDeleteAsync();
             await db.CashCuts.IgnoreQueryFilters().Where(c => c.Code.StartsWith(Mark)).ExecuteDeleteAsync();
+            await db.LuggageTickets.IgnoreQueryFilters().Where(t => t.GuestName == Mark).ExecuteDeleteAsync();
             await db.SupplyMovements.IgnoreQueryFilters().Where(m => m.ItemSku == Mark).ExecuteDeleteAsync();
             await db.SupplyCounts.IgnoreQueryFilters().Where(c => c.Code.StartsWith(Mark)).ExecuteDeleteAsync();
             await db.SupplyItems.IgnoreQueryFilters().Where(i => i.Sku == Mark).ExecuteDeleteAsync();

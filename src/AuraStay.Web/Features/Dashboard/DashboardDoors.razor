@@ -54,7 +54,7 @@
                     }
                 </div>
                 <div class="rooms-results" role="status" aria-live="polite">
-                    <span>@(_slice.TotalItems == 0 ? "Sin cuartos para estos filtros" : $"{_slice.RangeLabel} cuartos")</span><span>@Date.ToString("dddd d 'de' MMMM", DashboardText.Spanish)</span>
+                    <span>@(_slice.TotalItems == 0 ? "Sin cuartos para estos filtros" : $"{_slice.RangeLabel} cuartos")</span><span>@DashboardText.LongDay(Date)</span>
                 </div>
                 @if (_slice.TotalItems == 0)
                 {
@@ -110,7 +110,7 @@
                 {
                     <DashboardRoomDetail Unit="picked" Day="picked.Days[_day]" Today="@(_day == 0)" UsesWristbands="Doors.UsesWristbands" HeadingId="room-selected-name" />
                     <div class="rooms-night">
-                        <i class="ti ti-moon" aria-hidden="true"></i><span><strong>@SleepingCaption</strong><span>@Date.ToString("dddd d 'de' MMMM", DashboardText.Spanish)</span></span>
+                        <i class="ti ti-moon" aria-hidden="true"></i><span><strong>@SleepingCaption</strong><span>@DashboardText.LongDay(Date)</span></span>
                         <div class="rooms-night-meter" aria-hidden="true"><span style="width:@DashboardArt.N(SleepingPct)%"></span></div>
                     </div>
                 }

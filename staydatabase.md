@@ -1236,7 +1236,9 @@ baja cuando se rompa, no para llevar su estado momento a momento.
 | `StorageRackId` | `Guid` | **FK** → `ops.StorageRacks` (`Restrict`) | |
 | `Moment` | `string(20)` | NOT NULL | `pre_check_in`, `post_check_out`, `temporary` |
 | `ReceivedAtUtc` | `DateTime` | `DATETIME2(3)`, `SYSUTCDATETIME()` | |
+| `ReceivedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién lo recibió. `NULL` en los folios anteriores al 26 de diciembre de 2026 |
 | `DeliveredAtUtc` | `DateTime?` | `DATETIME2(3)` | `NULL` mientras siga en bodega |
+| `DeliveredByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién lo entregó. `NULL` si sigue en bodega o es anterior |
 | `PartialReason` | `string(300)` | NULL | Por qué se entregó incompleto |
 
 **UNIQUE** (`PropertyId`, `Code`).
