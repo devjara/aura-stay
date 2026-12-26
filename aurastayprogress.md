@@ -11076,6 +11076,9 @@ Pedido: que la base de desarrollo parta solo del Administrador, sin gerente, sin
 1. Correos de reserva: confirmación, recordatorio (falta decidir la antelación) e historial.
 2. Portal: PIN correcto rechazado si quedó una estancia vencida sin salida.
 3. Comprobar si dos personas pueden reservar la misma unidad a la vez.
-4. Decidir qué hacer con `AUR-2026-0166` y `AUR-2026-0112`.
-5. Teléfono de la propiedad, para ofrecer «Llamar a recepción».
-6. Con equipo real: etiquetas en Android y iPhone, impresora de 58 y 80 mm, y caja con dos PIN en DEV.
+4. Teléfono de la propiedad, para ofrecer «Llamar a recepción».
+5. Caja con dos PIN en DEV; antes hay que crear cuentas.
+
+**En espera:** etiquetas en Android y iPhone e impresora de 58 y 80 mm. El equipo aún no se compra.
+
+Las reservas `AUR-…` de la base son datos de ejemplo: no hay nada que decidir sobre `AUR-2026-0166` ni `AUR-2026-0112`, aunque el apartado 169 lo pidiera.
