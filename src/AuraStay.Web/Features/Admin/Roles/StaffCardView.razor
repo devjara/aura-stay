@@ -1,146 +1,104 @@
-@using System.Globalization
-<section class="staff-access-card" aria-label="Acceso y actividad de la persona">
-<div class="card custom-card mb-3 staff-card-identity"><div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-xl avatar-rounded bg-@Card.RoleColor-transparent fs-18 fw-semibold">@Card.Person.Initials</span><div><h2 class="fs-18 fw-semibold mb-1">@Card.Person.Name</h2><div class="d-flex flex-wrap gap-1 align-items-center mb-1"><span class="badge bg-@Card.RoleColor-transparent">@Card.RoleName</span>@if (Card.ActiveExceptions > 0) { <span class="badge bg-warning-transparent">@Card.ActiveExceptions @(Card.ActiveExceptions == 1 ? "excepción" : "excepciones")</span> }<span class="badge rounded-pill bg-@Card.Person.StatusColor-transparent">@Card.Person.StatusLabel</span></div><span class="fs-12 text-muted">Último acceso: @Card.Person.LastAccessLabel · entra con @Card.Person.Email</span></div></div>
-    <div class="d-flex gap-2 flex-wrap">@if (CanEditAccount) { <button type="button" class="btn btn-light" @onclick="OnEditAccount"><i aria-hidden="true" class="ri-edit-line me-1"></i>Editar cuenta</button> }@if (Card.CanGrant && OnAddException.HasDelegate) { <button type="button" class="btn btn-primary" @onclick="OnAddException"><i aria-hidden="true" class="ri-shield-keyhole-line me-1"></i>Agregar excepción</button> }</div></div></div>
+<article class="card custom-card staff-sheet" aria-label="Actividad y acceso de la persona"><div class="card-body">
+    <header class="staff-sheet__head">
+        <span class="staff-sheet__avatar" aria-hidden="true">@Card.Person.Initials</span>
+        <div class="staff-sheet__who">
+            <h2>@Card.Person.Name</h2>
+            <span>@Card.RoleName · @(Card.Person.InvitationPending ? "todavía no ingresa" : $"último acceso: {LowerFirst(Card.Person.LastAccessLabel)}")</span>
+            <span>@Card.Person.Email</span>
+            @if (!Card.Person.AccessEnabled || Card.Person.InvitationPending) { <span class="badge rounded-pill bg-@Card.Person.StatusColor-transparent">@Card.Person.StatusLabel</span> }
+        </div>
+        <div class="staff-sheet__actions">
+            @if (CanEditAccount) { <button type="button" class="btn btn-light" @onclick="OnEditAccount">Editar cuenta</button> }
+            @if (Card.CanGrant && OnAddException.HasDelegate) { <button type="button" class="btn btn-primary" @onclick="OnAddException">Agregar excepción</button> }
+        </div>
+    </header>
 
-<div class="row g-3 mb-3 staff-card-metrics">
-    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="staff-metric-icon" aria-hidden="true"><i class="ti ti-cash-banknote"></i></span><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Cobraste hoy" : "Cobró hoy")</span><h5 class="fw-semibold mb-0">@Money(Card.Money.CollectedToday)</h5><span class="fs-11 text-muted">@Card.Money.ChargesToday @(Card.Money.ChargesToday == 1 ? "cobro" : "cobros") · @Money(Card.Money.CashToday) en efectivo</span></div></div></div>
-    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="staff-metric-icon" aria-hidden="true"><i class="ti ti-lock-dollar"></i></span><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Tu caja" : "Su caja")</span>@if (Card.Money.BoxOpen) { <h5 class="fw-semibold mb-0 text-success">Abierta</h5><span class="fs-11 text-muted">desde las @Card.Money.BoxOpenedAt?.ToString("HH:mm")</span> } else { <h5 class="fw-semibold mb-0">Cerrada</h5><span class="fs-11 text-muted">abre con @Money(Card.Cash.Float) de fondo</span> }</div></div></div>
-    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="staff-metric-icon" aria-hidden="true"><i class="ti ti-scale"></i></span><span class="fs-12 text-muted d-block">Descuadre del mes</span><h5 class="fw-semibold mb-0 text-@Tone(Card.Money.MonthDifference)">@Signed(Card.Money.MonthDifference)</h5><span class="fs-11 text-muted">@(Card.Money.MonthFlags == 0 ? "sin banderas rojas" : Card.Money.MonthFlags == 1 ? "1 bandera roja" : $"{Card.Money.MonthFlags} banderas rojas")</span></div></div></div>
-    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="staff-metric-icon" aria-hidden="true"><i class="ti ti-receipt-refund"></i></span><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Reembolsos que pediste" : "Reembolsos que pidió")</span><h5 class="fw-semibold mb-0">@Card.Money.RefundsRequested</h5><span class="fs-11 text-muted">@(Card.Money.RefundApprovers.Count == 0 ? "este mes" : $"este mes · autorizó {string.Join(", ", Card.Money.RefundApprovers)}")</span></div></div></div>
-</div>
+    <StaffTimeline Events="Data.Events" Day="Data.Day" Since="Data.Since" Today="Data.Today" Loading="Loading" OnDayChanged="OnDayChanged" />
 
-<div class="row g-3">
-    <div class="col-xl-7">
-        <div class="card custom-card"><div class="card-header justify-content-between"><h3 class="card-title fs-14 mb-0">Qué puede hacer en AuraStay</h3><span class="fs-11 text-muted">Su perfil y, encima, sus excepciones</span></div><div class="card-body">
-            @if (Card.AllAccess)
+    <section class="staff-sheet__can" aria-labelledby="staff-can-title">
+        <h3 id="staff-can-title">Qué puede hacer</h3>
+        @if (Card.AllAccess)
+        {
+            <ul class="staff-sheet__badges"><li class="staff-can menu-tone" data-tone="home"><i class="ti ti-shield-check" aria-hidden="true"></i>Acceso total</li></ul>
+        }
+        else
+        {
+            @foreach (var group in AccessGroups)
             {
-                <p class="mb-0 fs-13"><i aria-hidden="true" class="ri-shield-check-line text-primary me-1"></i>Es <strong>@Card.RoleName</strong>: tiene acceso total y no lleva excepciones.</p>
-            }
-            else
-            {
-                @if (Card.Exceptions.Count > 0)
-                {
-                    <h4 class="fs-12 text-muted fw-semibold mb-2">Excepciones</h4>
-                    <ul class="list-unstyled mb-3">
-                    @foreach (var exception in Card.Exceptions)
-                    {
-                        var expired = exception.ExpiresAtUtc is { } end && end <= DateTime.UtcNow;
-                        <li @key="exception.Module" class="d-flex justify-content-between gap-2 py-2 border-bottom @(expired ? "opacity-50" : "")"><div><strong class="fs-13">@ModuleName(exception.Module)</strong> <span class="badge bg-@(exception.View ? "warning" : "danger")-transparent ms-1">@Level(exception)</span>@if (expired) { <span class="badge bg-light text-muted ms-1">Venció</span> }<span class="d-block fs-12">«@exception.Reason»</span><span class="d-block fs-11 text-muted">La dio @exception.GrantedByName el @exception.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")@(exception.ExpiresAtUtc is { } until ? $" · vence el {until.ToLocalTime():dd/MM/yyyy}" : " · sin vencimiento")</span></div>@if (Card.CanGrant && OnRemoveException.HasDelegate) { <button type="button" class="btn btn-danger-light align-self-start" aria-label="@($"Quitar la excepción de {ModuleName(exception.Module)}")" @onclick="() => OnRemoveException.InvokeAsync(exception)">Quitar</button> }</li>
-                    }
+                <div class="staff-sheet__access" @key="group.Title">
+                    <h4>@group.Title</h4>
+                    <ul class="staff-sheet__badges">
+                        @foreach (var module in group.Modules)
+                        {
+                            <li @key="module.Key" class="staff-can @group.Style menu-tone" data-tone="@module.Key">
+                                <i class="@StaffCardRules.ModuleIcon(module.Key)" aria-hidden="true"></i>@module.Name
+                                @if (module.EffectiveCritical) { <span class="staff-can__mark">Crítico</span> }
+                                @if (module.FromException) { <span class="staff-can__mark">@Until(module.Key)</span> }
+                            </li>
+                        }
                     </ul>
-                }
-                <div class="table-responsive"><table class="table table-sm align-middle mb-0 fs-12 staff-access-table"><caption class="visually-hidden">Nivel de acceso de cada módulo con el perfil y con las excepciones</caption><thead><tr><th scope="col">Módulo</th><th scope="col">Su perfil</th><th scope="col">Cómo queda</th></tr></thead><tbody>
-                    @foreach (var module in Card.Modules.Where(m => m.EffectiveView || m.FromException))
-                    {
-                        <tr @key="module.Key"><td data-label="Módulo"><strong>@module.Name</strong></td><td data-label="Su perfil"><span class="staff-level staff-level-profile">@module.ProfileLevel</span></td><td data-label="Cómo queda"><span class="staff-level @(module.EffectiveView ? "staff-level-effective" : "staff-level-denied")">@module.EffectiveLevel</span>@if (module.FromException) { <span class="badge bg-warning-transparent ms-1">por excepción</span> }</td></tr>
-                    }
-                </tbody></table></div>
-                @if (Card.Modules.Where(m => !m.EffectiveView && !m.FromException).Select(m => m.Name).ToArray() is { Length: > 0 } hidden)
-                {
-                    <p class="fs-11 text-muted mt-2 mb-0">Sin acceso: @string.Join(", ", hidden).</p>
-                }
-            }
-        </div></div>
-
-        <div class="card custom-card"><div class="card-header justify-content-between"><h3 class="card-title fs-14 mb-0">@(Card.IsSelf ? "Lo que registraste hoy" : "Lo que registró hoy")</h3><span class="fs-11 text-muted">Solo movimientos del sistema</span></div><div class="card-body">
-            @if (Card.Today.Count == 0)
-            {
-                <EmptyState Kind="EmptyKind.NoneInPeriod" Title="@(Card.IsSelf ? "Hoy todavía no registras nada" : "Hoy no ha registrado nada")" Text="Aquí aparecen los cobros, reembolsos y movimientos de caja del día." Size="EmptySize.Line" Icon="ti ti-receipt" />
-            }
-            else
-            {
-                <div class="table-responsive"><table class="table table-sm align-middle mb-0 fs-12"><caption class="visually-hidden">Movimientos registrados hoy</caption><thead><tr><th scope="col">Hora</th><th scope="col">Qué</th><th scope="col" class="text-end">Importe</th></tr></thead><tbody>
-                    @foreach (var row in Card.Today)
-                    {
-                        <tr><td class="text-muted">@row.At.ToString("HH:mm")</td><td><span class="d-inline-block rounded-circle bg-@row.Tone me-2 staff-card-dot" aria-hidden="true"></span>@row.Text</td><td class="text-end text-nowrap">@(row.Amount is { } amount ? Signed(amount, plus: false) : "")</td></tr>
-                    }
-                </tbody></table></div>
-            }
-        </div></div>
-    </div>
-
-    <div class="col-xl-5">
-        <div class="card custom-card"><div class="card-header"><h3 class="card-title fs-14 mb-0">@(Card.IsSelf ? "Tu caja" : "Su caja")</h3></div><div class="card-body">
-            <div class="d-flex justify-content-between gap-2 align-items-start pb-2 border-bottom"><div><span class="fs-12 text-muted d-block">Fondo al abrir</span><strong class="fs-15">@Money(Card.Cash.Float)</strong> <span class="fs-11 text-muted">@(Card.Cash.OwnFloat is null ? "el del hotel" : "propio")</span></div>@if (Card.CanSetFloat && OnSaveFloat.HasDelegate && !_editingFloat) { <button type="button" class="btn btn-light" @onclick="StartFloat">Darle otro</button> }</div>
-            @if (_editingFloat)
-            {
-                <EditForm Model="this" OnSubmit="SaveFloatAsync" class="py-2 border-bottom">
-                    <label for="staff-card-float" class="form-label fs-12">Fondo propio</label>
-                    <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="staff-card-float" type="number" min="0" step="0.01" class="form-control" @bind="_floatAmount" /></div>
-                    <span class="fs-11 text-muted d-block mt-1">Vacío, recibe el del hotel (@Money(Card.Cash.DefaultFloat)).</span>
-                    @if (FloatError is not null) { <div class="text-danger fs-12 mt-1" role="alert">@FloatError</div> }
-                    <div class="d-flex gap-2 mt-2"><button type="submit" class="btn btn-primary" disabled="@Busy">Guardar</button>@if (Card.Cash.OwnFloat is not null) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="UseHotelFloatAsync">Usar el del hotel</button> }<button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _editingFloat = false">Cancelar</button></div>
-                </EditForm>
-            }
-            <div class="d-flex justify-content-between gap-2 align-items-start py-2 border-bottom flex-wrap">
-                <div><span class="fs-12 text-muted d-block">PIN de autorización</span>
-                    @if (Card.Person.PinLocked)
-                    {
-                        <strong class="fs-13 text-danger">PIN bloqueado</strong>
-                        <span class="d-block fs-11 text-muted">Otra persona con el permiso crítico de Usuarios puede desbloquearlo.</span>
-                    }
-                    else if (Card.Person.HasPin) { <strong class="fs-13 text-success">Asignado</strong> }
-                    else { <strong class="fs-13 text-warning">Sin PIN</strong><span class="d-block fs-11 text-muted">Sin PIN no puede pedir ni autorizar operaciones.</span> }
                 </div>
-                <div class="d-flex flex-wrap gap-2">
-                    @if (Card.Person.PinLocked && Card.CanEditAccount && !Card.IsSelf && OnUnlockPin.HasDelegate)
-                    {
-                        <button type="button" class="btn btn-warning-light" disabled="@Busy" @onclick="OnUnlockPin">Desbloquear PIN</button>
-                    }
-                    @if (CanEditAccount) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnEditAccount">@(Card.Person.HasPin ? "Cambiar PIN" : "Asignar PIN")</button> }
-                </div>
+            }
+        }
+    </section>
+
+    <div class="staff-sheet__lines">
+        @foreach (var exception in Card.Exceptions)
+        {
+            var expired = exception.ExpiresAtUtc is { } end && end <= DateTime.UtcNow;
+            <div class="staff-line" @key="exception.Module">
+                <span class="staff-line__name">Excepción en @ModuleName(exception.Module)</span>
+                <div class="staff-line__value"><strong>@(expired ? "Venció" : Level(exception))</strong><small>«@exception.Reason» · la dio @exception.GrantedByName el @exception.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")@(exception.ExpiresAtUtc is { } until ? $" · {(expired ? "venció" : "vence")} el {until.ToLocalTime():dd/MM/yyyy}" : " · sin vencimiento")</small></div>
+                @if (Card.CanGrant && OnRemoveException.HasDelegate) { <button type="button" class="staff-line__action" aria-label="@($"Quitar la excepción de {ModuleName(exception.Module)}")" @onclick="() => OnRemoveException.InvokeAsync(exception)">Quitar</button> }
             </div>
-            <h4 class="fs-12 text-muted fw-semibold mt-3 mb-2">Últimos cortes</h4>
-            @if (Card.Cash.LastCuts.Count == 0)
-            {
-                <EmptyState Kind="EmptyKind.Notice" Title="Todavía no ha cerrado ninguna caja." Size="EmptySize.Line" Icon="ti ti-lock" />
-            }
-            else
-            {
-                <ul class="list-unstyled mb-0">
-                @foreach (var cut in Card.Cash.LastCuts)
+        }
+
+        @if (Card.Person.PinLocked)
+        {
+            <div class="staff-line">
+                <span class="staff-line__name">PIN de autorización</span>
+                <div class="staff-line__value">
+                    <strong class="text-danger">PIN bloqueado</strong><small>Lo desbloquea otra persona con el permiso crítico de Usuarios.</small>
+                </div>
+                @if (Card.CanEditAccount && !Card.IsSelf && OnUnlockPin.HasDelegate)
                 {
-                    <li @key="cut.Id" class="py-2 border-bottom fs-12 staff-cut"><div class="d-flex justify-content-between gap-2"><span><strong>@cut.Code</strong> <span class="text-muted">· @(cut.IsFinal ? "Cierre" : "Parcial") · @cut.At.ToString("dd/MM HH:mm")</span></span><span class="badge bg-@(cut.IsFlagged ? "danger" : Tone(cut.Difference))-transparent">@(cut.IsFlagged ? "Bandera roja · " : "")@Signed(cut.Difference)</span></div>@if (cut.IsFlagged) { <span class="d-block fs-11 text-muted mt-1">@(cut.ReviewedByName is null ? "Sin revisar todavía." : $"Revisó {cut.ReviewedByName}: «{cut.ReviewNote}»")</span> }</li>
+                    <button type="button" class="staff-line__action" disabled="@Busy" @onclick="OnUnlockPin">Desbloquear PIN</button>
                 }
-                </ul>
-            }
-        </div></div>
-
-        <div class="card custom-card staff-card-note"><div class="card-body"><h3 class="fs-14 fw-semibold mb-2"><i aria-hidden="true" class="ri-information-line me-1"></i>Esta ficha no es un expediente</h3><p class="fs-12 mb-2">AuraStay guarda solo lo necesario para entrar al sistema y cuidar el dinero. Aquí no van:</p><ul class="fs-12 mb-2 ps-3"><li>sueldo, nómina ni contrato;</li><li>domicilio, documentos ni familia;</li><li>horarios, asistencia ni vacaciones;</li><li>evaluaciones de desempeño.</li></ul><p class="fs-12 text-muted mb-0">Eso vive con RH, fuera de AuraStay.</p></div></div>
-
-        <div class="card custom-card"><div class="card-body"><h3 class="fs-14 fw-semibold mb-2">Quién ve esta ficha</h3><ul class="fs-12 mb-0 ps-3"><li>La persona ve la suya en «Mi actividad», sin poder darse excepciones.</li><li>Quien puede ver Usuarios y roles ve la de todos.</li><li>Las excepciones las da y las quita quien tiene el permiso crítico de Usuarios; el fondo, quien tiene el crítico de Pagos.</li></ul></div></div>
+            </div>
+        }
     </div>
-</div>
 
-</section>
+</div></article>
 
 @code {
-    [Parameter, EditorRequired] public StaffCard Card { get; set; } = default!;
+    /// <summary>La persona, sus permisos y lo que registró en el día elegido.</summary>
+    [Parameter, EditorRequired] public StaffSheet Data { get; set; } = default!;
     [Parameter] public EventCallback OnEditAccount { get; set; }
     [Parameter] public EventCallback OnAddException { get; set; }
     [Parameter] public EventCallback<AccessExceptionRow> OnRemoveException { get; set; }
-    [Parameter] public EventCallback<decimal?> OnSaveFloat { get; set; }
     [Parameter] public EventCallback OnUnlockPin { get; set; }
     [Parameter] public bool Busy { get; set; }
-    [Parameter] public string? FloatError { get; set; }
 
-    private static readonly CultureInfo Mexico = CultureInfo.GetCultureInfo("es-MX");
+    /// <summary>Mientras se trae otro día.</summary>
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public EventCallback<DateOnly> OnDayChanged { get; set; }
+
+    private StaffCard Card => Data.Card;
     private bool CanEditAccount => Card.CanEditAccount && OnEditAccount.HasDelegate;
-    private bool _editingFloat;
-    private decimal? _floatAmount;
 
-    /// <summary>Cierra el formulario del fondo cuando la ficha se recarga sin error.</summary>
-    public void CloseFloat() => _editingFloat = false;
+    private IEnumerable<AccessGroup> AccessGroups => new AccessGroup[]
+    {
+        new("Registra y cambia", "", [.. Card.Modules.Where(m => m is { EffectiveView: true, EffectiveEdit: true })]),
+        new("Solo consulta", "staff-can--view", [.. Card.Modules.Where(m => m is { EffectiveView: true, EffectiveEdit: false })]),
+        new("Sin acceso", "staff-can--off", [.. Card.Modules.Where(m => !m.EffectiveView)])
+    }.Where(g => g.Modules.Count > 0);
 
-    private void StartFloat() { _floatAmount = Card.Cash.OwnFloat; _editingFloat = true; }
-    private Task SaveFloatAsync() => OnSaveFloat.InvokeAsync(_floatAmount);
-    private Task UseHotelFloatAsync() { _floatAmount = null; return OnSaveFloat.InvokeAsync(null); }
+    private string Until(string module) =>
+        Card.Exceptions.FirstOrDefault(x => x.Module == module)?.ExpiresAtUtc is { } end ? $"Hasta el {end.ToLocalTime():dd/MM}" : "Excepción";
 
-    private static string Money(decimal value) => value.ToString(value % 1 == 0 ? "C0" : "C2", Mexico);
-    private static string Signed(decimal value) => Signed(value, plus: true);
-    private static string Signed(decimal value, bool plus) => value == 0 ? Money(0) : value < 0 ? $"−{Money(-value)}" : plus ? $"+{Money(value)}" : Money(value);
-    private static string Tone(decimal value) => value == 0 ? "success" : value < 0 ? "danger" : "warning";
+    private static string LowerFirst(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
     private static string ModuleName(string key) => AccessCatalog.Modules.FirstOrDefault(m => m.Key == key)?.ShortName ?? key;
     private static string Level(AccessExceptionRow row) => StaffCardRules.Level((row.View, row.Edit, row.Critical));
+
+    private sealed record AccessGroup(string Title, string Style, IReadOnlyList<StaffCardModule> Modules);
 }

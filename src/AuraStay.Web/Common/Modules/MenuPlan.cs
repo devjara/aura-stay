@@ -14,15 +14,12 @@ public sealed record MenuTab(string Name, IReadOnlyList<MenuGroup> Groups)
 
 /// <summary>
 /// Cómo se enseña el menú a una persona según cuántas pantallas puede abrir:
-/// pocas en una cinta, bastantes en una cinta con pestañas y muchas en el menú
-/// lateral.
+/// pocas en una cinta y el resto en una cinta con pestañas.
 /// </summary>
 public sealed class MenuPlan
 {
     public const int SingleBandLimit = 12;
-    public const int RibbonLimit = 20;
-    public const int WideTileLimit = 6;
-    public const int LabelsWhenFoldedLimit = 7;
+    public const int FewScreensLimit = 7;
     public const int BarSlots = 5;
 
     private MenuPlan(IReadOnlyList<MenuGroup> groups, IReadOnlyList<MenuTab> tabs)
@@ -36,8 +33,13 @@ public sealed class MenuPlan
     public IReadOnlyList<MenuTab> Tabs { get; }
     public IReadOnlyList<MenuScreen> Screens { get; }
 
-    public bool UsesRibbon => Screens.Count <= RibbonLimit;
     public bool HasTabs => Tabs.Count > 1;
+
+    /// <summary>
+    /// Si las opciones llenan el ancho. Con pestañas nunca: cada opción
+    /// conserva su sitio al cambiar de una a otra.
+    /// </summary>
+    public bool FillsWidth => !HasTabs && Screens.Count <= FewScreensLimit;
 
     /// <summary>Arma el plan a partir del menú ya recortado a lo que la sesión puede abrir.</summary>
     public static MenuPlan Build(IReadOnlyList<MainMenuItems> items)

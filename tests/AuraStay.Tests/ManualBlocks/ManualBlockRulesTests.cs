@@ -16,7 +16,7 @@ namespace AuraStay.Tests.ManualBlocks;
 /// </summary>
 public class ManualBlockRulesTests
 {
-    private static AvailabilityMockService Seed() => new(new BookingMockService());
+    private static ManualBlockSeed Seed() => new(new BookingSeed());
 
     /// <summary>
     /// Lo que está en curso va arriba. Ordenar todo por fecha de inicio

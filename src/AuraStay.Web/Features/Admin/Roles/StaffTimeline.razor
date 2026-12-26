@@ -1,0 +1,73 @@
+<div class="staff-timeline">
+    <div class="staff-timeline__bar">
+        <h3>Lo que ha registrado</h3>
+        <div class="staff-timeline__pick">
+            @if (Day != Today) { <button type="button" class="btn btn-light" disabled="@Loading" @onclick="() => OnDayChanged.InvokeAsync(Today)">Volver a hoy</button> }
+            <div class="staff-timeline__date"><AppDatePicker Id="staff-day" Label="Día que quieres consultar" Value="Day" Min="Since" Max="Today" Disabled="Loading" ValueChanged="OnDayChanged" /></div>
+        </div>
+    </div>
+
+    <section class="staff-timeline__body" aria-busy="@(Loading ? "true" : "false")">
+        <div class="staff-timeline__row staff-timeline__day">
+            <span class="staff-timeline__rail" aria-hidden="true"><span class="staff-timeline__dot"></span></span>
+            <h4>@MyActivityRules.DayLabel(Day, Today)</h4>
+            <span class="staff-timeline__total" role="status">@Events.Count @(Events.Count == 1 ? "registro" : "registros")</span>
+        </div>
+
+        @if (Events.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Staff" Title="Sin registros este día" Text="Elige otro día en el calendario para consultar su actividad." />
+        }
+        else
+        {
+            <ol class="staff-timeline__list">
+                @foreach (var item in Events.Take(_shown))
+                {
+                    var module = MyActivityRules.EventModule(item);
+                    <li class="staff-timeline__row">
+                        <time datetime="@item.At.ToString("yyyy-MM-ddTHH:mm")">@item.At.ToString("HH:mm")</time>
+                        <span class="staff-timeline__rail" aria-hidden="true"><span class="staff-timeline__icon menu-tone" data-tone="@module.Key"><i class="@item.Icon"></i></span></span>
+                        <div class="staff-timeline__what">
+                            <span class="staff-timeline__title">@item.What <span class="staff-timeline__badge menu-tone" data-tone="@module.Key">@module.Name</span></span>
+                            @if (item.Reference != module.Name) { <small>@item.Reference</small> }
+                        </div>
+                        @if (item.Amount is { } amount)
+                        {
+                            <strong class="staff-timeline__amount">@MyActivityRules.Signed(amount, plus: item.Kind == MyActivityKind.Cash)</strong>
+                        }
+                    </li>
+                }
+            </ol>
+        }
+
+        @if (Events.Count > _shown)
+        {
+            <button type="button" class="btn btn-light w-100 mt-3" @onclick="() => _shown += PageSize">Ver más (@(Events.Count - _shown))</button>
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>Cuántos renglones se enseñan de una vez.</summary>
+    public const int PageSize = 20;
+
+    /// <summary>Los registros del día elegido.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<MyActivityEvent> Events { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Day { get; set; }
+
+    /// <summary>El primer día que ofrece el calendario.</summary>
+    [Parameter, EditorRequired] public DateOnly Since { get; set; }
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public EventCallback<DateOnly> OnDayChanged { get; set; }
+
+    private int _shown = PageSize;
+    private DateOnly _shownDay;
+
+    protected override void OnParametersSet()
+    {
+        if (_shownDay == Day) return;
+        _shownDay = Day;
+        _shown = PageSize;
+    }
+}

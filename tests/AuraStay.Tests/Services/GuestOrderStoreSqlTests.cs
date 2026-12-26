@@ -16,8 +16,13 @@ namespace AuraStay.Tests.Services;
 /// Los pedidos de servicio contra SQL Server: lo que las reglas puras no pueden probar.
 /// </summary>
 [Collection(SqlCollection.Name)]
-public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
+public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>Retira las estancias de la prueba que acaba de terminar.</summary>
+    public Task DisposeAsync() => TestStays.RetireAsync(database);
+
     private static readonly Guid Property = SeedIds.Property;
 
     private static readonly CareCatalogItem[] Catalog =

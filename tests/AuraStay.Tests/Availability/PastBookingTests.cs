@@ -1,4 +1,3 @@
-using AuraStay.Tests.Support.Fixtures;
 using System.Net;
 using System.Reflection;
 using AuraStay.Web.Features.Hospitality.Availability;
@@ -67,16 +66,6 @@ public sealed class PastBookingTests
             await chart.BlockAsync(new TapeChart.PendingRange("Suite", day, day.AddDays(1), [], 0, 48));
             Assert.Equal(allowed ? 1 : 0, blockCalls);
         });
-    }
-
-    [Fact]
-    public async Task The_store_rejects_past_stays_without_adding_a_booking()
-    {
-        var store = new BookingMockService();
-        var count = store.Snapshot.Count;
-        var draft = store.Snapshot.First() with { CheckIn = store.Today.AddDays(-1), CheckOut = store.Today.AddDays(1) };
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await store.CreateAsync(draft));
-        Assert.Equal(count, store.Snapshot.Count);
     }
 
     public sealed class TestChart : TapeChart

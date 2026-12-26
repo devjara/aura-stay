@@ -4,10 +4,10 @@
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 
 <PageTitle>@(_card?.Person.Name ?? "Ficha de acceso") · AuraStay</PageTitle>
-<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Ficha de acceso</h1><p class="fs-12 text-muted mb-0">Lo que esta persona puede hacer en AuraStay y el dinero que pasó por sus manos</p></div><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item"><a href="/configuration/users-and-roles">Usuarios y roles</a></li><li class="breadcrumb-item active" aria-current="page">@(_card?.Person.Name ?? "Ficha")</li></ol></nav></div>
-@if (_card is not null)
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Ficha de acceso</h1><p class="fs-12 text-muted mb-0">Lo que esta persona va registrando en AuraStay y lo que su rol le permite hacer</p></div><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item"><a href="/configuration/users-and-roles">Usuarios y roles</a></li><li class="breadcrumb-item active" aria-current="page">@(_card?.Person.Name ?? "Ficha")</li></ol></nav></div>
+@if (_data is not null)
 {
-    <StaffCardView @ref="_view" Card="_card" Busy="_busy" FloatError="@_floatError" OnEditAccount="EditAccountAsync" OnUnlockPin="UnlockPinAsync" OnAddException="() => { _exceptionError = null; _addingException = true; }" OnRemoveException="exception => _removing = exception" OnSaveFloat="SaveFloatAsync" />
+    <StaffCardView Data="_data" Busy="_busy" Loading="_loadingDay" OnDayChanged="PickDayAsync" OnEditAccount="EditAccountAsync" OnUnlockPin="UnlockPinAsync" OnAddException="() => { _exceptionError = null; _addingException = true; }" OnRemoveException="exception => _removing = exception" />
 }
 else if (_error is not null)
 {
@@ -23,23 +23,48 @@ else
 
 @code {
     [Parameter] public Guid UserId { get; set; }
-    [Inject] private StaffCardService Cards { get; set; } = default!;
+    [Inject] private MyActivityService Activity { get; set; } = default!;
     [Inject] private StaffAccessService Store { get; set; } = default!;
 
-    private StaffCard? _card;
-    private StaffCardView? _view;
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _loads = new();
+    private StaffSheet? _data;
+    private DateOnly? _day;
+    private Guid _shownUser;
+    private StaffCard? _card => _data?.Card;
     private IReadOnlyList<RoleProfileCard> _roles = [];
     private StaffMemberRow? _memberDraft;
     private AccessExceptionRow? _removing;
-    private bool _addingException, _busy;
-    private string? _error, _exceptionError, _floatError;
+    private bool _addingException, _busy, _loadingDay;
+    private string? _error, _exceptionError;
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
-
-    private async Task LoadAsync()
+    protected override Task OnParametersSetAsync()
     {
-        try { _card = await Cards.GetAsync(UserId); _error = null; }
-        catch (InvalidOperationException ex) { _card = null; _error = ex.Message; }
+        if (_shownUser == UserId) return Task.CompletedTask;
+        _shownUser = UserId;
+        _data = null;
+        _day = null;
+        return LoadAsync();
+    }
+
+    private Task LoadAsync() => _loads.RunAsync(async ticket =>
+    {
+        try
+        {
+            var data = await Activity.GetForAsync(UserId, _day);
+            if (!ticket.IsCurrent) return;
+            _data = data;
+            _error = null;
+        }
+        catch (InvalidOperationException ex) when (ticket.IsCurrent) { _data = null; _error = ex.Message; }
+    });
+
+    private async Task PickDayAsync(DateOnly day)
+    {
+        if (_data is null || day == _data.Day) return;
+        _day = day == _data.Today ? null : day;
+        _loadingDay = true;
+        try { await LoadAsync(); }
+        finally { _loadingDay = false; }
     }
 
     private void Notify(string message, bool ok = true) { if (ok) Toasts.Success(message); else Toasts.Error(message); }
@@ -87,21 +112,6 @@ else
         }
         catch (InvalidOperationException ex) { Notify(ex.Message, false); }
         finally { _removing = null; _busy = false; }
-    }
-
-    private async Task SaveFloatAsync(decimal? amount)
-    {
-        if (_busy) return;
-        _busy = true; _floatError = null;
-        try
-        {
-            await Store.SaveCashFloatAsync(UserId, amount);
-            _view?.CloseFloat();
-            await LoadAsync();
-            Notify(amount is null ? "Vuelve al fondo del hotel la próxima vez que abra su caja." : "Fondo guardado. Lo recibe la próxima vez que abra su caja.");
-        }
-        catch (InvalidOperationException ex) { _floatError = ex.Message; }
-        finally { _busy = false; }
     }
 
     private async Task UnlockPinAsync()

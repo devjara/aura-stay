@@ -137,7 +137,6 @@ public sealed record CashRules(decimal DiscrepancyLimit, decimal OutflowLimit, d
 
 public static class CashDisplay
 {
-    public const string PreviewNotice = "Vista previa de cortes con datos de muestra. Los arqueos se conservan solo durante esta sesión y no modifican cobros, bancos ni compras reales.";
     public static string Money(decimal value) => value.ToString("C2", CultureInfo.GetCultureInfo("es-MX"));
     public static string Difference(decimal value) => value == 0 ? "Cuadrado $0.00" : value < 0 ? $"Faltante −{Money(-value)}" : $"Sobrante +{Money(value)}";
     public static string Tone(decimal value) => value == 0 ? "success" : value < 0 ? "danger" : "warning";

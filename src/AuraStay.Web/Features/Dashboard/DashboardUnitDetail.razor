@@ -86,15 +86,13 @@
             </div>
         </div>
         <section class="unit-orders" aria-labelledby="dashboard-unit-orders-title">
+            <header class="unit-orders-heading"><div class="unit-heading"><span class="unit-icon" data-tone="warning"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i></span><div><h2 id="dashboard-unit-orders-title">Pedidos a la habitación</h2><p>@OrdersSubtitle(unitStay)</p></div></div></header>
             @if (unitStay.Orders.Count == 0)
             {
-                <h2 id="dashboard-unit-orders-title" class="visually-hidden">Pedidos a la habitación</h2>
-                <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Services" Title="Sin pedidos" Text="Esta estancia no ha pedido nada a la habitación." />
-                <a href="@($"/services/guest-care?bookingId={stay.BookingId}")" class="unit-care-link">Atención al huésped<i class="ti ti-arrow-right ms-2" aria-hidden="true"></i></a>
+                <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Services" Title="Todavía no hay pedidos" Text="@OrdersHint(stay)" />
             }
             else
             {
-                <header class="unit-orders-heading"><div class="unit-heading"><span class="unit-icon" data-tone="warning"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i></span><div><h2 id="dashboard-unit-orders-title">Pedidos a la habitación</h2><p>@OrdersSubtitle(unitStay)</p></div></div><a class="unit-care-link" href="@($"/services/guest-care?bookingId={stay.BookingId}")">Atención al huésped<i class="ti ti-arrow-right ms-2" aria-hidden="true"></i></a></header>
                 <ul class="unit-order-list">
                     @foreach (var order in unitStay.Orders)
                     {
@@ -109,6 +107,7 @@
                     }
                 </ul>
             }
+            <a class="btn btn-primary unit-care" href="@($"/services/guest-care?bookingId={stay.BookingId}")"><i class="ti ti-message-circle me-2" aria-hidden="true"></i>Atención al huésped</a>
         </section>
     }
 </div>
@@ -149,8 +148,12 @@
     private static string OrdersSubtitle(UnitStay stay)
     {
         var open = stay.Orders.Count(o => o.Open);
-        return stay.Orders.Count == 0 ? "Nada pedido" : DashboardText.Count(stay.Orders.Count, "pedido", "pedidos") + (open > 0 ? $" · {open} en curso" : "");
+        return stay.Orders.Count == 0 ? "Nada pedido en esta estancia" : DashboardText.Count(stay.Orders.Count, "pedido", "pedidos") + (open > 0 ? $" · {open} en curso" : "");
     }
+
+    private static string OrdersHint(DoorStay stay) => stay.PortalActive
+        ? "El huésped puede pedir desde su portal o por teléfono. Lo que pida aparecerá aquí."
+        : "El huésped aún no tiene acceso al portal. Si pide por teléfono, regístralo en Atención al huésped.";
 
     private string Local(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone).ToString("HH:mm");

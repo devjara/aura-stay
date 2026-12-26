@@ -100,11 +100,8 @@ public sealed class BookingDetailPanelTests
         });
     }
 
-    private static async Task<Booking> SampleAsync(BookingStatus status)
-    {
-        var rows = await new BookingMockService().QueryAsync(new BookingFilter());
-        return rows.First(b => !b.IsFullyPaid && b.HasReachablePhone) with { Status = status };
-    }
+    private static Task<Booking> SampleAsync(BookingStatus status) =>
+        Task.FromResult(new BookingSeed().Bookings.First(b => !b.IsFullyPaid && b.HasReachablePhone) with { Status = status });
 
     public sealed class InteractivePanel : BookingDetailPanel
     {

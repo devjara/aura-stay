@@ -23,15 +23,10 @@ public sealed class BookingCancellationTests
         => Assert.Throws<InvalidOperationException>(() => BookingCancellationRules.RequireReason(reason));
 
     [Fact]
-    public async Task The_store_requires_a_valid_reason_before_cancelling()
+    public void A_reason_holds_up_to_three_hundred_characters()
     {
-        var store = new BookingMockService();
-        var booking = store.Snapshot.First(b => b.Status == BookingStatus.Confirmed);
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await store.TransitionAsync(booking.Id, BookingStatus.Cancelled));
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await store.TransitionAsync(booking.Id, BookingStatus.Cancelled, reason: new string('x', 301)));
-        Assert.Equal(BookingStatus.Confirmed, (await store.FindByIdAsync(booking.Id))!.Status);
         Assert.Equal(300, BookingCancellationRules.RequireReason(new string('x', 300)).Length);
-        Assert.Equal(BookingStatus.Cancelled, (await store.TransitionAsync(booking.Id, BookingStatus.Cancelled, reason: "Solicitud del huésped"))!.Status);
+        Assert.Throws<InvalidOperationException>(() => BookingCancellationRules.RequireReason(new string('x', 301)));
     }
 
     [Fact]
@@ -39,7 +34,7 @@ public sealed class BookingCancellationTests
     {
         await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
-        var booking = new BookingMockService().Snapshot.First(b => b.Status == BookingStatus.Confirmed);
+        var booking = new BookingSeed().Bookings.First(b => b.Status == BookingStatus.Confirmed);
         var calls = 0;
         var closes = 0;
         string? submitted = null;

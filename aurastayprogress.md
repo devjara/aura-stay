@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 15 de diciembre de 2026 · apartado 125, relevo consolidado para Claude de las entregas 100–124, validaciones y pendientes. El 99 conserva la lista vigente de pendientes técnicos.
-**Base integrada:** `develop` local en `88ef66f`, squash de la PR #15: conteo a ciegas, autorización con dos PIN, bloqueo del PIN, estilo de puerta por categoría y avisos por correo según perfil. Sustituye a la PR #14 como última referencia integrada. Esta actualización no comprueba un despliegue nuevo en dev.
-**Trabajo local:** rama `feature/staff-cash-frontend`, con el frontend del apartado 98 y las mejoras 100–124; sin commit, push, PR ni despliegue de esta entrega. Se conservan cambios locales anteriores y de otros autores. Nada a UAT ni a producción.
-**Última validación registrada:** compilación sin errores ni advertencias, 132/132 pruebas y Chromium en 24 combinaciones de Cajas de hoy más calendario con emulación móvil (124), sin errores de página ni datos guardados. Vista en 5183.
-**Dónde empezar:** apartado 125 para el relevo a Claude; apartado 99 para los pendientes vigentes; apartados 98 y 100–124 y `frontendhandoff.md` para el detalle de implementación. Los apartados 96.8, 96.9 y 97.5 son históricos. El 95.4 y `docs/setup/email-resend-checklist.md` conservan el trabajo de correo.
+**Última actualización:** 26 de diciembre de 2026 · apartado 167, paquetes de Identity al día, pruebas que no dependen del orden y PR a develop.
+**Base integrada:** `develop` en `d10e2de`, squash del PR #29. Trae toasts, vistas sin contenido, skeletons, logotipo, menú por permisos y avisos por perfil. Desplegado en dev como `0.2.0-dev.135`. Nada a UAT ni a producción.
+**Trabajo local:** rama `feature/activity-ribbon-staff-card`, con PR a `develop`. `frontendhandoff.md` sigue modificado y se queda fuera de los commits.
+**Última validación registrada:** 2288 pruebas correctas en local (26 de diciembre), en un solo proceso y en cuatro partes a la vez.
+**Dónde empezar:** apartado 167, bloque **«Para continuar»**; 166 para el detalle de esta entrega; 159–165 para lo ya integrado; apartado 99 para la lista anterior de pendientes técnicos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -10834,3 +10834,139 @@ Los avisos de prueba `DE000000…` se borraron de la base local.
 - **Comprobado:** 2267 pruebas. En Chrome, Meseros no puede crear una reserva ni Recepción apagar una tarifa. La campana de Housekeeping, con un pedido y un insumo agotado reales en una copia de la base. En Chrome, con perfiles de Housekeeping, Cocina, Recepción y Gerencia en una base aparte ya borrada; Cocina también en oscuro. Teléfono y tableta, con copias estáticas a 390, 800 y 1024 px.
 - **Sin comprobar:** un teléfono o tableta reales, y la entrega de avisos por correo o n8n. Las tres migraciones de esta sección ya están en la base local, con respaldo previo.
 - **Segunda etapa:** datos en vivo y contadores de pendientes en la cinta. Por ahora cada tarjeta lleva una descripción fija.
+
+## 165. Cierre del día: todo en develop · Claude · 23 de diciembre de 2026
+
+**Qué se entregó hoy**
+
+| Entrega | Apartado |
+|---|---|
+| Panel «Acaban de llegar», campana en el teléfono y toasts en todos los módulos | 159 |
+| Acciones en tres puntos en tableta y teléfono, y dashboard legible en modo oscuro | 160 |
+| Vistas sin contenido con ilustraciones propias | 161 |
+| Skeletons en las cargas | 162 |
+| Logotipo Techo, y el buscador general en español | 163 |
+| Menú por permisos, Housekeeping, campana por perfil, ocho perfiles de partida y «solo ver» exigido al guardar | 164 |
+
+**Integración**
+
+- Las cinco ramas iban encadenadas, así que el PR #29 ya contenía a las demás. Se integró con squash (`d10e2de`) y se cerraron los PR #25 a #28 sin fusionar.
+- La ejecución de develop terminó en verde y dev quedó en `0.2.0-dev.135`; `/login` responde 200. Las pantallas de dev no se recorrieron.
+- La copia local está en `develop`, al día con GitHub.
+
+**Base local**
+
+- Tiene aplicadas las tres migraciones del apartado 164. Los roles y permisos quedaron igual que antes de la última.
+- Hay dos respaldos en la carpeta `Backup` de SQL Server: `AuraStay_antes_permisos_20261223.bak` y `AuraStay_antes_campana_20261223.bak`.
+- Siguen activos cinco usuarios de prueba, `prueba.cocina`, `prueba.limpieza` (Housekeeping), `prueba.meseros`, `prueba.recepcion` y `prueba.gerencia`. Hay que desactivarlos al terminar las pruebas.
+
+**Lo que sigue, propuesto y sin empezar**
+
+1. Avisos de comanda nueva para Cocina y de equipaje para Bell Desk, en una rama nueva desde develop.
+2. Los demás avisos que no se disparan: reservas de alojamiento, pagos, eventos privados y unidad lista.
+
+**Por decidir**
+
+- Si se ocultan los botones de editar a quien solo puede ver. Hoy siguen a la vista y responden con un aviso.
+- Si registrar un pago desde una reserva debe pedir el permiso de Pagos. Hoy basta con editar Reservas, y eso alcanza a Hostess y Bell Desk.
+- Si Recepción debe seguir editando Propiedad y Apariencia, que conserva del permiso anterior.
+- Si una mesa necesita un responsable. Hoy el aviso llega a todos los que tienen permiso de Restaurante.
+- El estado «por limpiar / limpia» de una unidad.
+
+**Sin comprobar**
+
+- En pantalla: el aviso de mesa reservada, el de objeto perdido y el de un pedido hecho desde el portal.
+- En un teléfono o una tableta reales: la campana, los menús de tres puntos y la barra inferior.
+- La entrega de avisos por correo y n8n. Los correos al huésped esperan la cuenta de Resend, y faltan por generar de nuevo los secretos de los dos webhooks en la máquina local.
+
+## 166. Menú homologado, «Mi actividad», ficha por actividad e Inicio · Claude · 25 de diciembre de 2026
+
+Rama `feature/activity-ribbon-staff-card`. Sin commit ni PR hasta que el usuario termine de verificar.
+
+**Hecho**
+
+| Qué | Cómo quedó |
+|---|---|
+| Menú (cinta) | El mismo para todos los perfiles, también el dueño. Empieza plegado, empuja la página en vez de taparla y recuerda si quedó abierto al navegar |
+| «Requiere atención» del Inicio | El desplazamiento ya no se queda atrapado cuando hay varios avisos |
+| «Mi actividad» | Página nueva: indicadores según el rol, línea de lo registrado (hoy o 7 días), metas y propinas propias, y aviso de corte por explicar |
+| Gerencia en «Mi actividad» | Sin caja, cobros ni reservas creadas: ve autorizaciones, cortes revisados y registros |
+| Aviso de PIN | Dice a quién acudir según quién lo lee |
+| Ficha de cada persona («Ver ficha») | Una sola hoja: la línea de tiempo de un día, con el badge del módulo en cada registro y nuestro calendario para consultar otros días, y los badges de lo que registra, lo que consulta y a lo que no tiene acceso. Sin filtros por tipo, totales, caja, fondo ni PIN (salvo si está bloqueado) |
+| Calendario de la ficha | Solo ofrece días desde que se creó la cuenta de la persona hasta hoy; el servidor aplica el mismo límite |
+| Módulos que usa cada negocio | Columna «En tu negocio» en «Roles y matriz de permisos», sin pantalla ni migración nuevas. Lo que no se usa desaparece del menú, del Inicio y de las fichas, sin borrar datos ni permisos |
+| Datos inventados en las pantallas | Fuera los que quedaban. «Nuevo resguardo» ofrece las reservas reales de hoy (antes, tres nombres escritos en el código) y rechaza una que no exista. Se quitaron los botones «Simular…» de Equipaje y Objetos perdidos, el «Lista · Papel OK» y la prueba de corte que no enviaba nada |
+| Sin `Mock` | Borrados los nueve servicios `Mock` que quedaban en las pruebas. Los datos de la base de pruebas están en ficheros `*Seed` y las pruebas usan los servicios reales contra SQL Server, deshaciendo lo que escriben |
+| Vistas sin contenido | Fondo blanco (o el de la tarjeta en oscuro). Solo el Inicio conserva los tintes, salvo «Requiere atención» y «Próximos 7 días» de Restaurante |
+| Encabezado del Inicio | Una tarjeta con título, vistas y botones; igual en las tres vistas y en los detalles de unidad y mesa |
+| Pedidos en el detalle de la unidad | Encabezado fijo, ilustración centrada y «Atención al huésped» como botón centrado |
+
+**Decisiones**
+
+- La ficha no sabe de puestos. Cada lugar de 3 o 4 cabañas se administra a su manera, y eso no se adivina: manda lo que permite el rol y lo que quedó registrado. Vale para cualquier negocio: ninguna pantalla debe dar por hecho que todos llevan caja, restaurante o almacén.
+- El Administrador nace una sola vez, al instalar, y crea los demás roles. La cuenta `gerencia@aura-cabanas.test` de la base local tiene ese rol.
+- Es gerencia quien tiene en su perfil el permiso crítico de Pagos, o acceso total. No se mira el nombre del rol.
+- No se crean bases nuevas ni se borran los datos de la base local: lo que hay se queda.
+
+**Maqueta aprobada y programada**
+
+- La ficha como línea de tiempo: https://claude.ai/artifact/JFvcY5U4B51ajnHzYi7xHz
+
+**Pendiente**
+
+1. **Categorías fijas en el código.** Son listas cerradas (enumerados) que nadie puede cambiar desde la aplicación: platillos (`DishCategory`), servicios (`ServiceCategory`), insumos (`StockCategory`) y objetos perdidos (`LostItemCategory`). Las de unidades ya son una tabla (`core.UnitCategories`). Falta que el usuario diga cuáles quiere administrar.
+2. PIN: textos de «Editar usuario», que solo un Administrador maneje el PIN de quien autoriza dinero, y que cambiar un PIN bloqueado pida el permiso de desbloquear. Propuesto, sin aprobar.
+3. Autorizar con dos PIN deja parada la operación donde trabaja una sola persona. Propuesto como ajuste de la propiedad.
+4. El fondo propio de una persona se quedó sin pantalla al quitar la caja de la ficha. Quien ya tenga uno lo conserva. Falta decidir si se elimina.
+5. En Cabaña Coral, una estancia sin llegada registrada sale como «Ocupada».
+6. **Paquetes con avisos de seguridad.** Al compilar, NuGet avisa de `Microsoft.Extensions.Identity.Core` 10.0.15 (uno alto y uno moderado) y de `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.15 (moderado). Falta actualizarlos.
+7. **Llegada antes de tiempo.** La aplicación deja registrar la llegada de una reserva futura: `AUR-2026-0166` (13 de febrero de 2027) está en casa desde el 7 de diciembre. Falta decidir la regla.
+8. **Dispositivos «Conectado».** La etiqueta guarda el resultado de la última prueba, aunque sea de hace 24 días. Falta decidir cómo decirlo.
+9. **Datos raros de la base local, sin tocar.** Siete reservas siguen «en casa» con la salida ya pasada, y `AUR-2026-0010` (Cabaña Marea, 25 de noviembre a 8 de diciembre) se cruza con `AUR-2026-0011` y `AUR-2026-0167`. No se sabe de dónde viene el cruce; hay que mirarlo por si el alta o el cambio de fechas lo permitió.
+
+**Comprobado**
+
+- 2288 pruebas correctas, y sin resultados los tres grep de `CLAUDE.md`.
+- Diseño en capturas con datos de muestra: claro, oscuro y teléfono.
+- Recorrido en Chrome con la versión nueva (25 de diciembre, 23:40): más de 30 pantallas cargadas con la base local, sin errores ni imágenes rotas. En 28 se midió el ancho a 1366 px y ninguna se desborda.
+
+**Sin comprobar**
+
+- Los tres arreglos salidos del recorrido (fecha del Inicio, nota de «Mi actividad» y días apagados del calendario) no se han visto en la aplicación: falta reiniciarla.
+- El recorrido fue solo de lectura y con la cuenta de Administrador: no se guardó nada ni se entró con otros roles.
+
+**Para continuar**
+
+1. Reiniciar la aplicación, recargar con Ctrl+F5 y ver los tres arreglos del recorrido.
+2. El usuario decide dos reglas:
+   - Llegada antes de su fecha (pendiente 7). Propuesta: bloquearla hasta el día de llegada.
+   - Etiqueta de los dispositivos (pendiente 8). Propuesta: «Última prueba correcta: hace 24 días» en lugar de «Conectado».
+3. Averiguar el cruce de reservas de Cabaña Marea (pendiente 9).
+4. Entrar con otros roles (Recepción, Cocina, Housekeeping, Meseros) y guardar datos de verdad: un resguardo, un registro que salga en la ficha y un módulo marcado como «no se usa».
+5. Actualizar los paquetes de Identity (pendiente 6) y repetir la suite.
+6. El usuario dice qué categorías quiere administrar (pendiente 1).
+7. Commit y PR a `develop` solo cuando el usuario lo pida. Dejar fuera `frontendhandoff.md`.
+
+## 167. Paquetes de Identity, cruce de Cabaña Marea y pruebas sin orden · Claude · 26 de diciembre de 2026
+
+**Hecho**
+
+- **Paquetes (pendiente 6 del 166).** Identity y EF Core pasan de 10.0.15 a 10.0.16. `dotnet list package --vulnerable --include-transitive` ya no encuentra ninguno.
+- **Cruce de Cabaña Marea (pendiente 9).** No era un fallo de la aplicación. En una prueba del portal, el 1 de diciembre, se alargó a mano en la base la salida de `AUR-2026-0010`, del 27 de noviembre al 8 de diciembre, y no se devolvió. Ya está otra vez en el 27 de noviembre.
+- **Pruebas que dependían del orden.** Las de caja, pedidos y PIN dejaban estancias de hoy en la base compartida, y según el orden fallaban hasta tres de Disponibilidad y Equipaje. Ahora las cancelan al terminar. Detalle en `docs/technical/testing.md`, `TestStays`.
+- **Fallo al azar en la CI.** La siembra de pagos cortaba un GUID v7 a 16 caracteres, casi todos la hora, y dos pagos del mismo milisegundo podían repetir identificador. Ahora usa el GUID completo.
+- **Los tres arreglos del recorrido, vistos en Chrome** con la cuenta de Administrador: fecha del Inicio, nota de «Mi actividad» y calendario de la ficha. En el calendario faltaban los días bloqueados de otro mes, que la plantilla pintaba más oscuros; corregido en `aurastay.css`.
+
+**Entorno**
+
+- La actualización de Visual Studio del 25 de diciembre quitó el SDK de .NET 10 de esta máquina, y `global.json` lo exige. Ya está instalado el 10.0.405.
+
+**Por revisar**
+
+- El alta de una reserva comprueba que la unidad esté libre y después guarda. No se ha comprobado qué pasa si dos personas reservan la misma unidad a la vez.
+
+**Para continuar**
+
+1. Decidir la llegada antes de su fecha (pendiente 7 del 166) y la etiqueta de los dispositivos (pendiente 8).
+2. Entrar con Recepción, Cocina, Housekeeping y Meseros, y guardar datos de verdad.
+3. Decir qué categorías se quieren administrar (pendiente 1 del 166).

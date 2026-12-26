@@ -392,7 +392,7 @@ Carta estática: categorías, horarios y PDF funcionan también sin JavaScript.
 #### `MenuRules`
 
 
-Son las de `MenuMockService`, sacadas a funciones puras para que el servicio SQL las aplique antes de escribir y las pruebas las usen sin base.
+Son funciones puras para que el servicio SQL las aplique antes de escribir y las pruebas las usen sin base.
 
 #### `MenuRules.ValidateVenue()`
 
@@ -423,7 +423,7 @@ Existe para que Atención al huésped y las pruebas puedan pedir centros y plati
 #### `MenuService`
 
 
-Sustituye a `MenuMockService` con su misma API, así que las pantallas no cambian. Lee y escribe `restaurant.Restaurants`, `RestaurantSchedules`, `Dishes` y `DishDietTags`.
+Lee y escribe `restaurant.Restaurants`, `RestaurantSchedules`, `Dishes` y `DishDietTags`.
 
 **Un contexto por operación**, de la fábrica: la carta convive con la agenda de mesas y con la campana del layout, y compartir el contexto del circuito es lo que dio los «A second operation was started» de Reportes y Pagos.
 

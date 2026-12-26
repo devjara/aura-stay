@@ -7,7 +7,7 @@ using Xunit;
 namespace AuraStay.Tests.Devices;
 
 /// <summary>
-/// Las reglas que comparten el mock y <see cref="HardwareService"/>.
+/// Las reglas de <see cref="HardwareService"/>, sin base.
 /// </summary>
 public class HardwareRulesTests
 {

@@ -31,13 +31,6 @@
                     </div>
                 }
 
-                @if (Plan is null)
-                {
-                <div class="header-element mx-lg-0 mx-2">
-                    <a aria-label="Hide Sidebar" @onclick="ToggleMenu" class="sidemenu-toggle header-link animated-arrow hor-toggle horizontal-navtoggle" data-bs-toggle="sidebar" href="javascript:void(0);"><span></span></a>
-                </div>
-                }
-
                 <div class="header-element  header-search header-search-content d-md-block d-none">
                     <input type="text" class="header-search-bar form-control bg-white" id="header-search" placeholder="Buscar" spellcheck=false autocomplete="off" autocapitalize="off">
                     <a href="javascript:void(0);" class="header-search-icon border-0">
@@ -174,7 +167,7 @@
 @code {
     private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
 
-    /// <summary>El menú en cinta, si esta persona lo usa; con el menú lateral es <c>null</c>.</summary>
+    /// <summary>El menú de la persona; <c>null</c> mientras se calcula.</summary>
     [Parameter] public AuraStay.Web.Common.Modules.MenuPlan? Plan { get; set; }
 
     /// <summary>La pestaña de la cinta que se está viendo.</summary>
@@ -184,65 +177,6 @@
 
     protected override async Task OnInitializedAsync() => _brand = await BrandCache.ForAsync(Tenant.PropertyId);
 
-    private async Task ToggleMenu() {
-        var toggled = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-toggled");
-        var verticalStyle = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-vertical-style");
-        var navStyle = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-nav-style");
-        var isdoubleMenuActive = await JSRuntime.InvokeAsync<bool>("interop.isEleExist", ".double-menu-active");
-        var inner = await JSRuntime.InvokeAsync<int>("interop.inner", "innerWidth");
-          
-        if (inner <= 992) {
-                if (toggled == "open") {
-                    await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "close");
-                } else {
-                    await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "open");
-                }
-        } 
-        else {
-            if (navStyle != null) {
-                if (toggled != null) {
-                    await JSRuntime.InvokeAsync<string>("interop.removeAttributeFromHtml", "data-toggled");
-                } 
-                else {
-                    await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", navStyle + "-closed");
-                }
-            } 
-            else if (verticalStyle != null) {
-                if (verticalStyle == "doublemenu") {
-                    if (toggled == "double-menu-open" && isdoubleMenuActive) {
-                        await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "double-menu-close");
-                    } 
-                    else {
-                        if (isdoubleMenuActive) {
-                            await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "double-menu-open");
-                        }
-                    }
-                } 
-                else if (toggled != null) {
-                        await JSRuntime.InvokeAsync<string>("interop.removeAttributeFromHtml", "data-toggled");
-                } 
-                else {
-                    switch (verticalStyle) {
-                        case "default-menu":
-                            await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "close-menu-close");
-                            break;
-                        case "closed":
-                            await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "close-menu-close");
-                            break;
-                        case "icontext":
-                            await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "icon-text-close");
-                            break;
-                        case "overlay":
-                            await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "icon-overlay-close");
-                            break;
-                        case "detached":
-                            await JSRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "detached-close");
-                            break;
-                    }
-                }
-            }
-        }
-    }
     private AppState currentState => stateService.GetAppState();
     private async Task colorthemeFn()
     {

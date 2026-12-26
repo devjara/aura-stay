@@ -6,7 +6,7 @@
             @if (!_batch || Editing)
             {
                 <div class="hardware-nfc-zone text-center p-4 mb-3"><span class="avatar avatar-lg avatar-rounded bg-primary-transparent hardware-nfc-pulse"><i aria-hidden="true" class="ri-rfid-line fs-28"></i></span><p class="fs-12 text-muted mt-3 mb-0">Acerca el tag virgen al lector NFC USB para leer su UID automáticamente.</p><span class="fs-11 text-primary">Pon el cursor en el campo UID: el lector escribe el UID como un teclado</span></div>
-                <div class="row g-3"><div class="col-md-7"><label for="tag-uid" class="form-label">UID del chip</label><div class="input-group"><input id="tag-uid" class="form-control font-monospace fs-12" placeholder="04:A2:9F:1C:8B:41:D7" maxlength="29" @bind="Draft.Uid" /><button type="button" class="btn btn-light btn-sm" @onclick="OnReadUid">¿Cómo leerlo?</button></div><div class="fs-11 text-muted mt-1">También puedes registrarlo después desde Editar.</div></div><div class="col-md-5"><label for="tag-code" class="form-label">Código visible *</label><input id="tag-code" class="form-control font-monospace" required maxlength="24" @bind="Draft.Code" /></div></div>
+                <div class="row g-3"><div class="col-md-7"><label for="tag-uid" class="form-label">UID del chip</label><div class="input-group"><input id="tag-uid" class="form-control font-monospace fs-12" placeholder="04:A2:9F:1C:8B:41:D7" maxlength="29" @bind="Draft.Uid" /></div><div class="fs-11 text-muted mt-1">Pon el cursor aquí y acerca el tag: el lector USB lo escribe. También puedes registrarlo después desde Editar.</div></div><div class="col-md-5"><label for="tag-code" class="form-label">Código visible *</label><input id="tag-code" class="form-control font-monospace" required maxlength="24" @bind="Draft.Code" /></div></div>
             }
             else
             {
@@ -23,7 +23,6 @@
     [Parameter] public bool Editing { get; set; }
     [Parameter] public bool Batch { get; set; }
     [Parameter] public int NextNumber { get; set; } = 41;
-    [Parameter] public EventCallback OnReadUid { get; set; }
     [Parameter] public EventCallback<ReusableTagRow> OnSave { get; set; }
     [Parameter] public EventCallback<TagBatchRequest> OnBatch { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }

@@ -70,7 +70,7 @@ Los avisos de resultado van por `ToastService` (`Common/Ui/Toasts`), abajo al ce
 `RateRuleModal` ofrece un `InputSelect` con las diez opciones entre 1 y 10,
 evitando entradas libres como 0 o 100. `@bind-Value:after` actualiza los traslapes
 con la prioridad ya seleccionada. `Range` conserva la validación del modelo.
-Los servicios SQL y mock
+El servicio SQL
 rechazan prioridades fuera del intervalo tanto al crear como al editar.
 `RateRuleServiceTests` verifica que esos intentos no agreguen reglas ni alteren
 la prioridad guardada, incluyendo el máximo válido de 10.
@@ -427,40 +427,11 @@ verdad**, no por su fecha de inicio: una regla de solo viernes puede
 empezar un lunes, y resolver ese lunes contestaría por una noche que
 la regla no tocaba.
 
-### [`tests/Support/Fixtures/RateRuleMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/RateRuleMockService.cs)
+### [`tests/Support/Fixtures/RateRuleSeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/RateRuleSeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
-#### `RateRuleMockService`
-
-
-**Ya no es lo que lee la pantalla.** Desde el apartado 25, `/hospitality/rate-rules` y el simulador del motor leen `RateRuleService`, que va contra `core.RateRules`. Esta clase se queda por lo único que hace falta de ella: **generar la jerarquía que siembra `DatabaseSeeder`** —el traslape real, la regla expirada, la apagada, la unidad sin cubrir y la que va por debajo de la base—, que es trabajo de autor y no se saca de la base.
-
-**El criterio ya no vive aquí.** Resolver, decidir traslapes, filtrar y medir están en `RateRuleResolution`, compartido con el servicio de verdad. Mientras estuvieran escritos dos veces, el que siembra y el que cobra podían discrepar sin que el compilador ni las pruebas lo notaran: es la forma de fallo de los dos `* 0.3m` del modal de alta.
-
-Las unidades y su tarifa base se le siguen pidiendo a `BookingMockService`, que es su dueño en la semilla.
-
-#### `RateRuleMockService.Resolve()`
-
-
-Resolución y consultas 
-Todas delegan en RateRuleResolution, que es el mismo núcleo que usa
-RateRuleService. Se conservan como métodos de instancia porque las 33
-pruebas de RateRuleServiceTests entran por aquí, y lo que prueban —el
-desempate, los veredictos, el orden de la lista, los KPIs— es
-exactamente lo que hoy ejecuta la pantalla contra la base.
-
-#### `RateRuleMockService.CreateManyAsync()`
-
-
-Un traslape de reglas no es un fallo —la prioridad está justamente para eso—, así que no hay nada que rechazar. Lo único que se valida es la forma del dato, y eso lo hace el formulario antes de llegar.
-
-#### `RateRuleMockService.UpdateAsync()`
-
-
-`CreatedOn` se conserva: es lo que desempata los traslapes, y refrescarlo al editar haría que una regla ganara ventaja solo por haberle corregido una errata.
-
-#### `RateRuleMockService.BuildRules()`
+#### `RateRuleSeed.Rules()`
 
 
 Hacen falta casos concretos, así que no se sortean:
@@ -527,7 +498,7 @@ tarjeta en ámbar y el pie en plural.
 
 **Por qué existe este archivo.** Al pasar la pantalla a SQL hubo que elegir entre reescribir la resolución dentro del servicio nuevo o sacarla de los dos. Reescribirla habría dejado dos copias del desempate de prioridad —una en el servicio que cobra y otra en el que siembra—, que es exactamente la forma de fallo que esta bitácora lleva anotada cuatro veces: dos cuentas válidas de las que solo una usa el dato bueno, y ni el compilador ni las pruebas distinguen cuál.
 
-El efecto práctico es que las 33 pruebas que ya existían sobre el mock siguen cubriendo la lógica que hoy usa la pantalla contra la base: lo que cambió de dueño es el almacén, no el criterio.
+Las pruebas de `RateRuleServiceSqlTests` pasan por el servicio real, contra la base.
 
 #### `RateRuleResolution.Resolve()`
 
@@ -773,17 +744,17 @@ En `Assert.Equal("L V", (RuleDays.Monday | RuleDays.Friday).Label());`:
 
 Una combinación sin nombre cae a las iniciales, en orden de semana.
 
-### [`tests/RateRules/RateRuleServiceTests.cs`](../../../tests/AuraStay.Tests/RateRules/RateRuleServiceTests.cs)
+### [`tests/RateRules/RateRuleServiceSqlTests.cs`](../../../tests/AuraStay.Tests/RateRules/RateRuleServiceSqlTests.cs)
 
-#### `RateRuleServiceTests.With_no_rule_applying_the_base_rate_is_charged()`
+#### `RateRuleServiceSqlTests.With_no_rule_applying_the_base_rate_is_charged()`
 
-#### `RateRuleServiceTests.The_highest_priority_rule_wins()`
+#### `RateRuleServiceSqlTests.The_highest_priority_rule_wins()`
 
 En `Assert.Equal(1000m, store.RateFor(unit, far.AddDays(8)));`:
 
 Fuera del festivo manda la otra.
 
-#### `RateRuleServiceTests.On_equal_priority_the_most_recent_wins()`
+#### `RateRuleServiceSqlTests.On_equal_priority_the_most_recent_wins()`
 
 En `var old = await SeedRuleAsync(store, unit, far, far.AddDays(10), 1000m, priority: 5, name: "Vieja");`:
 
@@ -799,13 +770,13 @@ En `Assert.Equal(winner.Id, store.Resolve(unit, far.AddDays(5))!.Id);`:
 
 Lo que importa es que sea determinista: dos consultas, misma respuesta.
 
-#### `RateRuleServiceTests.The_weekdays_decide_which_nights_it_charges()`
+#### `RateRuleServiceSqlTests.The_weekdays_decide_which_nights_it_charges()`
 
 En `var far = FarFuture(store);`:
 
 Una ventana larga y lejana, cribada a viernes-domingo.
 
-#### `RateRuleServiceTests.The_warning_verdict_agrees_with_who_charges()`
+#### `RateRuleServiceSqlTests.The_warning_verdict_agrees_with_who_charges()`
 
 En `var winning = await store.FindOverlapsAsync(unit, far.AddDays(5), far.AddDays(8), RuleDays.All, priority: 10);`:
 
@@ -819,13 +790,13 @@ En `var losing = await store.FindOverlapsAsync(unit, far.AddDays(12), far.AddDay
 
 Y el mismo borrador con P1 pierde, también en los dos sitios.
 
-#### `RateRuleServiceTests.An_overlap_between_disjoint_days_is_not_reported()`
+#### `RateRuleServiceSqlTests.An_overlap_between_disjoint_days_is_not_reported()`
 
 En `var overlaps = await store.FindOverlapsAsync(`:
 
 Mismo trimestre, días complementarios: no comparten ni una noche.
 
-#### `RateRuleServiceTests.The_overlap_counts_only_the_truly_shared_nights()`
+#### `RateRuleServiceSqlTests.The_overlap_counts_only_the_truly_shared_nights()`
 
 En `var monday = FarFuture(store);`:
 
@@ -835,9 +806,9 @@ En `var overlaps = await store.FindOverlapsAsync(`:
 
 Borrador de solo fin de semana sobre la misma semana: 3 noches.
 
-#### `RateRuleServiceTests.A_bulk_create_makes_the_same_rule_on_every_unit()`
+#### `RateRuleServiceSqlTests.A_bulk_create_makes_the_same_rule_on_every_unit()`
 
-#### `RateRuleServiceTests.A_non_positive_rate_creates_no_rule()`
+#### `RateRuleServiceSqlTests.A_non_positive_rate_creates_no_rule()`
 
 En `[InlineData(0)]`:
 
@@ -847,27 +818,27 @@ En `[InlineData(-500)]`:
 
 tarifa negativa
 
-#### `RateRuleServiceTests.Editing_changes_neither_the_unit_nor_the_creation_date()`
+#### `RateRuleServiceSqlTests.Editing_changes_neither_the_unit_nor_the_creation_date()`
 
 En `Assert.Single(store.Rules, r => r.Id == rule.Id);`:
 
 Y sigue siendo una, no dos.
 
-#### `RateRuleServiceTests.Switching_a_rule_off_removes_it_from_pricing_without_deleting_it()`
+#### `RateRuleServiceSqlTests.Switching_a_rule_off_removes_it_from_pricing_without_deleting_it()`
 
 En `await store.SetActiveAsync(rule.Id, true);`:
 
 Y vuelve a cobrar al encenderla.
 
-#### `RateRuleServiceTests.The_list_sorts_by_phase_then_by_priority()`
+#### `RateRuleServiceSqlTests.The_list_sorts_by_phase_then_by_priority()`
 
-#### `RateRuleServiceTests.Switching_off_the_last_rule_of_a_unit_leaves_it_uncovered()`
+#### `RateRuleServiceSqlTests.Switching_off_the_last_rule_of_a_unit_leaves_it_uncovered()`
 
 En `var naked = store.Units[^1].Name;`:
 
 La última unidad se siembra a propósito sin reglas.
 
-#### `RateRuleServiceTests.The_seed_covers_the_cases_the_screen_must_be_able_to_show()`
+#### `RateRuleServiceSqlTests.The_seed_covers_the_cases_the_screen_must_be_able_to_show()`
 
 En `Assert.Contains(rules, r => r.Days == RuleDays.All);`:
 
@@ -881,12 +852,16 @@ En `Assert.NotEmpty(store.CalculateKpis().UncoveredUnits);`:
 
 Y una unidad sin ninguna regla, para el aviso de cobertura.
 
-#### `RateRuleServiceTests.The_seed_brings_a_real_overlap_that_priority_resolves()`
+#### `RateRuleServiceSqlTests.The_seed_brings_a_real_overlap_that_priority_resolves()`
 
 En `var (first, _) = pairs[0];`:
 
 Y en cada cruce hay un ganador deducible: alguna noche compartida
 tiene una única regla de máxima prioridad.
+
+#### `RateRuleServiceSqlTests.BuildAsync()`
+
+No es `async` a propósito. `HttpContextAccessor` guarda la sesión en un `AsyncLocal`: creada dentro de un método `async`, se pierde al volver y el servicio se queda sin usuario, así que no guarda nada.
 
 ### [`tests/RateRules/RateRulePriorityModalTests.cs`](../../../tests/AuraStay.Tests/RateRules/RateRulePriorityModalTests.cs)
 

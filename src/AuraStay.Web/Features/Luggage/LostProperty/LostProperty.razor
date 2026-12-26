@@ -23,9 +23,8 @@
 </div>
 
 <div class="card custom-card mb-3"><div class="card-body py-3 d-flex align-items-center gap-3 flex-wrap lost-hardware">
-    <div class="d-flex align-items-center gap-2"><i aria-hidden="true" class="ri-printer-line fs-20 text-muted"></i><div><div class="fs-11 text-muted">Impresora de Etiquetas QR (58/80 mm)</div><span class="badge bg-success-transparent rounded-pill">Lista · Papel OK</span></div></div>
-    <div class="d-flex align-items-center gap-2"><i aria-hidden="true" class="ri-whatsapp-line fs-20 text-primary"></i><div><div class="fs-11 text-muted">Avisos automáticos (n8n / WhatsApp)</div><span class="badge bg-warning-transparent rounded-pill">Sin conectar</span> <span class="fs-11 text-muted">El aviso se registra; el envío todavía no</span></div></div>
-    <div class="input-group input-group-sm lost-scan-console ms-lg-auto"><span class="input-group-text bg-transparent"><i aria-hidden="true" class="ri-qr-scan-line"></i></span><input class="form-control" aria-label="Escanear QR de bolsa" placeholder="Escanear QR de bolsa (ej. OP-0112)..." maxlength="32" @bind="_scanCode" @bind:event="oninput" @onkeydown="ScanKey" /><button type="button" class="btn btn-light" @onclick="SimulateScanAsync">Simular escaneo QR</button></div>
+    <div class="d-flex align-items-center gap-2"><i aria-hidden="true" class="ri-whatsapp-line fs-20 text-primary"></i><div><div class="fs-11 text-muted">Avisos al huésped</div><span class="fs-12">Copia el mensaje, envíalo y regístralo aquí</span></div></div>
+    <div class="input-group input-group-sm lost-scan-console ms-lg-auto"><span class="input-group-text bg-transparent"><i aria-hidden="true" class="ri-qr-scan-line"></i></span><input class="form-control" aria-label="Escanear QR de bolsa" placeholder="Escanear QR de bolsa (ej. OP-0112)..." maxlength="32" @bind="_scanCode" @bind:event="oninput" @onkeydown="ScanKey" /><button type="button" class="btn btn-light" @onclick="FindAsync">Buscar</button></div>
     @if (_scanError is not null && !_scanOpen) { <span class="text-danger fs-12 w-100" role="alert">@_scanError</span> }
 </div></div>
 
@@ -81,7 +80,7 @@ else
 @if (_photo is not null) { <PropertyDialog Title="@($"Fotografía · {_photo.Code}")" Size="modal-lg" OnClose="() => _photo = null"><ChildContent><img class="lost-expanded-photo" src="@_photo.Photo" alt="@_photo.Description" /><p class="text-muted fs-12 mt-2 mb-0">@_photo.Description</p></ChildContent></PropertyDialog> }
 @if (_scanOpen)
 {
-    <PropertyDialog Title="Escanear etiqueta QR" OnClose="() => _scanOpen = false"><ChildContent><label for="lost-scan" class="form-label">Código de la bolsa</label><div class="input-group"><input id="lost-scan" class="form-control font-monospace" placeholder="OP-0112" maxlength="32" @bind="_scanCode" @bind:event="oninput" @onkeydown="ScanKey" /><button type="button" class="btn btn-primary" @onclick="FindAsync">Buscar</button></div><p class="text-muted fs-12 mt-2">Usa un lector QR o escribe el folio y presiona Enter.</p>@if (_scanError is not null) { <div class="alert alert-warning py-2 fs-12" role="alert">@_scanError</div> }<button type="button" class="btn btn-sm btn-primary-light" @onclick="SimulateScanAsync">Simular escaneo QR de objeto en resguardo</button></ChildContent></PropertyDialog>
+    <PropertyDialog Title="Escanear etiqueta QR" OnClose="() => _scanOpen = false"><ChildContent><label for="lost-scan" class="form-label">Código de la bolsa</label><div class="input-group"><input id="lost-scan" class="form-control font-monospace" placeholder="OP-0112" maxlength="32" @bind="_scanCode" @bind:event="oninput" @onkeydown="ScanKey" /><button type="button" class="btn btn-primary" @onclick="FindAsync">Buscar</button></div><p class="text-muted fs-12 mt-2">Usa un lector QR o escribe el folio y presiona Enter.</p>@if (_scanError is not null) { <div class="alert alert-warning py-2 fs-12" role="alert">@_scanError</div> }</ChildContent></PropertyDialog>
 }
 
 @code {
@@ -139,7 +138,6 @@ else
         if (item is null) { _scanError = "No encontramos ese folio. Prueba con OP-0112 u otro código registrado."; return; }
         _scanError = null; _scanOpen = false; OpenDetail(item);
     }
-    private async Task SimulateScanAsync() { var item = _items.FirstOrDefault(x => x.Pending); if (item is null) { _scanError = "No hay objetos en resguardo para simular la lectura."; return; } _scanCode = item.Code; await FindAsync(); }
     private async Task ScanKey(KeyboardEventArgs e) { if (e.Key == "Enter") await FindAsync(); }
     private async Task RunActionAsync(Func<Task> action, string success)
     {
@@ -147,7 +145,7 @@ else
         try { await action(); await RefreshAsync(); Toasts.Success(success); CloseDetail(); }
         catch (InvalidOperationException ex) { _actionError = ex.Message; }
     }
-    private Task NotifyAsync(PropertyDetail.NoticeRequest request) => RunActionAsync(() => Store.NotifyAsync(_selected!.Code, request.Channel, request.Message), "Aviso registrado. El objeto está Notificado; el envío por n8n todavía no está conectado.");
+    private Task NotifyAsync(PropertyDetail.NoticeRequest request) => RunActionAsync(() => Store.NotifyAsync(_selected!.Code, request.Channel, request.Message), "Aviso registrado. El objeto queda como Notificado.");
     private Task ClaimAsync(PropertyDetail.ClaimRequest request) => RunActionAsync(() => Store.ClaimAsync(_selected!.Code, request.Method, request.Receiver, request.Identification, request.Notes), "Entrega registrada. El objeto está Reclamado.");
     private Task DisposeAsync(string reason) => RunActionAsync(() => Store.DisposeAsync(_selected!.Code, reason), "Resguardo cerrado por vencimiento. Motivo registrado.");
     private async Task CopyAsync(string message) { try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", message); Toasts.Success("Mensaje copiado."); } catch (JSException) { _actionError = "No pudimos acceder al portapapeles. Selecciona y copia el texto del mensaje."; } }

@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Hospitality.Wristbands.Services;
@@ -47,9 +48,6 @@ public sealed class LuggageService
 
     /// <summary>El lector NFC del mostrador está escuchando.</summary>
     public bool NfcListening { get; private set; } = true;
-
-    /// <summary>La impresora térmica responde y tiene papel.</summary>
-    public bool PrinterReady { get; private set; } = true;
 
     /// <summary>Lo último que leyó el lector, para la consola de la barra.</summary>
     public string? LastRead { get; private set; }
@@ -451,6 +449,9 @@ public sealed class LuggageService
                 .Where(b => b.BookingCode == code)
                 .Select(b => (Guid?)b.Id)
                 .FirstOrDefaultAsync(ct);
+
+            if (row.BookingId is null)
+                return $"No se encontró la reserva {code}. Vuelve a elegirla de la lista.";
         }
 
         db.LuggageTickets.Add(row);
@@ -575,6 +576,39 @@ public sealed class LuggageService
             .FirstOrDefaultAsync(ct);
 
         return booking is null ? null : (band.Code, booking);
+    }
+
+    /// <summary>Las reservas a las que se puede vincular equipaje hoy: quien llega, quien está y quien sale.</summary>
+    public async Task<IReadOnlyList<StayChoice>> StaysAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var today = DateOnly.FromDateTime(Now);
+
+        var rows = await db.Bookings
+            .AsNoTracking()
+            .Where(b => b.Status == D.BookingStatus.CheckedIn
+                || (b.Status != D.BookingStatus.Cancelled && b.CheckIn <= today && b.CheckOut >= today))
+            .OrderBy(b => b.Unit!.Name)
+            .ThenBy(b => b.CheckIn)
+            .Select(b => new
+            {
+                b.BookingCode,
+                Unit = b.Unit == null ? "" : b.Unit.Name,
+                First = b.Guest == null ? null : b.Guest.FirstName,
+                Last = b.Guest == null ? null : b.Guest.LastName,
+                Phone = b.Guest == null ? null : b.Guest.PhoneNational,
+                Country = b.Guest == null ? null : b.Guest.PhoneCountryCode
+            })
+            .ToListAsync(ct);
+
+        return
+        [
+            .. rows.Select(r => new StayChoice(
+                r.BookingCode,
+                $"{r.First} {r.Last}".Trim(),
+                r.Unit,
+                string.IsNullOrWhiteSpace(r.Phone) ? null : InputSanitizer.FormatPhoneInternational(r.Phone, PhoneCountries.Find(r.Country))))
+        ];
     }
 
     /// <summary>

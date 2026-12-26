@@ -1311,7 +1311,7 @@ compilar con cero warnings.
 Solo en la base temporal de las pruebas (`tests/AuraStay.Tests/Support/Fixtures/`). Desde el 9 de diciembre de 2026 la aplicación no siembra nada.
 
 `DatabaseSeeder.CompleteLuggageAsync` siembra **3 bodegas, los 40 tags y 5
-folios con 16 bultos**, traduciendo lo que genera `LuggageMockService`, que es
+folios con 16 bultos**, traduciendo lo que genera `LuggageSeed`, que es
 como se siembra todo lo demás en este proyecto.
 
 Una cosa no se copia del mock: **el nombre del huésped, cuando el folio tiene
@@ -1404,7 +1404,7 @@ perdidos y redirige a un enlace firmado que caduca a los diez minutos.
 Solo en la base temporal de las pruebas (`tests/AuraStay.Tests/Support/Fixtures/`). Desde el 9 de diciembre de 2026 la aplicación no siembra nada.
 
 `DatabaseSeeder.CompleteLostPropertyAsync` siembra los 8 hallazgos de
-`LostPropertyMockService`, 3 de ellos con foto. **Las estancias del mock no se
+`LostPropertySeed`, 3 de ellos con foto. **Las estancias del mock no se
 copian**: citaba `AUR-2026-0093` y `AUR-2026-0095`, que en la base son reservas
 futuras. Cada hallazgo vinculado se ata a una estancia real que estaba en curso
 el día que se encontró (o, si no hay ninguna, a la última que había terminado),
@@ -1461,7 +1461,7 @@ eventos, no en un contador.
 Solo en la base temporal de las pruebas (`tests/AuraStay.Tests/Support/Fixtures/`). Desde el 9 de diciembre de 2026 la aplicación no siembra nada.
 
 `DatabaseSeeder.CompleteDevicesAsync`: 4 periféricos y 8 placas de
-`HardwareMockService`. Las placas de alojamiento toman unidades reales y su
+`HardwareSeed`. Las placas de alojamiento toman unidades reales y su
 slug. Los 40 tags existentes **se completan** con material y UID, y tres pasan a
 dañado o extraviado si ningún folio los tiene. Se añaden 12 pulseras. Qué tag
 está en uso no se siembra: lo dicen los folios.
@@ -1526,7 +1526,7 @@ solo clasifica el gasto.
 
 Solo en la base temporal de las pruebas (`tests/AuraStay.Tests/Support/Fixtures/`). Desde el 9 de diciembre de 2026 la aplicación no siembra nada.
 
-`DatabaseSeeder.CompleteSuppliesAsync`: los 12 insumos de `SupplyMockService`,
+`DatabaseSeeder.CompleteSuppliesAsync`: los 12 insumos de `SupplySeed`,
 su saldo de apertura y los 8 movimientos de hoy (20 movimientos, 3 de ellos
 compras). El saldo concilia con el historial. Las 3 compras «previas a la
 apertura» del mock **no se siembran**: no tienen movimiento, y sembrarlas

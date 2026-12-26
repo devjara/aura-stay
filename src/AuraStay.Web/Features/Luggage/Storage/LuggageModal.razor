@@ -90,9 +90,9 @@
 
                             <button type="button" class="btn btn-light"
                                     disabled="@(NextFreeTag() is null)"
-                                    aria-label="Simular lectura con el siguiente tag libre"
-                                    @onclick="SimulateTap">
-                                <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular tap NFC
+                                    aria-label="Agregar la pieza con el siguiente tag libre"
+                                    @onclick="AddNextFreeTag">
+                                <i class="ti ti-tag me-1" aria-hidden="true"></i>Usar siguiente tag libre
                             </button>
                         </div>
 
@@ -263,12 +263,6 @@
 }
 
 @code {
-    /// <summary>Una reserva que el desplegable ofrece vincular.</summary>
-    public sealed record StayChoice(string Code, string GuestName, string UnitName, string? Phone)
-    {
-        public string Label => $"{Code} · {GuestName} · {UnitName}";
-    }
-
     [Parameter]
     public bool IsOpen { get; set; }
 
@@ -418,7 +412,7 @@
         _isFragile = false;
     }
 
-    private void SimulateTap()
+    private void AddNextFreeTag()
     {
         if (NextFreeTag() is not { } tag)
         {

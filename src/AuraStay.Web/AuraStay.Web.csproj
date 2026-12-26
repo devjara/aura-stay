@@ -25,8 +25,8 @@
   </ItemGroup>
 
   <ItemGroup Label="Persistencia (SQL Server + EF Core Code-First)">
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
@@ -37,7 +37,7 @@
        sesiones abiertas y proveedores de token. No se usa su interfaz
        generada ni sus tablas de roles. -->
   <ItemGroup Label="Autenticacion (ASP.NET Core Identity)">
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup Label="Vertical Slice (MediatR + FluentValidation)">

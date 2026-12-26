@@ -62,8 +62,7 @@ Ya no tienen CSS propio. Cada una lleva el desglose de la maqueta v3:
   llegan en 7 días y lo de más adelante. Las tres filas suman la cifra grande.
 
 **`BookingKpis.From(scope, today, checkInsToday, arrivedToday)`** es el único
-cálculo de la tira. Lo comparten `BookingService` y el doble de pruebas
-`BookingMockService`, así que no se pueden desalinear.
+cálculo de la tira. Lo usa `BookingService`.
 
 - Los campos nuevos son propiedades `init`. El constructor posicional de cuatro
   cifras sigue igual, y no rompe a quien ya lo usaba.
@@ -81,7 +80,7 @@ sobre la lista que la pantalla ya cargó, sin ir a la base.
 ### Fechas permitidas para nuevas reservas
 
 `BookingDateRules` exige llegada desde hoy y salida posterior. `BookingService.CreateAsync`
-y `BookingMockService.CreateAsync` validan antes de consultar disponibilidad o guardar.
+valida antes de consultar disponibilidad o guardar.
 `Today` se calcula al consultar para evitar conservar el día anterior en sesiones abiertas.
 
 `TapeChart` recibe `Store.Today`, oculta «Crear reserva aquí» en rangos que empiezan
@@ -136,11 +135,11 @@ y versión, antes de validar el estado y el cobro. Usa los importes persistidos
 `PaidAmount` y `TotalAmount`, incluidos cargos posteriores, para impedir que
 un estado financiero conservado en el circuito permita una salida indebida.
 El rechazo sucede antes de modificar estado, historial o acceso al portal.
-El mock aplica la misma regla. No cambia el momento ni el mecanismo del cobro:
+No cambia el momento ni el mecanismo del cobro:
 la transición no registra pagos automáticamente.
 
 Validación del 7 de diciembre: 61 pruebas de reglas de cobro, render de acciones,
-cancelación, mock de reservas y disponibilidad, más las 8 de reservas en SQL.
+cancelación, reservas y disponibilidad, más las 8 de reservas en SQL.
 El recorrido SQL comprueba rechazo sin pago y con anticipo, liquidación desde otra sesión,
 cargo posterior a la liquidación y salida únicamente después de pagarlo.
 Comprueba también que cada transición válida escribe una sola entrada de historial.
@@ -170,14 +169,13 @@ recarga los datos reales antes de anunciar el resultado.
 `CancellationToken`, que va el último como pide la convención de .NET
 (CA1068). Codex lo había añadido detrás del token para no tocar llamadas; se
 reordenó el 8 de diciembre, cuando todas lo pasaban con nombre. `BookingCancellationRules.RequireReason`
-recorta y valida la justificación para cancelaciones válidas, tanto en SQL
-como en el mock. `BookingService` guarda el motivo en
+recorta y valida la justificación para cancelaciones válidas. `BookingService` guarda el motivo en
 `BookingStatusHistory.Reason`, junto al estado, usuario y fecha en el mismo
 `SaveChangesAsync`. Se reutiliza la columna existente de 300 caracteres;
 no requiere migración. La afirmación corresponde a la interacción del diálogo.
 
 Validación del 7 de diciembre: 34 pruebas de `BookingCancellationTests`,
-`BookingDetailPanelTests` y `AvailabilityMockServiceTests`, más las 7 de
+`BookingDetailPanelTests` y las de disponibilidad, más las 7 de
 `BookingCreateSqlTests`, sobre una base SQL temporal eliminada al terminar.
 La prueba SQL comprueba rechazo sin motivo y por exceso de longitud, conservación
 del estado tras el rechazo y persistencia del motivo y usuario al cancelar.
@@ -941,49 +939,17 @@ Misma regla que usa la semilla, y por eso vive aquí y no duplicada en las dos: 
 
 Un código que no termine en número cuenta como 0, que es lo que hacía el mock: así una fila importada con otro formato no bloquea el alta siguiente.
 
-### [`tests/Support/Fixtures/BookingMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/BookingMockService.cs)
+### [`tests/Support/Fixtures/BookingSeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/BookingSeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
-#### `BookingMockService`
-
-
-**Ya no es lo que consume Reservaciones**: esa pantalla pasó a `BookingService` y a la base. Esto sigue aquí porque es el **generador de la semilla** —`DatabaseSeeder` construye uno y escribe sus filas— y porque Disponibilidad y Reglas de tarifa le piden las unidades y la lista de reservas mientras no tengan su propio servicio con EF Core.
-
-Mientras las dos cosas convivan, **lo que se vea en Reservaciones y lo que se vea en Disponibilidad se irá separando**: esto regenera las fechas relativas a hoy en cada arranque y pierde los cambios al cerrar el circuito; la base guarda lo que de verdad pasó. Coinciden el día que se sembró y empiezan a diferir al siguiente.
-
-Scoped = una copia por circuito de Blazor, así lo que un usuario toca en la demo no se filtra a otra sesión. La semilla es fija, de modo que todos arrancan viendo exactamente los mismos datos.
-
-#### `BookingMockService.GetUnitsAsync()`
-
-
-IBookingStore 
-
-Los catálogos y los KPIs son asíncronos en el contrato porque leerlos de
-la base lo es. Aquí ya están en memoria, así que son envoltorios de una
-línea: la forma la paga quien no la necesita, y es barata.
-
-#### `BookingMockService.GetCouponsAsync()`
-
-
-Viven aquí porque este servicio **es** el generador de la semilla: de aquí salen los que `DatabaseSeeder` escribe en `core.PromoCodes`. Quien consulta de verdad es `BookingService`, contra la base.
-
-#### `BookingMockService.QueryAsync()`
-
-#### `BookingMockService.Snapshot`
-
-
-Existe para que otro mock pueda sembrarse alrededor de estos datos (Disponibilidad necesita colocar bloqueos en huecos de verdad, y eso hay que resolverlo en un inicializador, donde no se puede esperar). Las vistas usan QueryAsync, que es la firma que tendrá el repositorio.
-
-#### `BookingMockService.TransitionAsync()`
-
-#### `BookingMockService.BuildUnits()`
+#### `BookingSeed.BuildUnits()`
 
 En `new("Cabaña Marea",   "Cabaña frente al mar", 2400m, 2, 1),`:
 
 nombre            categoría                 tarifa  ad  ni
 
-#### `BookingMockService.BuildBookings()`
+#### `BookingSeed.BuildBookings()`
 
 En `var rng = new Random(20261124);`:
 
@@ -1020,7 +986,7 @@ En `return bookings`:
 
 Orden estable por fecha, para que los códigos no salgan a saltos en la tabla.
 
-#### `BookingMockService.BuildPayments()`
+#### `BookingSeed.BuildPayments()`
 
 En `BookingStatus.CheckedOut =>`:
 
@@ -1038,13 +1004,13 @@ En `_ => []`:
 
 Pendiente: sin cobrar.
 
-#### `BookingMockService.NationalNumber()`
+#### `BookingSeed.NationalNumber()`
 
 En `digits[0] = (char)("1"[0] + rng.Next(0, 9));`:
 
 El primero nunca es 0: ningún plan nacional empieza así.
 
-#### `BookingMockService.BuildCompanions()`
+#### `BookingSeed.BuildCompanions()`
 
 
 No siempre se llena del todo: en la realidad recepción captura los nombres a cuentagotas, y la vista tiene que saber mostrar una lista incompleta ("faltan N nombres"). Los menores heredan el apellido del titular, que es lo que pasa cuando viaja una familia.
@@ -1501,9 +1467,9 @@ interpretan fechas ni formatos, porque aquí solo se esperan nombres.
 #### `IBookingStore`
 
 
-Existe para que la vista no sepa si detrás hay una lista en memoria o SQL Server. Lo implementan `BookingMockService`, que sigue sirviendo de generador de la semilla y de origen de Disponibilidad y Reglas de tarifa, y `BookingService`, que es el que consume `Reservaciones` desde que hay base de datos.
+Es lo que las vistas piden a Reservaciones. Lo implementa `BookingService`, contra SQL Server.
 
-**Todo es asíncrono, incluidos los catálogos.** En el mock las unidades y los extras eran propiedades: ya estaban construidos en memoria. Leyéndolos de la base son dos consultas, y una propiedad que abre una conexión por dentro es exactamente la forma de bloquear el hilo del circuito. Por eso cambian de forma aunque al mock le sobre.
+**Todo es asíncrono, incluidos los catálogos.** Leer las unidades y los extras de la base son dos consultas, y una propiedad que abre una conexión por dentro es exactamente la forma de bloquear el hilo del circuito.
 
 **`CalculateKpisAsync` recibe el conjunto ya filtrado y además consulta.** Tres de los cuatro indicadores se calculan sobre lo que la pantalla tiene delante; «Check-ins hoy» mira siempre el día de hoy aunque se esté filtrando otro rango, porque recepción necesita ese número igual. Ese es el que necesita la base.
 
@@ -1667,9 +1633,9 @@ En `row.TotalAmount = taxable + row.TaxAmount + row.ServicesAmount;`:
 Los servicios entregados entran en el total sin impuesto encima: los
 precios del catálogo son los que ve el huésped en el portal.
 
-### [`tests/Bookings/BookingMockServiceTests.cs`](../../../tests/AuraStay.Tests/Bookings/BookingMockServiceTests.cs)
+### [`tests/Bookings/BookingSeedTests.cs`](../../../tests/AuraStay.Tests/Bookings/BookingSeedTests.cs)
 
-#### `BookingMockServiceTests.The_current_month_has_enough_volume_for_the_view()`
+#### `BookingSeedTests.The_current_month_has_enough_volume_for_the_view()`
 
 En `Assert.True(thisMonth.Count >= 16, $"Solo {thisMonth.Count} reservas en el mes en curso.");`:
 
@@ -1679,7 +1645,7 @@ En `Assert.True(sources.Count >= 3, $"Solo {sources.Count} orígenes distintos e
 
 Y el mes debe mostrar más de un canal, o los badges parecen rotos.
 
-#### `BookingMockServiceTests.Companions_never_exceed_the_declared_occupancy()`
+#### `BookingSeedTests.Companions_never_exceed_the_declared_occupancy()`
 
 En `Assert.True(`:
 
@@ -1707,6 +1673,10 @@ La lada va en GuestPhoneCountry, no pegada al número.
 En `Assert.All(bookings, b => Assert.True(b.HasReachablePhone, $"{b.Code} no da enlace."));`:
 
 Ningún país del seed es el comodín, así que todos deben dar enlace.
+
+### [`tests/Bookings/BookingQuerySqlTests.cs`](../../../tests/AuraStay.Tests/Bookings/BookingQuerySqlTests.cs)
+
+Lee con `BookingService` cada reserva sembrada y la compara con lo que se escribió. No compara el estado ni el total: otras pruebas de la misma base registran cobros y llegadas.
 
 ### [`tests/Bookings/BookingQuoteTests.cs`](../../../tests/AuraStay.Tests/Bookings/BookingQuoteTests.cs)
 

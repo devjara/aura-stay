@@ -26,6 +26,8 @@ El marcado a mano es el respaldo de cuando el tag
 está mojado, doblado o simplemente no lee. Sin él,
 un lector sucio bloquea la entrega entera.
 
+No hay botón para simular un escaneo: daba piezas por verificadas sin mirarlas.
+
 En `<div class="d-flex align-items-baseline justify-content-between mb-1">`:
 
 Progreso
@@ -60,17 +62,13 @@ Va arriba del todo y no escondida en un ajuste porque es lo primero que
 mira quien abre el turno: un lector pausado no avisa de nada, y la primera
 señal de que estaba pausado suele ser una maleta que no se encontró.
 
-Los simuladores son parte de la pantalla, no un andamio: el lector físico
-todavía no está conectado, y sin ellos no hay forma de enseñar ni de probar
-el flujo completo.
+Aquí no hay simuladores ni estado de la impresora (se quitaron el 25 de diciembre de
+2026): el servidor no ve los equipos USB, así que «Lista · Papel OK» era inventado.
+«Escuchando / En pausa» es el estado de la consola, no del lector.
 
 En `<div class="col-xl-2 col-lg-3 col-md-6">`:
 
 Lector NFC
-
-En `<div class="col-xl-2 col-lg-3 col-md-6">`:
-
-Impresora
 
 En `<div class="col-xl-3 col-lg-6 col-md-12">`:
 
@@ -178,37 +176,18 @@ El reloj se lee una vez por recarga y se reparte. Si cada fila mirara el
 reloj por su cuenta, dos filas de la misma tabla podrían decir «hace 2h
 15m» y «hace 2h 16m» del mismo folio.
 
-En `@if (_showStorageNotice)`:
-
-El aviso decía que esto vivía en memoria y que los cambios se perdían al
-recargar. Ya no es cierto, y un aviso caducado es peor que ninguno: hace
-dudar de datos que sí están guardados. Ahora dice lo contrario, que es lo
-que quien la enseñe necesita saber antes de dar de alta un resguardo.
-
 En `<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb">`:
 
 Cabecera
 
-En `_stays =`:
-
-Las estancias del desplegable son de mentira igual que el resto:
-sin tabla de equipaje no hay FK que respetar, y traerlas del mock de
-Reservaciones ataría esta pantalla a otra que todavía se mueve.
+Las reservas del desplegable salen de `core.Bookings` con `StaysAsync`: quien está
+alojado y quien llega o sale hoy. Hasta el 25 de diciembre de 2026 eran tres nombres
+escritos en el código, y su folio se guardaba sin reserva. Ahora un código que no
+existe no deja guardar.
 
 En `private async Task ReloadAsync()`:
 
 Junto y no por partes, al revés que en Reservas de mesa. Allí los indicadores hablaban del día y el buscador no los tocaba; aquí **cada escaneo mueve los cuatro a la vez**: verificar una pieza baja los bultos en resguardo, puede cerrar el folio, libera tags y vacía un hueco del rack. Refrescarlos por separado dejaría medio segundo en el que el pool y la fila que acaba de cambiar se contradicen.
-
-En `private async Task BuildSamplesAsync()`:
-
-Uno en resguardo y uno libre, como pide el flujo de demostración: el primero abre su folio para entregarlo y el segundo ofrece empezar uno nuevo. Se recalculan en cada recarga porque un tag que ya se liberó dejaría el menú ofreciendo un atajo que no lleva a ninguna parte.
-
-En `if (active is null && _tagPool.FirstOrDefault(s => !s.IsFree) is { } taken)`:
-
-Si el filtro activo esconde todos los folios abiertos, se busca uno
-por el pool. Un solo tag y no todos los tomados: antes esto iba en
-un `Select` sobre el pool, que contra la base serían tantas
-consultas como tags ocupados para quedarse con la primera.
 
 En `private Task OnRackSelected(Guid? rackId) =>`:
 
@@ -346,91 +325,13 @@ quita el filtro. Un segundo sitio para decir «solo el Rack A» acabaría
 discrepando con el desplegable de la barra, así que esto emite al mismo
 filtro y no guarda estado propio.
 
-### [`tests/Support/Fixtures/LuggageMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/LuggageMockService.cs)
+### [`tests/Support/Fixtures/LuggageSeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/LuggageSeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
-#### `LuggageMockService`
+Cubre los casos que la pantalla tiene que saber pintar: el folio grande con frágil, uno a medio entregar, uno cerrado y uno olvidado de ayer. Las horas son relativas al momento de sembrar.
 
-
-**Aquí no hay tabla todavía, y es distinto de las otras maquetas.** Se comprobó en `staydatabase.md` antes de escribir una línea, que es la regla del proyecto: el modelo tiene los esquemas `auth`, `core`, `cms`, `events` y `restaurant`, y **ninguno** guarda equipaje. No existe `ops.LuggageTickets` ni nada parecido. Las mesas de restaurante sí tenían su tabla vacía esperando; esto no, así que lo que falta para conectarlo es una **migración** y no una semilla.
-
-Lo que haría falta: una tabla de folios, otra de piezas con su tag y su marca de verificación, otra del pool de tags físicos y otra de bodegas. Las piezas aparte y no en una columna JSON, porque la verificación es pieza por pieza y es lo que esta pantalla consulta y escribe todo el rato.
-
-**El reloj se inyecta como una propiedad.** Las horas de ingreso se siembran relativas a `Now` y no fijas, para que la demo no amanezca con todos los folios de ayer y el indicador de olvidados en rojo.
-
-#### `LuggageMockService.TakenTags`
-
-
-Se deriva de los folios en cada consulta en vez de guardarse: un tag marcado «en uso» cuyo folio ya se entregó es un tag perdido del inventario, y con cuarenta tags físicos eso se nota en una semana.
-
-#### `LuggageMockService.NfcListening`
-
-
-Vive en el servicio y no en la página porque sobrevive a la navegación: quien pausa el lector para mover una caja no espera encontrárselo escuchando al volver de Objetos perdidos.
-
-#### `LuggageMockService.RacksAsync()`
-
-#### `LuggageMockService.QueryAsync()`
-
-En `var ordered = rows`:
-
-Lo más reciente arriba, salvo los olvidados, que suben: un folio de
-hace dos días es justo el que nadie va a buscar por su cuenta.
-
-#### `LuggageMockService.MatchesSearch()`
-
-
-El tag entra en la búsqueda a propósito: en el mostrador lo que se tiene en la mano es la maleta, no el nombre de quien la dejó.
-
-#### `LuggageMockService.NextFreeTag()`
-
-
-**Parámetro `alsoTaken`:** Tags que el modal abierto ya puso en su lista pero que todavía no se han guardado. Sin esto, dos taps seguidos devolverían el mismo tag.
-
-#### `LuggageMockService.ToggleNfc()`
-
-#### `LuggageMockService.CreateAsync()`
-
-
-**Devuelve:** El error que impide guardarlo, o nada si entró.
-
-Valida aquí y no solo en el modal porque el pool es compartido: entre que el modal se abrió y se guarda, otro mostrador pudo haberse llevado el tag.
-
-#### `LuggageMockService.VerifyPiece()`
-
-
-**Devuelve:** La pieza que se acaba de verificar, o nada si el tag no es de este folio.
-
-#### `LuggageMockService.DeliverAsync()`
-
-
-**Parámetro `reason`:** Obligatorio solo si falta alguna pieza: es la excepción autorizada, y sin motivo escrito no hay a quién preguntarle mañana.
-
-#### `LuggageMockService.Seed()`
-
-
-Cubre a propósito los cuatro casos que esta pantalla tiene que saber pintar: el folio grande de seis piezas con frágil, uno a medio entregar, uno ya cerrado y uno olvidado de ayer.
-
-En `yield return new StorageTicket(`:
-
-El folio destacado: seis piezas, cuatro maletas y dos bolsas.
-
-En `yield return new StorageTicket(`:
-
-A medio entregar: dos de cuatro verificadas.
-
-En `yield return new StorageTicket(`:
-
-Frágil en el cuarto VIP, sin reserva vinculada.
-
-En `yield return new StorageTicket(`:
-
-Olvidado: lleva más de un día y nadie ha venido.
-
-En `yield return new StorageTicket(`:
-
-Ya entregado hoy: sus tags volvieron al pool.
+Los tags dañados o perdidos no cuentan en el pool. Los `Mock` anteriores los contaban y la prueba no lo veía: salió al pasarla al servicio real.
 
 ### [`Features/Luggage/Storage/Services/LuggageService.cs`](../../../src/AuraStay.Web/Features/Luggage/Storage/Services/LuggageService.cs)
 
@@ -664,7 +565,7 @@ La semilla toma del TAG-01 al TAG-14, menos los del folio entregado.
 #### `LuggageStorageTests.Two_taps_in_a_row_do_not_hand_out_the_same_tag()`
 
 
-**Este es el que importa del pool.** El modal aparta tags que todavía no se han guardado: sin contarlos, pulsar «Simular tap» seis veces crearía seis piezas con el mismo código y el folio saldría con una sola etiqueta repetida.
+**Este es el que importa del pool.** El modal aparta tags que todavía no se han guardado: sin contarlos, pulsar «Usar siguiente tag libre» seis veces crearía seis piezas con el mismo código y el folio saldría con una sola etiqueta repetida.
 
 #### `LuggageStorageTests.The_same_tag_twice_in_one_ticket_is_rejected()`
 
@@ -754,7 +655,7 @@ Mucha gente deja equipaje sin estar hospedada. La pantalla lo marca como externo
 
 `LuggageModal.razor` dispone huésped, captura de tags y lista de piezas en la columna principal; ubicación, momento y pulsera se agrupan en el lateral. `LuggageModal.razor.css` limita el ancho a 1100 px, adapta la disposición a móvil y mantiene cabecera y pie visibles mientras se desplaza el cuerpo. Utiliza las variables de color y botones compartidas, con etiquetas y ayudas de 14 px y secciones accesibles por su título.
 
-La captura conserva lector activo/pausado, entrada manual con Enter, simulación de tap y controles de tipo, descripción y frágil. La lista admite salto de línea en pantallas pequeñas y anuncia el total. El estado vacío explica ambas formas de agregar y los errores de captura usan `role="alert"`.
+La captura conserva lector activo/pausado, entrada manual con Enter, «Usar siguiente tag libre» y controles de tipo, descripción y frágil. La lista admite salto de línea en pantallas pequeñas y anuncia el total. El estado vacío explica ambas formas de agregar y los errores de captura usan `role="alert"`.
 
 El bloque `@code` permanece idéntico al anterior: no cambia el cálculo del siguiente tag, el vínculo con estancia, el borrador, las validaciones, callbacks ni los servicios. Las reservas y tags se validan igual que antes; esta entrega es visual.
 

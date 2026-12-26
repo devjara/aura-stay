@@ -446,16 +446,20 @@ Hereda de `ErrorBoundaryBase` y no de `ErrorBoundary`, para poner el aviso con e
 
 ### [`Components/Layout/RibbonMenu.razor`](../../../src/AuraStay.Web/Components/Layout/RibbonMenu.razor) y [`BottomMenu.razor`](../../../src/AuraStay.Web/Components/Layout/BottomMenu.razor)
 
-El menú de quien puede abrir hasta 20 pantallas; ver
-[`MenuPlan`](../common/modules.md#menú). `MainLayout` pone uno u otro: con la
-cinta no se monta `NavMenu`.
+El menú de todos los perfiles; ver
+[`MenuPlan`](../common/modules.md#menú). Desde el 25 de diciembre de 2026
+`MainLayout` ya no monta `NavMenu`, el menú lateral del template, que sigue en el
+repositorio sin uso.
 
 - **Desde 992 px, la cinta;** por debajo, la barra inferior con «Más».
-- **Es una sola pieza** (`.ribbon__sheet`), con el ancho y el blanco del contenido, sobre el fondo `--menu-strip` que comparten la cabecera y la página. La pestaña activa se une a ella; sus dos curvas son el `::before` y el `::after` del botón. Los nombres no se parten: de 992 a 1439 px la cinta reduce letra y márgenes para que quepa «Disponibilidad».
+- **Una fila bajo la cabecera,** desde el 25 de diciembre de 2026: fondo blanco, línea inferior e iconos en gris, como el menú horizontal del template. El color queda para la pantalla abierta. Sustituye a la pieza única con pestañas unidas del 23 de diciembre. Maqueta: https://claude.ai/artifact/SKhx2SqGLYChLnFQENAPsX
+- **Las opciones van a la izquierda** para que cada una conserve su sitio al cambiar de pestaña. Solo llenan el ancho (`Fill`, de `MenuPlan.FillsWidth`) con siete pantallas o menos y sin pestañas: ahí dejarían una tira en blanco.
 - **La clase es `menu-ribbon`** y no `ribbon`: el template ya usa `.ribbon` para sus lazos de tarjeta.
 - **Las pestañas viven en `MainHeader`** (`Plan`, `Tab`, `OnTab`). Al navegar se pasa a la pestaña de la pantalla abierta, salvo que ya esté en la que se ve.
 - **`page--ribbon`**, en `aurastay.css`, quita el hueco del menú lateral y sube los avisos y el botón «arriba» por encima de la barra.
-- **Contraer** se recuerda en el navegador (`aurastay-ribbon-folded`). Contraída usa el nombre corto (`ShortTitle`) y reparte las opciones en todo el ancho. De 992 a 1199 px, con más de 7 opciones, solo la activa lleva nombre; las demás lo enseñan al pasar el puntero.
+- **Arranca contraída y se queda como la persona la deja.** Abierta (`.ribbon__panel`) empuja la página, no la tapa, y sigue así al navegar y al recargar hasta que se contrae; el navegador guarda `aurastay-ribbon-folded`. Se probó flotando sobre la página y cerrándose al elegir, y no gustó: tapaba el contenido. La fila usa el nombre corto (`ShortTitle`); el panel, el completo.
+- **De 992 a 1199 px,** con más de 7 opciones, solo la activa lleva nombre; las demás lo enseñan al pasar el puntero.
+- **La cabecera con cinco pestañas** acorta el buscador por debajo de 1440 px. Por debajo de 1100 px lo acorta más y oculta el botón de pantalla completa: si no, el menú de la cuenta no cabe.
 
 ### [`Components/Layout/NavMenu.razor`](../../../src/AuraStay.Web/Components/Layout/NavMenu.razor)
 

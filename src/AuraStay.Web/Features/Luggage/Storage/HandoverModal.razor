@@ -64,12 +64,6 @@
                                    @oninput="e => _typed = e.Value?.ToString() ?? string.Empty"
                                    @onkeydown="OnScanKeyAsync" />
 
-                            <button type="button" class="btn btn-light text-nowrap"
-                                    disabled="@ticket.IsComplete"
-                                    title="Verifica la siguiente pieza pendiente, sin lector físico"
-                                    @onclick="SimulateScanAsync">
-                                <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular escaneo
-                            </button>
                         </div>
 
                         @if (_scanError is { Length: > 0 })
@@ -297,12 +291,6 @@
             string.Equals(p.Tag, tag, StringComparison.OrdinalIgnoreCase)) == true
             ? $"El tag {tag} ya estaba verificado."
             : $"El tag {tag} no pertenece a este folio. Comprueba que sea la maleta correcta.";
-    }
-
-    private async Task SimulateScanAsync()
-    {
-        if (Ticket?.Missing.FirstOrDefault() is { } next)
-            await VerifyAsync(next.Tag);
     }
 
     private async Task ConfirmAsync()

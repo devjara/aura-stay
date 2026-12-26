@@ -159,7 +159,7 @@ Los iconos y los avatares van sobre un fondo pastel con el icono de color, en ve
 
 **Un nivel, una fila.** Para que la tarjeta no crezca sin control y no se descuadre frente a la cartera, cada nivel ocupa como mucho una fila (`DashboardAttention.RowSize`, 3 casillas). Si un nivel tiene más asuntos, se ven los 2 primeros y la tercera casilla es un botón «+N asuntos más» que nombra los que oculta y los despliega en su sitio (`aria-expanded`, `aria-controls`). Al desplegar aparece «Ver menos». Cada nivel se despliega por separado y el estado vive en el componente.
 
-**Scroll dentro de la tarjeta.** Desde 1400 px, con las dos tarjetas lado a lado, la altura de la fila la marca la cartera. El bloque de niveles (`.dash-attention-groups`) lleva `contain: size`, que hace que su contenido no cuente para la altura de la fila, y ocupa el alto que queda con `flex: 1`. Si al desplegar no cabe, se desplaza dentro de la tarjeta (`overflow-y: auto`, `overscroll-behavior: contain`) en lugar de alargarla. El `min-height` de 24rem asegura que el estado plegado (3 filas) se vea entero aunque la cartera esté vacía y sea más baja. Por debajo de 1400 px las tarjetas van apiladas y no hay scroll, porque no hay nada con qué cuadrar.
+**Sin scroll dentro de la tarjeta.** Desde el 25 de diciembre de 2026 la tarjeta crece con sus asuntos. Antes, desde 1400 px, tenía alto fijo y scroll propio para igualar a la cartera, con `overscroll-behavior: contain`: con varios asuntos atrapaba la rueda del ratón y la página no bajaba. El alto lo limita la regla de una fila por nivel; solo crece más si la persona despliega «+N asuntos más».
 
 **El panel en cero.** Un cliente recién dado de alta ve todos los bloques en cero, nunca filas de ejemplo. Lo que se cuidó para que ese primer día no parezca una pantalla rota:
 
@@ -304,6 +304,8 @@ Las personas son el titular, los acompañantes de `BookingGuests` y, si faltan p
 
 #### `Dashboard.razor`
 
+Desde el 25 de diciembre de 2026 el encabezado (`.dash-head`) es una tarjeta de tres zonas: icono y título, vistas al centro, y actualizar con «Nueva reserva» a la derecha. Es el mismo en las tres vistas y en los dos detalles, para que nada se mueva al cambiar. Por debajo de 1200 px las vistas bajan a su propia fila; por debajo de 768 px todo se apila.
+
 Atiende también `/inicio/unidad/{UnitId}`. Así el detalle reutiliza el CSS con alcance del panel (`.dash ::deep`) y su recarga cada minuto. El detalle solo se abre con la vista Reservas; sin ella sale un aviso, no un error. `OnParametersSetAsync` vuelve a leer solo cuando cambian la unidad o la vista.
 
 #### `DashboardDoors.razor`
@@ -337,6 +339,8 @@ El anillo usa la circunferencia de r = 48 (301,59) y nunca baja del 2 %, para qu
 Desde el 14 de diciembre de 2026 sigue la propuesta visual 1: puerta WebP decorativa y datos de estancia a la izquierda; huéspedes, acceso y pulseras a la derecha; pedidos a la habitación debajo. `DashboardUnitDetail.razor.css` usa variables del tema y consultas del contenedor; por debajo de 740 px las columnas se apilan. Reutiliza las puertas de Reservas según `DoorState`, sin dibujar un plano físico. La lista muestra todas las personas con desplazamiento acotado, roles, nombres pendientes y borde punteado antes de la llegada.
 
 «Otras unidades» usa un desplegable nativo `details`, con nombres completos, estado y `aria-current`; se oculta si solo hay una. Reserva, fecha, saldo, portal y pedidos conservan los datos y enlaces existentes. `WristbandPanel` mantiene permisos, callbacks e ids `unit-wristband`, `autocomplete="off"` y el envío con Enter; solo cambia su distribución mediante `::deep`, sin afectar otros consumidores. Los pedidos conservan canal, hora en el huso de la propiedad, líneas, importes y estado. Unidad libre, mantenimiento o bloqueo conservan las condiciones previas para ofrecer nueva reserva.
+
+Desde el 25 de diciembre de 2026, «Pedidos a la habitación» lleva siempre el mismo encabezado y cierra con el botón «Atención al huésped» centrado. Sin pedidos, la ilustración y el texto van centrados, sobre blanco, y el texto (`OrdersHint`) cambia según el huésped tenga o no acceso al portal.
 
 Validación: 53/53 pruebas existentes de `ReceptionViewTests` y `DashboardRenderingTests`; Chrome sobre datos reales, teclado, desplegable, formulario sin envío, enlaces, actualizar, oscuro y anchos 320–1568 px. Sin desbordamiento de componente o documento ni errores de consola en la ejecución final. No se realizaron asignaciones/devoluciones de prueba, pedidos de demostración ni cambios de servicios/modelos. Evidencia en `%TEMP%/aurastay-unit-proposals/`, informe en `design-qa.md`.
 

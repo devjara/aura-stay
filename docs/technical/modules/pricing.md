@@ -261,7 +261,7 @@ Estático y puro: recibe las reglas ya resueltas y devuelve el desglose. No habl
 #### `PricingSimulator.Contenders()`
 
 
-Mismo orden que `RateRuleMockService.Resolve`: mayor prioridad y, a igual prioridad, la más reciente. Se duplica el criterio aquí para poder quedarse también con la **segunda**, que es la que permite explicar «ganó P10 sobre P5» en vez de solo enseñar el resultado.
+Mismo orden que `RateRuleResolution.Resolve`: mayor prioridad y, a igual prioridad, la más reciente. Se duplica el criterio aquí para poder quedarse también con la **segunda**, que es la que permite explicar «ganó P10 sobre P5» en vez de solo enseñar el resultado.
 
 Y se añade una condición que `Resolve` no está en posición de comprobar: el mínimo de noches. Aquel resuelve una noche suelta y no sabe cuánto dura la estancia, así que le pondría una tarifa de temporada alta de tres noches mínimo a quien se queda una. El simulador sí tiene la estancia entera, de modo que una regla que pide más noches de las que hay queda fuera y gana la siguiente.
 

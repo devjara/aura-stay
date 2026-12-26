@@ -60,7 +60,7 @@ La misma implementación corre en ambos ambientes. Usar identificadores y cuenta
 - [tests/AuraStay.Tests/Bookings/BookingCreateSqlTests.cs](../../tests/AuraStay.Tests/Bookings/BookingCreateSqlTests.cs)
 - [tests/AuraStay.Tests/Bookings/BookingMappingTests.cs](../../tests/AuraStay.Tests/Bookings/BookingMappingTests.cs)
 - [tests/AuraStay.Tests/Bookings/BookingQuoteTests.cs](../../tests/AuraStay.Tests/Bookings/BookingQuoteTests.cs)
-- [tests/AuraStay.Tests/Bookings/BookingMockServiceTests.cs](../../tests/AuraStay.Tests/Bookings/BookingMockServiceTests.cs)
+- [tests/AuraStay.Tests/Bookings/BookingSeedTests.cs](../../tests/AuraStay.Tests/Bookings/BookingSeedTests.cs)
 - [tests/AuraStay.Tests/Bookings/CompanionSheetTests.cs](../../tests/AuraStay.Tests/Bookings/CompanionSheetTests.cs)
 - [tests/AuraStay.Tests/Bookings/ActiveBookingsExportTests.cs](../../tests/AuraStay.Tests/Bookings/ActiveBookingsExportTests.cs)
 - [tests/AuraStay.Tests/Bookings/StayTimeTests.cs](../../tests/AuraStay.Tests/Bookings/StayTimeTests.cs)

@@ -63,7 +63,7 @@ public sealed record ActivityAuditRow
     public string ActorRole { get; init; } = "";
     public string Module { get; init; } = "";
     public string Action { get; init; } = "";
-    public string Origin { get; init; } = "Web Vyzor · 189.203.x.x";
+    public string Origin { get; init; } = "";
     public string DateLabel => AtUtc.ToLocalTime().Date == DateTime.Today ? $"Hoy · {AtUtc.ToLocalTime():HH:mm}" : AtUtc.ToLocalTime().ToString("dd/MM/yyyy · HH:mm");
 }
 public sealed record AccessKpis(int ActiveMembers, int TotalMembers, int Roles, int PendingInvitations, int SessionsToday);
@@ -78,6 +78,9 @@ public sealed record AccessExceptionRow(string Module, bool View, bool Edit, boo
 /// <summary>Lo que pide el formulario de excepción. Sin «ver» quita el módulo.</summary>
 public sealed record AccessExceptionRequest(Guid UserId, string Module, bool View, bool Edit, bool Critical,
     string Reason, DateOnly? ExpiresOn);
+
+/// <summary>Un módulo que pasa a usarse, o deja de usarse, en todo el negocio.</summary>
+public sealed record ModuleUse(string Module, bool InUse);
 
 public static class AccessCatalog
 {

@@ -7,7 +7,7 @@ using Xunit;
 namespace AuraStay.Tests.Notifications;
 
 /// <summary>
-/// Las reglas que comparten el mock y el servicio real, y la barrera del
+/// Las reglas del centro de notificaciones, sin base, y la barrera del
 /// emisor de webhooks contra destinos internos.
 /// </summary>
 public sealed class NotificationRulesTests

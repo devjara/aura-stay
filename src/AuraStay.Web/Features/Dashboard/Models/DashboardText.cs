@@ -31,6 +31,13 @@ public static class DashboardText
         };
     }
 
+    /// <summary>«Viernes 25 de diciembre»: solo la primera letra en mayúscula.</summary>
+    public static string LongDay(DateOnly date)
+    {
+        var text = date.ToString("dddd d 'de' MMMM", Spanish);
+        return char.ToUpper(text[0], Spanish) + text[1..];
+    }
+
     public static string Day(DateOnly date) => date.ToString("ddd d MMM", Spanish);
 
     /// <summary>De «mié 9» hace «Mié 9», la etiqueta bajo cada barra.</summary>

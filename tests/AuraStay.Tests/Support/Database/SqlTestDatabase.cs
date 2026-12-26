@@ -1,6 +1,7 @@
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Persistence.Interceptors;
 using AuraStay.Tests.Support.Fixtures;
+using System.Transactions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -49,6 +50,12 @@ public sealed class SqlTestDatabase : IAsyncLifetime
 
         return new AppDbContext(options, new SystemTenantContext());
     }
+
+    /// <summary>
+    /// Deshace al terminar la prueba todo lo que escriban los servicios. No sirve con los que abren su propia transacción.
+    /// </summary>
+    public static TransactionScope Rollback() =>
+        new(TransactionScopeOption.RequiresNew, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
 
     public async Task InitializeAsync()
     {

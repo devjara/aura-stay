@@ -16,23 +16,19 @@
 
 
 
-<div class="page @(_plan?.UsesRibbon == true ? "page--ribbon" : "")">
+<div class="page page--ribbon">
     
     <div class="progress-top-bar"></div>
 
-    <MainHeader Plan="@(_plan?.UsesRibbon == true ? _plan : null)" Tab="_tab" OnTab="tab => _tab = tab" />
+    <MainHeader Plan="_plan" Tab="_tab" OnTab="tab => _tab = tab" />
 
-    @if (_plan is { UsesRibbon: true } && _tab is not null)
+    @if (_plan is not null && _tab is not null)
     {
-        <RibbonMenu Tab="_tab" Current="_screen" />
+        <RibbonMenu Tab="_tab" Current="_screen" Fill="_plan.FillsWidth" />
         <BottomMenu Plan="_plan" Current="_screen" />
     }
-    else if (_plan is not null)
-    {
-        <NavMenu @ref="navMenuRef" />
-    }
 
-    <div class="main-content app-content" @onclick="() => icontextCloseFn()">
+    <div class="main-content app-content">
         <div id="MainLayoutContainer" class="container-fluid page-container">
             <SectionErrorBoundary @ref="_section">
                 @Body
@@ -59,8 +55,6 @@
 
 
 @code {
-    NavMenu? navMenuRef;
-
     /// <summary>El límite que aísla los errores de la página del menú y la cabecera.</summary>
     private SectionErrorBoundary? _section;
 
@@ -122,26 +116,13 @@
         var enabled = Tenant.PropertyId is { } propertyId
             ? await ModuleCache.EnabledAsync(propertyId)
             : new HashSet<string>();
+        var off = Tenant.PropertyId is { } current ? await ModuleCache.OffAsync(current) : null;
         var grants = Principal.Current is { } user ? await Grants.ForAsync(user) : UserGrants.None;
 
-        Menu.Restrict(Tenant.IsSuperAdmin, enabled, grants);
+        Menu.Restrict(Tenant.IsSuperAdmin, enabled, grants, off);
         _plan = MenuPlan.Build(Menu.GetMenuData());
         SyncScreen();
     }
 
-    private async Task icontextCloseFn()
-    {
-        var dataToggled = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-toggled");
-        var dataNavLayout = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-nav-layout");
-        var inner = await JSRuntime.InvokeAsync<int>("interop.inner", "innerWidth");
-        if (dataToggled == "icon-text-close")
-        {
-            await JSRuntime.InvokeAsync<string>("interop.removeAttributeFromHtml", "data-icon-text");
-        }
-        if (dataNavLayout == "horizontal" && inner >= 992)
-        {
-            navMenuRef?.closeMenuFn();
-        } 
-    }
 
 }

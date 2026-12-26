@@ -218,6 +218,13 @@ qué** está vacía (`EmptyKind`) y el componente pone color, icono y botón:
 | `LoadFailed` | La carga falló; se anuncia con `role="alert"` | Reintentar |
 | `Notice` | Falta elegir algo o no hay acceso | Ninguno |
 
+- **Fondo · 25 de diciembre de 2026:** el de la superficie (`--custom-white`), sin
+  tinte por situación; el color queda en el dibujo, el icono y el botón. `Line` va
+  transparente. Solo el inicio (`.dash`) conserva los fondos teñidos y el azul de
+  «sin nada en el periodo», al final de `EmptyState.razor.css`. En su vista de
+  Restaurante, «Requiere atención» y «Próximos 7 días» van también sin tinte
+  (`.restaurant-support`), igual que los pedidos del detalle de la unidad
+  (`.unit-orders`).
 - **Tamaño (`EmptySize`):** `Page` si la lista entera está vacía, `Block` dentro
   de una tarjeta y `Line` para listas cortas y ventanas. `Line` nunca pinta la
   ilustración.

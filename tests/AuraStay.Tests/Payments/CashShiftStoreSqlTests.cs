@@ -19,8 +19,13 @@ namespace AuraStay.Tests.Payments;
 /// Turnos y cortes de caja contra SQL Server.
 /// </summary>
 [Collection(SqlCollection.Name)]
-public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
+public sealed class CashShiftStoreSqlTests(SqlTestDatabase database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>Retira las estancias de la prueba que acaba de terminar.</summary>
+    public Task DisposeAsync() => TestStays.RetireAsync(database);
+
     private static readonly Guid Property = SeedIds.Property;
     private static readonly CashStaffCard Reception = new(SeedIds.Reception.ToString(), "Recepción");
     private static readonly CashStaffCard Management = new(SeedIds.Management.ToString(), "Gerencia");

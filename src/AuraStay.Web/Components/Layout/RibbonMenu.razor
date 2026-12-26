@@ -1,40 +1,56 @@
 @using AuraStay.Web.Common.Modules
 @inject IJSRuntime Js
 
-<nav class="menu-ribbon @(_folded ? (_few ? "is-folded is-few" : "is-folded") : _wide ? "is-wide" : "is-tall")" aria-label="Menú principal">
-    <div class="ribbon__sheet">
-    <div class="ribbon__band">
-        @foreach (var group in Tab.Groups)
-        {
-            <div class="ribbon__group" style="--screens:@group.Screens.Count">
-                <div class="ribbon__screens">
+<nav class="menu-ribbon @(Fill ? "is-fill" : "") @(_few ? "" : "is-many")" aria-label="Menú principal">
+    @if (_open)
+    {
+        <div class="ribbon__panel">
+            @foreach (var group in Tab.Groups)
+            {
+                <div class="ribbon__group" style="--screens:@group.Screens.Count">
+                    <div class="ribbon__screens">
+                        @foreach (var screen in group.Screens)
+                        {
+                            <a class="ribbon__screen" href="@screen.Path" aria-current="@(screen == Current ? "page" : null)">
+                                <i class="@screen.Icon" aria-hidden="true"></i>
+                                <span class="ribbon__text">
+                                    <span class="ribbon__title">@screen.Title</span>
+                                    <span class="ribbon__hint">@screen.Hint</span>
+                                </span>
+                            </a>
+                        }
+                    </div>
+                    <div class="ribbon__name">@group.Name</div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="ribbon__row">
+            @foreach (var group in Tab.Groups)
+            {
+                <div class="ribbon__group" role="group" aria-label="@group.Name" style="--screens:@group.Screens.Count">
                     @foreach (var screen in group.Screens)
                     {
-                        var active = screen == Current;
-                        <a class="ribbon__screen menu-tone" href="@screen.Path" data-tone="@screen.Tone" aria-label="@screen.Title" aria-current="@(active ? "page" : null)">
-                            <span class="ribbon__icon"><i class="@screen.Icon" aria-hidden="true"></i></span>
-                            <span class="ribbon__text @(_few || active ? "" : "is-tip")">
-                                <span class="ribbon__title">@(_folded ? screen.ShortTitle : screen.Title)</span>
-                                <span class="ribbon__hint">@screen.Hint</span>
-                            </span>
+                        <a class="ribbon__screen" href="@screen.Path" aria-label="@screen.Title" aria-current="@(screen == Current ? "page" : null)">
+                            <i class="@screen.Icon" aria-hidden="true"></i>
+                            <span class="ribbon__label">@screen.ShortTitle</span>
                         </a>
                     }
                 </div>
-                <div class="ribbon__name">@group.Name</div>
-            </div>
-        }
-    </div>
-    <button type="button" class="ribbon__fold" aria-label="@(_folded ? "Abrir la cinta" : "Contraer la cinta")" aria-expanded="@(_folded ? "false" : "true")" @onclick="ToggleAsync">
-        <i class="@(_folded ? "ti ti-chevron-down" : "ti ti-chevron-up")" aria-hidden="true"></i>
+            }
+        </div>
+    }
+    <button type="button" class="ribbon__fold" aria-label="@(_open ? "Contraer el menú" : "Abrir el menú")" aria-expanded="@(_open ? "true" : "false")" @onclick="ToggleAsync">
+        <i class="@(_open ? "ti ti-chevron-up" : "ti ti-chevron-down")" aria-hidden="true"></i>
     </button>
-    </div>
 </nav>
 
 @code {
     private const string StorageKey = "aurastay-ribbon-folded";
 
-    private bool _folded;
-    private bool _wide;
+    private bool _open;
     private bool _few;
 
     /// <summary>La pestaña cuyas pantallas se enseñan.</summary>
@@ -43,24 +59,23 @@
     /// <summary>La pantalla abierta, si está en el menú.</summary>
     [Parameter] public MenuScreen? Current { get; set; }
 
-    protected override void OnParametersSet()
-    {
-        _wide = Tab.Count <= MenuPlan.WideTileLimit;
-        _few = Tab.Count <= MenuPlan.LabelsWhenFoldedLimit;
-    }
+    /// <summary>Si las opciones se reparten en todo el ancho en vez de ir a la izquierda.</summary>
+    [Parameter] public bool Fill { get; set; }
+
+    protected override void OnParametersSet() => _few = Tab.Count <= MenuPlan.FewScreensLimit;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || await Js.InvokeAsync<string?>("interop.getLocalStorageItem", StorageKey) != "true")
+        if (!firstRender || await Js.InvokeAsync<string?>("interop.getLocalStorageItem", StorageKey) != "false")
             return;
 
-        _folded = true;
+        _open = true;
         StateHasChanged();
     }
 
     private async Task ToggleAsync()
     {
-        _folded = !_folded;
-        await Js.InvokeVoidAsync("interop.setLocalStorageItem", StorageKey, _folded ? "true" : "false");
+        _open = !_open;
+        await Js.InvokeVoidAsync("interop.setLocalStorageItem", StorageKey, _open ? "false" : "true");
     }
 }

@@ -162,7 +162,8 @@ public sealed class ModulePolicyProvider(IOptions<AuthorizationOptions> options)
 
 /// <summary>
 /// Concede una política <c>module:*</c> si la persona tiene el permiso y, en
-/// los módulos que se contratan, si además su propiedad lo tiene activo.
+/// los módulos que se contratan, si además su propiedad lo tiene activo. Un
+/// módulo que el negocio marcó como «No se usa» no se abre para nadie.
 /// </summary>
 public sealed class ModuleAccessHandler(AccessGrantCache cache, PropertyModuleCache modules) : AuthorizationHandler<ModuleRequirement>
 {
@@ -172,8 +173,14 @@ public sealed class ModuleAccessHandler(AccessGrantCache cache, PropertyModuleCa
         if (!grants.Allows(requirement.Module, requirement.Level))
             return;
 
-        if (LicensedModules.For(requirement.Module) is { } licensed
-            && !await modules.IsAvailableAsync(SessionTenantContext.ReadScope(context.User), licensed))
+        var scope = SessionTenantContext.ReadScope(context.User);
+
+        if (LicensedModules.For(requirement.Module) is { } licensed && !await modules.IsAvailableAsync(scope, licensed))
+            return;
+
+        if (ModulesInUse.Optional.Contains(requirement.Module)
+            && scope is { IsSuperAdmin: false, PropertyId: { } propertyId }
+            && (await modules.OffAsync(propertyId)).Contains(requirement.Module))
             return;
 
         context.Succeed(requirement);

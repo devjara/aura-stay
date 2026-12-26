@@ -38,7 +38,7 @@ La misma implementación corre en ambos ambientes. Usar identificadores y cuenta
 
 ## Pruebas automatizadas relacionadas
 
-- [tests/AuraStay.Tests/Bookings/BookingMockServiceTests.cs](../../tests/AuraStay.Tests/Bookings/BookingMockServiceTests.cs)
+- [tests/AuraStay.Tests/Bookings/BookingSeedTests.cs](../../tests/AuraStay.Tests/Bookings/BookingSeedTests.cs)
 - [tests/AuraStay.Tests/Bookings/BookingQuoteTests.cs](../../tests/AuraStay.Tests/Bookings/BookingQuoteTests.cs)
 - [tests/AuraStay.Tests/Bookings/BookingMappingTests.cs](../../tests/AuraStay.Tests/Bookings/BookingMappingTests.cs)
 

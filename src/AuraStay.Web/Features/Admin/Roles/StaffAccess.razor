@@ -32,7 +32,7 @@
 }
 else
 {
-<div hidden="@(_tab != 0)"><StaffTable Members="_members" Roles="_roles" OnToggle="ToggleAccessAsync" OnEdit="EditMember" OnResend="ResendAsync" OnReset="ResetAsync" OnDelete="member => _deleteMember = member" /></div><div hidden="@(_tab != 1)"><RolePermissions Roles="_roles" Members="_members" Draft="_permissionDraft" Dirty="PermissionsDirty" OnSelect="SelectRole" OnChange="ChangePermission" OnSave="SavePermissionsAsync" OnDuplicate="DuplicateRole" OnEdit="EditRole" OnDelete="role => _deleteRole = role" /></div><div hidden="@(_tab != 2)"><ActivityAudit Entries="_audit" /></div>
+<div hidden="@(_tab != 0)"><StaffTable Members="_members" Roles="_roles" OnToggle="ToggleAccessAsync" OnEdit="EditMember" OnResend="ResendAsync" OnReset="ResetAsync" OnDelete="member => _deleteMember = member" /></div><div hidden="@(_tab != 1)"><RolePermissions Roles="_roles" Members="_members" Draft="_permissionDraft" Dirty="PermissionsDirty" Off="_modulesOff" Busy="_savingUse" OnUse="SetModuleUseAsync" OnSelect="SelectRole" OnChange="ChangePermission" OnSave="SavePermissionsAsync" OnDuplicate="DuplicateRole" OnEdit="EditRole" OnDelete="role => _deleteRole = role" /></div><div hidden="@(_tab != 2)"><ActivityAudit Entries="_audit" /></div>
 }
 </div>
 @if (_memberDraft is not null) { <MemberEditor @key="_memberDraft.Id" Draft="_memberDraft" Roles="_roles" IsNew="_newMember" OnSave="SaveMemberAsync" OnClose="() => _memberDraft = null" /> }
@@ -63,8 +63,9 @@ else
         new("Personalizados", _roles.Count(r => !r.Protected).ToString("N0"), KpiTone.Purple)];
     private bool PermissionsDirty => _permissionDraft is not null && _roles.FirstOrDefault(x => x.Id == _permissionDraft.Id) is { } original && !_permissionDraft.Permissions.SequenceEqual(original.Permissions);
     protected override async Task OnInitializedAsync() { await RefreshAsync(); _permissionDraft = _roles.FirstOrDefault()?.Copy(); _loaded = true; }
-    private bool _loaded;
-    private async Task RefreshAsync() { _members = await Store.GetMembersAsync(); _roles = await Store.GetRolesAsync(); _audit = await Store.GetAuditAsync(); _kpis = await Store.GetKpisAsync(); }
+    private bool _loaded, _savingUse;
+    private IReadOnlySet<string> _modulesOff = new HashSet<string>();
+    private async Task RefreshAsync() { _members = await Store.GetMembersAsync(); _roles = await Store.GetRolesAsync(); _audit = await Store.GetAuditAsync(); _kpis = await Store.GetKpisAsync(); _modulesOff = await Store.GetModulesOffAsync(); }
     private void Notify(string message, bool ok = true) { if (ok) Toasts.Success(message); else Toasts.Error(message); }
     private async Task<bool> RunAsync(Func<Task> action, string? success = null) { try { await action(); await RefreshAsync(); if (success is not null) Notify(success); return true; } catch (InvalidOperationException ex) { Notify(ex.Message, false); return false; } }
     private void InviteMember() { if (_roles.Count == 0) { Notify("Crea primero un rol.", false); return; } _newMember = true; _memberDraft = new() { RoleId = (_roles.FirstOrDefault(x => !x.Protected) ?? _roles[0]).Id }; }
@@ -79,6 +80,14 @@ else
     private void DiscardAndSelect() { if (_pendingRoleId is { } id) LoadRole(id); _pendingRoleId = null; }
     private void ChangePermission(PermissionChange change) { if (_permissionDraft is null || _permissionDraft.Protected) return; foreach (var permission in _permissionDraft.Permissions.Where(x => change.Module is null || x.Module == change.Module)) permission.Set(change.Capability, change.Enabled); }
     private async Task SavePermissionsAsync() { if (_permissionDraft is null) return; var id = _permissionDraft.Id; if (await RunAsync(() => Store.SavePermissionsAsync(id, _permissionDraft.Permissions), "Permisos guardados. Accesos del equipo y bitácora actualizados.")) LoadRole(id); }
+    private async Task SetModuleUseAsync(ModuleUse change)
+    {
+        if (_savingUse) return;
+        _savingUse = true;
+        var name = AccessCatalog.Modules.First(m => m.Key == change.Module).ShortName;
+        try { await RunAsync(() => Store.SetModuleInUseAsync(change.Module, change.InUse), change.InUse ? $"{name} vuelve a estar en uso, con los permisos que tenía. El menú cambia al recargar." : $"{name} ya no se usa en tu negocio. El menú cambia al recargar."); }
+        finally { _savingUse = false; }
+    }
     private void NewRole() { _roleDraft = new(); _editingRole = false; _duplicating = false; _baseRoleId = null; }
     private void DuplicateRole(RoleProfileCard role) { _roleDraft = new() { Name = $"{role.Name} · Copia", Description = role.Description, Color = role.Color }; _editingRole = false; _duplicating = true; _baseRoleId = role.Id; }
     private void EditRole(RoleProfileCard role) { _roleDraft = role.Copy(); _editingRole = true; _duplicating = false; _baseRoleId = null; }

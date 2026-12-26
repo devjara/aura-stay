@@ -11,16 +11,14 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 En `private IReadOnlyList<PeripheralCard> _peripherals = [];`:
 
 Periféricos y placas en ops.*, y los tags son ops.LuggageTags: el mismo
-inventario que usa el guardaequipaje. El mock queda para semilla y pruebas.
+inventario que usa el guardaequipaje.
 
-En `private async Task ReadUidAsync() { if (_tagDraft is null) return; try { _tagDraft.Uid = await Store.Simula...`:
-
-El servicio real no inventa UIDs: explica cómo leerlo con el lector.
+La ayuda del campo UID explica cómo leerlo con el lector: nadie lo inventa.
 
 En `private void GoToLuggage() { _release = null; Navigation.NavigateTo("/luggage/storage"); }`:
 
 El servicio real no libera un tag en uso: se libera al entregar su folio.
-ReleaseAsync se conserva para el contrato del mock.
+ReleaseAsync explica quién tiene el tag y dónde se libera.
 
 En `private void ShowAssignment(ReusableTagRow item) => Navigation.NavigateTo("/luggage/storage");`:
 
@@ -53,28 +51,18 @@ En `var qr = "<svg x='18' y='24' width='64' height='64' " + qrSvg[5..];`:
 
 El QR va anidado, con su propio viewBox, en el hueco de 64 × 64.
 
-### [`tests/Support/Fixtures/HardwareMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/HardwareMockService.cs)
+### [`tests/Support/Fixtures/HardwareSeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/HardwareSeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
-#### `HardwareMockService`
-
-
-Ya no la sirve: la pantalla lee de `HardwareService`. Sigue como fuente de la semilla y banco de pruebas, con la validación en `HardwareRules`, compartida con el servicio real.
-
-#### `HardwareMockService.HardwareMockService()`
-
-En `AddPlate("PLC-TBL-04", "Carta Digital", PlateDestination.Restaurant, "Brasa & Mar · Mesa 04", "/" + MenuQr....`:
-
-Las cartas van a la ruta pública real, la misma que arma MenuQr. Antes
-apuntaban a /r/..., una ruta que nunca existió.
+Las cartas van a la ruta pública real, la misma que arma `MenuQr`. Antes apuntaban a `/r/...`, una ruta que nunca existió.
 
 ### [`Features/Devices/Registry/Services/HardwareRules.cs`](../../../src/AuraStay.Web/Features/Devices/Registry/Services/HardwareRules.cs)
 
 #### `HardwareRules`
 
 
-Mismo motivo que `LostPropertyRules` y `NotificationRules`: escritas una vez, las pruebas del mock cubren también lo que se ejecuta.
+Mismo motivo que `LostPropertyRules` y `NotificationRules`: puras y en un solo sitio, se prueban sin base.
 
 #### `HardwareRules.PrinterPorts`
 
@@ -137,11 +125,6 @@ nada, salvo que se haya repetido en el formulario después.
 
 **Parámetro `reportedFailure`:** Para USB y navegador, lo que dice quien está en el mostrador. El servidor no puede ver esos equipos; para red se ignora y se prueba de verdad.
 
-#### `HardwareService.SimulateUidAsync()`
-
-
-El mock se inventaba uno al azar. Aquí eso sería grabar en la base el UID de un chip que no existe. Los lectores USB del mostrador funcionan como un teclado: con el cursor en el campo, acercar el tag escribe su UID.
-
 #### `HardwareService.SaveTagAsync()`
 
 #### `HardwareService.CreateTagBatchAsync()`
@@ -182,4 +165,4 @@ Header y CssClass son opcionales y permiten aplicar este diseño solo al editor.
 
 ### Validación
 
-32/32 HardwareRulesTests y HardwareMockTests, compilación aislada correcta. Chromium recorre 30 combinaciones de cinco anchos (320–1440 px), dos temas y tres conexiones; sin desbordamiento, pie visible y campos condicionales correctos. Verifica nombre, prueba local, errores de IP/puerto, invalidación del resultado, guardado, edición, estación/activo, Escape, reinicio y rechazo. Capturas inspeccionadas. Evidencia temporal `aurastay-peripheral-modal-qa`; vista local en el puerto 5191. Callbacks en memoria, sin SQL ni pruebas contra hardware real.
+32/32 HardwareRulesTests y las de inventario, compilación aislada correcta. Chromium recorre 30 combinaciones de cinco anchos (320–1440 px), dos temas y tres conexiones; sin desbordamiento, pie visible y campos condicionales correctos. Verifica nombre, prueba local, errores de IP/puerto, invalidación del resultado, guardado, edición, estación/activo, Escape, reinicio y rechazo. Capturas inspeccionadas. Evidencia temporal `aurastay-peripheral-modal-qa`; vista local en el puerto 5191. Callbacks en memoria, sin SQL ni pruebas contra hardware real.

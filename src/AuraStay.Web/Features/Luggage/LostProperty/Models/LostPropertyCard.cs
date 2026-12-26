@@ -10,7 +10,7 @@ public sealed record LostPropertyCard
     public bool HighValue { get; set; }
     public string? Photo { get; set; }
     public bool CommonArea { get; set; }
-    public string Location { get; set; } = "Suite Aura";
+    public string Location { get; set; } = "";
     public string FoundBy { get; set; } = "";
     public DateTime FoundAt { get; set; } = DateTime.Now;
     public int RetentionDays { get; set; } = 30;

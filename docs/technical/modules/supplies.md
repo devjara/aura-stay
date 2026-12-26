@@ -31,7 +31,7 @@ Mismo permiso que el resto del almacén: `Insumos · editar` para aplicar.
 #### `SupplyCountStore`
 
 
-**Sustituye a `SupplyMockService.ApplyCountAsync`** con el mismo borrador (`SupplyCountDraft`) y el mismo historial (`SupplyCountHistoryRow`).
+Recibe el borrador `SupplyCountDraft` y devuelve la fila de historial `SupplyCountHistoryRow`.
 
 **Un lote, un `SaveChanges`.** Cabecera, partidas, movimientos de ajuste y existencias se confirman o se revierten juntos. Llamar en bucle al registro unitario de movimientos dejaría medio conteo aplicado al primer fallo.
 
@@ -61,38 +61,18 @@ Mismas reglas que la vista previa: activo, entre 0 y un millón, hasta tres deci
 
 #### `SupplyCountStore.Counts()`
 
-### [`tests/Support/Fixtures/SupplyMockService.Counts.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/SupplyMockService.Counts.cs)
+### [`tests/Support/Fixtures/SupplySeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/SupplySeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
-#### `SupplyMockService.ApplyCountAsync()`
-
-En `foreach (var entry in draft.Captured)`:
-
-Se valida todo antes de tocar una existencia; un error no deja un conteo parcial.
-
-#### `SupplyMockService.SeedCountHistory()`
-
-En `var ana = new SupplyCountStaff("sample-ana", "Ana López");`:
-
-Ejemplos independientes de los saldos actuales: no vuelven a aplicar ajustes.
-
-### [`tests/Support/Fixtures/SupplyMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/SupplyMockService.cs)
-
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
-
-#### `SupplyMockService.Seed()`
-
-En `foreach (var (index, quantity, previous, payment, days) in new[] { (0, 5m, 260m, SupplyPayment.Transfer, 10...`:
-
-Compras históricas previas al saldo de apertura: no vuelven a sumar existencias.
+La existencia de cada insumo es la suma de sus movimientos. No trae compras sin movimiento ni conteos de ejemplo.
 
 ### [`Features/Hospitality/Supplies/Services/SupplyRules.cs`](../../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyRules.cs)
 
 #### `SupplyRules`
 
 
-Viven aquí para que las pruebas del mock cubran también el servicio real: si una regla cambia en un sitio, cambia en los dos.
+Viven aquí, puras, para probarlas sin base.
 
 #### `SupplyRules.ValidateItem()`
 
@@ -124,7 +104,7 @@ comprueba por nombre. Por eso basta con la conversión numérica.
 #### `SupplyService`
 
 
-**Misma superficie que `SupplyMockService`, sin el nombre de quien registra.** El mock lo recibía como texto; aquí sale de la sesión, con su id, y el cliente no puede firmar por otro.
+**Quien registra no se recibe como texto.** Sale de la sesión, con su id, y el cliente no puede firmar por otro.
 
 **Una compra es una entrada con pago.** No hay tabla de compras: la pestaña «Compras y costos» proyecta las entradas que llevan costo y forma de pago. Así el gasto tiene una sola fuente y no puede sumar distinto en dos sitios.
 

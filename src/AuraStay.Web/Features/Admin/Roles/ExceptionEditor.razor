@@ -1,6 +1,6 @@
 <AccessDialog Title="@($"Excepción para {PersonName}")" OnClose="OnClose"><ChildContent><EditForm Model="this" OnSubmit="SaveAsync">
     @if (Error is not null) { <div class="alert alert-danger py-2 fs-12" role="alert">@Error</div> }
-    <div class="mb-3"><label for="exception-module" class="form-label">Módulo</label><select id="exception-module" class="form-select" @bind="_module">@foreach (var group in AccessCatalog.Modules.GroupBy(m => m.Group)) { <optgroup label="@group.Key">@foreach (var module in group) { <option value="@module.Key">@module.Name</option> }</optgroup> }</select></div>
+    <div class="mb-3"><label for="exception-module" class="form-label">Módulo</label><select id="exception-module" class="form-select" @bind="_module">@foreach (var group in Choices.GroupBy(m => m.Group)) { <optgroup label="@group.Key">@foreach (var module in group) { <option value="@module.Key">@module.Name</option> }</optgroup> }</select></div>
     <fieldset class="mb-3 exception-levels"><legend class="form-label fs-14" id="exception-level-label">Nivel para esta persona</legend><div class="exception-options" role="radiogroup" aria-labelledby="exception-level-label">
         @for (var i = 0; i < Levels.Length; i++)
         {
@@ -29,6 +29,7 @@
     private string _reason = "";
     private DateOnly? _expires;
 
+    private IEnumerable<AccessModule> Choices => AccessCatalog.Modules.Where(m => Modules.Any(x => x.Key == m.Key));
     private string ModuleName => AccessCatalog.Modules.First(m => m.Key == _module).ShortName;
     private string Before => Modules.FirstOrDefault(m => m.Key == _module)?.ProfileLevel ?? "Sin acceso";
 

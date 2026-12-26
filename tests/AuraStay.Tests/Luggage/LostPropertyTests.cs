@@ -1,16 +1,31 @@
+using AuraStay.Tests.Support;
+using AuraStay.Tests.Support.Database;
 using AuraStay.Tests.Support.Fixtures;
+using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Luggage.LostProperty.Models;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace AuraStay.Tests.Luggage;
 
-public sealed class LostPropertyTests
+/// <summary>El servicio de Objetos perdidos contra SQL Server. Cada prueba deshace lo que escribe.</summary>
+[Collection(SqlCollection.Name)]
+public sealed class LostPropertyTests(SqlTestDatabase database)
 {
+    private LostPropertyService Service() =>
+        new(new SqlContextFactory(database), new Tenant(), new FakeImageStore(), new RecordedStaffAlerts(), TestGuard.Allow, NullLogger<LostPropertyService>.Instance);
+
+    private sealed class Tenant : ITenantContext
+    {
+        public Guid? PropertyId => SeedIds.Property;
+        public bool IsSuperAdmin => false;
+    }
+
     [Fact]
     public async Task Seed_covers_pending_expiring_expired_and_closed_items()
     {
-        var items = await new LostPropertyMockService().GetItemsAsync();
+        var items = await Service().GetItemsAsync();
         Assert.Equal(8, items.Count);
         Assert.Contains(items, x => x.Pending && x.Deadline > DateTime.Now && x.Deadline < DateTime.Now.AddDays(7));
         Assert.Contains(items, x => x.Pending && x.Deadline < DateTime.Now);
@@ -22,8 +37,9 @@ public sealed class LostPropertyTests
     [Fact]
     public async Task Create_generates_unique_codes_and_keeps_high_value_items_in_safe()
     {
-        var store = new LostPropertyMockService();
-        var draft = new LostPropertyCard { Description = "Anillo", FoundBy = "Ana Torres", HighValue = true, RetentionDays = 60 };
+        using var scope = SqlTestDatabase.Rollback();
+        var store = Service();
+        var draft = new LostPropertyCard { Description = "Anillo", CommonArea = true, Location = PropertyOptions.Areas[0], FoundBy = "Ana Torres", HighValue = true, RetentionDays = 60 };
         var first = await store.SaveAsync(draft);
         var second = await store.SaveAsync(draft);
         Assert.Equal("OP-0120", first.Code);
@@ -36,14 +52,16 @@ public sealed class LostPropertyTests
     [Fact]
     public async Task Notify_and_claim_record_contact_and_delivery_audit()
     {
-        var store = new LostPropertyMockService();
-        await store.NotifyAsync("OP-0112", "WhatsApp (n8n)", "Hola Camila, encontramos tu cargador.");
+        using var scope = SqlTestDatabase.Rollback();
+        var store = Service();
+        await store.NotifyAsync("OP-0112", "WhatsApp", "Hola Camila, encontramos tu cargador.");
         var item = await store.FindAsync(" op-0112 ");
         Assert.NotNull(item);
         Assert.Equal(PropertyStatus.Notified, item.Status);
         Assert.NotNull(item.NotifiedAtUtc);
-        Assert.Equal("WhatsApp (n8n)", item.NotificationChannel);
+        Assert.Equal("WhatsApp", item.NotificationChannel);
         await store.ClaimAsync(item.Code, "Envío por paquetería", "Camila Toledo", "GUIA123", "Envío autorizado");
+        item = (await store.FindAsync(item.Code))!;
         Assert.Equal(PropertyStatus.Claimed, item.Status);
         Assert.NotNull(item.ClaimedAtUtc);
         Assert.False(item.Pending);
@@ -55,7 +73,8 @@ public sealed class LostPropertyTests
     [Fact]
     public async Task Unidentified_item_cannot_be_notified_and_claim_requires_identification()
     {
-        var store = new LostPropertyMockService();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = Service();
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.NotifyAsync("OP-0118", "Correo", "Aviso"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.ClaimAsync("OP-0112", "Recepción", "Camila", "", ""));
         Assert.Equal(PropertyStatus.Found, (await store.FindAsync("OP-0112"))!.Status);
@@ -64,7 +83,8 @@ public sealed class LostPropertyTests
     [Fact]
     public async Task Disposal_requires_expiration_and_reason()
     {
-        var store = new LostPropertyMockService();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = Service();
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.DisposeAsync("OP-0112", "Donación"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.DisposeAsync("OP-0118", ""));
         await store.DisposeAsync("OP-0118", "Donación autorizada después del plazo");
@@ -77,7 +97,8 @@ public sealed class LostPropertyTests
     [Fact]
     public async Task Editing_a_draft_does_not_mutate_saved_data_until_save()
     {
-        var store = new LostPropertyMockService();
+        using var scope = SqlTestDatabase.Rollback();
+        var store = Service();
         var item = (await store.FindAsync("OP-0112"))!;
         var draft = item with { Description = "Cargador blanco" };
         Assert.Equal("Cargador USB-C Apple", item.Description);

@@ -1,7 +1,7 @@
 using AuraStay.Web.Common.Security;
 
 /// <summary>
-/// Menú lateral de AuraStay. Refleja 1:1 los módulos y vertical slices del SPEC.
+/// Menú de AuraStay. Refleja 1:1 los módulos y vertical slices del SPEC.
 ///
 /// Convención de <c>type</c> en este proyecto:
 ///   "sub"   -> agrupador desplegable (usa Children)
@@ -206,6 +206,29 @@ public class MenuDataService
 
         new MainMenuItems(
             type: "sub",
+            title: "Equipaje",
+            icon: "ti ti-luggage",
+            children: new MainMenuItems[]
+            {
+                new MainMenuItems(
+                    type: "link",
+                    title: "Guardaequipaje NFC/QR",
+                    path: "/luggage/storage",
+                    icon: "ti ti-luggage"
+                ) { Module = ModuleAccess.Luggage, Hint = "Entradas y entregas", ShortTitle = "Equipaje", IsDaily = true },
+                new MainMenuItems(
+                    type: "link",
+                    title: "Objetos Perdidos",
+                    path: "/luggage/lost-property",
+                    icon: "ti ti-search"
+                ) { Module = ModuleAccess.LostProperty, Hint = "Hallazgos y entregas", ShortTitle = "Hallazgos" }
+            }
+        ),
+
+        new MainMenuItems(menuTitle: "Restaurante"),
+
+        new MainMenuItems(
+            type: "sub",
             title: "Restaurante",
             icon: "ti ti-tools-kitchen-2",
             children: new MainMenuItems[]
@@ -236,27 +259,6 @@ public class MenuDataService
                 ) { Hint = "Reparto del turno" }
             }
         ) { Module = ModuleAccess.Restaurant },
-
-        new MainMenuItems(
-            type: "sub",
-            title: "Equipaje",
-            icon: "ti ti-luggage",
-            children: new MainMenuItems[]
-            {
-                new MainMenuItems(
-                    type: "link",
-                    title: "Guardaequipaje NFC/QR",
-                    path: "/luggage/storage",
-                    icon: "ti ti-luggage"
-                ) { Module = ModuleAccess.Luggage, Hint = "Entradas y entregas", ShortTitle = "Equipaje", IsDaily = true },
-                new MainMenuItems(
-                    type: "link",
-                    title: "Objetos Perdidos",
-                    path: "/luggage/lost-property",
-                    icon: "ti ti-search"
-                ) { Module = ModuleAccess.LostProperty, Hint = "Hallazgos y entregas", ShortTitle = "Hallazgos" }
-            }
-        ),
 
         new MainMenuItems(menuTitle: "Configuración"),
 
@@ -301,20 +303,20 @@ public class MenuDataService
 
     /// <summary>
     /// Quita lo que esta sesión no puede abrir: lo reservado a SuperAdmin, los
-    /// módulos sin contratar y los que su perfil no permite consultar. Un título
+    /// módulos sin contratar, los que el negocio no usa y los que su perfil no permite consultar. Un título
     /// que se queda sin entradas también se va. SuperAdmin lo ve todo.
     /// </summary>
-    public void Restrict(bool isSuperAdmin, IReadOnlySet<string> enabledModules, UserGrants grants)
+    public void Restrict(bool isSuperAdmin, IReadOnlySet<string> enabledModules, UserGrants grants, IReadOnlySet<string>? off = null)
     {
         if (isSuperAdmin)
             return;
 
         MenuData.RemoveAll(item => item.SuperAdminOnly
             || item.PropertyModule is { } contracted && !enabledModules.Contains(contracted)
-            || item.Module is { } module && !grants.Allows(module, AccessLevel.View));
+            || item.Module is { } module && !CanOpen(module));
 
         foreach (var item in MenuData.Where(i => i.Children is not null))
-            item.Children = [.. item.Children!.Where(c => c.Module is not { } own || grants.Allows(own, AccessLevel.View))];
+            item.Children = [.. item.Children!.Where(c => c.Module is not { } own || CanOpen(own))];
 
         MenuData.RemoveAll(item => item.Children is { Length: 0 });
 
@@ -325,5 +327,7 @@ public class MenuDataService
             if (isTitle && isEmpty)
                 MenuData.RemoveAt(i);
         }
+
+        bool CanOpen(string module) => off?.Contains(module) != true && grants.Allows(module, AccessLevel.View);
     }
 }

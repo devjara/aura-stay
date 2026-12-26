@@ -50,7 +50,6 @@ public sealed record SupplyCountPrintRequest(SupplyCountDraft Draft, SupplyCount
 public sealed record SupplyCountSheet(IReadOnlyList<SupplyItemCard> Items, SupplyCountStaff Counter, bool Blind, DateTimeOffset At);
 public static class SupplyCountLabels
 {
-    public const string PreviewNotice = "Conteo físico en vista previa: los cambios de esta sesión no se guardan en SQL. El inventario operativo permanece separado.";
     public static string Difference(decimal? value) => value is null ? "Pendiente" : value == 0 ? "Cuadrado" : value < 0 ? $"Faltante {SupplyLabels.Quantity(value.Value)}" : $"Sobrante +{SupplyLabels.Quantity(value.Value)}";
     public static string Tone(decimal? value) => value is null ? "light" : value == 0 ? "success" : value < 0 ? "danger" : "info";
     public static string Impact(decimal value) => (value > 0 ? "+" : value < 0 ? "−" : "") + SupplyPurchaseLabels.Money(Math.Abs(value));

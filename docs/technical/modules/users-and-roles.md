@@ -2,9 +2,9 @@
 
 ## Ficha de acceso · frontend del 15 de diciembre de 2026
 
-`StaffCardView.razor` conserva las columnas existentes, añade indicadores pastel con iconos del catálogo Tabler y distingue el nivel del perfil del acceso efectivo con chips. En móvil los permisos se leen como fichas; las excepciones vencidas conservan su atenuación. El estado vacío de actividad mantiene los datos reales. Sigue visible «Esta ficha no es un expediente».
+Desde el 25 de diciembre de 2026 `StaffCardView.razor` es una sola hoja con línea de tiempo (más abajo, «La ficha»).
 
-El PIN distingue asignado, ausente y bloqueado. `OnUnlockPin` se ofrece solo para otra persona con cuenta editable y un callback; `StaffProfile.UnlockPinAsync` llama al servicio existente, que exige el permiso crítico de Usuarios. «Mi actividad» no recibe callbacks y no muestra acciones, aunque la persona tenga permisos para administrar otras fichas. También se exige callback para agregar/quitar excepciones y cambiar fondos.
+El PIN distingue asignado, ausente y bloqueado. `OnUnlockPin` se ofrece solo para otra persona con cuenta editable y un callback; `StaffProfile.UnlockPinAsync` llama al servicio existente, que exige el permiso crítico de Usuarios. También se exige callback para agregar/quitar excepciones y cambiar fondos.
 
 `ExceptionEditor.razor.css` presenta los radios nativos como opciones segmentadas, con foco visible y adaptación móvil. Comparten nombre, conservan la navegación nativa con flechas y actualizan la comparación anunciada mediante `aria-live`. No se cambian las reglas del nivel ni de su vencimiento.
 
@@ -36,14 +36,11 @@ crear la cuenta, y queda en la bitácora («Envió por correo la invitación…�
 Si falta `Email:PublicBaseUrl` no se manda y no se anota: la cuenta queda
 creada igual, con su contraseña temporal.
 
-### [`tests/Support/Fixtures/StaffAccessMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/StaffAccessMockService.cs)
+### [`tests/Support/Fixtures/StaffRoleSeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/StaffRoleSeed.cs)
 
-Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
+Datos de la base temporal de las pruebas: los escribe `DatabaseSeeder` y la aplicación no los usa.
 
-#### `StaffAccessMockService`
-
-
-Ya no sirve la pantalla: la sirve `StaffAccessService`, sobre `auth.Users`. Sigue como fuente de los perfiles sembrados y banco de pruebas, con la validación en `StaffAccessRules`. Sus personas **no se siembran**: serían cuentas con las que alguien podría entrar.
+Solo los seis perfiles. Personas no se siembran: serían cuentas con las que alguien podría entrar.
 
 ### [`Features/Admin/Roles/Services/StaffAccessRules.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessRules.cs)
 
@@ -167,14 +164,8 @@ En `GetAsync`:
   devuelve «nada» para una cuenta suspendida, y la ficha de un suspendido debe
   seguir enseñando qué tendría.
 - `CanGrant` exige el crítico de Usuarios y que no sea uno mismo ni un
-  administrador. `CanSetFloat` exige el crítico de Pagos y que no sea uno mismo.
-  El servidor vuelve a comprobar las dos cosas al guardar.
-- «Cobró hoy» cuenta los pagos con `RecordedByUserId` de la persona en el día
-  del hotel, sin reembolsos ni propinas. El descuadre del mes suma los cierres Z
-  de sus cajas. Los reembolsos que pidió son los que registró, con quién los
-  autorizó (`ApprovedByUserId`).
-- «Lo que registró hoy» junta pagos, apertura de caja, cortes y salidas. Solo
-  movimientos del sistema.
+  administrador. El servidor lo vuelve a comprobar al guardar.
+- La actividad la lee `MyActivityService`, no la ficha (sección de «Mi actividad»).
 
 ### [`Features/Admin/Roles/Services/StaffAccessService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessService.cs) · `UnlockPinAsync` · 15 de diciembre de 2026
 
@@ -199,10 +190,81 @@ suyo. Queda en la bitácora de Usuarios.
 
 `/configuration/users-and-roles/{id}` es la ficha que ve gerencia;
 `/my-activity` es la propia, abierta a cualquiera con sesión, y está en la
-lista de páginas abiertas de `Every_panel_page_requires_a_module_policy`. Las
-dos pintan `StaffCardView`. Un botón solo aparece si la ficha lo permite y la
-página le pasó su acción, así que en «Mi actividad» no hay ninguno. «Mi
-actividad» se abre desde el menú del usuario en la cabecera.
+lista de páginas abiertas de `Every_panel_page_requires_a_module_policy`. Se
+abre desde el menú del usuario en la cabecera. Un botón de `StaffCardView` solo
+aparece si la ficha lo permite y la página le pasó su acción.
+
+Desde el 25 de diciembre de 2026 «Mi actividad» ya no pinta `StaffCardView`:
+tiene su propia vista (sección siguiente). `StaffCardView` es la ficha que ve quien administra.
+
+La ficha no sabe de puestos: cada propiedad reparte el trabajo a su manera. Se
+arma con lo que la persona fue registrando y con lo que su rol le permite:
+
+- **La ficha es una sola hoja,** sin tarjetas ni indicadores aparte (maqueta
+  «Ficha como línea de tiempo», aprobada el 25 de diciembre de 2026).
+- **No supone cómo trabaja el negocio.** Ni hotel, ni cabañas, ni puestos: solo
+  enseña lo registrado y los permisos dados. Por eso no lleva indicadores, totales,
+  caja, fondo ni filtros por tipo (decisión del usuario, 25 de diciembre de 2026).
+- **Línea de tiempo:** [`StaffTimeline.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/StaffTimeline.razor)
+  pinta los registros de `MyActivityService.GetForAsync` en tercera persona
+  (`InThirdPerson`), cada uno con el badge de su módulo (`EventModule`).
+- **Calendario:** `AppDatePicker`, un día a la vez, desde que se creó la cuenta
+  (`Since`) hasta hoy: antes no pudo registrar nada. El servicio aplica el mismo
+  límite y lee solo el día pedido. `LatestLoad` evita que
+  un día anterior pinte encima del último pedido.
+- **Permisos:** un badge por módulo en tres grupos: con relleno, lo que registra y
+  cambia; con borde, lo que solo consulta; punteado, a lo que no tiene acceso. Un
+  módulo sin contratar (`LicensedModules`) o que el negocio no usa
+  (`ModulesInUse`) no sale en ninguno. El motivo y quién dio una excepción van en su renglón, con «Quitar».
+- **PIN:** solo si está bloqueado, porque desbloquearlo no tiene otra pantalla. Lo
+  demás del PIN está en «Editar cuenta».
+- **El fondo propio** ya no se cambia desde ninguna pantalla. El del hotel se
+  sigue cambiando en Cajas de hoy, y `SaveCashFloatAsync` se conserva.
+- **No trae metas ni propinas:** las metas piden permiso de Reportes y las
+  propinas son de cada quien.
+
+### «Mi actividad» · 25 de diciembre de 2026
+
+[`MyActivityView.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/MyActivityView.razor),
+[`MyActivityTimeline.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/MyActivityTimeline.razor),
+[`MyActivityService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/MyActivityService.cs) y
+[`MyActivityRules.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/MyActivityRules.cs).
+La ficha de gerencia le hablaba a otra persona y solo contaba dinero: a quien no
+cobra le salía casi todo en cero.
+
+- **Solo lo propio:** `GetAsync` usa la sesión. Lo de otra persona se lee con
+  `GetForAsync`, que pide ver Usuarios y roles (`StaffCardService.GetAsync`).
+- **Metas:** cada persona ve las suyas aunque no tenga permiso de Reportes, sin
+  poder cambiarlas (`StaffGoalStore.MemberGoalsAsync`). La nota privada de
+  gerencia no se lee aquí.
+- **Propinas:** lo que le tocó en cada reparto (`TipPayoutShares`), con el total
+  del mes. La tarjeta sale solo si alguna vez le tocó algo.
+- **Conteo a ciegas:** no se enseña el total cobrado del día ni el efectivo.
+  Sumado al fondo delataría lo esperado en la caja. Cada cobro conserva su
+  importe en la lista.
+- **Indicadores** (`Kpis`): hasta cuatro, según lo que la persona puede editar;
+  las metas van siempre al final. Quien no edita Pagos no ve caja, salvo que ya
+  haya tenido una.
+- **Lo que registraste:** se leen siete días de una vez, hasta 200 registros por
+  tipo, y los filtros trabajan en memoria. La cuenta de una mesa sustituye a sus
+  pagos para no repetirlos, y un conteo es un renglón aunque ajuste varios insumos.
+  Los cambios de configuración salen de `AuditEntries`, con el texto guardado.
+- **Gerencia no lleva caja:** no ve «Tu caja», cobros ni reservas creadas. En su
+  lugar ve lo que autorizó a otras personas y los cortes que revisó en el mes
+  (`ApprovedByUserId`, `ReviewedByUserId`). Es gerencia quien tiene en su perfil el
+  crítico de Pagos, o el acceso total (`IsManagement`); no se mira el nombre del
+  perfil, que se puede cambiar, ni una excepción prestada. Si abrió una caja, la
+  sigue viendo en Pagos, y un corte suyo sin explicar sí se avisa aquí.
+- **Lo que no aparece** porque la base no guarda quién lo hizo: la limpieza de una
+  unidad. Los mensajes del chat sí tienen autor, pero no se listan.
+- **Corte por explicar:** los que tienen bandera roja, sin motivo y sin revisar.
+  El motivo se guarda con `CashShiftService.ExplainAsync`, que pide editar Pagos.
+- **Aviso de PIN:** solo a quien edita Pagos, porque hoy el PIN solo autoriza
+  operaciones de caja. Dice a quién acudir (`PinWarning`): a Gerencia, el
+  Administrador; al Administrador, que se lo asigne en Usuarios y roles.
+
+**Pruebas:** `MyActivityTests` (reglas y vista) y `MyActivitySqlTests` (metas,
+propinas, insumos y cortes: lo de otra persona no aparece).
 
 ### [`Features/Admin/Roles/ExceptionEditor.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/ExceptionEditor.razor)
 

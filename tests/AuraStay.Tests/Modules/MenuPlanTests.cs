@@ -5,8 +5,8 @@ using Xunit;
 namespace AuraStay.Tests.Modules;
 
 /// <summary>
-/// El menú según los permisos: qué se quita, cuándo es cinta y cuándo menú
-/// lateral, y qué va en la barra del teléfono.
+/// El menú según los permisos: qué se quita, cuándo la cinta lleva
+/// pestañas, y qué va en la barra del teléfono.
 /// </summary>
 public sealed class MenuPlanTests
 {
@@ -82,8 +82,23 @@ public sealed class MenuPlanTests
     {
         var plan = PlanFor(ModuleAccess.Bookings, ModuleAccess.Restaurant);
 
-        Assert.True(plan.UsesRibbon);
         Assert.False(plan.HasTabs);
+    }
+
+    /// <summary>
+    /// Con siete pantallas o menos la cinta llena el ancho; con más, o con pestañas, las opciones van a la izquierda.
+    /// </summary>
+    [Fact]
+    public void Only_a_short_menu_without_tabs_fills_the_width()
+    {
+        Assert.True(PlanFor(ModuleAccess.Units, ModuleAccess.Supplies, ModuleAccess.LostProperty).FillsWidth);
+        Assert.False(PlanFor(ModuleAccess.Bookings, ModuleAccess.Restaurant).FillsWidth);
+
+        var withTabs = PlanFor(ModuleAccess.Bookings, ModuleAccess.Pricing, ModuleAccess.Properties, ModuleAccess.Units, ModuleAccess.Supplies,
+            ModuleAccess.Payments, ModuleAccess.Reports, ModuleAccess.Notifications);
+
+        Assert.True(withTabs.HasTabs);
+        Assert.False(withTabs.FillsWidth);
     }
 
     /// <summary>
@@ -102,13 +117,24 @@ public sealed class MenuPlanTests
     }
 
     /// <summary>
-    /// Con acceso completo se conserva el menú lateral de siempre.
+    /// Con acceso completo también hay cinta, y ninguna pestaña pasa de lo que cabe en una banda.
     /// </summary>
     [Fact]
-    public void Full_access_keeps_the_side_menu()
+    public void Full_access_uses_tabs_that_fit_in_one_band()
     {
-        Assert.False(PlanFor([.. ModuleAccess.Keys]).UsesRibbon);
-        Assert.False(PlanFor([.. ModuleAccess.Keys.Where(k => k != ModuleAccess.Cms)]).UsesRibbon);
+        var plan = PlanFor([.. ModuleAccess.Keys]);
+
+        Assert.Equal(["Hospitality", "Operación", "Módulos", "Restaurante", "Configuración"], plan.Tabs.Select(t => t.Name));
+        Assert.All(plan.Tabs, t => Assert.InRange(t.Count, 2, MenuPlan.SingleBandLimit));
+    }
+
+    /// <summary>
+    /// El SuperAdmin, que además ve lo reservado a él, tampoco pasa del límite de una banda.
+    /// </summary>
+    [Fact]
+    public void The_super_admin_menu_also_fits_in_one_band()
+    {
+        Assert.All(MenuPlan.Build(new MenuDataService().GetMenuData()).Tabs, t => Assert.InRange(t.Count, 2, MenuPlan.SingleBandLimit));
     }
 
     /// <summary>

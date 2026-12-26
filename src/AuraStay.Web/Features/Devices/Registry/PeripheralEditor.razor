@@ -39,7 +39,7 @@
                         <p class="peripheral-editor-help">@(Draft.Connection == PeripheralConnection.Network ? "Comprueba que la impresora acepte conexiones en la IP y el puerto configurados. La prueba se realiza desde el servidor." : "La respuesta de los equipos USB y del navegador se confirma desde el mostrador. Comprueba el equipo antes de registrar el resultado.")</p>
                         @if (Draft.Connection != PeripheralConnection.Network)
                         {
-                            <div class="peripheral-editor-confirmation"><div class="form-check mb-0"><input id="hardware-failure" type="checkbox" class="form-check-input" @bind="_simulateFailure" @bind:after="InvalidateProbe" /><label for="hardware-failure" class="form-check-label">El equipo no respondió en el mostrador</label></div></div>
+                            <div class="peripheral-editor-confirmation"><div class="form-check mb-0"><input id="hardware-failure" type="checkbox" class="form-check-input" @bind="_noResponse" @bind:after="InvalidateProbe" /><label for="hardware-failure" class="form-check-label">El equipo no respondió en el mostrador</label></div></div>
                         }
                         <div class="peripheral-editor-probe-action"><button type="button" class="btn btn-light" @onclick="ProbeAsync"><i class="ri-pulse-line me-1" aria-hidden="true"></i>Probar conexión</button><span class="peripheral-editor-help">La prueba no guarda el dispositivo.</span></div>
                         @if (Probe is not null && _showProbe) { <div class="alert alert-@(Probe.Connected ? "success" : "warning") mt-3 mb-0" role="status"><i class="@(Probe.Connected ? "ri-checkbox-circle-line" : "ri-error-warning-line") me-1" aria-hidden="true"></i>@Probe.Message</div> }
@@ -73,9 +73,9 @@
     [Parameter] public EventCallback<ProbeRequest> OnProbe { get; set; }
     [Parameter] public EventCallback<PeripheralCard> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
-    private bool _simulateFailure, _showProbe;
+    private bool _noResponse, _showProbe;
     private string? _error;
     private void InvalidateProbe() { _showProbe = false; Draft.Connected = false; Draft.LastHeartbeatAtUtc = null; }
-    private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(new(Draft, _simulateFailure)); _showProbe = true; } catch (InvalidOperationException ex) { _error = ex.Message; } }
+    private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(new(Draft, _noResponse)); _showProbe = true; } catch (InvalidOperationException ex) { _error = ex.Message; } }
     private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(Draft); } catch (InvalidOperationException ex) { _error = ex.Message; } }
 }

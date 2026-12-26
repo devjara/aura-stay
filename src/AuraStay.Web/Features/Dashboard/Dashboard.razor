@@ -15,9 +15,12 @@
 <PageTitle>@PageTitle</PageTitle>
 <div class="dash">
     <header class="dash-head">
-        <div>
-            <span class="dash-eyebrow">@Subtitle</span>
-            <h1 class="dash-title">@Heading</h1>
+        <div class="dash-head-title">
+            <span class="dash-card-icon" data-tone="teal"><i class="ti @HeadIcon" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <span class="dash-eyebrow">@Subtitle</span>
+                <h1 class="dash-title">@Heading</h1>
+            </div>
         </div>
         @if (!IsDetail && _views.Count > 1)
         {
@@ -148,8 +151,6 @@
     private DateTimeOffset? _updatedAt;
     private readonly CancellationTokenSource _refreshCancellation = new();
     private Task? _refreshTask;
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-MX");
-
     private string Greeting => DateTime.Now.Hour switch
     {
         < 12 => "Buenos días",
@@ -162,12 +163,14 @@
     private TimeOnly LocalTime => TimeOnly.FromDateTime(Clock.GetLocalNow().DateTime);
 
     private string Subtitle => UnitId is not null
-        ? $"Reservas · {Spanish.TextInfo.ToTitleCase(Board.Today.ToString("dddd d 'de' MMMM", Spanish))}"
+        ? $"Reservas · {DashboardText.LongDay(Board.Today)}"
         : TableId is not null
-            ? $"Restaurante · {(_table is { } table ? $"{table.Restaurant} · {FloorRules.Time(table.Table.Time)}" : Spanish.TextInfo.ToTitleCase(Dining.Today.ToString("dddd d 'de' MMMM", Spanish)))}"
+            ? $"Restaurante · {(_table is { } table ? $"{table.Restaurant} · {FloorRules.Time(table.Table.Time)}" : DashboardText.LongDay(Dining.Today))}"
             : _snapshot is { HasProperty: true } data
-            ? $"{Spanish.TextInfo.ToTitleCase(data.Day.ToString("dddd d 'de' MMMM", Spanish))} · {data.PropertyName}"
+            ? $"{DashboardText.LongDay(data.Day)} · {data.PropertyName}"
             : "El día de tu propiedad, en un solo lugar.";
+
+    private string HeadIcon => UnitId is not null ? "ti-door" : TableId is not null ? "ti-armchair" : DashboardViews.Icon(_view);
 
     private string Heading => UnitId is not null
         ? _unit is { } unit ? $"{unit.Name} · {DoorRules.Label(unit.Style)}" : "Detalle de la unidad"

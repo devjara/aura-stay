@@ -8,15 +8,13 @@ public sealed record StaffCard(
     bool IsSelf,
     bool CanGrant,
     bool CanEditAccount,
-    bool CanSetFloat,
     bool AllAccess,
     string RoleName,
     string RoleColor,
     IReadOnlyList<StaffCardModule> Modules,
     IReadOnlyList<AccessExceptionRow> Exceptions,
     StaffCardMoney Money,
-    StaffCardCash Cash,
-    IReadOnlyList<StaffCardActivity> Today)
+    StaffCardCash Cash)
 {
     public int ActiveExceptions => Exceptions.Count(x => x.ExpiresAtUtc is null || x.ExpiresAtUtc > DateTime.UtcNow);
 }
@@ -36,12 +34,20 @@ public sealed record StaffCardPerson(Guid Id, string Name, string Email, Guid Ro
 
 /// <summary>Un módulo: lo que dice su perfil y cómo queda con su excepción encima.</summary>
 public sealed record StaffCardModule(string Key, string Name, string Group, string ProfileLevel, string EffectiveLevel,
-    bool EffectiveView, bool FromException);
+    bool EffectiveView, bool FromException)
+{
+    /// <summary>Si con todo encima puede registrar y cambiar, no solo ver.</summary>
+    public bool EffectiveEdit { get; init; }
 
-/// <summary>Los cuatro números de dinero de la ficha.</summary>
-public sealed record StaffCardMoney(decimal CollectedToday, int ChargesToday, decimal CashToday, bool BoxOpen,
-    DateTimeOffset? BoxOpenedAt, decimal MonthDifference, int MonthFlags, int RefundsRequested,
-    IReadOnlyList<string> RefundApprovers);
+    /// <summary>Si con todo encima llega a las acciones críticas.</summary>
+    public bool EffectiveCritical { get; init; }
+
+    /// <summary>Si su perfil trae las acciones críticas, sin contar excepciones.</summary>
+    public bool ProfileCritical { get; init; }
+}
+
+/// <summary>Si tiene una caja abierta y desde cuándo.</summary>
+public sealed record StaffCardMoney(bool BoxOpen, DateTimeOffset? BoxOpenedAt);
 
 /// <summary>Su caja: el fondo que recibe, si tiene PIN y sus últimos cortes.</summary>
 public sealed record StaffCardCash(decimal? OwnFloat, decimal DefaultFloat, IReadOnlyList<StaffCardCut> LastCuts)
@@ -53,5 +59,3 @@ public sealed record StaffCardCash(decimal? OwnFloat, decimal DefaultFloat, IRea
 public sealed record StaffCardCut(Guid Id, string Code, bool IsFinal, DateTimeOffset At, decimal Difference,
     bool IsFlagged, string? ReviewedByName, string? ReviewNote);
 
-/// <summary>Un movimiento que registró hoy en el sistema.</summary>
-public sealed record StaffCardActivity(DateTimeOffset At, string Text, decimal? Amount, string Tone);

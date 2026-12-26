@@ -1,0 +1,82 @@
+<section class="card custom-card mb-0"><div class="card-body">
+    <div class="timeline__head">
+        <h2>Lo que registraste</h2>
+        <div class="timeline__filters" role="group" aria-label="Periodo">
+            <button type="button" class="timeline__filter" aria-pressed="@Pressed(!_week)" @onclick="() => ShowWeek(false)">Hoy</button>
+            <button type="button" class="timeline__filter" aria-pressed="@Pressed(_week)" @onclick="() => ShowWeek(true)">7 días</button>
+        </div>
+    </div>
+
+    @if (Kinds.Count > 1)
+    {
+        <div class="timeline__filters" role="group" aria-label="Tipo de registro">
+            <button type="button" class="timeline__filter" aria-pressed="@Pressed(_kind is null)" @onclick="() => ShowKind(null)">Todo</button>
+            @foreach (var kind in Kinds)
+            {
+                <button type="button" class="timeline__filter" @key="kind" aria-pressed="@Pressed(_kind == kind)" @onclick="() => ShowKind(kind)">@MyActivityRules.KindLabel(kind) <span class="timeline__count">@CountOf(kind)</span></button>
+            }
+        </div>
+    }
+
+    @if (Filtered.Count == 0)
+    {
+        @if (_kind is null && _week)
+        {
+            <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Staff" Title="Nada en los últimos 7 días" Text="Lo que registres en AuraStay aparecerá aquí." />
+        }
+        else if (_kind is null)
+        {
+            <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Staff" Title="Hoy todavía no registras nada" Text="Aquí verás lo que vayas haciendo en el día." Action="Ver 7 días" OnAction="() => ShowWeek(true)" />
+        }
+        else
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Nada de este tipo en el periodo" Text="Prueba con otro tipo o con los últimos 7 días." Action="Ver todo" OnAction="() => ShowKind(null)" />
+        }
+    }
+
+    @foreach (var day in Filtered.Take(_shown).GroupBy(e => e.Day))
+    {
+        <h3 class="timeline__day" @key="day.Key">@MyActivityRules.DayLabel(day.Key, Today)</h3>
+        <ol class="timeline__list">
+            @foreach (var item in day)
+            {
+                <li>
+                    <span class="timeline__icon menu-tone" data-tone="@MyActivityRules.KindTone(item.Kind)" aria-hidden="true"><i class="@item.Icon"></i></span>
+                    <div class="timeline__what"><span>@item.What</span><small class="text-muted">@item.Reference</small></div>
+                    <div class="timeline__when">@if (item.Amount is { } amount) { <strong>@MyActivityRules.Signed(amount, plus: item.Kind == MyActivityKind.Cash)</strong> }<small class="text-muted">@item.At.ToString("HH:mm")</small></div>
+                </li>
+            }
+        </ol>
+    }
+
+    @if (Filtered.Count > _shown)
+    {
+        <button type="button" class="btn btn-light w-100 mt-3" @onclick="() => _shown += PageSize">Ver más (@(Filtered.Count - _shown))</button>
+    }
+</div></section>
+
+@code {
+    /// <summary>Cuántos renglones se enseñan de una vez.</summary>
+    public const int PageSize = 15;
+
+    [Parameter, EditorRequired] public IReadOnlyList<MyActivityEvent> Events { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private bool _week;
+    private MyActivityKind? _kind;
+    private int _shown = PageSize;
+
+    private IReadOnlyList<MyActivityKind> Kinds => [.. Events.Select(e => e.Kind).Distinct().Order()];
+
+    private IReadOnlyList<MyActivityEvent> Filtered =>
+        [.. Events.Where(e => (_week || e.Day == Today) && (_kind is null || e.Kind == _kind))];
+
+    /// <summary>Cuántos registros de ese tipo hay en el periodo elegido.</summary>
+    private int CountOf(MyActivityKind kind) => Events.Count(e => e.Kind == kind && (_week || e.Day == Today));
+
+    private void ShowWeek(bool week) { _week = week; _shown = PageSize; }
+
+    private void ShowKind(MyActivityKind? kind) { _kind = kind; _shown = PageSize; }
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+}
