@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Ui.Categories;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
@@ -45,10 +47,20 @@ public sealed class MenuService(
 
         var rows = await db.Dishes.AsNoTracking()
             .Include(d => d.Tags)
+            .Include(d => d.Category)
+            .Include(d => d.Subcategory)
             .Where(d => d.RestaurantId == venueId)
             .ToListAsync();
 
-        return [.. rows.Select(ToModel).OrderBy(d => d.Category).ThenBy(d => d.Name)];
+        return [.. rows.Select(ToModel).OrderByCategory(d => d.Category).ThenBy(d => d.Name)];
+    }
+
+    /// <summary>Las categorías de platillos, en el orden de la carta.</summary>
+    public async Task<IReadOnlyList<CategoryOption>> CategoriesAsync()
+    {
+        await RequireViewAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        return await CategoryLookup.OptionsAsync(db, CategoryCatalog.Dishes, tenant.PropertyId);
     }
 
     /// <summary>
@@ -292,6 +304,15 @@ public sealed class MenuService(
         if (clash is not null)
             return $"Ese restaurante ya tiene un platillo llamado «{clash}».";
 
+        try
+        {
+            await CategoryLookup.ResolveAsync(db, CategoryCatalog.Dishes, actor.PropertyId, dish.Category.Id, dish.Category.SubcategoryId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ex.Message;
+        }
+
         var row = await db.Dishes.Include(d => d.Tags).FirstOrDefaultAsync(d => d.Id == dish.Id);
         var created = row is null;
 
@@ -314,7 +335,8 @@ public sealed class MenuService(
         row.RestaurantId = dish.VenueId;
         row.Name = name;
         row.Description = dish.Description?.Trim() ?? "";
-        row.Category = dish.Category;
+        row.CategoryId = dish.Category.Id;
+        row.SubcategoryId = dish.Category.SubcategoryId;
         row.Price = dish.Price;
         row.PhotoUrl = string.IsNullOrWhiteSpace(dish.PhotoUrl) ? null : dish.PhotoUrl.Trim();
         row.IsAvailableToday = dish.IsAvailableToday;
@@ -375,7 +397,8 @@ public sealed class MenuService(
             RestaurantId = original.RestaurantId,
             Name = name,
             Description = original.Description,
-            Category = original.Category,
+            CategoryId = original.CategoryId,
+            SubcategoryId = original.SubcategoryId,
             Price = original.Price,
             PhotoUrl = original.PhotoUrl,
             IsAvailableToday = false,
@@ -442,12 +465,12 @@ public sealed class MenuService(
         ],
         hasHistory);
 
-    private static Dish ToModel(E.Dish row) => new(
+    internal static Dish ToModel(E.Dish row) => new(
         row.Id,
         row.RestaurantId,
         row.Name,
         row.Description,
-        row.Category,
+        CategoryLookup.Tag(row.Category, row.Subcategory),
         row.Price,
         [.. row.Tags.Select(t => t.Tag).OrderBy(t => t)],
         row.PhotoUrl,

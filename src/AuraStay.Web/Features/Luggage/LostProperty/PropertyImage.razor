@@ -4,7 +4,7 @@
 }
 else
 {
-    <div class="lost-image-placeholder @CssClass" role="img" aria-label="Sin fotografía"><i aria-hidden="true" class="@(Item.Category == "Electrónica" ? "ri-plug-line" : Item.Category == "Documentos / Valor" ? "ri-passport-line" : Item.Category == "Joyería" ? "ri-time-line" : "ri-archive-line")"></i><span>Sin fotografía</span></div>
+    <div class="lost-image-placeholder @CssClass" role="img" aria-label="Sin fotografía"><i aria-hidden="true" class="ri-archive-line"></i><span>Sin fotografía</span></div>
 }
 @code {
     [Parameter, EditorRequired] public LostPropertyCard Item { get; set; } = new();

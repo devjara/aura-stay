@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Features.Hospitality.Reporting.Models;
 
 namespace AuraStay.Web.Features.Hospitality.Reporting.Services;
@@ -6,14 +7,14 @@ namespace AuraStay.Web.Features.Hospitality.Reporting.Services;
 /// Lo que la pantalla de Metas del personal tiene cargado: equipo, metas del
 /// mes y permisos de la sesión.
 /// </summary>
-public sealed class TeamGoalsState(StaffGoalService service)
+public sealed class TeamGoalsState(StaffGoalService service, ILogger<TeamGoalsState> log)
 {
     public IReadOnlyList<TeamMember> Members { get; private set; } = [];
     public List<StaffGoal> Goals { get; } = [];
     public StaffGoalAccess Access { get; private set; } = new(null, false, false);
     public DateOnly ActiveMonth { get; private set; } = FirstOf(DateOnly.FromDateTime(DateTime.Today));
     public bool Loaded { get; private set; }
-    public string? LoadError { get; private set; }
+    public LoadFailure? Failure { get; private set; }
 
     public static IReadOnlyList<GoalMetric> Metrics => StaffGoalCatalog.Metrics;
     public static IEnumerable<GoalMetric> TemplateMetrics(TeamArea area) => StaffGoalCatalog.Template(area);
@@ -31,10 +32,9 @@ public sealed class TeamGoalsState(StaffGoalService service)
             var goals = await service.GoalsAsync(ActiveMonth);
             Goals.Clear();
             Goals.AddRange(goals);
-            LoadError = null;
+            Failure = null;
         }
-        catch (InvalidOperationException ex) { LoadError = ex.Message; }
-        catch (Exception) { LoadError = "No se pudieron leer las metas. Recarga la página."; }
+        catch (Exception ex) { Failure = log.ReportLoad(ex, "las metas"); }
         Loaded = true;
     }
 

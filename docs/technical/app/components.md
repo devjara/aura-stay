@@ -438,11 +438,13 @@ Lo que falla dentro del propio layout (el menú, la cabecera) queda fuera del l�
 
 ### [`Components/Layout/SectionErrorBoundary.razor`](../../../src/AuraStay.Web/Components/Layout/SectionErrorBoundary.razor) · 15 de diciembre de 2026
 
-Hereda de `ErrorBoundaryBase` y no de `ErrorBoundary`, para poner el aviso con el mismo aspecto que «No tienes acceso a esta sección» de `Routes.razor` (icono, título, texto y un botón) y registrar el error con un mensaje propio.
+Hereda de `ErrorBoundaryBase` y no de `ErrorBoundary`, para enseñar [`LoadError`](../common/ui.md) y registrar el error con el código que sale en pantalla. Desde el 26 de diciembre de 2026 nombra la pantalla («No pudimos mostrar «Reservas»») con el título del menú y ofrece ir al inicio.
+
+- **Segundo fallo.** Al reintentar, la página se crea de nuevo y el aviso anterior desaparece, así que es el límite quien recuerda el reintento: si falla otra vez antes de un minuto, el texto cambia. `Reset()`, al navegar, lo olvida.
 
 - **«Reintentar»** llama a `Recover()`. La página se vuelve a crear desde cero y su `OnInitializedAsync` corre otra vez.
 - **Solo con el entorno `Development`** (la máquina local) el aviso enseña el tipo y el mensaje de la excepción. En los servidores de dev, UAT y producción no se muestra, para no enseñar detalles internos: queda en el log.
-- **El portal del huésped** (`GuestLayout`) no lo usa todavía. Sus estilos son CSS acotado a `GuestPortal` y el aviso necesita un diseño propio para el huésped.
+- **El portal del huésped** usa `GuestErrorBoundary`, con el mismo dibujo y un texto para el huésped.
 
 ### [`Components/Layout/RibbonMenu.razor`](../../../src/AuraStay.Web/Components/Layout/RibbonMenu.razor) y [`BottomMenu.razor`](../../../src/AuraStay.Web/Components/Layout/BottomMenu.razor)
 

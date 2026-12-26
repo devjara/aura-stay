@@ -51,18 +51,13 @@
         </div>
     </header>
 
-    @if (_error)
+    @if (_failure is not null && HasData)
     {
-        <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
-            <i class="ti ti-alert-triangle" aria-hidden="true"></i>
-            <span>
-                No se pudo actualizar el panel. Intenta de nuevo con Actualizar.
-                @if (_snapshot is not null)
-                {
-                    <span>Se conservan los datos de la última consulta.</span>
-                }
-            </span>
-        </div>
+        <div class="mb-3"><LoadError Size="EmptySize.Line" Title="No pudimos actualizar el panel" Text="Se conservan los datos de la última consulta." Failure="_failure" OnRetry="RefreshAsync" /></div>
+    }
+    else if (_failure is not null)
+    {
+        <div class="dash-card"><LoadError Size="EmptySize.Page" What="@(IsDetail ? "el detalle" : "el panel")" Failure="_failure" Home="IsDetail" OnRetry="RefreshAsync" /></div>
     }
 
     <div aria-busy="@(_loading ? "true" : "false")">
@@ -76,7 +71,7 @@
             {
                 <CascadingValue Name="CanBook" Value="_canBook"><DashboardUnitDetail Unit="_unit" TimeZone="Clock.LocalTimeZone" /></CascadingValue>
             }
-            else if (!_loading && !_error)
+            else if (!_loading && _failure is null)
             {
                 <div class="dash-card"><DashboardEmpty Icon="ti-door-off" Tone="neutral" Title="No encontramos esa unidad" Text="Puede que se haya dado de baja o sea de otra propiedad." Action="Volver a las unidades" Href="/?vista=reservas" /></div>
             }
@@ -91,7 +86,7 @@
             {
                 <DashboardTableDetail Table="_table" Order="_order" />
             }
-            else if (!_loading && !_error)
+            else if (!_loading && _failure is null)
             {
                 <div class="dash-card"><DashboardEmpty Icon="ti-armchair-off" Tone="neutral" Title="No encontramos esa mesa" Text="Puede que la reserva se haya borrado o sea de otra propiedad." Action="Volver al salón" Href="/?vista=restaurante" /></div>
             }
@@ -111,7 +106,7 @@
                 <CascadingValue Name="CanBook" Value="_canBook"><DashboardContent Snapshot="_snapshot" /></CascadingValue>
             }
         }
-        @if (_snapshot is null && _unit is null && _table is null && _loading)
+        @if (_snapshot is null && _unit is null && _table is null && _loading && _failure is null)
         {
             @if (UnitId is not null || TableId is not null)
             {
@@ -149,7 +144,7 @@
     public string? ViewFromQuery { get; set; }
     private bool _canBook;
     private bool _loading;
-    private bool _error;
+    private LoadFailure? _failure;
     private DateTimeOffset? _updatedAt;
     private readonly CancellationTokenSource _refreshCancellation = new();
     private Task? _refreshTask;
@@ -159,6 +154,8 @@
         < 19 => "Buenas tardes",
         _ => "Buenas noches"
     };
+
+    private bool HasData => UnitId is not null ? _unit is not null : TableId is not null ? _table is not null : _snapshot is not null;
 
     private bool IsDetail => UnitId is not null || TableId is not null;
 
@@ -196,6 +193,7 @@
         _unitDenied = false;
         _table = null;
         _tableDenied = false;
+        _failure = null;
         await RefreshAsync();
     }
 
@@ -231,7 +229,6 @@
     {
         if (_loading) return;
         _loading = true;
-        _error = false;
         try
         {
             if (_views.Count == 0) _views = await Store.ViewsAsync();
@@ -267,14 +264,14 @@
                 _dining = _view == DashboardView.Restaurant ? await Dining.GetAsync(ct: _refreshCancellation.Token) : null;
             }
             _updatedAt = DateTimeOffset.Now;
+            _failure = null;
         }
         catch (OperationCanceledException) when (_refreshCancellation.IsCancellationRequested)
         {
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "No se pudo cargar el panel de inicio.");
-            _error = true;
+            _failure = Log.ReportLoad(ex, "el panel de inicio");
         }
         finally
         {

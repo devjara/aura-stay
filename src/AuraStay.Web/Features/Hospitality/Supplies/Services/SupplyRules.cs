@@ -20,7 +20,7 @@ public static partial class SupplyRules
     {
         if (string.IsNullOrWhiteSpace(InputSanitizer.Text(draft.Name)) || draft.Name.Length > 120) return "Escribe un nombre de hasta 120 caracteres.";
         if (!SkuPattern().IsMatch(NormalizeSku(draft.Sku))) return "El SKU admite de 2 a 30 letras, números, guiones o guiones bajos.";
-        if (!Enum.IsDefined(draft.Category) || !Enum.IsDefined(draft.Unit) || !Enum.IsDefined(draft.Location)) return "Selecciona categoría, unidad y ubicación válidas.";
+        if (draft.CategoryId == Guid.Empty || !Enum.IsDefined(draft.Unit) || !Enum.IsDefined(draft.Location)) return "Selecciona categoría, unidad y ubicación válidas.";
         if (!ValidAmount(draft.Stock) || !ValidAmount(draft.Minimum)) return "Existencia y mínimo deben estar entre 0 y 1,000,000, con hasta tres decimales.";
         if (!IsFractional(draft.Unit) && (decimal.Truncate(draft.Stock) != draft.Stock || decimal.Truncate(draft.Minimum) != draft.Minimum)) return "Esta unidad de medida requiere cantidades enteras.";
         if (draft.UnitCost is { } cost && !ValidCost(cost)) return "El costo admite un importe no negativo con hasta dos decimales.";
@@ -110,14 +110,12 @@ public static partial class SupplyRules
     }
 
 
-    public static StockCategory ToStock(SupplyCategory value) => (StockCategory)(int)value;
     public static StockMeasure ToStock(SupplyUnit value) => (StockMeasure)(int)value;
     public static StockPlace ToStock(SupplyLocation value) => (StockPlace)(int)value;
     public static StockMovementType ToStock(SupplyMovementKind value) => (StockMovementType)(int)value;
     public static StockArea ToStock(SupplyArea value) => (StockArea)(int)value;
     public static StockPayment ToStock(SupplyPayment value) => (StockPayment)(int)value;
 
-    public static SupplyCategory ToView(StockCategory value) => (SupplyCategory)(int)value;
     public static SupplyUnit ToView(StockMeasure value) => (SupplyUnit)(int)value;
     public static SupplyLocation ToView(StockPlace value) => (SupplyLocation)(int)value;
     public static SupplyMovementKind ToView(StockMovementType value) => (SupplyMovementKind)(int)value;

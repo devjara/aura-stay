@@ -264,6 +264,13 @@ public class MenuDataService
 
         new MainMenuItems(
             type: "link",
+            title: "Categorías",
+            path: "/configuration/categories",
+            icon: "ti ti-category"
+        ) { Module = ModuleAccess.Categories, Hint = "Cómo ordenas tus catálogos" },
+
+        new MainMenuItems(
+            type: "link",
             title: "Notificaciones",
             path: "/configuration/notifications",
             icon: "ti ti-bell"
@@ -328,6 +335,6 @@ public class MenuDataService
                 MenuData.RemoveAt(i);
         }
 
-        bool CanOpen(string module) => off?.Contains(module) != true && grants.Allows(module, AccessLevel.View);
+        bool CanOpen(string module) => ModuleAccess.Openers(module).Any(m => off?.Contains(m) != true && grants.Allows(m, AccessLevel.View));
     }
 }

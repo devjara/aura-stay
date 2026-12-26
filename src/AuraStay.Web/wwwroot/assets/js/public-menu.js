@@ -35,6 +35,9 @@
                 item.element.hidden = !visible;
                 if (visible) count++;
             });
+            root.querySelectorAll('[data-menu-subgroup]').forEach(group => {
+                group.hidden = ![...group.querySelectorAll('[data-menu-dish]')].some(item => !item.hidden);
+            });
             sections.forEach(section => {
                 const visible = [...section.querySelectorAll('[data-menu-dish]')].filter(item => !item.hidden).length;
                 section.hidden = visible === 0;

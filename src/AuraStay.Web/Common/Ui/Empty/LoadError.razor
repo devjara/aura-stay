@@ -1,0 +1,74 @@
+<EmptyState Kind="EmptyKind.LoadFailed" Size="Size" Art="EmptyArt.Unplugged" Heading="Heading" Title="@ShownTitle" Text="@ShownText">
+    <div class="load-error__actions">
+        @if (RetryHref is { } href)
+        {
+            <a class="btn load-error__button load-error__button--retry" href="@href" data-enhance-nav="false"><i class="ti ti-refresh" aria-hidden="true"></i>Reintentar</a>
+        }
+        else if (OnRetry.HasDelegate)
+        {
+            <button type="button" class="btn load-error__button load-error__button--retry" disabled="@_retrying" @onclick="RetryAsync"><i class="ti ti-refresh" aria-hidden="true"></i>@(_retrying ? "Reintentando…" : "Reintentar")</button>
+        }
+        @if (Home)
+        {
+            <a class="btn load-error__button" href="/"><i class="ti ti-home" aria-hidden="true"></i>Ir al inicio</a>
+        }
+    </div>
+    @if (Size != EmptySize.Line && Failure?.Code is { } reference)
+    {
+        <p class="load-error__code">Si avisas al administrador, dale este código: <strong>@reference</strong></p>
+    }
+    @if (Detail is not null)
+    {
+        <p class="load-error__detail">@Detail</p>
+    }
+</EmptyState>
+
+@code {
+    /// <summary>Lo que no cargó, con su artículo: «las categorías».</summary>
+    [Parameter] public string What { get; set; } = "esta sección";
+
+    /// <summary>Un título propio, cuando «No pudimos cargar…» no sirve.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public LoadFailure? Failure { get; set; }
+    [Parameter] public EmptySize Size { get; set; } = EmptySize.Block;
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    /// <summary>Vuelve a pedir la página con un enlace, para las que no son interactivas.</summary>
+    [Parameter] public string? RetryHref { get; set; }
+
+    /// <summary>Ofrece volver al inicio.</summary>
+    [Parameter] public bool Home { get; set; }
+
+    /// <summary>Ya se reintentó y volvió a fallar.</summary>
+    [Parameter] public bool Again { get; set; }
+
+    /// <summary>El título es el de la página, porque el suyo no llegó a pintarse.</summary>
+    [Parameter] public bool Heading { get; set; }
+
+    /// <summary>El error técnico. Solo en desarrollo.</summary>
+    [Parameter] public string? Detail { get; set; }
+
+    private bool _retrying, _retried;
+
+    private bool StillFailing => Again || _retried;
+
+    private string ShownTitle => Title ?? (StillFailing ? $"Todavía no podemos cargar {What}" : $"No pudimos cargar {What}");
+
+    private string ShownText => Text ?? Failure?.Reason ?? (StillFailing
+        ? "Espera un minuto y vuelve a intentarlo. Si sigue igual, avisa al administrador; el resto del panel funciona."
+        : "Lo que ya guardaste no se perdió. Suele resolverse al intentarlo de nuevo.");
+
+    private async Task RetryAsync()
+    {
+        if (_retrying) return;
+        _retrying = true;
+        try { await OnRetry.InvokeAsync(); }
+        finally
+        {
+            _retrying = false;
+            _retried = true;
+        }
+    }
+}

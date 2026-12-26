@@ -25,7 +25,7 @@ public sealed class SupplyService(
     public async Task<SupplySnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var items = (await db.SupplyItems.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct)).Select(ToCard).ToArray();
+        var items = (await db.SupplyItems.AsNoTracking().Include(x => x.Category).Include(x => x.Subcategory).OrderBy(x => x.Name).ToListAsync(ct)).Select(ToCard).ToArray();
 
         var rows = await db.SupplyMovements
             .AsNoTracking()
@@ -37,7 +37,11 @@ public sealed class SupplyService(
         var purchases = rows.Where(r => r.Movement.Payment.HasValue).Select(r => ToPurchase(r.Movement)).ToArray();
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
-        return new SupplySnapshot(items, movements, SupplyRules.Kpis(items, movements, purchases, today)) { Purchases = purchases };
+        return new SupplySnapshot(items, movements, SupplyRules.Kpis(items, movements, purchases, today)) 
+        {
+            Purchases = purchases,
+            Categories = await CategoryLookup.OptionsAsync(db, CategoryCatalog.Supplies, tenant.PropertyId, ct)
+        };
     }
 
     /// <summary>
@@ -93,7 +97,7 @@ public sealed class SupplyService(
         }
         else
         {
-            row = await db.SupplyItems.FirstOrDefaultAsync(x => x.Id == draft.Id, ct)
+            row = await db.SupplyItems.Include(x => x.Category).Include(x => x.Subcategory).FirstOrDefaultAsync(x => x.Id == draft.Id, ct)
                 ?? throw new InvalidOperationException("El insumo ya no existe.");
             var hasMovements = await db.SupplyMovements.AnyAsync(x => x.SupplyItemId == row.Id, ct);
             if (SupplyRules.ValidateEdit(ToCard(row), draft, hasMovements) is { } editError)
@@ -101,9 +105,12 @@ public sealed class SupplyService(
             before = row.Stock;
         }
 
+        var category = await CategoryLookup.ResolveAsync(db, CategoryCatalog.Supplies, row.PropertyId, draft.CategoryId, draft.SubcategoryId, ct);
+
         row.Name = InputSanitizer.Text(draft.Name, 120)!;
         row.Sku = sku;
-        row.Category = SupplyRules.ToStock(draft.Category);
+        row.CategoryId = category.Id;
+        row.SubcategoryId = category.SubcategoryId;
         row.Measure = SupplyRules.ToStock(draft.Unit);
         row.Place = SupplyRules.ToStock(draft.Location);
         row.Stock = draft.Stock;
@@ -116,7 +123,7 @@ public sealed class SupplyService(
 
         if (row.Stock != before)
         {
-            db.SupplyMovements.Add(Movement(row, created ? StockMovementType.Entry : StockMovementType.Count, before, row.Stock,
+            db.SupplyMovements.Add(Movement(row, category.Label, created ? StockMovementType.Entry : StockMovementType.Count, before, row.Stock,
                 created ? StockArea.Purchase : StockArea.Count,
                 created ? "Existencia inicial" : "Corrección desde edición del insumo", null, "", actor, now));
         }
@@ -124,7 +131,7 @@ public sealed class SupplyService(
         await SaveOrExplainAsync(db, $"guardar el insumo {sku}", ct);
         log.LogInformation("Insumo guardado: {Sku} · existencia {Before} → {After}.", sku, before, row.Stock);
         await alerts.CheckAsync([(row.Id, before)], ct);
-        return ToCard(row);
+        return ToCard(row, category);
     }
 
     public async Task<SupplyItemCard> RegisterMovementAsync(SupplyMovementDraft draft, CancellationToken ct = default)
@@ -132,7 +139,7 @@ public sealed class SupplyService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await RequireEditAsync();
 
-        var row = await db.SupplyItems.FirstOrDefaultAsync(x => x.Id == draft.ItemId, ct);
+        var row = await db.SupplyItems.Include(x => x.Category).Include(x => x.Subcategory).FirstOrDefaultAsync(x => x.Id == draft.ItemId, ct);
         var card = row is null ? null : ToCard(row);
         if (SupplyRules.ValidateMovement(draft, card) is { } error) throw new InvalidOperationException(error);
         if (row!.Version != draft.ExpectedVersion) throw new InvalidOperationException(SupplyRules.VersionConflict);
@@ -153,7 +160,7 @@ public sealed class SupplyService(
         var after = SupplyRules.After(draft.Kind, before, quantity);
         var now = clock.GetUtcNow().UtcDateTime;
 
-        var movement = Movement(row, SupplyRules.ToStock(draft.Kind), before, after, SupplyRules.ToStock(SupplyRules.Area(draft)),
+        var movement = Movement(row, card!.Category.Label, SupplyRules.ToStock(draft.Kind), before, after, SupplyRules.ToStock(SupplyRules.Area(draft)),
             InputSanitizer.Text(draft.Reference, 160) ?? "Salida operativa", unitId, InputSanitizer.Text(draft.Notes, 500) ?? "", actor, now);
 
         if (draft.Kind == SupplyMovementKind.Entry)
@@ -201,7 +208,7 @@ public sealed class SupplyService(
 
     private (Guid? Id, string Name) Actor() => (session.Id, SupplyRules.Actor(session.FullName));
 
-    private static E.SupplyMovement Movement(E.SupplyItem item, StockMovementType type, decimal before, decimal after,
+    private static E.SupplyMovement Movement(E.SupplyItem item, CategoryLabel category, StockMovementType type, decimal before, decimal after,
         StockArea area, string reference, Guid? unitId, string notes, (Guid? Id, string Name) actor, DateTime at) => new()
         {
             Id = Guid.CreateVersion7(),
@@ -219,7 +226,8 @@ public sealed class SupplyService(
             StaffName = actor.Name,
             ItemName = item.Name,
             ItemSku = item.Sku,
-            ItemCategory = item.Category,
+            ItemCategory = category.Name,
+            ItemCategoryTone = category.Tone,
             ItemMeasure = item.Measure
         };
 
@@ -245,8 +253,10 @@ public sealed class SupplyService(
 
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
-    private static SupplyItemCard ToCard(E.SupplyItem x) =>
-        new(x.Id, x.Name, x.Sku, SupplyRules.ToView(x.Category), SupplyRules.ToView(x.Measure), SupplyRules.ToView(x.Place),
+    private static SupplyItemCard ToCard(E.SupplyItem x) => ToCard(x, CategoryLookup.Tag(x.Category, x.Subcategory));
+
+    private static SupplyItemCard ToCard(E.SupplyItem x, CategoryTag category) =>
+        new(x.Id, x.Name, x.Sku, category, SupplyRules.ToView(x.Measure), SupplyRules.ToView(x.Place),
             x.Stock, x.Minimum, x.UnitCost, x.Supplier, x.IsActive, x.Version);
 
     private static SupplyMovementRow ToRow(E.SupplyMovement x, string? unit) =>
@@ -254,6 +264,6 @@ public sealed class SupplyService(
             x.Before, x.After, SupplyRules.ToView(x.Area), x.Reference, unit, x.Notes, x.StaffName);
 
     private static SupplyPurchaseRow ToPurchase(E.SupplyMovement x) =>
-        new(x.Id, x.Id, x.SupplyItemId, Utc(x.AtUtc), x.ItemName, x.ItemSku, SupplyRules.ToView(x.ItemCategory), SupplyRules.ToView(x.ItemMeasure),
+        new(x.Id, x.Id, x.SupplyItemId, Utc(x.AtUtc), x.ItemName, x.ItemSku, new CategoryLabel(x.ItemCategory, x.ItemCategoryTone), SupplyRules.ToView(x.ItemMeasure),
             x.After - x.Before, x.PreviousUnitCost, x.PurchaseUnitCost!.Value, SupplyRules.ToView(x.Payment!.Value), x.Reference);
 }

@@ -17,9 +17,7 @@ public sealed record StayUnit
 
     public string? Description { get; init; }
 
-    public required Guid CategoryId { get; init; }
-
-    public required string CategoryName { get; init; }
+    public required CategoryTag Category { get; init; }
 
     /// <summary>Tarifa por noche cuando ninguna regla de tarifa la pisa.</summary>
     public required decimal BasePrice { get; init; }

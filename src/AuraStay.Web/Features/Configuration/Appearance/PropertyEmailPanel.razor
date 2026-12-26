@@ -1,17 +1,19 @@
 @using AuraStay.Web.Common.Email
 @using AuraStay.Web.Features.Notifications.Email.Services
 @inject PropertyEmailService EmailStore
+@inject ILogger<PropertyEmailPanel> Log
 
 <section class="card custom-card" id="property-email">
     <div class="card-header"><div><h2 class="card-title"><i class="ri-mail-settings-line me-2" aria-hidden="true"></i>Correo del alojamiento</h2><p class="text-muted mb-0 mt-1">Tu nombre y tu dirección en los mensajes que recibe el equipo.</p></div></div>
     <div class="card-body">
-        @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error <button type="button" class="btn btn-light" disabled="@_busy" @onclick="LoadAsync">Volver a consultar</button></div> }
+        @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
+        @if (_failure is not null) { <LoadError What="el correo del alojamiento" Failure="_failure" OnRetry="LoadAsync" /> }
         @if (_message is not null) { <p class="alert alert-success" role="status">@_message</p> }
         @if (_view is { } view)
         {
             <PropertyEmailEditor View="view" CanEdit="CanEdit" Busy="_busy" OnSaveSender="SaveSenderAsync" OnConnect="ConnectAsync" OnCheck="CheckAsync" OnRemove="RemoveAsync" />
         }
-        else if (_error is null) { <Skeleton Shape="SkeletonShape.Form" Label="Consultando el correo del alojamiento…" Rows="4" Framed="false" /> }
+        else if (_failure is null) { <Skeleton Shape="SkeletonShape.Form" Label="Consultando el correo del alojamiento…" Rows="4" Framed="false" /> }
     </div>
 </section>
 @code {
@@ -19,6 +21,7 @@
     private PropertyEmailView? _view;
     private bool _busy;
     private string? _error, _message;
+    private LoadFailure? _failure;
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
@@ -26,8 +29,8 @@
         if (_busy) return;
         _busy = true;
         _error = null;
-        try { _view = await EmailStore.GetAsync(); }
-        catch (Exception ex) when (ex is InvalidOperationException or EmailProviderException or HttpRequestException) { _error = "No se pudo consultar el correo. Inténtalo de nuevo."; }
+        try { _view = await EmailStore.GetAsync(); _failure = null; }
+        catch (Exception ex) when (ex is InvalidOperationException or EmailProviderException or HttpRequestException) { _failure = Log.ReportLoad(ex, "el correo del alojamiento"); }
         finally { _busy = false; }
     }
 

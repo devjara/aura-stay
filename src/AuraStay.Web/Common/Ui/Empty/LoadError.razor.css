@@ -1,0 +1,41 @@
+.load-error__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .625rem; }
+.load-error__actions:empty { display: none; }
+
+.load-error__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 2.75rem;
+    padding: .5rem 1.125rem;
+    border: 1px solid #b9c4d2;
+    border-radius: .625rem;
+    background: #ffffff;
+    color: #33445c;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.load-error__button:hover, .load-error__button:active { border-color: #33445c; background: #f1f5f9; color: #33445c; }
+.load-error__button:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; box-shadow: none; }
+.load-error__button--retry { border-color: #0f766e; background: #0f766e; color: #ffffff; }
+.load-error__button--retry:hover, .load-error__button--retry:active, .load-error__button--retry:disabled { border-color: #115e59; background: #115e59; color: #ffffff; }
+
+.load-error__code { margin: 0; font-size: .8125rem; line-height: 1.5; }
+.load-error__code strong { color: var(--empty-title); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.load-error__detail { max-width: 40rem; margin: 0; font: .75rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+
+[data-theme-mode="dark"] .load-error__button { border-color: rgba(148, 163, 184, .38); background: #1b2531; color: #e2e8f0; }
+[data-theme-mode="dark"] .load-error__button:hover, [data-theme-mode="dark"] .load-error__button:active { border-color: #cbd5e1; background: #263540; color: #f1f5f9; }
+[data-theme-mode="dark"] .load-error__button--retry { border-color: #78d2c6; background: #78d2c6; color: #10302d; }
+[data-theme-mode="dark"] .load-error__button--retry:hover, [data-theme-mode="dark"] .load-error__button--retry:active, [data-theme-mode="dark"] .load-error__button--retry:disabled { border-color: #a3e4db; background: #a3e4db; color: #10302d; }
+
+.empty-state--line .load-error__button { min-height: 2.25rem; padding: .25rem .75rem; font-size: .8125rem; }
+.empty-state--line .load-error__button--retry { border-color: #b9c4d2; background: #ffffff; color: #33445c; }
+.empty-state--line .load-error__button--retry:hover, .empty-state--line .load-error__button--retry:active, .empty-state--line .load-error__button--retry:disabled { border-color: #33445c; background: #f1f5f9; color: #33445c; }
+[data-theme-mode="dark"] .empty-state--line .load-error__button--retry { border-color: rgba(148, 163, 184, .38); background: #1b2531; color: #e2e8f0; }
+
+@media (max-width: 575.98px) {
+    .load-error__actions { align-self: stretch; }
+    .load-error__button { flex: 1 1 12rem; }
+}

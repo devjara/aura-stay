@@ -7,9 +7,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AuraStay.Web.Features.Hospitality.Reporting.Services;
 
-/// <summary>Una categoría para el desplegable de la barra de filtros.</summary>
-public sealed record CategoryOption(Guid Id, string Name);
-
 /// <summary>
 /// Las cifras del panel, agregadas desde las tablas que ya existen.
 /// </summary>
@@ -38,7 +35,7 @@ public sealed class ReportingService(IDbContextFactory<AppDbContext> dbFactory)
     public async Task<IReadOnlyList<CategoryOption>> CategoriesAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await CategoriesCoreAsync(db, ct);
+        return await CategoryLookup.OptionsAsync(db, CategoryCatalog.Units, null, ct);
     }
 
     /// <summary>Todo el reporte de un tirón. Ver <see cref="BuildCoreAsync"/>.</summary>
@@ -54,12 +51,6 @@ public sealed class ReportingService(IDbContextFactory<AppDbContext> dbFactory)
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await DaySheetCoreAsync(db, day, ct);
     }
-
-    private async Task<IReadOnlyList<CategoryOption>> CategoriesCoreAsync(AppDbContext db, CancellationToken ct) =>
-        await db.UnitCategories
-            .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-            .Select(c => new CategoryOption(c.Id, c.Name))
-            .ToListAsync(ct);
 
     /// <summary>
     /// Todo el reporte de un tirón.
@@ -107,7 +98,7 @@ public sealed class ReportingService(IDbContextFactory<AppDbContext> dbFactory)
             from rate in db.BookingNightlyRates
             join booking in db.Bookings on rate.BookingId equals booking.Id
             join unit in db.Units on booking.UnitId equals unit.Id
-            join category in db.UnitCategories on unit.UnitCategoryId equals category.Id
+            join category in db.Categories on unit.UnitCategoryId equals category.Id
             where rate.StayDate >= range.From
                && rate.StayDate <= range.To
                && OccupyingStatuses.Contains(booking.Status)
@@ -165,7 +156,7 @@ public sealed class ReportingService(IDbContextFactory<AppDbContext> dbFactory)
     {
         var query =
             from unit in db.Units
-            join category in db.UnitCategories on unit.UnitCategoryId equals category.Id
+            join category in db.Categories on unit.UnitCategoryId equals category.Id
             where unit.Status != UnitStatus.Inactive
             select new { unit.Id, unit.Name, CategoryId = category.Id, CategoryName = category.Name };
 

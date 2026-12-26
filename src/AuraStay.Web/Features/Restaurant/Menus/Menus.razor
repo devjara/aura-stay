@@ -160,7 +160,7 @@ else if (SelectedVenue is { } selected)
         </div>
     </div>
 
-    <DishFilterBar Filter="_dishFilter" FilterChanged="OnDishFilterChanged" />
+    <DishFilterBar Categories="_categories" Filter="_dishFilter" FilterChanged="OnDishFilterChanged" />
 
     <DishTable Empty="EmptyDishes" Dishes="VisibleDishes" CanEdit="_canEdit"
                VenueName="@selected.Name"
@@ -181,7 +181,8 @@ else
             OnClose="CloseVenueModal"
             OnSubmit="SubmitVenueAsync" />
 
-<DishModal IsOpen="_showDishModal"
+<DishModal Categories="_categories"
+           IsOpen="_showDishModal"
            Editing="_editingDish"
            DefaultVenueId="_selectedVenueId"
            Venues="_venues"
@@ -270,6 +271,7 @@ else
 
     private VenueFilter _venueFilter = new();
     private DishFilter _dishFilter = new();
+    private IReadOnlyList<CategoryOption> _categories = [];
 
     private Guid _selectedVenueId;
 
@@ -304,6 +306,7 @@ else
     private async Task ReloadAsync()
     {
         _venues = await Store.VenuesAsync();
+        _categories = await Store.CategoriesAsync();
 
         if (_venues.All(v => v.Id != _selectedVenueId))
             _selectedVenueId = _venues.Count > 0 ? _venues[0].Id : Guid.Empty;

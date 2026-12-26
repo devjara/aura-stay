@@ -217,7 +217,10 @@ public class Dish
     public Guid RestaurantId { get; set; }
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
-    public AuraStay.Web.Features.Restaurant.Menus.Models.DishCategory Category { get; set; }
+    public Guid CategoryId { get; set; }
+
+    /// <summary>Opcional: no todas las categorías se dividen.</summary>
+    public Guid? SubcategoryId { get; set; }
 
     /// <summary>0 = incluido en la estancia.</summary>
     public decimal Price { get; set; }
@@ -229,6 +232,8 @@ public class Dish
 
     public DateTime CreatedAtUtc { get; set; }
 
+    public Category? Category { get; set; }
+    public Subcategory? Subcategory { get; set; }
     public ICollection<DishDietTag> Tags { get; set; } = [];
 }
 

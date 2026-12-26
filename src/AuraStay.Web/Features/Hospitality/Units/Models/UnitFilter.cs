@@ -36,8 +36,7 @@ public sealed record UnitFilter
 {
     public string? Search { get; init; }
 
-    /// <summary><c>null</c> es «todas las categorías».</summary>
-    public Guid? CategoryId { get; init; }
+    public CategoryFilter Category { get; init; } = CategoryFilter.All;
 
     public UnitScope Scope { get; init; } = UnitScope.Active;
 
@@ -46,7 +45,7 @@ public sealed record UnitFilter
     /// <summary>Hay algo que limpiar. <c>Active</c> es el defecto, no un filtro puesto.</summary>
     public bool HasAnyFilter =>
         !string.IsNullOrWhiteSpace(Search)
-        || CategoryId is not null
+        || Category.HasValue
         || Scope != UnitScope.Active
         || Capacity != UnitCapacityFilter.Any;
 
@@ -55,7 +54,7 @@ public sealed record UnitFilter
     /// </summary>
     public bool Matches(StayUnit unit)
     {
-        if (!MatchesSearch(unit) || !MatchesCategory(unit) || !MatchesCapacity(unit))
+        if (!MatchesSearch(unit) || !Category.Matches(unit.Category) || !MatchesCapacity(unit))
             return false;
 
         return Scope switch
@@ -80,9 +79,6 @@ public sealed record UnitFilter
         return unit.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
             || unit.Slug.Contains(needle, StringComparison.OrdinalIgnoreCase);
     }
-
-    private bool MatchesCategory(StayUnit unit) =>
-        CategoryId is not { } id || unit.CategoryId == id;
 
     /// <summary>
     /// El tramo mira la capacidad total, adultos y menores juntos.

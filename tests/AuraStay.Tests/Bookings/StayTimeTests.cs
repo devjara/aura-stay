@@ -115,7 +115,7 @@ public class StayTimeTests
             {
                 Name = "Cabaña Marea",
                 BasePrice = 2_400m,
-                Category = new E.UnitCategory { Name = "Cabaña jardín" }
+                Category = new E.Category { Name = "Cabaña jardín" }
             }
         };
     }

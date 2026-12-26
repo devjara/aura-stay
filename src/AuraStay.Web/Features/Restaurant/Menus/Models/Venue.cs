@@ -61,7 +61,7 @@ public sealed record Dish(
     Guid VenueId,
     string Name,
     string Description,
-    DishCategory Category,
+    CategoryTag Category,
     decimal Price,
     IReadOnlyList<DietTag> Tags,
     string? PhotoUrl,
@@ -76,17 +76,6 @@ public sealed record Dish(
     public string PriceLabel => IsIncluded ? "Incluido en estancia" : Money.Format(Price);
 }
 
-/// <summary>Las categorías de la carta, en el orden en que se come.</summary>
-public enum DishCategory
-{
-    Breakfast,
-    Starters,
-    MainCourses,
-    Grill,
-    Desserts,
-    Drinks
-}
-
 /// <summary>
 /// Dietas y alérgenos.
 /// </summary>
@@ -98,22 +87,6 @@ public enum DietTag
     LactoseFree,
     ContainsNuts,
     Shellfish
-}
-
-/// <summary>Cómo se enseña cada categoría.</summary>
-public static class DishCategoryText
-{
-    public static readonly DishCategory[] All = Enum.GetValues<DishCategory>();
-
-    public static string Label(this DishCategory category) => category switch
-    {
-        DishCategory.Breakfast => "Desayunos",
-        DishCategory.Starters => "Entradas",
-        DishCategory.MainCourses => "Platos fuertes",
-        DishCategory.Grill => "Brasas",
-        DishCategory.Desserts => "Postres",
-        _ => "Bebidas y mixología"
-    };
 }
 
 /// <summary>Cómo se enseña cada etiqueta de dieta o alérgeno.</summary>

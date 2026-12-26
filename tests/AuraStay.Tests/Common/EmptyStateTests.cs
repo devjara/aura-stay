@@ -49,7 +49,6 @@ public sealed class EmptyStateTests
     [Theory]
     [InlineData(EmptyKind.NoMatches, "Limpiar filtros")]
     [InlineData(EmptyKind.NoneInPeriod, "Elegir otro día")]
-    [InlineData(EmptyKind.LoadFailed, "Reintentar")]
     public async Task Each_kind_brings_its_own_action(EmptyKind kind, string label)
     {
         var html = await RenderAsync(new()

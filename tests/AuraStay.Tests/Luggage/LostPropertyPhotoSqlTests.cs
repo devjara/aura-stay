@@ -80,7 +80,7 @@ public sealed class LostPropertyPhotoSqlTests(SqlTestDatabase database) : IAsync
     private static LostPropertyCard Draft(string? photo) => new()
     {
         Description = Description,
-        Category = "Electrónica",
+        Category = LostTags.Electronics,
         CommonArea = true,
         Location = PropertyOptions.Areas[0],
         FoundBy = "Recepción",

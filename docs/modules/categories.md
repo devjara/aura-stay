@@ -1,0 +1,44 @@
+# Categorías y subcategorías
+
+Un solo lugar para ordenar unidades, platillos, servicios, insumos y objetos perdidos con los nombres que usa cada negocio.
+
+## Rutas y acceso
+
+| Ruta | Página |
+|---|---|
+| `/configuration/categories` | [src/AuraStay.Web/Features/Configuration/Categories/Categories.razor](../../src/AuraStay.Web/Features/Configuration/Categories/Categories.razor) |
+
+`?catalog=` abre un catálogo: `units`, `dishes`, `services`, `supplies` o `lost-items`. Entra quien pueda ver al menos uno de esos módulos.
+
+| Catálogo | Para verlo | Para cambiarlo |
+|---|---|---|
+| Unidades | Unidades | Unidades · editar |
+| Platillos | Restaurante | Restaurante · editar |
+| Servicios | Reservas | Tarifas · editar |
+| Insumos | Insumos | Insumos · editar |
+| Objetos perdidos | Objetos perdidos | Objetos perdidos · editar |
+
+## Datos y reglas funcionales
+
+`core.Categories` y `core.Subcategories`; `CategoryService`.
+
+- Las subcategorías son opcionales y de un solo nivel.
+- Nombre, color y orden son los mismos en formularios, filtros, reportes, carta pública y portal del huésped.
+- Nada se queda sin categoría: para quitar una en uso se elige antes a cuál pasan sus artículos.
+- Los pedidos y movimientos ya guardados conservan el nombre que tenían.
+- «Alimentos», en los pedidos del huésped, es fijo: sale de las cartas de los restaurantes.
+
+## Casos de uso
+
+| Caso | Acción | Resultado esperado |
+|---|---|---|
+| 1 | Crear una categoría con subcategorías | Sale al final de la lista y en los formularios del módulo. |
+| 2 | Repetir un nombre en el mismo catálogo | Se rechaza; en otro catálogo sí se admite. |
+| 3 | Cambiar el orden | Filtros, carta y portal lo siguen. |
+| 4 | Quitar una categoría en uso | Pide a dónde pasan los artículos y los mueve. |
+| 5 | Entrar con un perfil de consulta | Se ven las categorías, sin controles para cambiarlas. |
+
+## Pruebas automatizadas relacionadas
+
+- [tests/AuraStay.Tests/Configuration/CategoryRulesTests.cs](../../tests/AuraStay.Tests/Configuration/CategoryRulesTests.cs)
+- [tests/AuraStay.Tests/Configuration/CategoryServiceSqlTests.cs](../../tests/AuraStay.Tests/Configuration/CategoryServiceSqlTests.cs)

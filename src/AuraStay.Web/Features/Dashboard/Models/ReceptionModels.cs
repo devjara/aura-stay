@@ -57,7 +57,7 @@ public sealed record DoorStay(
 public sealed record DoorDay(DateOnly Date, DoorState State, DoorStay? Stay);
 
 /// <summary>Una unidad con su forma de puerta y sus días.</summary>
-public sealed record DoorUnit(Guid Id, string Name, string Category, DoorStyle Style, IReadOnlyList<DoorDay> Days);
+public sealed record DoorUnit(Guid Id, string Name, string Category, DoorStyle Style, IReadOnlyList<DoorDay> Days, int CategoryOrder = 0);
 
 /// <summary>Las puertas de la propiedad en los próximos días, empezando hoy.</summary>
 public sealed record DashboardDoorMap(DateOnly From, IReadOnlyList<DoorUnit> Units, bool UsesWristbands = false)
@@ -115,7 +115,7 @@ public enum StayPersonRole
 public sealed record StayPerson(string Name, StayPersonRole Role);
 
 /// <summary>Una línea de un pedido a la habitación.</summary>
-public sealed record StayOrderLine(string Name, int Quantity, decimal Total, D.ServiceCategory Category);
+public sealed record StayOrderLine(string Name, int Quantity, decimal Total, string Category);
 
 /// <summary>Un pedido a la habitación de la estancia.</summary>
 public sealed record StayOrder(

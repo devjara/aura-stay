@@ -29,7 +29,7 @@ public sealed class ServiceCatalogSqlTests(SqlTestDatabase database)
         foreach (var seeded in ServiceCatalogSeed.Items)
             Assert.Contains(items, i => i.Name == seeded.Name && i.Price == seeded.Price);
 
-        Assert.DoesNotContain(items, i => i.Category == CareCategory.Food);
+        Assert.All(items, i => Assert.Contains(ServiceTags.All, tag => tag.Id == i.Category.Id));
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public sealed class ServiceCatalogSqlTests(SqlTestDatabase database)
         Assert.Null(await catalog.SaveAsync(item));
 
         Assert.Contains("Ya hay un servicio", await catalog.SaveAsync(NewItem() with { Name = item.Name.ToUpperInvariant() }));
-        Assert.Contains("carta del restaurante", await catalog.SaveAsync(NewItem() with { Category = CareCategory.Food }));
+        Assert.Contains("Elige una categoría", await catalog.SaveAsync(NewItem() with { Category = CareFood.Category }));
         Assert.Contains("negativo", await catalog.SaveAsync(NewItem() with { Price = -1m }));
     }
 
@@ -105,7 +105,7 @@ public sealed class ServiceCatalogSqlTests(SqlTestDatabase database)
     }
 
     private static ServiceItem NewItem() =>
-        new(Guid.NewGuid(), $"Servicio {Guid.NewGuid():N}"[..24], "De prueba", CareCategory.Spa, "Spa", 1200m, true, 0);
+        new(Guid.NewGuid(), $"Servicio {Guid.NewGuid():N}"[..24], "De prueba", ServiceTags.Spa, "Spa", 1200m, true, 0);
 
     private static ClaimsPrincipal Admin => new(new ClaimsIdentity(
     [

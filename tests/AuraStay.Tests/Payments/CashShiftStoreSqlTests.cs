@@ -116,7 +116,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database) : IAsyncLif
         await OpenAsync(0m);
         var stay = await TestStays.CheckedInAsync(database);
 
-        CareCatalogItem[] catalog = [new("food:1", "Desayuno continental", 120, CareCategory.Food, "Cocina", "Carta")];
+        CareCatalogItem[] catalog = [new("food:1", "Desayuno continental", 120, CareFood.Category, "Cocina", "Carta")];
         var draft = new CareOrderDraft { StayId = stay.Id, Billing = CareBilling.OnDelivery, Quantities = new() { ["food:1"] = 2 } };
 
         await using (var db = database.CreateContext())
@@ -749,7 +749,8 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database) : IAsyncLif
             StaffName = "Recepción",
             ItemName = item.Name,
             ItemSku = item.Sku,
-            ItemCategory = item.Category,
+            ItemCategory = SupplyTags.Food.Name,
+            ItemCategoryTone = SupplyTags.Food.Tone,
             ItemMeasure = item.Measure,
             PurchaseUnitCost = unitCost,
             Payment = StockPayment.Cash

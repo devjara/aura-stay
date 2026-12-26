@@ -5,6 +5,7 @@
 @inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject AuraStay.Web.Common.Security.IEditGuard Guard
 @inject IBookingStore Store
+@inject ILogger<Bookings> Log
 @inject BookingService ServiceCharges
 @inject ActiveBookingsExport Register
 @inject IJSRuntime Js
@@ -55,7 +56,7 @@ else
                   OnTransition="ApplyTransitionAsync" />
 }
 
-<BookingDetailPanel Booking="_selected" CanEdit="_canEdit" Today="Store.Today" Charges="_serviceCharges" ChargesLoading="_chargesLoading" ChargesError="@_chargesError" OnRetryCharges="LoadServiceChargesAsync"
+<BookingDetailPanel Booking="_selected" CanEdit="_canEdit" Today="Store.Today" Charges="_serviceCharges" ChargesLoading="_chargesLoading" ChargesFailure="_chargesFailure" OnRetryCharges="LoadServiceChargesAsync"
                     OnClose="CloseDetail"
                     OnTransition="ApplyTransitionAsync"
                     OnRegisterPayment="RegisterPaymentAsync"
@@ -267,7 +268,7 @@ else
 
     private IReadOnlyList<BookingServiceCharge> _serviceCharges = [];
     private bool _chargesLoading;
-    private string? _chargesError;
+    private LoadFailure? _chargesFailure;
     private async Task OpenDetail(Booking booking)
     {
         if (_chargesLoading) return;
@@ -278,7 +279,7 @@ else
     private async Task LoadServiceChargesAsync()
     {
         if (_selected is not { } booking) return;
-        _serviceCharges = []; _chargesError = null; _chargesLoading = true;
+        _serviceCharges = []; _chargesFailure = null; _chargesLoading = true;
         try
         {
             var current = await Store.FindByIdAsync(booking.Id);
@@ -289,7 +290,7 @@ else
                 _serviceCharges = charges;
             }
         }
-        catch (Exception) { if (_selected?.Id == booking.Id) _chargesError = "No se pudieron cargar los servicios. Inténtalo de nuevo."; }
+        catch (Exception ex) { if (_selected?.Id == booking.Id) _chargesFailure = Log.ReportLoad(ex, "los cargos de servicios"); }
         finally { _chargesLoading = false; }
     }
 

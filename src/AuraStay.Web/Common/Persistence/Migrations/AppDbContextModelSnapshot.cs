@@ -898,6 +898,44 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Category", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Catalog")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("DoorStyle")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tone")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId", "Catalog", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Categories", "core");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1058,10 +1096,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .ValueGeneratedOnAdd()
@@ -1095,9 +1131,16 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("RestaurantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("SubcategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId");
+
                     b.HasIndex("PropertyId");
+
+                    b.HasIndex("SubcategoryId");
 
                     b.HasIndex("RestaurantId", "Name")
                         .IsUnique();
@@ -1632,10 +1675,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid?>("BookingId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("ClaimNotes")
                         .HasMaxLength(1000)
@@ -1706,12 +1747,19 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<Guid?>("SubcategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("UnitId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
                     b.HasIndex("BookingId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("SubcategoryId");
 
                     b.HasIndex("UnitId");
 
@@ -3167,10 +3215,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .ValueGeneratedOnAdd()
@@ -3199,15 +3245,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("SubcategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("SubcategoryId");
 
                     b.HasIndex("PropertyId", "Name")
                         .IsUnique();
 
                     b.ToTable("ServiceCatalogItems", "ops", t =>
                         {
-                            t.HasCheckConstraint("CK_ServiceCatalogItems_Category", "[Category] <> 'food'");
-
                             t.HasCheckConstraint("CK_ServiceCatalogItems_Price", "[Price] >= 0");
                         });
                 });
@@ -3358,8 +3409,13 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.Property<string>("Category")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("CategoryTone")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<decimal>("LineTotal")
                         .HasPrecision(12, 2)
@@ -3587,6 +3643,35 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Subcategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("CategoryId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Subcategories", "core");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.SupplyCount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3720,10 +3805,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2(3)");
@@ -3762,6 +3845,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasPrecision(12, 3)
                         .HasColumnType("decimal(12,3)");
 
+                    b.Property<Guid?>("SubcategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Supplier")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -3779,6 +3865,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("SubcategoryId");
 
                     b.HasIndex("PropertyId", "Sku")
                         .IsUnique();
@@ -3816,8 +3906,13 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.Property<string>("ItemCategory")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("ItemCategoryTone")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<string>("ItemMeasure")
                         .IsRequired()
@@ -4202,6 +4297,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<Guid?>("SubcategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("UnitCategoryId")
                         .HasColumnType("uniqueidentifier");
 
@@ -4210,6 +4308,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("IcalExportToken")
                         .IsUnique()
                         .HasFilter("[IcalExportToken] IS NOT NULL");
+
+                    b.HasIndex("SubcategoryId");
 
                     b.HasIndex("UnitCategoryId");
 
@@ -4237,36 +4337,6 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("AmenityId");
 
                     b.ToTable("UnitAmenities", "core");
-                });
-
-            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitCategory", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("DoorStyle")
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
-
-                    b.Property<Guid>("PropertyId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PropertyId", "SortOrder");
-
-                    b.ToTable("UnitCategories", "core");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitImage", b =>
@@ -4984,6 +5054,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Category", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlock", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.CmsPage", "Page")
@@ -5033,6 +5112,12 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Dish", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
                         .HasForeignKey("PropertyId")
@@ -5044,6 +5129,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("RestaurantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Subcategory", "Subcategory")
+                        .WithMany()
+                        .HasForeignKey("SubcategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Subcategory");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.DishDietTag", b =>
@@ -5197,11 +5291,22 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Subcategory", "Subcategory")
+                        .WithMany()
+                        .HasForeignKey("SubcategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Unit", "Unit")
                         .WithMany()
@@ -5209,6 +5314,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Booking");
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Subcategory");
 
                     b.Navigation("Unit");
                 });
@@ -5597,11 +5706,26 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceCatalogItem", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Subcategory", "Subcategory")
+                        .WithMany()
+                        .HasForeignKey("SubcategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Subcategory");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceOrder", b =>
@@ -5722,6 +5846,23 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Subcategory", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "Category")
+                        .WithMany("Subcategories")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.SupplyCount", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
@@ -5773,11 +5914,26 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.SupplyItem", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Subcategory", "Subcategory")
+                        .WithMany()
+                        .HasForeignKey("SubcategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Subcategory");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.SupplyMovement", b =>
@@ -5921,13 +6077,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.UnitCategory", "Category")
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Subcategory", "Subcategory")
+                        .WithMany()
+                        .HasForeignKey("SubcategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "Category")
                         .WithMany()
                         .HasForeignKey("UnitCategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Category");
+
+                    b.Navigation("Subcategory");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitAmenity", b =>
@@ -5947,15 +6110,6 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Amenity");
 
                     b.Navigation("Unit");
-                });
-
-            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitCategory", b =>
-                {
-                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
-                        .WithMany()
-                        .HasForeignKey("PropertyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitImage", b =>
@@ -6132,6 +6286,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Cuts");
 
                     b.Navigation("Outflows");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Category", b =>
+                {
+                    b.Navigation("Subcategories");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlock", b =>

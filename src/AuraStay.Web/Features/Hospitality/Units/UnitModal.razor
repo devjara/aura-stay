@@ -69,19 +69,8 @@
                                         </span>
                                     }
                                 </div></div><div class="un-field">
-                                    <label class="form-label fs-12" for="un-category">Categoría</label>
-                                    <select id="un-category" class="form-select"
-                                            value="@_draft.CategoryId"
-                                            @onchange="OnCategoryChanged">
-                                        @if (_draft.CategoryId == Guid.Empty)
-                                        {
-                                            <option value="@Guid.Empty">Elige una…</option>
-                                        }
-                                        @foreach (var category in Categories)
-                                        {
-                                            <option value="@category.Id" @key="category.Id">@category.Name</option>
-                                        }
-                                    </select>
+                                    <CategoryFields Id="un" Catalog="D.CategoryCatalog.Units" Options="Categories"
+                                                    CategoryId="_draft.CategoryId" SubcategoryId="_draft.SubcategoryId" OnPick="PickCategory" />
                                 </div><div class="un-field">
                                     <label class="form-label fs-12" for="un-description">Descripción corta</label>
                                     <TextAreaField id="un-description" class="form-control" MaxChars="1500"
@@ -329,7 +318,7 @@
     public UnitTab InitialTab { get; set; } = UnitTab.General;
 
     [Parameter]
-    public IReadOnlyList<UnitCategoryRef> Categories { get; set; } = [];
+    public IReadOnlyList<D.CategoryOption> Categories { get; set; } = [];
 
     [Parameter]
     public IReadOnlyList<UnitAmenityRef> AmenityCatalog { get; set; } = [];
@@ -425,7 +414,8 @@
                 Name = unit.Name,
                 Slug = unit.Slug,
                 Description = unit.Description,
-                CategoryId = unit.CategoryId,
+                CategoryId = unit.Category.Id,
+                SubcategoryId = unit.Category.SubcategoryId,
                 BasePrice = unit.BasePrice,
                 MaxAdults = unit.MaxAdults,
                 MaxChildren = unit.MaxChildren,
@@ -473,11 +463,8 @@
 
     private void OnDescriptionChanged(string? description) => _draft.Description = description;
 
-    private void OnCategoryChanged(ChangeEventArgs e)
-    {
-        if (Guid.TryParse(e.Value?.ToString(), out var id))
-            _draft.CategoryId = id;
-    }
+    private void PickCategory((Guid CategoryId, Guid? SubcategoryId) pick) =>
+        (_draft.CategoryId, _draft.SubcategoryId) = pick;
 
     private void OnStatusChanged(ChangeEventArgs e)
     {
@@ -651,6 +638,8 @@
 
         public Guid CategoryId { get; set; }
 
+        public Guid? SubcategoryId { get; set; }
+
         [Range(0, 9_999_999, ErrorMessage = "La tarifa va entre $0 y $9,999,999.")]
         public decimal BasePrice { get; set; }
 
@@ -675,6 +664,7 @@
             Slug = Slug,
             Description = Description,
             CategoryId = CategoryId,
+            SubcategoryId = SubcategoryId,
             BasePrice = BasePrice,
             MaxAdults = MaxAdults,
             MaxChildren = MaxChildren,

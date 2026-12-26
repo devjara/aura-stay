@@ -36,6 +36,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 | Usuarios, roles y bitácora | [users-and-roles](modules/users-and-roles.md) | [→](../modules/users-and-roles.md) |
 | Módulos contratados | [contracted-modules](modules/contracted-modules.md) | [→](../modules/contracted-modules.md) |
 | Apariencia y Centro de Marca | [appearance](modules/appearance.md) | [→](../modules/appearance.md) |
+| Categorías y subcategorías | [categories](modules/categories.md) | [→](../modules/categories.md) |
 | Dispositivos, placas y tags | [devices](modules/devices.md) | [→](../modules/devices.md) |
 | Agenda de actividades | [event-agenda](modules/event-agenda.md) | [→](../modules/event-agenda.md) |
 | Solicitudes de eventos | [event-leads](modules/event-leads.md) | [→](../modules/event-leads.md) |

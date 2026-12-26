@@ -21,17 +21,6 @@ public static class LostPropertyRules
 
     private static readonly string[] PhotoTypes = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"];
 
-
-    public static readonly IReadOnlyDictionary<string, LostItemCategory> Categories =
-        new Dictionary<string, LostItemCategory>
-        {
-            ["Electrónica"] = LostItemCategory.Electronics,
-            ["Documentos / Valor"] = LostItemCategory.Documents,
-            ["Ropa y Accesorios"] = LostItemCategory.Clothing,
-            ["Joyería"] = LostItemCategory.Jewelry,
-            ["Otros"] = LostItemCategory.Other
-        };
-
     public static readonly IReadOnlyDictionary<string, NotifyChannel> Channels =
         new Dictionary<string, NotifyChannel>
         {
@@ -46,7 +35,6 @@ public static class LostPropertyRules
             ["Envío por paquetería"] = LostItemDelivery.Courier
         };
 
-    public static string Label(LostItemCategory value) => Categories.First(x => x.Value == value).Key;
     public static string Label(NotifyChannel value) => Channels.First(x => x.Value == value).Key;
     public static string Label(LostItemDelivery value) => DeliveryMethods.First(x => x.Value == value).Key;
 
@@ -66,7 +54,7 @@ public static class LostPropertyRules
             throw new InvalidOperationException("Completa descripción, personal y ubicación de almacén.");
 
         var places = clean.CommonArea ? PropertyOptions.Areas : units;
-        if (!Categories.ContainsKey(clean.Category) || !RetentionOptions.Contains(clean.RetentionDays) || !places.Contains(clean.Location))
+        if (clean.Category.Id == Guid.Empty || !RetentionOptions.Contains(clean.RetentionDays) || !places.Contains(clean.Location))
             throw new InvalidOperationException("Selecciona una categoría, lugar y plazo de resguardo válidos.");
 
         if (ValidateFoundAt(clean.FoundAt, now) is { } dateError)

@@ -27,8 +27,9 @@ public sealed class SectionErrorBoundaryTests
         var log = new RecordingLoggerProvider();
         var html = await RenderAsync<FailingPage>(log, "Production");
 
-        Assert.Contains("Esta sección tuvo un problema", html);
+        Assert.Contains("No pudimos mostrar «Reservas»", html);
         Assert.Contains("Reintentar", html);
+        Assert.Contains("Ir al inicio", html);
         Assert.DoesNotContain("La base no respondió", html);
         Assert.Contains(log.Errors, e => e is InvalidOperationException { Message: "La base no respondió." });
     }
@@ -55,7 +56,7 @@ public sealed class SectionErrorBoundaryTests
 
         var html = await RenderAsync<SectionErrorBoundary, DeniedPage>(log, "Production", toasts);
 
-        Assert.DoesNotContain("Esta sección tuvo un problema", html);
+        Assert.DoesNotContain("No pudimos mostrar", html);
         Assert.Equal(EditDeniedException.Text, Assert.Single(toasts.Items).Text);
         Assert.Empty(log.Errors);
     }
@@ -69,7 +70,7 @@ public sealed class SectionErrorBoundaryTests
         var html = await RenderAsync<HealthyPage>(new RecordingLoggerProvider(), "Production");
 
         Assert.Contains("Reservas del día", html);
-        Assert.DoesNotContain("Esta sección tuvo un problema", html);
+        Assert.DoesNotContain("No pudimos mostrar", html);
     }
 
     /// <summary>
@@ -82,7 +83,10 @@ public sealed class SectionErrorBoundaryTests
         var html = await RenderAsync<GuestErrorBoundary, FailingPage>(log, "Production");
 
         Assert.Contains("Algo no cargó bien", html);
-        Assert.Contains("Volver a intentar", html);
+        Assert.Contains("Reintentar", html);
+        Assert.Contains("href=\"https://localhost/menu/1\"", html);
+        Assert.DoesNotContain("código", html);
+        Assert.DoesNotContain("Ir al inicio", html);
         Assert.DoesNotContain("administrador", html);
         Assert.DoesNotContain("La base no respondió", html);
         Assert.Contains(log.Errors, e => e is InvalidOperationException);
@@ -97,16 +101,20 @@ public sealed class SectionErrorBoundaryTests
         var services = new ServiceCollection()
             .AddLogging(b => b.AddProvider(log))
             .AddSingleton<IHostEnvironment>(new Environment(environment))
+            .AddSingleton<NavigationManager>(new Navigation())
             .AddSingleton(toasts ?? new ToastService(TimeProvider.System))
             .BuildServiceProvider();
 
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var root = await renderer.RenderComponentAsync<TBoundary>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            var parameters = new Dictionary<string, object?>
             {
                 ["ChildContent"] = (RenderFragment)(b => { b.OpenComponent<TPage>(0); b.CloseComponent(); })
-            }));
+            };
+            if (typeof(TBoundary) == typeof(SectionErrorBoundary))
+                (parameters["Name"], parameters["Home"]) = ("Reservas", true);
+            var root = await renderer.RenderComponentAsync<TBoundary>(ParameterView.FromDictionary(parameters));
             return System.Net.WebUtility.HtmlDecode(root.ToHtmlString());
         });
     }
@@ -127,6 +135,11 @@ public sealed class SectionErrorBoundaryTests
     private sealed class HealthyPage : ComponentBase
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, "Reservas del día");
+    }
+
+    private sealed class Navigation : NavigationManager
+    {
+        public Navigation() => Initialize("https://localhost/", "https://localhost/menu/1");
     }
 
     private sealed class Environment(string name) : IHostEnvironment

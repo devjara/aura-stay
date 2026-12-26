@@ -274,7 +274,6 @@ public sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
 
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
         b.Property(x => x.Description).HasMaxLength(500).IsRequired();
-        b.Property(x => x.Category).HasConversion(EnumMaps.DishCategory).HasMaxLength(20).IsRequired();
         b.Property(x => x.Price).HasPrecision(10, 2);
         b.Property(x => x.PhotoUrl).HasMaxLength(500);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
@@ -284,6 +283,9 @@ public sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
 
         b.ToTable("Dishes", "restaurant", t =>
             t.HasCheckConstraint("CK_Dishes_Price", "[Price] >= 0"));
+
+        b.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Subcategory).WithMany().HasForeignKey(x => x.SubcategoryId).OnDelete(DeleteBehavior.SetNull);
 
         b.HasOne<Property>()
             .WithMany()

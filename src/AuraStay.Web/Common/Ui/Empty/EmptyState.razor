@@ -8,7 +8,8 @@
         <span class="empty-state__icon" aria-hidden="true"><i class="@(Icon ?? Kind.Icon())"></i></span>
     }
     <div class="empty-state__copy">
-        <strong class="empty-state__title">@Title</strong>
+        @if (Heading) { <h1 class="empty-state__title">@Title</h1> }
+        else { <strong class="empty-state__title">@Title</strong> }
         @if (!string.IsNullOrWhiteSpace(Text)) { <p class="empty-state__text">@Text</p> }
     </div>
     @ChildContent
@@ -24,6 +25,9 @@
     [Parameter] public EmptySize Size { get; set; } = EmptySize.Block;
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string? Text { get; set; }
+
+    /// <summary>El título es el encabezado de la página.</summary>
+    [Parameter] public bool Heading { get; set; }
 
     /// <summary>El dibujo del módulo. Solo se usa cuando todavía no se ha creado nada.</summary>
     [Parameter] public EmptyArt? Art { get; set; }

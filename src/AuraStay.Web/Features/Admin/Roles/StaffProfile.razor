@@ -9,9 +9,13 @@
 {
     <StaffCardView Data="_data" Busy="_busy" Loading="_loadingDay" OnDayChanged="PickDayAsync" OnEditAccount="EditAccountAsync" OnUnlockPin="UnlockPinAsync" OnAddException="() => { _exceptionError = null; _addingException = true; }" OnRemoveException="exception => _removing = exception" />
 }
-else if (_error is not null)
+else if (_failure is { Reason: null })
 {
-    <div class="card custom-card"><EmptyState Kind="EmptyKind.Notice" Title="@_error" Icon="ti ti-user-off" Action="Volver a Usuarios y roles" ActionIcon="ti ti-arrow-left" Href="/configuration/users-and-roles" /></div>
+    <div class="card custom-card"><LoadError Size="EmptySize.Page" What="la ficha" Failure="_failure" Home="true" OnRetry="LoadAsync" /></div>
+}
+else if (_failure is not null)
+{
+    <div class="card custom-card"><EmptyState Kind="EmptyKind.Notice" Title="@_failure.Reason" Icon="ti ti-user-off" Action="Volver a Usuarios y roles" ActionIcon="ti ti-arrow-left" Href="/configuration/users-and-roles" /></div>
 }
 else
 {
@@ -24,6 +28,7 @@ else
 @code {
     [Parameter] public Guid UserId { get; set; }
     [Inject] private MyActivityService Activity { get; set; } = default!;
+    [Inject] private ILogger<StaffProfile> Log { get; set; } = default!;
     [Inject] private StaffAccessService Store { get; set; } = default!;
 
     private readonly AuraStay.Web.Common.Ui.LatestLoad _loads = new();
@@ -35,7 +40,8 @@ else
     private StaffMemberRow? _memberDraft;
     private AccessExceptionRow? _removing;
     private bool _addingException, _busy, _loadingDay;
-    private string? _error, _exceptionError;
+    private LoadFailure? _failure;
+    private string? _exceptionError;
 
     protected override Task OnParametersSetAsync()
     {
@@ -53,9 +59,9 @@ else
             var data = await Activity.GetForAsync(UserId, _day);
             if (!ticket.IsCurrent) return;
             _data = data;
-            _error = null;
+            _failure = null;
         }
-        catch (InvalidOperationException ex) when (ticket.IsCurrent) { _data = null; _error = ex.Message; }
+        catch (InvalidOperationException ex) when (ticket.IsCurrent) { _data = null; _failure = Log.ReportLoad(ex, "la ficha"); }
     });
 
     private async Task PickDayAsync(DateOnly day)

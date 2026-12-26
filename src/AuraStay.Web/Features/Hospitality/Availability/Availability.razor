@@ -4,6 +4,7 @@
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject AvailabilityService Store
+@inject ILogger<Availability> Log
 @inject PropertyService Property
 @inject IBookingStore BookingStore
 @inject AuraStay.Web.Features.Hospitality.Wristbands.Services.WristbandService Wristbands
@@ -55,7 +56,11 @@
     </div>
 }
 
-@if (_loading && _data.Days.Count == 0)
+@if (_failure is not null)
+{
+    <LoadError Size="EmptySize.Page" What="la disponibilidad" Failure="_failure" Home="true" OnRetry="OpenAsync" />
+}
+else if (_loading && _data.Days.Count == 0)
 {
     <Skeleton Shape="@(_monthlyView ? SkeletonShape.Month : SkeletonShape.Calendar)" Label="Cargando disponibilidad…" Rows="8" />
 }
@@ -202,6 +207,7 @@ else
     private TapeChartData _data = TapeChartData.Empty;
     private bool _loading = true;
 
+    private LoadFailure? _failure;
     private Booking? _selected;
     private ManualBlock? _blockDetail;
 
@@ -219,7 +225,9 @@ else
     /// </summary>
     private string _chartKey = "";
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => OpenAsync();
+
+    private async Task OpenAsync()
     {
         _usesWristbands = await Wristbands.UsesAsync();
         _filter = new AvailabilityFilter
@@ -235,10 +243,12 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            Toasts.Error(ex.Message);
+            _failure = Log.ReportLoad(ex, "la disponibilidad");
             _loading = false;
             return;
         }
+
+        _failure = null;
 
         _addons = await BookingStore.GetAddonsAsync();
 

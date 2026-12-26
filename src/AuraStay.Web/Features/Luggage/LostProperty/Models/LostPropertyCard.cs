@@ -1,3 +1,5 @@
+using AuraStay.Web.Common.Domain;
+
 namespace AuraStay.Web.Features.Luggage.LostProperty.Models;
 
 public enum PropertyStatus { Found, Notified, Claimed, Disposed }
@@ -6,7 +8,7 @@ public sealed record LostPropertyCard
 {
     public string Code { get; set; } = "";
     public string Description { get; set; } = "";
-    public string Category { get; set; } = "Electrónica";
+    public CategoryTag Category { get; set; } = CategoryTag.None;
     public bool HighValue { get; set; }
     public string? Photo { get; set; }
     public bool CommonArea { get; set; }
@@ -42,6 +44,5 @@ public sealed record RecentPropertyStay(string Code, string Guest, string Unit, 
 
 public static class PropertyOptions
 {
-    public static readonly string[] Categories = ["Electrónica", "Documentos / Valor", "Ropa y Accesorios", "Joyería", "Otros"];
     public static readonly string[] Areas = ["Beach Club", "Alberca Principal", "Restaurante", "Lobby", "Spa", "Estacionamiento"];
 }

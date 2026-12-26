@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 26 de diciembre de 2026 · apartado 168, cinco correcciones del recorrido por perfiles.
-**Base integrada:** `develop` en `bb61c8b`, squash del PR #30. Desplegado en dev como `0.2.0-dev.142`. Nada a UAT ni a producción.
-**Trabajo local:** rama `feature/role-review-fixes`, con PR a `develop`. `frontendhandoff.md` sigue modificado y se queda fuera de los commits.
-**Última validación registrada:** 2309 pruebas correctas en local (26 de diciembre), en un solo proceso y en cuatro partes a la vez.
-**Dónde empezar:** apartado 168, bloque **«Para continuar»**; 166 y 167 para la entrega anterior; 159–165 para lo ya integrado; apartado 99 para la lista anterior de pendientes técnicos.
+**Última actualización:** 26 de diciembre de 2026 · apartado 169, categorías y subcategorías.
+**Base integrada:** `develop` en `f6929ee`, squash del PR #31. Nada a UAT ni a producción.
+**Trabajo local:** rama `feature/categories`, sin commit ni PR. `frontendhandoff.md` sigue modificado y se queda fuera de los commits.
+**Última validación registrada:** 2324 pruebas correctas en local (26 de diciembre), en cuatro partes a la vez.
+**Dónde empezar:** apartado 169, bloque **«Para continuar»**; 166–168 para la entrega anterior; 159–165 para lo ya integrado; apartado 99 para la lista anterior de pendientes técnicos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -10997,3 +10997,52 @@ El porqué de cada una está en `docs/technical/modules/`: `luggage-storage.md`,
 3. Decir qué categorías se quieren administrar (pendiente 1 del 166).
 4. Comprobar si dos personas pueden reservar la misma unidad a la vez (apartado 167).
 5. Desactivar las cuentas `prueba.*` al terminar las pruebas.
+
+## 169. Categorías y subcategorías para los cinco catálogos · Claude · 26 de diciembre de 2026
+
+El usuario pidió empezar por la configuración de categorías y subcategorías «e integrarlo bien», y aprobó la maqueta el mismo día.
+
+**Hecho**
+
+- **Configuración › Categorías** (`/configuration/categories`): crear, renombrar, ordenar, elegir color y añadir subcategorías en Unidades, Platillos, Servicios, Insumos y Objetos perdidos.
+- **Integrado en todas partes.** Formularios, filtros, reportes, panel de inicio, carta pública, pedidos y portal del huésped usan los mismos nombres, colores y orden. Las listas fijas del código ya no existen.
+- **Quitar una en uso** pide antes a dónde pasan sus artículos. Los movimientos y pedidos guardados conservan el nombre que tenían.
+- **Permisos por módulo.** Cada perfil ve los catálogos de sus módulos; quien solo consulta no ve controles para cambiar.
+- Migración `CatalogCategories`, escrita a mano para no perder datos. Detalle en `docs/technical/modules/categories.md`.
+
+**Comprobado**
+
+- Migración, vuelta atrás y script sobre una copia de `AuraStay`: mismos artículos por categoría antes y después. La copia ya se borró.
+- En Chrome, contra la copia, con Recepción y Gerencia: escritorio, ancho de teléfono, tema oscuro, carta pública y portal.
+- Suite: 2324 correctas.
+
+**Base local: la migración no está aplicada a `AuraStay`**
+
+El servicio `AuraStay-DEV` usa esa misma base. Migrarla antes de desplegar el código lo dejaría sin funcionar, así que la aplica el despliegue al integrar en `develop`. Respaldo previo comprobado: `AuraStay_antes_categorias_20261226.bak`.
+
+**El desarrollo usa ahora su propia base, `AuraStay_Local`.** Al abrir la rama contra `AuraStay` salía «No se pudieron cargar las categorías». `AuraStay_Local` es una copia de `AuraStay` de este día, ya migrada, y la app local apunta a ella con un secreto de usuario (`ConnectionStrings:AuraStay`), que DEV y UAT no leen. Lo que se guarda en local ya no aparece en DEV. Para volver a la base compartida: `dotnet user-secrets remove "ConnectionStrings:AuraStay" --project src/AuraStay.Web`.
+
+**Encontrado y sin corregir (es anterior)**
+
+- **El portal puede rechazar un PIN correcto.** Si en una unidad quedó una estancia vencida sin registrar su salida, `GuestPortalService.SignInAsync` puede tomar esa en lugar de la vigente. Pasa en Suite Amanecer con `AUR-2026-0112` y `AUR-2026-0166`.
+- **El script idempotente completo** falla en una migración antigua de etiquetas de equipaje (`IsActive`) si se pasa sobre una base ya migrada. El despliegue usa el bundle y no le afecta.
+
+**Para continuar**
+
+1. PR a `develop` cuando el usuario lo diga.
+2. Corregir el acceso al portal cuando hay una estancia vencida sin salida.
+3. Decidir qué hacer con `AUR-2026-0166` y con `AUR-2026-0112`, en casa desde noviembre.
+4. Comprobar si dos personas pueden reservar la misma unidad a la vez (apartado 167).
+5. Desactivar las cuentas `prueba.*` al terminar las pruebas.
+
+## 170. Un solo aviso cuando algo no carga — 26 de diciembre de 2026
+
+Pedido al ver «No se pudieron cargar las categorías»: mejorar esa vista y usarla en todo. Maqueta aprobada: https://claude.ai/artifact/4kaxPDHUVMw3KMF4XzH6PQ.
+
+- **`LoadError`:** dibujo propio, qué no cargó, «Reintentar», «Ir al inicio» y un código que también queda en el log. Si falla otra vez, cambia el texto.
+- **Dónde:** el límite de errores de todas las páginas del panel, el portal del huésped, la carta pública y `/Error` (estaba en inglés). Con aviso propio: Inicio, Categorías, Mi actividad, ficha del personal, Apariencia y su correo, Reservas (cargos y tarifas), Disponibilidad, Bloqueos, Cajas de hoy, motor de precios, Metas, Servicio, Cuenta, Propinas, reservas de mesa, catálogo de servicios y la campana.
+- **Avisos falsos corregidos:** al fallar, Bloqueos decía «Todo está a la venta», Servicio «Aún no hay restaurantes», el catálogo «Aún no hay categorías» y la campana «Sin avisos».
+- **«Volver a conectar» del portal** llevaba al inicio del panel; ahora vuelve al portal.
+- **Sin hacer:** «Llamar a recepción», que estaba en la maqueta. No hay dónde guardar un teléfono de la propiedad.
+
+**Comprobado** en Chrome con fallos reales sobre una copia temporal, ya borrada: páginas, Inicio con datos y sin ellos, Metas, cargos de una reserva, campana, carta pública, tema oscuro y recuperación al reintentar.

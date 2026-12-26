@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components.Forms;
+using AuraStay.Web.Common.Ui.Empty;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using AuraStay.Web.Common.Domain;
@@ -118,6 +119,7 @@ public partial class Appearance
     private Branding? _brand;
     private string _color = BrandRules.AuraStayColor;
     private string? _error;
+    private LoadFailure? _failure;
     private bool _busy;
     private readonly Dictionary<LogoVariant, (byte[] Bytes, string Preview)> _pendingLogos = [];
     private string? PreviewUrl(LogoVariant variant) => _pendingLogos.TryGetValue(variant, out var logo) ? logo.Preview : null;
@@ -137,8 +139,9 @@ public partial class Appearance
             _brand = brand; _studio = studio; _color = brand.EffectiveColor;
             _draft = BrandStudioDraft.FromStudio(studio);
             if (BrandTenant.PropertyId is { } id) _squareImage = await BrandCache.ImageAsync(id, LogoVariant.Square);
+            _failure = null;
         }
-        catch (Exception) { _error = "No se pudo cargar la apariencia. Vuelve a intentarlo."; }
+        catch (Exception ex) { _failure = Log.ReportLoad(ex, "la apariencia"); }
         finally { _busy = false; }
     }
     private void UseReadableColor() => _color = BrandRules.ReadableShade(PreviewColor);

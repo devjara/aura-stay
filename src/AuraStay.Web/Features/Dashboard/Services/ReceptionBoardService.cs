@@ -35,7 +35,7 @@ public sealed class ReceptionBoardService(
         var board = await BoardAsync(db, propertyId, today, today.AddDays(DoorDays), ct);
 
         var units = board.Units.Select(u => new DoorUnit(u.Id, u.Name, u.Category, u.Style,
-                Enumerable.Range(0, DoorDays).Select(i => board.Day(u, today.AddDays(i), today)).ToList()))
+                Enumerable.Range(0, DoorDays).Select(i => board.Day(u, today.AddDays(i), today)).ToList(), u.CategoryOrder))
             .ToList();
 
         var access = await AccessAsync(db, propertyId, today, units, ct);
@@ -77,7 +77,7 @@ public sealed class ReceptionBoardService(
         return new DashboardUnitToday(unit.Id, unit.Name, unit.Category, unit.Style, today, door.State, stay, others, usesWristbands);
     }
 
-    private sealed record UnitRow(Guid Id, string Name, string Category, DoorStyle Style, bool Maintenance);
+    private sealed record UnitRow(Guid Id, string Name, string Category, DoorStyle Style, bool Maintenance, int CategoryOrder);
 
     private sealed record Board(
         IReadOnlyList<UnitRow> Units,
@@ -112,8 +112,8 @@ public sealed class ReceptionBoardService(
             .Select(g => new DoorRules.CategoryPrice(g.Key, g.Average(u => u.BasePrice), g.First().Sort, g.First().Chosen)));
 
         var rows = units
-            .Select(u => new UnitRow(u.Id, u.Name, u.Category, styles[u.UnitCategoryId], u.Status == UnitStatus.Maintenance))
-            .OrderBy(u => u.Style).ThenBy(u => u.Category).ThenBy(u => u.Name.Length).ThenBy(u => u.Name)
+            .Select(u => new UnitRow(u.Id, u.Name, u.Category, styles[u.UnitCategoryId], u.Status == UnitStatus.Maintenance, u.Sort))
+            .OrderBy(u => u.Style).ThenBy(u => u.CategoryOrder).ThenBy(u => u.Category).ThenBy(u => u.Name.Length).ThenBy(u => u.Name)
             .ToList();
 
         var blocks = await db.ManualBlocks.AsNoTracking()

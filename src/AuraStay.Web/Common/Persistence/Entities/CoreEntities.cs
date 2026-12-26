@@ -134,17 +134,32 @@ public class PropertyModule
     public Property? Property { get; set; }
 }
 
-/// <summary>Catálogo de tipos de unidad: Suite, Cabaña, Villa, Loft.</summary>
-public class UnitCategory
+/// <summary>Una categoría de uno de los catálogos del negocio, con el nombre, el color y el orden que él elige.</summary>
+public class Category
 {
     public Guid Id { get; set; }
     public Guid PropertyId { get; set; }
+    public CategoryCatalog Catalog { get; set; }
+    public string Name { get; set; } = "";
+    public CategoryTone Tone { get; set; }
+    public int SortOrder { get; set; }
+
+    public ICollection<Subcategory> Subcategories { get; set; } = [];
+
+    /// <summary>La puerta elegida a mano para el panel de inicio; solo la usan las de unidades. <c>null</c> = se deduce del precio de sus unidades.</summary>
+    public Features.Dashboard.Models.DoorStyle? DoorStyle { get; set; }
+}
+
+/// <summary>Una división opcional dentro de una categoría. No hay más niveles.</summary>
+public class Subcategory
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid CategoryId { get; set; }
     public string Name { get; set; } = "";
     public int SortOrder { get; set; }
-    public bool IsDeleted { get; set; }
 
-    /// <summary>La puerta elegida a mano para el panel de inicio. <c>null</c> = se deduce del precio de sus unidades.</summary>
-    public Features.Dashboard.Models.DoorStyle? DoorStyle { get; set; }
+    public Category? Category { get; set; }
 }
 
 /// <summary>Unidad alojable.</summary>
@@ -153,6 +168,7 @@ public class Unit
     public Guid Id { get; set; }
     public Guid PropertyId { get; set; }
     public Guid UnitCategoryId { get; set; }
+    public Guid? SubcategoryId { get; set; }
     public string Name { get; set; } = "";
     public string Slug { get; set; } = "";
     public string? Description { get; set; }
@@ -179,7 +195,8 @@ public class Unit
 
     public byte[]? RowVersion { get; set; }
 
-    public UnitCategory? Category { get; set; }
+    public Category? Category { get; set; }
+    public Subcategory? Subcategory { get; set; }
     public ICollection<UnitImage> Images { get; set; } = [];
     public ICollection<UnitAmenity> Amenities { get; set; } = [];
 }

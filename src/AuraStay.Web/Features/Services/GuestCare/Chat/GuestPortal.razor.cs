@@ -1,5 +1,6 @@
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Features.Services.GuestCare.Services;
+using AuraStay.Web.Common.Domain;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.JSInterop;
@@ -42,14 +43,17 @@ public partial class GuestPortal
     private bool _ready, _active, _busy, _scrollPending, _focusPending, _sheetPending, _unread, _disposed;
     private bool _extensionsOpen, _orderOpen, _scheduled;
     private int _tab;
-    private string _pin = "", _text = "", _notes = "", _category = "food";
+    private string _pin = "", _text = "", _notes = "";
+    private Guid _category;
+    private Guid? _subcategory;
     private TimeOnly? _scheduledTime;
     private string? _error, _notice, _orderError;
     private DateTime _scheduledDate = DateTime.Today;
     private Guid? _pendingId, _orderCommand;
     private string StorageKey => $"aurastay.guest.{_unit!.UnitId:N}";
     private static readonly string[] QuickRequests = ["Toallas extra", "Limpieza", "Hielo / Agua", "Reportar falla", "Extender estancia", "Pedir cuenta"];
-    private static readonly (string Key, string Label)[] Categories = [("food", "Alimentos y bebidas"), ("spa", "Spa y extras"), ("assistance", "Asistencia (Sin costo)")];
+    private IReadOnlyList<CategoryTag> Categories => [.. _catalog.Select(x => x.Category).DistinctBy(x => x.Id)];
+    private IReadOnlyList<CategoryTag> Subcategories => [.. _catalog.Select(x => x.Category).Where(x => x.Id == _category && x.SubcategoryId is not null).DistinctBy(x => x.SubcategoryId)];
     private static readonly (string Name, string Number, string Icon)[] Extensions = [("Recepción", "0", "ri-customer-service-2-line"), ("Alimentos y bebidas", "102", "ri-restaurant-2-line"), ("Spa / Concierge", "105", "ri-sparkling-line"), ("Emergencias 24h", "911", "ri-shield-cross-line")];
     private int ItemCount => _cart.Values.Sum();
     private string DeliveryTiming
@@ -60,7 +64,8 @@ public partial class GuestPortal
     private int Quantity(string key) => _cart.GetValueOrDefault(key);
     private IEnumerable<CareCatalogItem> CartItems => _catalog.Where(x => Quantity(x.Key) > 0);
     private decimal CartTotal => CartItems.Sum(x => x.Price * Quantity(x.Key));
-    private IEnumerable<CareCatalogItem> VisibleCatalog => _catalog.Where(x => _category switch { "food" => x.Category == CareCategory.Food, "spa" => x.Category == CareCategory.Spa, _ => x.Category is CareCategory.Assistance or CareCategory.Maintenance });
+    private IEnumerable<CareCatalogItem> VisibleCatalog => _catalog.Where(x => new CategoryFilter(_category, _subcategory).Matches(x.Category));
+    private void PickCategory(Guid id) => (_category, _subcategory) = (id, null);
     private sealed record ThreadEntry(DateTimeOffset At, StoredMessage? Message, CareOrderRow? Order);
     private IEnumerable<ThreadEntry> Timeline => _messages.Where(x => !x.IsInternal).Select(x => new ThreadEntry(new DateTimeOffset(DateTime.SpecifyKind(x.SentAtUtc, DateTimeKind.Utc)), x, null))
         .Concat(_orders.Select(x => new ThreadEntry(x.CreatedAt, null, x))).OrderBy(x => x.At);
@@ -142,6 +147,7 @@ public partial class GuestPortal
             await ReloadAsync(); StateHasChanged();
         }));
         _catalog = await Orders.GetCatalogAsync(session.PropertyId);
+        if (Categories.All(c => c.Id != _category)) PickCategory(Categories.FirstOrDefault()?.Id ?? Guid.Empty);
         await ReloadCoreAsync();
     }
     private async Task ReloadAsync()

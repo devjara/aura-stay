@@ -9,9 +9,9 @@
 {
     <MyActivityView Data="_data" Busy="_busy" ExplainError="_explainError" OnExplain="ExplainAsync" />
 }
-else if (_error is not null)
+else if (_failure is not null)
 {
-    <div class="my-4"><h1 class="page-title fw-medium fs-18 mb-3">Mi actividad</h1><EmptyState Kind="EmptyKind.LoadFailed" Title="No se pudo abrir tu actividad" Text="@_error" /></div>
+    <div class="my-4"><h1 class="page-title fw-medium fs-18 mb-3">Mi actividad</h1><LoadError Size="EmptySize.Page" What="tu actividad" Failure="_failure" Home="true" OnRetry="LoadAsync" /></div>
 }
 else
 {
@@ -21,16 +21,20 @@ else
 @code {
     [Inject] private MyActivityService Activity { get; set; } = default!;
     [Inject] private CashShiftService CashStore { get; set; } = default!;
+    [Inject] private ILogger<MyActivity> Log { get; set; } = default!;
     [Inject] private ToastService Toasts { get; set; } = default!;
 
     private MyActivityData? _data;
-    private string? _error, _explainError;
+    private LoadFailure? _failure;
+    private string? _explainError;
     private bool _busy;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
         try { _data = await Activity.GetAsync(); }
-        catch (InvalidOperationException ex) { _error = ex.Message; }
+        catch (InvalidOperationException ex) { _failure = Log.ReportLoad(ex, "tu actividad"); }
     }
 
     private async Task ExplainAsync(CutExplanation explanation)

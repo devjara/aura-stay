@@ -30,7 +30,7 @@ public static class GuestCareCatalog
 
         foreach (var venue in (await menus.VenuesAsync()).Where(x => x.IsActive))
             foreach (var dish in (await menus.DishesAsync(venue.Id)).Where(x => x.IsAvailableToday))
-                dishes.Add(new("dish:" + dish.Id, dish.Name, dish.Price, CareCategory.Food, "Cocina", venue.Name));
+                dishes.Add(new("dish:" + dish.Id, dish.Name, dish.Price, CareFood.Category, "Cocina", venue.Name));
 
         return dishes;
     }
@@ -60,11 +60,12 @@ public sealed class PropertyMenuCatalog(IDbContextFactory<AppDbContext> factory,
 
         var rows = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
             .Include(d => d.Tags)
+            .Include(d => d.Category)
+            .Include(d => d.Subcategory)
             .Where(d => d.PropertyId == propertyId && d.RestaurantId == venueId)
             .OrderBy(d => d.Name)
             .ToListAsync();
 
-        return [.. rows.Select(d => new Dish(d.Id, d.RestaurantId, d.Name, d.Description, d.Category, d.Price,
-            [.. d.Tags.Select(t => t.Tag)], d.PhotoUrl, d.IsAvailableToday))];
+        return [.. rows.Select(MenuService.ToModel)];
     }
 }
