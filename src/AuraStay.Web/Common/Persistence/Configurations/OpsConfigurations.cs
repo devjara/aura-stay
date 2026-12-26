@@ -168,7 +168,6 @@ public sealed class LostItemConfiguration : IEntityTypeConfiguration<LostItem>
 
         b.Property(x => x.Code).HasMaxLength(20).IsRequired();
         b.Property(x => x.Description).HasMaxLength(120).IsRequired();
-        b.Property(x => x.Category).HasConversion(EnumMaps.LostItemCategory).HasMaxLength(20).IsRequired();
         b.Property(x => x.Area).HasMaxLength(60);
         b.Property(x => x.FoundBy).HasMaxLength(80).IsRequired();
         b.Property(x => x.StorageLocation).HasMaxLength(120).IsRequired();
@@ -187,6 +186,9 @@ public sealed class LostItemConfiguration : IEntityTypeConfiguration<LostItem>
         b.Property(x => x.DisposedAtUtc).HasColumnType("datetime2(3)");
 
         b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
+
+        b.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Subcategory).WithMany().HasForeignKey(x => x.SubcategoryId).OnDelete(DeleteBehavior.SetNull);
 
         b.HasIndex(x => new { x.PropertyId, x.FoundAtUtc })
             .HasFilter("[ClaimedAtUtc] IS NULL AND [DisposedAtUtc] IS NULL");
@@ -305,7 +307,6 @@ public sealed class SupplyItemConfiguration : IEntityTypeConfiguration<SupplyIte
 
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
         b.Property(x => x.Sku).HasMaxLength(30).IsRequired();
-        b.Property(x => x.Category).HasConversion(EnumMaps.StockCategory).HasMaxLength(20).IsRequired();
         b.Property(x => x.Measure).HasConversion(EnumMaps.StockMeasure).HasMaxLength(20).IsRequired();
         b.Property(x => x.Place).HasConversion(EnumMaps.StockPlace).HasMaxLength(20).IsRequired();
         b.Property(x => x.Supplier).HasMaxLength(120).IsRequired();
@@ -317,6 +318,9 @@ public sealed class SupplyItemConfiguration : IEntityTypeConfiguration<SupplyIte
         b.Property(x => x.Version).IsConcurrencyToken();
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Subcategory).WithMany().HasForeignKey(x => x.SubcategoryId).OnDelete(DeleteBehavior.SetNull);
 
         b.HasIndex(x => new { x.PropertyId, x.Sku }).IsUnique();
 
@@ -352,7 +356,8 @@ public sealed class SupplyMovementConfiguration : IEntityTypeConfiguration<Suppl
 
         b.Property(x => x.ItemName).HasMaxLength(120).IsRequired();
         b.Property(x => x.ItemSku).HasMaxLength(30).IsRequired();
-        b.Property(x => x.ItemCategory).HasConversion(EnumMaps.StockCategory).HasMaxLength(20).IsRequired();
+        b.Property(x => x.ItemCategory).HasMaxLength(80).IsRequired();
+        b.Property(x => x.ItemCategoryTone).HasConversion(EnumMaps.CategoryTone).HasMaxLength(10).IsRequired();
         b.Property(x => x.ItemMeasure).HasConversion(EnumMaps.StockMeasure).HasMaxLength(20).IsRequired();
 
         b.Property(x => x.PurchaseUnitCost).HasPrecision(12, 2);
@@ -556,7 +561,8 @@ public sealed class ServiceOrderLineConfiguration : IEntityTypeConfiguration<Ser
 
         b.Property(x => x.CatalogKey).HasMaxLength(60).IsRequired();
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
-        b.Property(x => x.Category).HasConversion(EnumMaps.ServiceCategory).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Category).HasMaxLength(80).IsRequired();
+        b.Property(x => x.CategoryTone).HasConversion(EnumMaps.CategoryTone).HasMaxLength(10).IsRequired();
         b.Property(x => x.Area).HasMaxLength(60).IsRequired();
         b.Property(x => x.UnitPrice).HasPrecision(12, 2);
         b.Property(x => x.LineTotal).HasPrecision(12, 2);
@@ -584,18 +590,18 @@ public sealed class ServiceCatalogItemConfiguration : IEntityTypeConfiguration<S
 
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
         b.Property(x => x.Description).HasMaxLength(300);
-        b.Property(x => x.Category).HasConversion(EnumMaps.ServiceCategory).HasMaxLength(20).IsRequired();
         b.Property(x => x.Area).HasMaxLength(60).IsRequired();
         b.Property(x => x.Price).HasPrecision(12, 2);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Subcategory).WithMany().HasForeignKey(x => x.SubcategoryId).OnDelete(DeleteBehavior.SetNull);
 
         b.HasIndex(x => new { x.PropertyId, x.Name }).IsUnique();
 
         b.ToTable("ServiceCatalogItems", "ops", t =>
         {
             t.HasCheckConstraint("CK_ServiceCatalogItems_Price", "[Price] >= 0");
-
-            t.HasCheckConstraint("CK_ServiceCatalogItems_Category", "[Category] <> 'food'");
         });
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);

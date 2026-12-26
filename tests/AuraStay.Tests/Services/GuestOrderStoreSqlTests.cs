@@ -27,8 +27,8 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database) : IAsyncLi
 
     private static readonly CareCatalogItem[] Catalog =
     [
-        new("food:1", "Desayuno continental", 120, CareCategory.Food, "Cocina", "Carta"),
-        new("assist:1", "Toallas extra", 0, CareCategory.Assistance, "Limpieza", "Asistencia")
+        new("food:1", "Desayuno continental", 120, CareFood.Category, "Cocina", "Carta"),
+        new("assist:1", "Toallas extra", 0, ServiceTags.Assistance, "Limpieza", "Asistencia")
     ];
 
     /// <summary>

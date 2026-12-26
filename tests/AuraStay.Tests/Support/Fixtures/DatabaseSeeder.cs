@@ -128,7 +128,7 @@ public static class DatabaseSeeder
                     PropertyId = propertyId,
                     Name = item.Name,
                     Description = item.Description,
-                    Category = item.Category,
+                    CategoryId = item.Category.Id,
                     Area = item.Area,
                     Price = item.Price,
                     IsActive = true,
@@ -186,7 +186,7 @@ public static class DatabaseSeeder
                 RestaurantId = dish.VenueId,
                 Name = dish.Name,
                 Description = dish.Description,
-                Category = dish.Category,
+                CategoryId = dish.Category.Id,
                 Price = dish.Price,
                 PhotoUrl = dish.PhotoUrl,
                 IsAvailableToday = dish.IsAvailableToday,
@@ -582,16 +582,19 @@ public static class DatabaseSeeder
             .Select(u => u.Category)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(name => name, StringComparer.Ordinal)
-            .Select((name, index) => new E.UnitCategory
+            .Select((name, index) => new E.Category
             {
                 Id = DeterministicId(1, index),
                 PropertyId = SeedIds.Property,
+                Catalog = CategoryCatalog.Units,
                 Name = name,
+                Tone = (CategoryTone)(index % 6),
                 SortOrder = index
             })
             .ToList();
 
-        db.UnitCategories.AddRange(categories);
+        db.Categories.AddRange(categories);
+        db.Categories.AddRange(SeedCategories.Rows(SeedIds.Property));
 
         var categoryByName = categories.ToDictionary(c => c.Name, c => c.Id, StringComparer.Ordinal);
         var unitIdByName = new Dictionary<string, Guid>(StringComparer.Ordinal);
@@ -1860,7 +1863,7 @@ public static class DatabaseSeeder
                 PropertyId = SeedIds.Property,
                 Code = item.Code,
                 Description = item.Description,
-                Category = LostPropertyRules.Categories[item.Category],
+                CategoryId = item.Category.Id,
                 IsHighValue = item.HighValue,
                 UnitId = unitId,
                 Area = item.CommonArea ? item.Location : null,
@@ -1927,7 +1930,7 @@ public static class DatabaseSeeder
             PropertyId = SeedIds.Property,
             Name = item.Name,
             Sku = item.Sku,
-            Category = SupplyRules.ToStock(item.Category),
+            CategoryId = item.Category.Id,
             Measure = SupplyRules.ToStock(item.Unit),
             Place = SupplyRules.ToStock(item.Location),
             Stock = item.Stock,
@@ -1940,7 +1943,7 @@ public static class DatabaseSeeder
             UpdatedAtUtc = now
         }).ToList();
 
-        var categories = snapshot.Items.ToDictionary(i => i.Id, i => SupplyRules.ToStock(i.Category));
+        var categories = snapshot.Items.ToDictionary(i => i.Id, i => i.Category);
 
         var movements = snapshot.Movements.Select(m =>
         {
@@ -1961,7 +1964,8 @@ public static class DatabaseSeeder
                 StaffName = m.Staff,
                 ItemName = m.ItemName,
                 ItemSku = m.Sku,
-                ItemCategory = categories[m.ItemId],
+                ItemCategory = categories[m.ItemId].Name,
+                ItemCategoryTone = categories[m.ItemId].Tone,
                 ItemMeasure = SupplyRules.ToStock(m.Unit),
                 PurchaseUnitCost = purchase?.UnitCost,
                 PreviousUnitCost = purchase?.PreviousCost,

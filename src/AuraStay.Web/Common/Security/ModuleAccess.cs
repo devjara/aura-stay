@@ -40,6 +40,9 @@ public static class ModuleAccess
     public const string Users = "users";
     public const string Appearance = "appearance";
 
+    /// <summary>La pantalla de categorías. No está en la matriz: se abre con cualquiera de sus catálogos.</summary>
+    public const string Categories = "categories";
+
     public static readonly IReadOnlyList<string> Keys =
         [Bookings, Pricing, Properties, Units, Supplies, Payments, Ical, Reports, Cms, Events, Restaurant, Luggage, LostProperty, Notifications, Devices, Users, Appearance];
 
@@ -62,6 +65,14 @@ public static class ModuleAccess
     public const string ViewUsers = Prefix + Users + ":view";
     public const string ViewAppearance = Prefix + Appearance + ":view";
 
+    public const string ViewCategories = Prefix + Categories + ":view";
+
+    private static readonly string[] CategoryModules = [Units, Restaurant, Bookings, Supplies, LostProperty];
+
+    /// <summary>Los módulos de la matriz que abren esa pantalla: basta con uno.</summary>
+    public static IReadOnlyList<string> Openers(string module) =>
+        module == Categories ? CategoryModules : [module];
+
     public static string Policy(string module, AccessLevel level) =>
         $"{Prefix}{module}:{level.ToString().ToLowerInvariant()}";
 
@@ -74,7 +85,7 @@ public static class ModuleAccess
             return false;
 
         var parts = policy[Prefix.Length..].Split(':');
-        if (parts.Length != 2 || !Keys.Contains(parts[0]) || !Enum.TryParse(parts[1], ignoreCase: true, out level) || !Enum.IsDefined(level))
+        if (parts.Length != 2 || !(Keys.Contains(parts[0]) || parts[0] == Categories) || !Enum.TryParse(parts[1], ignoreCase: true, out level) || !Enum.IsDefined(level))
             return false;
 
         module = parts[0];
@@ -170,20 +181,27 @@ public sealed class ModuleAccessHandler(AccessGrantCache cache, PropertyModuleCa
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, ModuleRequirement requirement)
     {
         var grants = await cache.ForAsync(context.User);
-        if (!grants.Allows(requirement.Module, requirement.Level))
+
+        foreach (var module in ModuleAccess.Openers(requirement.Module))
+        {
+            if (!grants.Allows(module, requirement.Level) || !await IsUsableAsync(context.User, module))
+                continue;
+
+            context.Succeed(requirement);
             return;
+        }
+    }
 
-        var scope = SessionTenantContext.ReadScope(context.User);
+    private async Task<bool> IsUsableAsync(ClaimsPrincipal user, string module)
+    {
+        var scope = SessionTenantContext.ReadScope(user);
 
-        if (LicensedModules.For(requirement.Module) is { } licensed && !await modules.IsAvailableAsync(scope, licensed))
-            return;
+        if (LicensedModules.For(module) is { } licensed && !await modules.IsAvailableAsync(scope, licensed))
+            return false;
 
-        if (ModulesInUse.Optional.Contains(requirement.Module)
-            && scope is { IsSuperAdmin: false, PropertyId: { } propertyId }
-            && (await modules.OffAsync(propertyId)).Contains(requirement.Module))
-            return;
-
-        context.Succeed(requirement);
+        return !ModulesInUse.Optional.Contains(module)
+            || scope is not { IsSuperAdmin: false, PropertyId: { } propertyId }
+            || !(await modules.OffAsync(propertyId)).Contains(module);
     }
 }
 

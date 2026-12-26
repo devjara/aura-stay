@@ -36,7 +36,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<PropertyModule> PropertyModules => Set<PropertyModule>();
     public DbSet<PropertyLogo> PropertyLogos => Set<PropertyLogo>();
     public DbSet<PropertyBrandSettings> PropertyBrandSettings => Set<PropertyBrandSettings>();
-    public DbSet<UnitCategory> UnitCategories => Set<UnitCategory>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Subcategory> Subcategories => Set<Subcategory>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<UnitImage> UnitImages => Set<UnitImage>();
     public DbSet<Amenity> Amenities => Set<Amenity>();
@@ -131,7 +132,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     /// </summary>
     private void ApplyGlobalFilters(ModelBuilder b)
     {
-        b.Entity<UnitCategory>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
+        b.Entity<Category>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<Subcategory>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Unit>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
         b.Entity<Amenity>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
         b.Entity<Addon>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);

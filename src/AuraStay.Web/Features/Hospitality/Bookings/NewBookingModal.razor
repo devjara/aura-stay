@@ -6,6 +6,7 @@
 @using FlatpickrBlazor.Components
 @inject BookingService PricingSource
 @inject IJSRuntime CalendarJs
+@inject ILogger<NewBookingModal> Log
 @implements IAsyncDisposable
 @using AuraStay.Web.Features.Hospitality.Pricing.Models
 @inject AuraStay.Web.Features.Hospitality.Pricing.Services.PricingCatalog AddonCatalog
@@ -353,7 +354,7 @@
                                 <details class="nb-form-section nb-optional nb-extras-section" open>
                                     <summary><span class="nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-sparkles"></i>04</span>Extras</span><span class="text-muted">@(_addonOptions.Any(o => o.Selected) ? $"{_addonOptions.Count(o => o.Selected)} seleccionados" : $"{_addonOptions.Count} disponibles · Opcional")</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
                                 <div class="row g-2 mt-2 mb-0">
-                                    @if (_addonOptions.Count == 0 && !_loadingPricing && _pricingError is null)
+                                    @if (_addonOptions.Count == 0 && !_loadingPricing && _pricingFailure is null)
                                     {
                                         <div class="col-12">
                                             <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Services" Title="Aún no hay extras disponibles"
@@ -464,16 +465,15 @@
                                     <div class="card-header">
                                         <div class="card-title fs-13">
                                             Resumen de la reserva
-                                            <span class="badge @(_quote.IsValid && _pricingError is null ? "bg-primary-transparent" : "bg-light text-muted") ms-2 fs-10 fw-normal">
-                                                @(_loadingPricing ? "Calculando…" : _pricingError is not null ? "Por revisar" : _quote.IsValid ? "Calculado" : string.IsNullOrWhiteSpace(_draft.UnitName) ? "Elige unidad" : "Elige fechas")
+                                            <span class="badge @(_quote.IsValid && _pricingFailure is null ? "bg-primary-transparent" : "bg-light text-muted") ms-2 fs-10 fw-normal">
+                                                @(_loadingPricing ? "Calculando…" : _pricingFailure is not null ? "Por revisar" : _quote.IsValid ? "Calculado" : string.IsNullOrWhiteSpace(_draft.UnitName) ? "Elige unidad" : "Elige fechas")
                                             </span>
                                         </div>
                                     </div>
                                     <div class="card-body" tabindex="-1" aria-live="polite" aria-atomic="true" aria-label="Resumen de cotización" @ref="_summaryElement">
-                                        @if (_pricingError is not null)
+                                        @if (_pricingFailure is not null)
                                         {
-                                            <p class="text-danger fs-12 mb-2" role="alert">@_pricingError</p>
-                                            <button type="button" class="btn btn-sm btn-primary-light" disabled="@_loadingPricing" @onclick="RetryPricingAsync"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@(_loadingPricing ? "Leyendo tarifas…" : "Reintentar tarifas")</button>
+                                            <LoadError Size="EmptySize.Line" What="las tarifas" Text="Reintenta para cotizar con precios vigentes; tus datos siguen aquí." Failure="_pricingFailure" OnRetry="RetryPricingAsync" />
                                         }
                                         else if (!_quote.IsValid)
                                         {
@@ -549,7 +549,7 @@
                         <button type="button" class="btn btn-light" disabled="@_submitting" @onclick="CloseAsync">
                             @(_outcome?.Ok == true ? "Cerrar" : "Cancelar")
                         </button>
-                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing || _pricingError is not null || HasInvalidCoupon || HasInvalidStay)">
+                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing || _pricingFailure is not null || HasInvalidCoupon || HasInvalidStay)">
                             <i class="ti ti-calendar-plus me-1"></i>@(_submitting ? "Guardando…" : _quoteNotice is not null ? "Confirmar nuevo importe y crear" : "Crear reserva")
                         </button>
                     </div>
@@ -635,7 +635,7 @@
     private string _currency = "MXN";
 
     private LongStayPolicy _longStay = LongStayPolicy.None;
-    private string? _pricingError;
+    private LoadFailure? _pricingFailure;
     private bool _submitting, _loadingPricing;
     private string? _quoteNotice;
     private decimal _previousQuoteTotal;
@@ -1101,7 +1101,7 @@
 
     private async Task SubmitAsync()
     {
-        if (!_quote.IsValid || _submitting || _loadingPricing || _pricingError is not null || HasInvalidCoupon || HasInvalidStay)
+        if (!_quote.IsValid || _submitting || _loadingPricing || _pricingFailure is not null || HasInvalidCoupon || HasInvalidStay)
             return;
 
         var unit = Units.FirstOrDefault(u => u.Name == _draft.UnitName);
@@ -1250,11 +1250,11 @@
             _currency = AuraStay.Web.Common.Input.CurrencyFormatting.Code(inputs.Currency);
             _taxRate = inputs.TaxRate;
             _longStay = inputs.LongStay;
-            _pricingError = null;
+            _pricingFailure = null;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _pricingError = "No se pudieron leer las tarifas de la propiedad. Reintenta para obtener una cotización vigente; tus datos se conservan.";
+            _pricingFailure = Log.ReportLoad(ex, "las tarifas");
         }
         finally { _loadingPricing = false; }
     }

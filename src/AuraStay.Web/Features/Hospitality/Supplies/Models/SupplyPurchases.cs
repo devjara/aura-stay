@@ -1,11 +1,12 @@
 using System.Globalization;
+using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Hospitality.Supplies.Models;
 
 public enum SupplyPayment { Cash, Transfer, Card, Courtesy }
 
 public sealed record SupplyPurchaseRow(Guid Id, Guid? MovementId, Guid ItemId, DateTimeOffset At,
-    string ItemName, string Sku, SupplyCategory Category, SupplyUnit Unit, decimal Quantity,
+    string ItemName, string Sku, CategoryLabel Category, SupplyUnit Unit, decimal Quantity,
     decimal? PreviousCost, decimal UnitCost, SupplyPayment Payment, string Reference)
 {
     public decimal Total => decimal.Round(Quantity * UnitCost, 2, MidpointRounding.AwayFromZero);

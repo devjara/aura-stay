@@ -49,17 +49,12 @@ Se usa en un solo sitio: la lista de invitados de Solicitudes privadas.
 
 Vive aquí y no en el slice porque se persiste: es la columna `ops.LuggagePieces.Kind`. La misma precaución que `TableStatus`.
 
-#### `LostItemCategory`
-
-
-`Documents` incluye cartera, pasaporte y tarjetas: lo que se trata como valor aunque nadie marque «alto valor».
-
 #### `RuleDaysMask`
 
 
 **Lunes es el bit 0.** Nunca convertir desde `DayOfWeek` con un desplazamiento directo: en .NET `Sunday = 0`, así que `1 << (int)dow` rota la máscara un día entero y cobra la tarifa del día equivocado sin fallar nada. Para eso está `RuleDaysMask.Of`.
 
-#### `StockCategory`
+#### `StockMeasure`, `StockPlace`, `StockMovementType` y `StockArea`
 
 
 ops: insumos y almacén 
@@ -79,8 +74,8 @@ Clasifica el gasto, nada más: no es un cobro de `core.Payments` ni un asiento d
 
 Pedidos de Atención al huésped 
 
-Los enums de la pantalla (`CareState`, `CareChannel`, `CareBilling`,
-`CareCategory`) se quedan donde están: son el modelo de vista que ya usan el
+Los enums de la pantalla (`CareState`, `CareChannel` y
+`CareBilling`) se quedan donde están: son el modelo de vista que ya usan el
 panel y el portal. Estos son los que se escriben en `ops.ServiceOrders`, y
 viven aquí porque una entidad no puede depender de una carpeta de Features.
 

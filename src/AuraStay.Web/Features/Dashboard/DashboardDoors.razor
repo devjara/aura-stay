@@ -39,7 +39,7 @@
                         <span class="visually-hidden">Categoría de los cuartos</span>
                         <select class="form-select" value="@_category" @onchange="ChangeCategory">
                             <option value="">Todas las categorías</option>
-                            @foreach (var category in Doors.Units.Select(u => u.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().Order())
+                            @foreach (var category in Doors.Units.OrderBy(u => u.CategoryOrder).ThenBy(u => u.Category).Select(u => u.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct())
                             {
                                 <option value="@category">@category</option>
                             }

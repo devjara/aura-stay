@@ -35,7 +35,7 @@ public static class LostPropertySeed
     private static void Add(List<LostPropertyCard> items, int code, string description, string category, string location, bool common, string staff, int age, PropertyStatus status, int? stay, bool valuable = false)
     {
         var guest = stay.HasValue ? Stays[stay.Value] : null;
-        items.Add(new LostPropertyCard { Code = $"OP-{code:0000}", Description = description, Category = category, Location = location, CommonArea = common, FoundBy = staff,
+        items.Add(new LostPropertyCard { Code = $"OP-{code:0000}", Description = description, Category = LostTags.Named(category), Location = location, CommonArea = common, FoundBy = staff,
             FoundAt = DateTime.Now.AddDays(-age), Status = status, HighValue = valuable, Storage = valuable ? "Caja Fuerte" : $"Estante B · Bolsa {code - 100}",
             StayCode = guest?.Code, GuestName = guest?.Guest, Email = guest?.Email, Phone = guest?.Phone,
             NotifiedAtUtc = status is PropertyStatus.Notified or PropertyStatus.Claimed ? DateTime.UtcNow.AddDays(-1) : null,

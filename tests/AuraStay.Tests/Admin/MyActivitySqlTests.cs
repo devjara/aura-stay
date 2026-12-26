@@ -54,7 +54,7 @@ public sealed class MyActivitySqlTests(SqlTestDatabase database) : IAsyncLifetim
         {
             var item = new E.SupplyItem
             {
-                Id = Guid.CreateVersion7(), PropertyId = SeedIds.Property, Name = Mark, Sku = Mark,
+                Id = Guid.CreateVersion7(), PropertyId = SeedIds.Property, Name = Mark, Sku = Mark, CategoryId = SupplyTags.Cleaning.Id,
                 CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow
             };
             db.SupplyItems.Add(item);

@@ -111,23 +111,49 @@ public sealed class PropertyModuleConfiguration : IEntityTypeConfiguration<Prope
     }
 }
 
-public sealed class UnitCategoryConfiguration : IEntityTypeConfiguration<UnitCategory>
+public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 {
-    public void Configure(EntityTypeBuilder<UnitCategory> b)
+    public void Configure(EntityTypeBuilder<Category> b)
     {
-        b.ToTable("UnitCategories", "core");
+        b.ToTable("Categories", "core");
 
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Catalog).HasConversion(EnumMaps.CategoryCatalog).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Tone).HasConversion(EnumMaps.CategoryTone).HasMaxLength(10).IsRequired();
         b.Property(x => x.DoorStyle).HasConversion(EnumMaps.DoorStyle).HasMaxLength(10);
 
-        b.HasIndex(x => new { x.PropertyId, x.SortOrder });
+        b.HasIndex(x => new { x.PropertyId, x.Catalog, x.Name }).IsUnique();
 
         b.HasOne<Property>()
             .WithMany()
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class SubcategoryConfiguration : IEntityTypeConfiguration<Subcategory>
+{
+    public void Configure(EntityTypeBuilder<Subcategory> b)
+    {
+        b.ToTable("Subcategories", "core");
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+
+        b.HasIndex(x => new { x.CategoryId, x.Name }).IsUnique();
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasOne(x => x.Category)
+            .WithMany(x => x.Subcategories)
+            .HasForeignKey(x => x.CategoryId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -169,6 +195,11 @@ public sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
             .WithMany()
             .HasForeignKey(x => x.UnitCategoryId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasOne(x => x.Subcategory)
+            .WithMany()
+            .HasForeignKey(x => x.SubcategoryId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

@@ -2,6 +2,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject ManualBlockService Store
+@inject ILogger<ManualBlocks> Log
 
 <PageTitle>Bloqueos manuales · AuraStay</PageTitle>
 
@@ -29,13 +30,20 @@
     </div>
 </div>
 
+@if (_failure is null)
+{
 <ManualBlockKpiRow Kpis="_kpis" MonthLabel="@Store.MonthLabel" Loading="_loading" />
 
 <ManualBlockFilterBar Filter="_filter"
                       FilterChanged="OnFilterChangedAsync"
                       Units="Store.Units" />
+}
 
-@if (_loading)
+@if (_failure is not null)
+{
+    <LoadError Size="EmptySize.Page" What="los bloqueos" Failure="_failure" Home="true" OnRetry="OpenAsync" />
+}
+else if (_loading)
 {
     <Skeleton Shape="SkeletonShape.Table" Label="Cargando bloqueos…" Title="Bloqueos" Columns="@(["Unidad", "Motivo", "Periodo", "Notas", "OTAs", "Creado por", "Acciones"])" />
 }
@@ -80,6 +88,7 @@ else
 
     private ManualBlockFilter _filter = new();
     private bool _hasAny;
+    private LoadFailure? _failure;
     private IReadOnlyList<ManualBlock> _blocks = [];
     private ManualBlockKpis _kpis = ManualBlockKpis.Empty;
     private bool _loading = true;
@@ -89,7 +98,9 @@ else
     private ManualBlock? _editing;
 
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => OpenAsync();
+
+    private async Task OpenAsync()
     {
         try
         {
@@ -98,10 +109,12 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            Toasts.Error(ex.Message);
+            _failure = Log.ReportLoad(ex, "los bloqueos");
             _loading = false;
             return;
         }
+
+        _failure = null;
 
         await ReloadAsync();
     }

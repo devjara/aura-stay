@@ -12,7 +12,7 @@ Administrar unidades de alojamiento, categoría, capacidad, precio base, amenida
 
 ## Datos y reglas funcionales
 
-core.Units, core.UnitCategories, core.UnitImages, core.Amenities y core.UnitAmenities.
+core.Units, core.Categories, core.UnitImages, core.Amenities y core.UnitAmenities.
 
 El estado de inventario y los intervalos de disponibilidad son conceptos distintos. Las fechas ocupadas se revisan en Disponibilidad.
 

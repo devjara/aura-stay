@@ -2,6 +2,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
 @inject TableServiceDesk Desk
 @inject TimeProvider Clock
+@inject ILogger<Checks> Log
 
 <PageTitle>Cuenta · AuraStay</PageTitle>
 <HeadContent><link rel="stylesheet" href="@Assets["table-service.css"]" /></HeadContent>
@@ -27,6 +28,10 @@
     @if (_loading)
     {
         <Skeleton Shape="SkeletonShape.Detail" Label="Cargando la cuenta…" Rows="8" />
+    }
+    else if (_failure is not null)
+    {
+        <LoadError Size="EmptySize.Page" What="la cuenta" Failure="_failure" Home="true" OnRetry="LoadAsync" />
     }
     else if (_view is not { } view)
     {
@@ -227,6 +232,7 @@
     private bool _loading = true;
     private bool _busy;
     private string? _error;
+    private LoadFailure? _failure;
 
     private IReadOnlyList<int> OpenSeats => _view is not { } view ? []
         : [.. view.Lines.Where(l => l.State != TableLineState.Cancelled && !view.Checks.Any(c => c.IsClosed && c.Id == l.CheckId))
@@ -239,8 +245,11 @@
         _ => true
     };
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        LoadFailure? failure = null;
         try
         {
             _access = await Desk.AccessAsync();
@@ -250,10 +259,11 @@
         }
         catch (InvalidOperationException ex)
         {
-            _error = ex.Message;
+            failure = Log.ReportLoad(ex, "la cuenta");
         }
         finally
         {
+            _failure = failure;
             _loading = false;
         }
     }

@@ -141,13 +141,20 @@ public static class EnumMaps
         (Domain.TableStatus.Cancelled, "cancelled"),
         (Domain.TableStatus.NoShow, "no_show"));
 
-    public static readonly ValueConverter<Menu.DishCategory, string> DishCategory = For(
-        (Menu.DishCategory.Breakfast, "breakfast"),
-        (Menu.DishCategory.Starters, "starters"),
-        (Menu.DishCategory.MainCourses, "main_courses"),
-        (Menu.DishCategory.Grill, "grill"),
-        (Menu.DishCategory.Desserts, "desserts"),
-        (Menu.DishCategory.Drinks, "drinks"));
+    public static readonly ValueConverter<CategoryCatalog, string> CategoryCatalog = For(
+        (Domain.CategoryCatalog.Units, "units"),
+        (Domain.CategoryCatalog.Dishes, "dishes"),
+        (Domain.CategoryCatalog.Services, "services"),
+        (Domain.CategoryCatalog.Supplies, "supplies"),
+        (Domain.CategoryCatalog.LostItems, "lost_items"));
+
+    public static readonly ValueConverter<CategoryTone, string> CategoryTone = For(
+        (Domain.CategoryTone.Blue, "blue"),
+        (Domain.CategoryTone.Peach, "peach"),
+        (Domain.CategoryTone.Green, "green"),
+        (Domain.CategoryTone.Lilac, "lilac"),
+        (Domain.CategoryTone.Sand, "sand"),
+        (Domain.CategoryTone.Pink, "pink"));
 
     public static readonly ValueConverter<Menu.DietTag, string> DietTag = For(
         (Menu.DietTag.GlutenFree, "gluten_free"),
@@ -167,13 +174,6 @@ public static class EnumMaps
         (Domain.StorageMoment.PreCheckIn, "pre_check_in"),
         (Domain.StorageMoment.PostCheckOut, "post_check_out"),
         (Domain.StorageMoment.Temporary, "temporary"));
-
-    public static readonly ValueConverter<LostItemCategory, string> LostItemCategory = For(
-        (Domain.LostItemCategory.Electronics, "electronics"),
-        (Domain.LostItemCategory.Documents, "documents"),
-        (Domain.LostItemCategory.Clothing, "clothing"),
-        (Domain.LostItemCategory.Jewelry, "jewelry"),
-        (Domain.LostItemCategory.Other, "other"));
 
     public static readonly ValueConverter<LostItemDelivery, string> LostItemDelivery = For(
         (Domain.LostItemDelivery.InPerson, "in_person"),
@@ -209,12 +209,6 @@ public static class EnumMaps
         (Domain.PlateAction.DigitalMenu, "digital_menu"),
         (Domain.PlateAction.Concierge, "concierge"),
         (Domain.PlateAction.ResortAgenda, "resort_agenda"));
-
-    public static readonly ValueConverter<StockCategory, string> StockCategory = For(
-        (Domain.StockCategory.Food, "food"),
-        (Domain.StockCategory.Cleaning, "cleaning"),
-        (Domain.StockCategory.Linen, "linen"),
-        (Domain.StockCategory.Maintenance, "maintenance"));
 
     public static readonly ValueConverter<StockMeasure, string> StockMeasure = For(
         (Domain.StockMeasure.Piece, "piece"),
@@ -307,12 +301,6 @@ public static class EnumMaps
         (Domain.ServiceOrderBilling.Room, "room"),
         (Domain.ServiceOrderBilling.OnDelivery, "on_delivery"),
         (Domain.ServiceOrderBilling.Free, "free"));
-
-    public static readonly ValueConverter<ServiceCategory, string> ServiceCategory = For(
-        (Domain.ServiceCategory.Food, "food"),
-        (Domain.ServiceCategory.Spa, "spa"),
-        (Domain.ServiceCategory.Assistance, "assistance"),
-        (Domain.ServiceCategory.Maintenance, "maintenance"));
 
     public static readonly ValueConverter<NotifyChannel, string> NotifyChannel = For(
         (Domain.NotifyChannel.Email, "email"),

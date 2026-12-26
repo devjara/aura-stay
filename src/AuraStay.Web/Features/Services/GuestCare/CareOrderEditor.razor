@@ -9,14 +9,14 @@
     <div class="care-order-layout"><section class="care-order-catalog" aria-labelledby="care-catalog-heading">
     <h2 id="care-catalog-heading" class="care-order-heading"><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Productos y servicios</h2>
     <AppTabs TValue="int" Id="care-catalog-tabs" Label="Catálogo del pedido" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" Disabled="Busy" />
-    @if (_tab != 2) { <SearchField Value="@_search" ValueChanged="SearchChanged" Placeholder="Buscar en el catálogo existente" AriaLabel="Buscar alimentos o servicios" MaxChars="80" Small="true" /> }
+    <SearchField Value="@_search" ValueChanged="SearchChanged" Placeholder="Buscar en el catálogo existente" AriaLabel="Buscar alimentos o servicios" MaxChars="80" Small="true" />
     <div id="care-catalog-panel" class="care-catalog mt-2" role="tabpanel" aria-labelledby="@($"care-catalog-tabs-tab-{_tab}")">
         @foreach (var item in VisibleCatalog)
         {
             var quantity = Draft.Quantities.GetValueOrDefault(item.Key);
             <div class="care-catalog-option" @key="item.Key">
-                <span class="avatar avatar-sm avatar-rounded bg-primary-transparent flex-shrink-0"><i class="@(_tab == 0 ? "ti ti-tools-kitchen-2" : _tab == 1 ? "ti ti-sparkles" : "ti ti-heart-handshake")" aria-hidden="true"></i></span>
-                <div class="care-catalog-option-info"><strong class="fs-12">@item.Name</strong><span class="d-block text-muted fs-11">@item.Source</span><span class="fs-12 fw-semibold">@(item.Price == 0 ? "Sin cargo" : Money.Format(item.Price))</span></div>
+                <span class="avatar avatar-sm avatar-rounded bg-primary-transparent flex-shrink-0"><i class="@(item.IsFood ? "ti ti-tools-kitchen-2" : "ti ti-heart-handshake")" aria-hidden="true"></i></span>
+                <div class="care-catalog-option-info"><strong class="fs-12">@item.Name</strong><span class="d-block text-muted fs-11">@(item.Category.Subcategory is { } sub ? $"{sub} · {item.Source}" : item.Source)</span><span class="fs-12 fw-semibold">@(item.Price == 0 ? "Sin cargo" : Money.Format(item.Price))</span></div>
                 <button type="button" class="btn btn-sm btn-primary-light flex-shrink-0" disabled="@(quantity >= 20)" aria-label="@($"Agregar {item.Name}")" @onclick="() => Add(item)"><i class="ri-add-line me-1" aria-hidden="true"></i>Agregar @if (quantity > 0) { <span class="badge bg-primary ms-1">@quantity</span> }</button>
             </div>
         }
@@ -32,7 +32,7 @@
 </form>
 </ChildContent><Footer><button type="button" class="btn btn-sm btn-light" disabled="@Busy" @onclick="CloseAsync"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button><button type="submit" form="care-order-form" class="btn btn-sm btn-primary" disabled="@(Busy || !Selected.Any())">@if (Busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } else { <i class="ri-save-line me-1" aria-hidden="true"></i> }Registrar pedido</button></Footer></HardwareDialog>
 @code {
-    private IReadOnlyList<TabOption<int>> UnifiedTabs => Tabs.Select((label, index) => new TabOption<int>(index, label, index == 0 ? "ri-restaurant-line" : index == 1 ? "ri-sparkling-line" : "ri-customer-service-2-line", PanelId: "care-catalog-panel")).ToArray();
+    private IReadOnlyList<TabOption<int>> UnifiedTabs => Categories.Select((category, index) => new TabOption<int>(index, category.Name, category.Id == CareFood.Category.Id ? "ri-restaurant-line" : "ri-customer-service-2-line", PanelId: "care-catalog-panel")).ToArray();
 
     [Parameter, EditorRequired] public CareOrderDraft Draft { get; set; } = new();
     [Parameter] public IReadOnlyList<InHouseStay> Stays { get; set; } = [];
@@ -44,10 +44,11 @@
     private Task CloseAsync() => Busy ? Task.CompletedTask : OnClose.InvokeAsync();
     private int _tab;
     private string _search = "";
-    private static readonly string[] Tabs = ["Alimentos y bebidas", "Spa y Servicios premium", "Asistencia rápida sin costo"];
+    private IReadOnlyList<CategoryTag> Categories => Catalog.Select(x => x.Category).Prepend(CareFood.Category).DistinctBy(x => x.Id).ToArray();
+    private Guid CurrentCategory => Categories[Math.Min(_tab, Categories.Count - 1)].Id;
     private IEnumerable<CareCatalogItem> Selected => Catalog.Where(x => Draft.Quantities.GetValueOrDefault(x.Key) > 0);
     private decimal Total => Selected.Sum(x => x.Price * Draft.Quantities[x.Key]);
-    private IEnumerable<CareCatalogItem> VisibleCatalog => Catalog.Where(x => (_tab == 0 ? x.Category == CareCategory.Food : _tab == 1 ? x.Category == CareCategory.Spa : x.Category is CareCategory.Assistance or CareCategory.Maintenance) && (_tab == 2 || x.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)));
+    private IEnumerable<CareCatalogItem> VisibleCatalog => Catalog.Where(x => x.Category.Id == CurrentCategory && x.Name.Contains(_search, StringComparison.OrdinalIgnoreCase));
     private void SearchChanged(string? value) => _search = value ?? "";
     private void Add(CareCatalogItem item) => Draft.Quantities[item.Key] = Math.Min(20, Draft.Quantities.GetValueOrDefault(item.Key) + 1);
     private void SetQuantity(string key, string? value) { if (int.TryParse(value, out var count)) Draft.Quantities[key] = Math.Clamp(count, 1, 20); }

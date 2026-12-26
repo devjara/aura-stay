@@ -41,7 +41,7 @@ public sealed class SupplyCatalogRulesTests
     [Fact]
     public void Catalog_filters_combine_supplier_location_stock_and_activation()
     {
-        var filter = new SupplyCatalogFilter { Search = "Valle", Category = "Cleaning", State = "alert", Location = "General" };
+        var filter = new SupplyCatalogFilter { Search = "Valle", Category = new(SupplyTags.Cleaning.Id), State = "alert", Location = "General" };
         Assert.Single(_seed.Items, filter.Matches);
 
         var inactive = _seed.Items[0] with { Active = false };
@@ -69,7 +69,7 @@ public sealed class SupplyCatalogRulesTests
     [Fact]
     public void Progress_handles_zero_minimum_without_dividing_by_zero()
     {
-        var item = new SupplyItemCard(Guid.NewGuid(), "Insumo", "INS-100", SupplyCategory.Food, SupplyUnit.Piece, SupplyLocation.General, 0, 0, null, "");
+        var item = new SupplyItemCard(Guid.NewGuid(), "Insumo", "INS-100", SupplyTags.Food, SupplyUnit.Piece, SupplyLocation.General, 0, 0, null, "");
         Assert.Equal(0, item.Progress);
         Assert.Equal(100, (item with { Stock = 1 }).Progress);
         Assert.Equal(50, (item with { Stock = 5, Minimum = 5 }).Progress);

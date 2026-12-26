@@ -1,3 +1,4 @@
+<CategoryPills Catalog="CategoryCatalog.Dishes" Options="Categories" Value="Filter.Category" ValueChanged="next => EmitAsync(Filter with { Category = next })" />
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
@@ -8,17 +9,6 @@
                              AriaLabel="Buscar platillos por nombre o descripción"
                              Value="@Filter.Search"
                              ValueChanged="OnSearchChanged" />
-            </div>
-
-            <div class="col-xl-3 col-lg-3 col-md-6">
-                <select class="form-select" aria-label="Categoría de la carta"
-                        value="@Filter.Category"
-                        @onchange="OnCategoryChanged">
-                    @foreach (var category in Categories)
-                    {
-                        <option value="@category" @key="category">@category.Label()</option>
-                    }
-                </select>
             </div>
 
             <div class="col-xl-3 col-lg-3 col-md-6">
@@ -60,12 +50,15 @@
 </div>
 
 @code {
-    private static readonly DishCategoryFilter[] Categories = Enum.GetValues<DishCategoryFilter>();
     private static readonly DietFilter[] Diets = Enum.GetValues<DietFilter>();
     private static readonly AvailabilityFilter[] Availabilities = Enum.GetValues<AvailabilityFilter>();
 
     [Parameter, EditorRequired]
     public DishFilter Filter { get; set; } = new();
+
+    /// <summary>Las categorías de platillos, en su orden.</summary>
+    [Parameter]
+    public IReadOnlyList<CategoryOption> Categories { get; set; } = [];
 
     /// <summary>Permite usar el componente como <c>@bind-Filter</c>.</summary>
     [Parameter]
@@ -75,11 +68,6 @@
 
     private Task OnSearchChanged(string? search) =>
         EmitAsync(Filter with { Search = search });
-
-    private Task OnCategoryChanged(ChangeEventArgs e) =>
-        Enum.TryParse<DishCategoryFilter>(e.Value?.ToString(), out var category)
-            ? EmitAsync(Filter with { Category = category })
-            : Task.CompletedTask;
 
     private Task OnDietChanged(ChangeEventArgs e) =>
         Enum.TryParse<DietFilter>(e.Value?.ToString(), out var diet)

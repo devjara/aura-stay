@@ -29,7 +29,7 @@ public static class ServiceOrderMapping
         order.RefundPaymentId);
 
     public static CareOrderLine ToLine(E.ServiceOrderLine line) =>
-        new(line.CatalogKey, line.Name, line.UnitPrice, line.Quantity, ToView(line.Category), line.Area);
+        new(line.CatalogKey, line.Name, line.UnitPrice, line.Quantity, new CategoryLabel(line.Category, line.CategoryTone), line.Area);
 
     public static CareState ToView(ServiceOrderState value) => value switch
     {
@@ -50,21 +50,6 @@ public static class ServiceOrderMapping
         _ => CareBilling.Free
     };
 
-    public static CareCategory ToView(ServiceCategory value) => value switch
-    {
-        ServiceCategory.Food => CareCategory.Food,
-        ServiceCategory.Spa => CareCategory.Spa,
-        ServiceCategory.Assistance => CareCategory.Assistance,
-        _ => CareCategory.Maintenance
-    };
-
-    public static ServiceCategory ToDomain(CareCategory value) => value switch
-    {
-        CareCategory.Food => ServiceCategory.Food,
-        CareCategory.Spa => ServiceCategory.Spa,
-        CareCategory.Assistance => ServiceCategory.Assistance,
-        _ => ServiceCategory.Maintenance
-    };
 
     public static ServiceOrderChannel ToDomain(CareChannel value) =>
         value == CareChannel.Portal ? ServiceOrderChannel.Portal : ServiceOrderChannel.Phone;

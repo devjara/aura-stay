@@ -14,11 +14,12 @@
     <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros de compras" aria-label="Limpiar filtros de compras" @onclick="Clear"><i class="ri-filter-off-line me-1" aria-hidden="true"></i>Limpiar</button>
 </div></div></div>
 <div class="row g-3"><div class="col-lg-5"><div class="card custom-card h-100 mb-0"><div class="card-header"><div class="card-title">Gasto por categoría</div></div><div class="card-body">
-    @foreach (var category in Enum.GetValues<SupplyCategory>())
+    @foreach (var group in Filtered.GroupBy(x => x.Category.Name).OrderByDescending(x => x.Sum(p => p.Total)).ThenBy(x => x.Key))
     {
-        var amount = Filtered.Where(x => x.Category == category).Sum(x => x.Total);
+        var category = group.First().Category;
+        var amount = group.Sum(x => x.Total);
         var percent = Total == 0 ? 0 : amount / Total * 100;
-        <div class="mb-4"><div class="d-flex flex-wrap justify-content-between gap-1 fs-12 mb-2"><span>@SupplyLabels.Category(category)</span><span class="fw-semibold">@Money(amount) <span class="text-muted fw-normal">· @percent.ToString("0.0")%</span></span></div><div class="supply-spend-track" role="progressbar" aria-label="@SupplyLabels.Category(category)" aria-valuenow="@percent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" aria-valuemin="0" aria-valuemax="100"><div class="bg-@SupplyLabels.CategoryColor(category)" style="width:@(percent.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))%"></div></div></div>
+        <div class="mb-4 @category.Tone.Css()" @key="group.Key"><div class="d-flex flex-wrap justify-content-between gap-1 fs-12 mb-2"><span>@category.Name</span><span class="fw-semibold">@Money(amount) <span class="text-muted fw-normal">· @percent.ToString("0.0")%</span></span></div><div class="supply-spend-track" role="progressbar" aria-label="@category.Name" aria-valuenow="@percent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" aria-valuemin="0" aria-valuemax="100"><div class="supply-spend-bar" style="width:@(percent.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))%"></div></div></div>
     }
     <p class="fs-11 text-muted mb-0">Importes de compras registradas según los filtros. Las cortesías no generan gasto.</p>
 </div></div></div><div class="col-lg-7"><div class="card custom-card mb-0"><div class="card-header justify-content-between"><div class="card-title">Historial de compras y variaciones</div><span class="badge bg-primary-transparent">@Filtered.Length compras</span></div><div class="table-responsive"><table class="table text-nowrap align-middle mb-0 supply-purchase-table"><thead><tr><th>Fecha / Insumo</th><th>Proveedor</th><th>Costo anterior → Nuevo</th><th>Total / Pago</th></tr></thead><tbody>

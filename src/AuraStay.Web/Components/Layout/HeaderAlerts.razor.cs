@@ -1,5 +1,6 @@
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
+using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Features.Notifications.Center.Models;
 using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
@@ -34,6 +35,7 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     private string[]? _events;
 
     private IReadOnlyList<AlertCard> _alerts = [];
+    private LoadFailure? _failure;
     private readonly ArrivalTracker _arrivals = new();
     private IDisposable? _subscription;
     private IJSObjectReference? _module;
@@ -138,12 +140,13 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         try
         {
             (_alerts, _unread) = await Notifications.GetBellAsync(Take, _events, _lifetime.Token);
+            _failure = null;
             return _arrivals.Observe(_alerts, Clock.GetUtcNow().UtcDateTime);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "No se pudieron leer los avisos de la campana.");
+            _failure = Log.ReportLoad(ex, "los avisos de la campana");
         }
 
         return 0;

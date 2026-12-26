@@ -94,7 +94,7 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         var venue = NewVenue();
         Assert.Null(await menu.SaveVenueAsync(venue));
 
-        var dish = new Dish(Guid.NewGuid(), venue.Id, "Ceviche", "Pesca del día", DishCategory.Starters, 240m,
+        var dish = new Dish(Guid.NewGuid(), venue.Id, "Ceviche", "Pesca del día", DishTags.Starters, 240m,
             [DietTag.GlutenFree, DietTag.Shellfish], null, true);
         Assert.Null(await menu.SaveDishAsync(dish));
 
@@ -257,8 +257,8 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         var venue = NewVenue();
         Assert.Null(await menu.SaveVenueAsync(venue));
 
-        var served = new Dish(Guid.NewGuid(), venue.Id, "Tostada", "", DishCategory.Starters, 95m, [], null, true);
-        var soldOut = new Dish(Guid.NewGuid(), venue.Id, "Langosta", "", DishCategory.Grill, 890m, [], null, false);
+        var served = new Dish(Guid.NewGuid(), venue.Id, "Tostada", "", DishTags.Starters, 95m, [], null, true);
+        var soldOut = new Dish(Guid.NewGuid(), venue.Id, "Langosta", "", DishTags.Grill, 890m, [], null, false);
         Assert.Null(await menu.SaveDishAsync(served));
         Assert.Null(await menu.SaveDishAsync(soldOut));
 
@@ -269,7 +269,7 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.Contains(catalog, x => x.Key == "dish:" + served.Id && x.Price == 95m && x.Source == venue.Name);
         Assert.DoesNotContain(catalog, x => x.Key == "dish:" + soldOut.Id);
         Assert.NotEmpty(services);
-        Assert.All(catalog.Where(x => x.Category != CareCategory.Food), x => Assert.StartsWith("service:", x.Key));
+        Assert.All(catalog.Where(x => !x.IsFood), x => Assert.StartsWith("service:", x.Key));
         Assert.DoesNotContain(catalog, x => x.Key.StartsWith("addon:") || x.Key.StartsWith("assist:"));
     }
 
@@ -284,8 +284,8 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         var venue = NewVenue();
         Assert.Null(await menu.SaveVenueAsync(venue));
 
-        var served = new Dish(Guid.NewGuid(), venue.Id, "Aguachile", "", DishCategory.Starters, 210m, [DietTag.Shellfish], null, true);
-        var soldOut = new Dish(Guid.NewGuid(), venue.Id, "Pulpo", "", DishCategory.Grill, 480m, [], null, false);
+        var served = new Dish(Guid.NewGuid(), venue.Id, "Aguachile", "", DishTags.Starters, 210m, [DietTag.Shellfish], null, true);
+        var soldOut = new Dish(Guid.NewGuid(), venue.Id, "Pulpo", "", DishTags.Grill, 480m, [], null, false);
         Assert.Null(await menu.SaveDishAsync(served));
         Assert.Null(await menu.SaveDishAsync(soldOut));
 

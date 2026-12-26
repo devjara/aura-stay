@@ -46,15 +46,9 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label fs-12" for="dh-category">Categoría</label>
-                            <select id="dh-category" class="form-select"
-                                    value="@_category"
-                                    @onchange="OnCategoryChanged">
-                                @foreach (var category in DishCategoryText.All)
-                                {
-                                    <option value="@category" @key="category">@category.Label()</option>
-                                }
-                            </select>
+                            <CategoryFields Id="dh" Catalog="CategoryCatalog.Dishes" Options="Categories"
+                                            CategoryId="_category.CategoryId ?? Guid.Empty" SubcategoryId="_category.SubcategoryId"
+                                            OnPick="pick => _category = new(pick.CategoryId, pick.SubcategoryId)" />
                         </div>
 
                         <div class="col-12">
@@ -206,6 +200,9 @@
     public IReadOnlyList<Venue> Venues { get; set; } = [];
 
     [Parameter]
+    public IReadOnlyList<CategoryOption> Categories { get; set; } = [];
+
+    [Parameter]
     public EventCallback OnClose { get; set; }
 
     /// <summary>Devuelve el error, o <c>null</c> si entró.</summary>
@@ -221,7 +218,7 @@
     private Guid _venueId;
     private string _name = "";
     private string _description = "";
-    private DishCategory _category = DishCategory.MainCourses;
+    private CategoryFilter _category = CategoryFilter.All;
     private decimal _price;
     private bool _isIncluded;
     private string? _photo;
@@ -267,7 +264,7 @@
             _venueId = dish.VenueId;
             _name = dish.Name;
             _description = dish.Description;
-            _category = dish.Category;
+            _category = new(dish.Category.Id, dish.Category.SubcategoryId);
             _price = dish.Price;
             _isIncluded = dish.IsIncluded;
             _priceBeforeIncluded = dish.Price;
@@ -282,7 +279,7 @@
             _venueId = DefaultVenueId;
             _name = "";
             _description = "";
-            _category = DishCategory.MainCourses;
+            _category = new(Categories.FirstOrDefault()?.Id);
             _price = 0m;
             _isIncluded = false;
             _priceBeforeIncluded = 0m;
@@ -301,12 +298,6 @@
     {
         if (Guid.TryParse(e.Value?.ToString(), out var id))
             _venueId = id;
-    }
-
-    private void OnCategoryChanged(ChangeEventArgs e)
-    {
-        if (Enum.TryParse<DishCategory>(e.Value?.ToString(), out var category))
-            _category = category;
     }
 
     private void OnPriceChanged(ChangeEventArgs e)
@@ -349,7 +340,7 @@
             _venueId,
             _name.Trim(),
             _description.Trim(),
-            _category,
+            Categories.FirstOrDefault(c => c.Id == _category.CategoryId)?.Tag(_category.SubcategoryId) ?? CategoryTag.None,
             _isIncluded ? 0m : _price,
             [.. DietTagText.All.Where(_tags.Contains)],
             string.IsNullOrWhiteSpace(_photo) ? null : _photo.Trim(),

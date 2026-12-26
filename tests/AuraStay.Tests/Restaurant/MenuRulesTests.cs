@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
@@ -53,12 +54,12 @@ public class MenuRulesTests
     [Fact]
     public void A_dish_needs_a_name_and_a_non_negative_price()
     {
-        var dish = new Dish(Guid.NewGuid(), Guid.NewGuid(), "Sopa", "", DishCategory.Starters, 80m, [], null, true);
+        var dish = new Dish(Guid.NewGuid(), Guid.NewGuid(), "Sopa", "", DishTags.Starters, 80m, [], null, true);
 
         Assert.Null(MenuRules.ValidateDish(dish));
         Assert.NotNull(MenuRules.ValidateDish(dish with { Name = "  " }));
         Assert.NotNull(MenuRules.ValidateDish(dish with { Price = -1m }));
-        Assert.NotNull(MenuRules.ValidateDish(dish with { Category = (DishCategory)99 }));
+        Assert.NotNull(MenuRules.ValidateDish(dish with { Category = CategoryTag.None }));
     }
 
     /// <summary>Se reconoce un PDF por su firma, no por la extensión.</summary>

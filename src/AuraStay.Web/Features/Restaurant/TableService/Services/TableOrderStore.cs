@@ -100,7 +100,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         await using var db = await factory.CreateDbContextAsync(ct);
         var dishes = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
             .Where(d => d.PropertyId == propertyId && d.RestaurantId == restaurantId)
-            .OrderByDescending(d => d.IsAvailableToday).ThenBy(d => d.Category).ThenBy(d => d.Name)
+            .OrderByDescending(d => d.IsAvailableToday).ThenBy(d => d.Category!.SortOrder).ThenBy(d => d.Subcategory!.SortOrder).ThenBy(d => d.Name)
             .Select(d => new { d.Id, d.Name, d.Price, d.IsAvailableToday, Tags = d.Tags.Select(t => t.Tag).ToList() })
             .ToListAsync(ct);
 

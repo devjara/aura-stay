@@ -193,7 +193,7 @@ public sealed class SupplyCountStoreSqlTests(SqlTestDatabase database)
             PropertyId = Property,
             Name = $"Insumo de prueba {Guid.NewGuid():N}"[..30],
             Sku = $"TST-{Guid.NewGuid():N}"[..20],
-            Category = StockCategory.Cleaning,
+            CategoryId = SupplyTags.Cleaning.Id,
             Measure = StockMeasure.Piece,
             Place = StockPlace.Cleaning,
             Stock = stock,
@@ -207,7 +207,7 @@ public sealed class SupplyCountStoreSqlTests(SqlTestDatabase database)
         db.SupplyItems.Add(item);
         await db.SaveChangesAsync();
 
-        return new SupplyItemCard(item.Id, item.Name, item.Sku, SupplyRules.ToView(item.Category), SupplyRules.ToView(item.Measure),
+        return new SupplyItemCard(item.Id, item.Name, item.Sku, SupplyTags.Cleaning, SupplyRules.ToView(item.Measure),
             SupplyRules.ToView(item.Place), item.Stock, item.Minimum, item.UnitCost, item.Supplier, true, item.Version);
     }
 

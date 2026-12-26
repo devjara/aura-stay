@@ -3,6 +3,7 @@
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject TableServiceDesk Desk
 @inject TimeProvider Clock
+@inject ILogger<Tips> Log
 @using AuraStay.Web.Common.Ui.Forms
 
 <PageTitle>Propinas · AuraStay</PageTitle>
@@ -20,13 +21,13 @@
     {
         <TipsWorkspace Day="tips" Staff="_staff" Chosen="_chosen" Method="_method" CanPayout="_access.Payout" Busy="_busy" AmountOf="AmountOf" ShareTotal="ShareTotal" AmountErrors="_errors" CashOnHand="_cashOnHand" CashChecked="_cashChecked" Clock="Clock" MethodChanged="PickMethod" PersonToggled="Toggle" AmountChanged="@(change => SetAmount(change.UserId, change.Raw))" Register="RegisterAsync" />
     }
-    else if (_error is null)
+    else if (_failure is null)
     {
         <Skeleton Shape="SkeletonShape.List" Label="Cargando las propinas…" Kpis="4" />
     }
     else
     {
-        <EmptyState Kind="EmptyKind.LoadFailed" Title="No se pudieron cargar las propinas" Text="Intenta consultar el día de nuevo." />
+        <LoadError Size="EmptySize.Page" What="las propinas" Failure="_failure" Home="true" OnRetry="OpenAsync" />
     }
 </div>
 
@@ -47,10 +48,13 @@
     private Guid _command = Guid.NewGuid();
     private bool _busy;
     private string? _error;
+    private LoadFailure? _failure;
 
     private decimal ShareTotal => _chosen.Sum(AmountOf);
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => OpenAsync();
+
+    private async Task OpenAsync()
     {
         _day = Desk.Today;
         try
@@ -60,7 +64,7 @@
         }
         catch (InvalidOperationException ex)
         {
-            _error = ex.Message;
+            _failure = Log.ReportLoad(ex, "las propinas");
         }
     }
 

@@ -469,7 +469,7 @@ public class BookingMappingTests
                 Name = "Cabaña Marea",
                 BasePrice = ratePerNight,
                 MaxAdults = 2,
-                Category = new E.UnitCategory { Name = "Cabaña" }
+                Category = new E.Category { Name = "Cabaña" }
             },
 
             Guest = new E.Guest

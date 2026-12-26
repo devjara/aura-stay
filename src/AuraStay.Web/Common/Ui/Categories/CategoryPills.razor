@@ -1,0 +1,30 @@
+<div class="category-pills">
+    <div class="category-pills__row" role="group" aria-label="Filtrar por categoría">
+        <button type="button" class="category-pill" aria-pressed="@Pressed(Value.CategoryId is null)" @onclick="() => PickAsync(CategoryFilter.All)">Todas</button>
+        @foreach (var option in Options)
+        {
+            <button type="button" class="category-pill @option.Tone.Css()" aria-pressed="@Pressed(Value.CategoryId == option.Id)" @key="option.Id" @onclick="() => PickAsync(new(option.Id))">@option.Name</button>
+        }
+        <a class="category-pills__manage" href="@CategoryCatalogs.PathFor(Catalog)"><i class="ti ti-category" aria-hidden="true"></i>Administrar categorías</a>
+    </div>
+    @if (Options.FirstOrDefault(o => o.Id == Value.CategoryId) is { Subcategories.Count: > 0 } current)
+    {
+        <div class="category-pills__row category-pills__row--sub" role="group" aria-label="@($"Filtrar {current.Name} por subcategoría")">
+            <button type="button" class="category-pill category-pill--sub" aria-pressed="@Pressed(Value.SubcategoryId is null)" @onclick="() => PickAsync(new(current.Id))">Todo</button>
+            @foreach (var option in current.Subcategories)
+            {
+                <button type="button" class="category-pill category-pill--sub" aria-pressed="@Pressed(Value.SubcategoryId == option.Id)" @key="option.Id" @onclick="() => PickAsync(new(current.Id, option.Id))">@option.Name</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CategoryCatalog Catalog { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<CategoryOption> Options { get; set; } = [];
+    [Parameter] public CategoryFilter Value { get; set; } = CategoryFilter.All;
+    [Parameter] public EventCallback<CategoryFilter> ValueChanged { get; set; }
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+    private Task PickAsync(CategoryFilter next) => ValueChanged.InvokeAsync(next);
+}

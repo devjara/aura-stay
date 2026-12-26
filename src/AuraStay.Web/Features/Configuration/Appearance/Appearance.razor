@@ -4,6 +4,7 @@
 @inject BrandingService Store
 @inject IJSRuntime Js
 @inject StateService State
+@inject ILogger<Appearance> Log
 
 <PageTitle>Centro de Marca · AuraStay</PageTitle>
 <div class="brand-studio" data-interactive="@(RendererInfo.IsInteractive ? "true" : "false")">
@@ -11,8 +12,9 @@
         <div><div class="brand-breadcrumb">CONFIGURACIÓN <i class="ri-arrow-right-s-line" aria-hidden="true"></i> APARIENCIA</div><h1>Centro de Marca <span class="badge bg-primary-transparent">Tu identidad, en cada estancia</span></h1><p>Una marca reconocible. Una experiencia que se siente tuya.</p></div>
         <div class="d-flex align-items-center gap-3 flex-wrap"><a href="#property-email" class="btn btn-light"><i class="ri-mail-settings-line me-1" aria-hidden="true"></i>Correo del alojamiento</a><span class="brand-heading-icon"><i class="ri-palette-line" aria-hidden="true"></i></span></div>
     </div>
+    @if (_failure is not null) { <LoadError Size="@(_brand is null ? EmptySize.Page : EmptySize.Line)" What="la apariencia" Failure="_failure" Home="@(_brand is null)" OnRetry="LoadAsync" /> }
     @if (_error is not null) { <div class="alert alert-danger d-flex align-items-center gap-2 flex-wrap" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>@_error <button class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="LoadAsync"><i class="ri-refresh-line" aria-hidden="true"></i> Reintentar lectura</button></div> }
-    @if (_brand is null) { @if (_error is null) { <Skeleton Shape="SkeletonShape.Form" Label="Cargando la marca del negocio…" /> } }
+    @if (_brand is null) { @if (_failure is null) { <Skeleton Shape="SkeletonShape.Form" Label="Cargando la marca del negocio…" /> } }
     else
     {
         @if (!_brand.CanEdit) { <div class="alert alert-info" role="status">Tu perfil permite consultar la apariencia. Los cambios requieren permiso de editar Apariencia.</div> }

@@ -80,18 +80,6 @@ public sealed record VenueFilter
     };
 }
 
-/// <summary>Filtro por categoría de la carta, con un «todas» delante.</summary>
-public enum DishCategoryFilter
-{
-    All,
-    Breakfast,
-    Starters,
-    MainCourses,
-    Grill,
-    Desserts,
-    Drinks
-}
-
 /// <summary>Filtro por dieta.</summary>
 public enum DietFilter
 {
@@ -115,7 +103,7 @@ public sealed record DishFilter
 {
     public string? Search { get; init; }
 
-    public DishCategoryFilter Category { get; init; } = DishCategoryFilter.All;
+    public CategoryFilter Category { get; init; } = CategoryFilter.All;
 
     public DietFilter Diet { get; init; } = DietFilter.All;
 
@@ -124,13 +112,13 @@ public sealed record DishFilter
     /// <summary>Hay algo que limpiar.</summary>
     public bool HasAnyFilter =>
         !string.IsNullOrWhiteSpace(Search)
-        || Category != DishCategoryFilter.All
+        || Category.HasValue
         || Diet != DietFilter.All
         || Availability != AvailabilityFilter.All;
 
     public bool Matches(Dish dish) =>
         MatchesSearch(dish)
-        && MatchesCategory(dish)
+        && Category.Matches(dish.Category)
         && MatchesDiet(dish)
         && MatchesAvailability(dish);
 
@@ -145,17 +133,6 @@ public sealed record DishFilter
         return dish.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
             || dish.Description.Contains(needle, StringComparison.OrdinalIgnoreCase);
     }
-
-    private bool MatchesCategory(Dish dish) => Category switch
-    {
-        DishCategoryFilter.All => true,
-        DishCategoryFilter.Breakfast => dish.Category == DishCategory.Breakfast,
-        DishCategoryFilter.Starters => dish.Category == DishCategory.Starters,
-        DishCategoryFilter.MainCourses => dish.Category == DishCategory.MainCourses,
-        DishCategoryFilter.Grill => dish.Category == DishCategory.Grill,
-        DishCategoryFilter.Desserts => dish.Category == DishCategory.Desserts,
-        _ => dish.Category == DishCategory.Drinks
-    };
 
     private bool MatchesDiet(Dish dish) => Diet switch
     {
@@ -190,17 +167,6 @@ public static class MenuFilterText
         MealPeriodFilter.Lunch => "Comida",
         MealPeriodFilter.Dinner => "Cena",
         _ => "Todos los turnos"
-    };
-
-    public static string Label(this DishCategoryFilter category) => category switch
-    {
-        DishCategoryFilter.Breakfast => "Desayunos",
-        DishCategoryFilter.Starters => "Entradas",
-        DishCategoryFilter.MainCourses => "Platos fuertes",
-        DishCategoryFilter.Grill => "Brasas",
-        DishCategoryFilter.Desserts => "Postres",
-        DishCategoryFilter.Drinks => "Bebidas y mixología",
-        _ => "Todas las categorías"
     };
 
     public static string Label(this DietFilter diet) => diet switch

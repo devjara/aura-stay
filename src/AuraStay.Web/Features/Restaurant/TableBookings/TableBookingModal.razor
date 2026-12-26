@@ -30,7 +30,7 @@
                     }
                     @if (_contextFailed)
                     {
-                        <button type="button" class="btn btn-light mb-3" @onclick="RefreshContextAsync">Reintentar horarios</button>
+                        <div class="mb-3"><LoadError Size="EmptySize.Line" What="los horarios" Text="Hacen falta para guardar; tus datos siguen en el formulario." Failure="_contextFailure" OnRetry="RefreshContextAsync" /></div>
                     }
                     <fieldset class="tb-editor-form" disabled="@(_busy || _contextLoading)" aria-busy="@(_contextLoading ? "true" : "false")">
                     <div class="tb-editor-layout">
@@ -314,6 +314,7 @@
     private OverlayAnimator _overlay = null!;
     private bool _busy;
     private string? _error;
+    private LoadFailure? _contextFailure;
     private bool _contextLoading;
     private bool _contextFailed;
     private int _contextVersion;
@@ -487,9 +488,8 @@
         catch (Exception ex)
         {
             if (version != _contextVersion) return;
-            Logger.LogWarning(ex, "No se pudo consultar el cupo del restaurante {Restaurante} el {Fecha}.", _venueId, _date);
+            _contextFailure = Logger.ReportLoad(ex, $"los horarios del restaurante {_venueId} del {_date:yyyy-MM-dd}");
             _contextFailed = true;
-            _error = "No se pudo consultar la disponibilidad. Reintenta antes de guardar.";
         }
         finally
         {
@@ -584,7 +584,7 @@
             if (_error is { } saveError)
             {
                 await RefreshContextAsync();
-                _error = _contextFailed ? $"{saveError} No se pudo actualizar la disponibilidad; reintenta la consulta." : saveError;
+                _error = saveError;
             }
         }
         catch (Exception ex)

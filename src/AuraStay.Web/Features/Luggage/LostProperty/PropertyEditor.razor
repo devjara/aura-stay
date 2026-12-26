@@ -15,7 +15,7 @@
                         <div class="property-editor-section-heading"><i class="ri-briefcase-line" aria-hidden="true"></i><h3 id="lost-object-heading">Identifica el objeto</h3></div>
                         <div class="property-editor-fields">
                             <div><label for="lost-description" class="form-label">Descripción corta <span>Obligatoria</span></label><input id="lost-description" class="form-control" maxlength="120" required placeholder="Ej. Lentes negros con estuche azul" @bind="Draft.Description" /></div>
-                            <div><label for="lost-category" class="form-label">Categoría</label><select id="lost-category" class="form-select" @bind="Draft.Category">@foreach (var category in PropertyOptions.Categories) { <option>@category</option> }</select></div>
+                            <div><CategoryFields Id="lost" Catalog="CategoryCatalog.LostItems" Options="Categories" CategoryId="Draft.Category.Id" SubcategoryId="Draft.Category.SubcategoryId" OnPick="PickCategory" /></div>
                             <div class="lost-photo-upload">
                                 <div class="property-editor-photo-heading">
                                     @if (Draft.Photo is { } photo) { <img src="@photo" class="lost-editor-photo" alt="Vista previa del objeto" /> }
@@ -83,6 +83,9 @@
     [Parameter, EditorRequired] public LostPropertyCard Draft { get; set; } = new();
     [Parameter] public IReadOnlyList<RecentPropertyStay> Stays { get; set; } = [];
 
+    /// <summary>Las categorías de objetos perdidos.</summary>
+    [Parameter] public IReadOnlyList<CategoryOption> Categories { get; set; } = [];
+
     /// <summary>Las unidades de la propiedad.</summary>
     [Parameter] public IReadOnlyList<string> Units { get; set; } = [];
     [Parameter] public EventCallback<LostPropertyCard> OnSave { get; set; }
@@ -114,6 +117,8 @@
         var now = DateTime.Now;
         Draft.FoundAt = now.Date.AddHours(now.Hour).AddMinutes(now.Minute);
     }
+    private void PickCategory((Guid CategoryId, Guid? SubcategoryId) pick) =>
+        Draft.Category = Categories.First(c => c.Id == pick.CategoryId).Tag(pick.SubcategoryId);
     private void SuggestSafe() { if (Draft.HighValue) Draft.Storage = "Caja Fuerte"; }
     private void ChangePlaceType(ChangeEventArgs e)
     {

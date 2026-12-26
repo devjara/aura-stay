@@ -43,7 +43,7 @@ public sealed class UnitService
         if (style is { } chosen && !Enum.IsDefined(chosen))
             throw new InvalidOperationException("Esa puerta no existe.");
 
-        var category = await db.UnitCategories.FirstOrDefaultAsync(c => c.Id == categoryId, ct)
+        var category = await db.Categories.FirstOrDefaultAsync(c => c.Id == categoryId && c.Catalog == D.CategoryCatalog.Units, ct)
             ?? throw new InvalidOperationException("La categoría no existe o no pertenece a esta propiedad.");
 
         category.DoorStyle = style;
@@ -61,6 +61,7 @@ public sealed class UnitService
         var rows = await db.Units
             .AsNoTracking()
             .Include(u => u.Category)
+            .Include(u => u.Subcategory)
             .Include(u => u.Images)
             .Include(u => u.Amenities)
                 .ThenInclude(ua => ua.Amenity)
@@ -73,7 +74,9 @@ public sealed class UnitService
         [
             .. rows
                 .Select(row => ToModel(row, bookings.GetValueOrDefault(row.Id)))
-                .OrderBy(u => u.CategoryName, StringComparer.CurrentCulture)
+                .OrderBy(u => u.Category.SortOrder)
+                .ThenBy(u => u.Category.Name, StringComparer.CurrentCulture)
+                .ThenBy(u => u.Category.SubcategoryOrder)
                 .ThenBy(u => u.Name, StringComparer.CurrentCulture)
         ];
     }
@@ -112,13 +115,15 @@ public sealed class UnitService
     public async Task<IReadOnlyList<UnitCategoryRef>> CategoriesAsync(CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        var rows = await db.UnitCategories
+        var rows = await db.Categories
             .AsNoTracking()
+            .Include(c => c.Subcategories)
+            .Where(c => c.Catalog == D.CategoryCatalog.Units)
             .OrderBy(c => c.SortOrder)
             .ThenBy(c => c.Name)
             .ToListAsync(ct);
 
-        return [.. rows.Select(c => new UnitCategoryRef(c.Id, c.Name, c.DoorStyle))];
+        return [.. rows.Select(c => new UnitCategoryRef(CategoryLookup.ToOption(c), c.DoorStyle))];
     }
 
     /// <summary>
@@ -147,6 +152,7 @@ public sealed class UnitService
         var row = await db.Units
             .AsNoTracking()
             .Include(u => u.Category)
+            .Include(u => u.Subcategory)
             .Include(u => u.Images)
             .Include(u => u.Amenities)
                 .ThenInclude(ua => ua.Amenity)
@@ -173,6 +179,9 @@ public sealed class UnitService
         if (await SlugTakenAsync(db, draft.Slug, excluding: null, ct))
             return UnitResult.Failed($"Ya hay una unidad con el identificador «{draft.Slug}».");
 
+        if (await CategoryProblemAsync(db, _tenant.PropertyId ?? Guid.Empty, draft, ct) is { } wrongCategory)
+            return UnitResult.Failed(wrongCategory);
+
         var id = Guid.CreateVersion7();
 
         var row = new E.Unit
@@ -180,6 +189,7 @@ public sealed class UnitService
             Id = id,
             PropertyId = _tenant.PropertyId ?? Guid.Empty,
             UnitCategoryId = draft.CategoryId,
+            SubcategoryId = draft.SubcategoryId,
             Name = draft.Name.Trim(),
             Slug = draft.Slug.Trim(),
             Description = Blank(draft.Description),
@@ -237,7 +247,11 @@ public sealed class UnitService
         if (await SlugTakenAsync(db, draft.Slug, excluding: id, ct))
             return UnitResult.Failed($"Ya hay otra unidad con el identificador «{draft.Slug}».");
 
+        if (await CategoryProblemAsync(db, row.PropertyId, draft, ct) is { } wrongCategory)
+            return UnitResult.Failed(wrongCategory);
+
         row.UnitCategoryId = draft.CategoryId;
+        row.SubcategoryId = draft.SubcategoryId;
         row.Name = draft.Name.Trim();
         row.Slug = draft.Slug.Trim();
         row.Description = Blank(draft.Description);
@@ -307,7 +321,8 @@ public sealed class UnitService
             Name = name,
             Slug = Slugify(name),
             Description = source.Description,
-            CategoryId = source.CategoryId,
+            CategoryId = source.Category.Id,
+            SubcategoryId = source.Category.SubcategoryId,
             BasePrice = source.BasePrice,
             MaxAdults = source.MaxAdults,
             MaxChildren = source.MaxChildren,
@@ -567,14 +582,27 @@ public sealed class UnitService
         return slug.Length <= 150 ? slug : slug[..150].TrimEnd('-');
     }
 
+    /// <summary>Por qué no sirve la categoría elegida, o nada si es de este catálogo.</summary>
+    private static async Task<string?> CategoryProblemAsync(AppDbContext db, Guid propertyId, UnitDraft draft, CancellationToken ct)
+    {
+        try
+        {
+            await CategoryLookup.ResolveAsync(db, D.CategoryCatalog.Units, propertyId, draft.CategoryId, draft.SubcategoryId, ct);
+            return null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ex.Message;
+        }
+    }
+
     private static M.StayUnit ToModel(E.Unit row, int bookingsEver) => new()
     {
         Id = row.Id,
         Name = row.Name,
         Slug = row.Slug,
         Description = row.Description,
-        CategoryId = row.UnitCategoryId,
-        CategoryName = row.Category?.Name ?? "Sin categoría",
+        Category = CategoryLookup.Tag(row.Category, row.Subcategory),
         BasePrice = row.BasePrice,
         MaxAdults = row.MaxAdults,
         MaxChildren = row.MaxChildren,
@@ -612,9 +640,13 @@ public sealed class UnitService
     };
 }
 
-/// <summary>Una categoría del catálogo, lo justo para un desplegable.</summary>
 /// <summary>Una categoría del catálogo. <c>DoorStyle</c> vacío = la puerta se deduce del precio.</summary>
-public readonly record struct UnitCategoryRef(Guid Id, string Name, Features.Dashboard.Models.DoorStyle? DoorStyle = null);
+public sealed record UnitCategoryRef(D.CategoryOption Option, Features.Dashboard.Models.DoorStyle? DoorStyle = null)
+{
+    public Guid Id => Option.Id;
+
+    public string Name => Option.Name;
+}
 
 /// <summary>Una foto tal y como la edita el modal, antes de ser fila.</summary>
 public sealed record UnitPhotoDraft
@@ -636,6 +668,8 @@ public sealed record UnitDraft
     public string? Description { get; init; }
 
     public required Guid CategoryId { get; init; }
+
+    public Guid? SubcategoryId { get; init; }
 
     public required decimal BasePrice { get; init; }
 

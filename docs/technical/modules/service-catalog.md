@@ -6,6 +6,8 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+**Desde el 26 de diciembre de 2026 el color lo elige el negocio** en Configuración › Categorías; los tonos fijos de abajo quedan como historial. Ver [categories](categories.md).
+
 ### ServiceCatalog y ServiceCategoryCard · presentación · 16 de diciembre de 2026
 
 **Color por categoría (entrega 138, sustituye el arena de la 137 en este componente):** cada categoría tiene un tono pastel y su tinta oscura, los mismos del panel de inicio: Spa lila, Asistencia agua y Mantenimiento durazno. Viven en las variables `--cat-tone` y `--cat-ink` de `ServiceCategoryCard.razor.css`, con tintas más claras en el tema oscuro. El tono solo identifica la categoría: cabecera, icono, contador, botón «Agregar servicio» y el punto de «Atiende». Las tarjetas son blancas para que se lea el contenido. El verde (`--cat-ok-tone`) solo dice «Disponible»; «En pausa» va en gris con el borde punteado. «Sin cargo» va en gris para no competir con los precios. Maqueta aprobada (opción A): https://claude.ai/artifact/RYC8WtQE2iqdc1onhsi8CM.
