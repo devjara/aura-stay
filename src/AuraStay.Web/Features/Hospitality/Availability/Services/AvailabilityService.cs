@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Availability.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
@@ -132,7 +133,7 @@ public sealed class AvailabilityService(
 
         bool released;
         try { released = await store.ReleaseAsync(PropertyId, id, Today, actor, ct); }
-        catch (InvalidOperationException) { return false; }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { return false; }
 
         if (released) await RefreshBlocksAsync(ct);
         return released;

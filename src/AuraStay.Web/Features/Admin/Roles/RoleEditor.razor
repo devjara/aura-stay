@@ -1,3 +1,4 @@
+@inject ILogger<RoleEditor> Log
 <AccessDialog Title="@(Editing ? "Editar rol" : Duplicating ? "Duplicar rol" : "Nuevo rol")" CssClass="access-editor role-editor" OnClose="OnClose">
     <Header>
         <div class="access-editor-heading"><span class="access-editor-icon"><i class="ri-shield-user-line" aria-hidden="true"></i></span><div><h2 class="modal-title">@(Editing ? "Editar rol" : Duplicating ? "Duplicar rol" : "Nuevo rol")</h2><p>Define el perfil que agrupará los accesos de tu equipo.</p></div></div>
@@ -56,5 +57,5 @@
     private Guid? _baseRole;
     private string? _error;
     protected override void OnInitialized() => _baseRole = BaseRoleId;
-    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(new(Draft, _baseRole)); } catch (InvalidOperationException ex) { _error = ex.Message; } }
+    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(new(Draft, _baseRole)); } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }
 }

@@ -241,7 +241,7 @@ else
             await Store.LoadAsync();
             _canEdit = await Store.CanEditAsync();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _failure = Log.ReportLoad(ex, "la disponibilidad");
             _loading = false;
@@ -437,7 +437,7 @@ else
         if (_cancellationBooking is not { } booking) return "La reserva ya no está seleccionada.";
         Booking? updated;
         try { updated = await BookingStore.TransitionAsync(booking.Id, BookingStatus.Cancelled, reason: reason); }
-        catch (InvalidOperationException ex) { return ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return Log.ReportAction(ex); }
         if (updated is null) return "Esa reserva ya no existe.";
         if (_selected?.Id == updated.Id) _selected = updated;
         await ReloadAsync();
@@ -476,9 +476,9 @@ else
     {
         Booking? updated;
         try { updated = await BookingStore.TransitionAsync(args.Booking.Id, args.Target); }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Toasts.Error(ex.Message);
+            Toasts.Error(Log.ReportAction(ex));
             return;
         }
         if (updated is null)
@@ -501,9 +501,9 @@ else
             updated = await BookingStore.RegisterPaymentAsync(
                 args.Booking.Id, args.Amount, args.Method, args.Reference);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Toasts.Error(ex.Message);
+            Toasts.Error(Log.ReportAction(ex));
             return;
         }
 
@@ -540,9 +540,9 @@ else
         {
             return NewBookingModal.CreateOutcome.QuoteOutdated(ex);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return NewBookingModal.CreateOutcome.Failed(ex.Message);
+            return NewBookingModal.CreateOutcome.Failed(Log.ReportAction(ex));
         }
 
         CloseNewBooking();

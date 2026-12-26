@@ -986,9 +986,9 @@
 
             _sheetNotice = DescribeSheet(result, capacity);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _sheetNotice = CreateOutcome.Failed(ex.Message);
+            _sheetNotice = CreateOutcome.Failed(Log.ReportAction(ex));
         }
         catch (IOException ex)
         {
@@ -1170,9 +1170,9 @@
                 }));
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _outcome = CreateOutcome.Failed("No se pudo confirmar el resultado del alta. Revisa Reservaciones antes de volver a intentar para evitar duplicados.");
+            _outcome = CreateOutcome.Failed(Log.ReportAction(ex, "No se pudo confirmar el resultado del alta. Revisa Reservaciones antes de volver a intentar para evitar duplicados."));
             _rateRules = null;
             _quote = PricingQuote.Empty;
         }

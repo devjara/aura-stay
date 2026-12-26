@@ -173,7 +173,7 @@ public partial class Appearance
             if (BrandRules.DetectImageType(bytes) is not { } type) { _error = "El logo tiene que ser una imagen PNG, JPG o WebP."; return; }
             _pendingLogos[upload.Variant] = (bytes, $"data:{type};base64,{Convert.ToBase64String(bytes)}");
         }
-        catch (Exception) { _error = "No se pudo leer el archivo. Vuelve a intentarlo."; }
+        catch (Exception ex) { _error = Log.ReportAction(ex, "No se pudo leer el archivo. Vuelve a intentarlo."); }
         finally { _busy = false; }
     }
     private async Task SaveLogoAsync(LogoVariant variant)
@@ -210,7 +210,7 @@ public partial class Appearance
                 Toasts.Success(notice);
             }
         }
-        catch (Exception) { _error = "No se pudo completar el cambio. Vuelve a intentarlo."; }
+        catch (Exception ex) { _error = Log.ReportAction(ex, "No se pudo completar el cambio. Vuelve a intentarlo."); }
         finally { _busy = false; }
     }
 }

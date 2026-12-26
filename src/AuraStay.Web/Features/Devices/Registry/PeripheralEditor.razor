@@ -1,3 +1,4 @@
+@inject ILogger<PeripheralEditor> Log
 <div class="peripheral-editor-root">
 <HardwareDialog Title="@(IsNew ? "Nuevo dispositivo" : "Configurar periférico")" CssClass="peripheral-editor" OnClose="OnClose">
     <Header>
@@ -76,6 +77,6 @@
     private bool _noResponse, _showProbe;
     private string? _error;
     private void InvalidateProbe() { _showProbe = false; Draft.Connected = false; Draft.LastHeartbeatAtUtc = null; }
-    private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(new(Draft, _noResponse)); _showProbe = true; } catch (InvalidOperationException ex) { _error = ex.Message; } }
-    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(Draft); } catch (InvalidOperationException ex) { _error = ex.Message; } }
+    private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(new(Draft, _noResponse)); _showProbe = true; } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }
+    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(Draft); } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }
 }

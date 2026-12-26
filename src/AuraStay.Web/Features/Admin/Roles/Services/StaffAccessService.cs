@@ -270,7 +270,7 @@ public sealed class StaffAccessService(
         {
             Check(await users.DeleteAsync(user));
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException ex) when (SqlConflicts.IsReferenced(ex))
         {
             log.LogWarning(ex, "No se pudo borrar la cuenta {UserId}: tiene registros a su nombre.", id);
             throw new InvalidOperationException($"{name} tiene registros a su nombre. Suspende su acceso en vez de borrar la cuenta.");

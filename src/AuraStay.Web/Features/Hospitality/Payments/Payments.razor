@@ -171,7 +171,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         var today = DateOnly.FromDateTime(DateTime.Today);
         if (day < new DateOnly(today.Year, today.Month, 1) || day > today) day = today;
         try { _boxDay = await CashStore.DayAsync(day); _cashRules ??= await CashStore.GetRulesAsync(); _boxFailure = null; }
-        catch (InvalidOperationException ex) { _boxFailure = Log.ReportLoad(ex, "las cajas del día"); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _boxFailure = Log.ReportLoad(ex, "las cajas del día"); }
     }
 
     private async Task ReviewBoxAsync((Guid CutId, string Note) review)
@@ -185,7 +185,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             Toasts.Success("Revisión guardada. La bandera queda en su ficha con tu nota.");
             if (_boxDay is { } day) _boxDay = await CashStore.DayAsync(day.Day);
         }
-        catch (InvalidOperationException ex) { _reviewError = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _reviewError = Log.ReportAction(ex); }
         finally { _cashBusy = false; }
     }
 
@@ -199,7 +199,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             Toasts.Success("Reglas de caja guardadas. El tope nuevo cuenta desde el próximo cierre.");
             if (_boxDay is { } day) _boxDay = await CashStore.DayAsync(day.Day);
         }
-        catch (InvalidOperationException ex) { _rulesError = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _rulesError = Log.ReportAction(ex); }
         finally { _cashBusy = false; }
     }
 
@@ -216,9 +216,9 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             if (tab == 2) await LoadBoxDayAsync(_boxDay?.Day ?? DateOnly.FromDateTime(DateTime.Now));
             _paymentTab = tab;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Toasts.Error("No se pudieron actualizar los pagos. Inténtalo de nuevo antes de revisar el corte.");
+            Toasts.Error(Log.ReportAction(ex, "No se pudieron actualizar los pagos. Inténtalo de nuevo antes de revisar el corte."));
         }
         finally { _switchingTab = false; _loading = false; }
     }
@@ -242,7 +242,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _paymentApprovers = _canBackdateAlone ? [] : await Store.ApproversAsync();
             _showRegister = true;
         }
-        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
         finally { _openingRegister = false; }
     }
     private bool _openingRegister;
@@ -255,7 +255,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _cashOpeningFloat = await CashStore.SuggestedOpeningFloatAsync();
             _cashOutflow = false; _cashError = null; _cashOperation = Guid.NewGuid();
         }
-        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
         finally { _cashBusy = false; }
     }
     private async Task OpenOutflowDialogAsync()
@@ -269,7 +269,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _outflowShiftId = shift.Id;
             _cashOpeningFloat = 0; _cashOutflow = true; _cashError = null; _cashOperation = Guid.NewGuid();
         }
-        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
         finally { _cashBusy = false; }
     }
     private void CloseCashOperation() { if (!_cashBusy) { _cashOperation = null; _cashError = null; } }
@@ -286,8 +286,8 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             Toasts.Success(_cashOutflow ? "Salida de efectivo registrada." : "Turno de caja abierto.");
             _cashSnapshot = await CashStore.GetSnapshotAsync();
         }
-        catch (InvalidOperationException ex) { _cashError = ex.Message; _cashSnapshot = await CashStore.GetSnapshotAsync(); }
-        catch (Exception) { _cashError = "No se pudo confirmar la operación. Reintenta para comprobar su resultado sin duplicarla."; }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { _cashError = ex.Message; _cashSnapshot = await CashStore.GetSnapshotAsync(); }
+        catch (Exception ex) { _cashError = Log.ReportAction(ex, "No se pudo confirmar la operación. Reintenta para comprobar su resultado sin duplicarla."); }
         finally { _cashBusy = false; }
     }
     private CashShiftSnapshot _cashSnapshot = new(null, [], []);
@@ -308,7 +308,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _cashDetail = _cashSnapshot.History.FirstOrDefault(c => c.Id == cut.Id);
             Toasts.Success("Explicación guardada en el corte.");
         }
-        catch (InvalidOperationException ex) { _explanationError = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _explanationError = Log.ReportAction(ex); }
         finally { _cashBusy = false; }
     }
     private IJSObjectReference? _cashKeyboard;
@@ -323,7 +323,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _cashSnapshot = await _cashStore.GetSnapshotAsync();
             _cashDraft = await _cashStore.CreateDraftAsync(kind);
         }
-        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
         finally { _cashBusy = false; }
     }
     private void CloseCashCount()
@@ -342,7 +342,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _cashSnapshot = await _cashStore.GetSnapshotAsync();
             _cashDraft = null; _cashDetail = saved;
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex.IsExplained())
         {
             _cashError = ex.Message;
             if (ex.Message.StartsWith("Alguien más registró", StringComparison.Ordinal) || ex.Message.StartsWith("El turno ya no está abierto", StringComparison.Ordinal))
@@ -353,7 +353,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
                 Toasts.Error(ex.Message + " Abre un nuevo arqueo para volver a contar con los importes actuales.");
             }
         }
-        catch (Exception) { _cashError = "No se pudo confirmar el corte. Reintenta para comprobar su resultado sin duplicarlo."; }
+        catch (Exception ex) { _cashError = Log.ReportAction(ex, "No se pudo confirmar el corte. Reintenta para comprobar su resultado sin duplicarlo."); }
         finally { _cashBusy = false; }
     }
     private void ShowCashTicket(CashCutRow cut) { _cashDetail = null; _cashTicket = cut; }

@@ -107,7 +107,7 @@ else
             await Store.LoadAsync();
             _canEdit = await Store.CanEditAsync();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _failure = Log.ReportLoad(ex, "los bloqueos");
             _loading = false;

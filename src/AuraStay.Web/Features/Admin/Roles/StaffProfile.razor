@@ -102,7 +102,7 @@ else
             await LoadAsync();
             Notify("Excepción guardada. Se aplica en unos segundos y quedó en la bitácora.");
         }
-        catch (InvalidOperationException ex) { _exceptionError = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _exceptionError = Log.ReportAction(ex); }
         finally { _busy = false; }
     }
 
@@ -116,7 +116,7 @@ else
             await LoadAsync();
             Notify("Excepción quitada. Vuelve a lo que dice su perfil.");
         }
-        catch (InvalidOperationException ex) { Notify(ex.Message, false); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Notify(Log.ReportAction(ex), false); }
         finally { _removing = null; _busy = false; }
     }
 
@@ -130,7 +130,7 @@ else
             await LoadAsync();
             Notify("PIN desbloqueado. La persona ya puede volver a usarlo.");
         }
-        catch (InvalidOperationException ex) { Notify(ex.Message, false); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Notify(Log.ReportAction(ex), false); }
         finally { _busy = false; }
     }
 }

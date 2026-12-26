@@ -179,7 +179,7 @@ else
             else
                 Toasts.Success($"Padrón descargado: {rows.Count} reservas activas.");
         }
-        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        catch (Exception ex) when (ex is not (OperationCanceledException or JSException)) { Toasts.Error(Log.ReportAction(ex)); }
         catch (JSException) { Toasts.Error("El navegador no pudo descargar el padrón. Vuelve a intentarlo."); }
         finally { _exporting = false; }
     }
@@ -355,9 +355,9 @@ else
         {
             updated = await Store.TransitionAsync(args.Booking.Id, args.Target);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Toasts.Error(ex.Message);
+            Toasts.Error(Log.ReportAction(ex));
             return;
         }
 
@@ -388,7 +388,7 @@ else
         if (_cancellationBooking is not { } booking) return "La reserva ya no está seleccionada.";
         Booking? updated;
         try { updated = await Store.TransitionAsync(booking.Id, BookingStatus.Cancelled, reason: reason); }
-        catch (InvalidOperationException ex) { return ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return Log.ReportAction(ex); }
         if (updated is null) return "Esa reserva ya no existe.";
         if (_selected?.Id == updated.Id) _selected = updated;
         await ReloadAsync();
@@ -416,9 +416,9 @@ else
             updated = await Store.RegisterPaymentAsync(
                 args.Booking.Id, args.Amount, args.Method, args.Reference);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Toasts.Error(ex.Message);
+            Toasts.Error(Log.ReportAction(ex));
             return;
         }
 
@@ -462,9 +462,9 @@ else
         {
             return NewBookingModal.CreateOutcome.QuoteOutdated(ex);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return NewBookingModal.CreateOutcome.Failed(ex.Message);
+            return NewBookingModal.CreateOutcome.Failed(Log.ReportAction(ex));
         }
 
         await ReloadAsync();

@@ -222,14 +222,9 @@ public partial class Categories
         {
             await action();
         }
-        catch (InvalidOperationException ex)
-        {
-            Fail(ex.Message);
-        }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Falló un cambio de categorías.");
-            Fail("No se pudo guardar el cambio. Inténtalo de nuevo.");
+            Fail(Log.ReportAction(ex, "No se pudo guardar el cambio. Inténtalo de nuevo."));
         }
         finally
         {

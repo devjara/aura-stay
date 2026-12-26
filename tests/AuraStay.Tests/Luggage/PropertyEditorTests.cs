@@ -98,7 +98,7 @@ public sealed class PropertyEditorTests
         var saving = host.Invoke("Submit");
         await host.Invoke("Submit");
         Assert.Equal(1, calls);
-        pending.SetException(new InvalidOperationException("No se pudo guardar el objeto."));
+        pending.SetException(Record.Exception((Action)(() => throw new InvalidOperationException("No se pudo guardar el objeto.")))!);
         await saving;
         Assert.Contains("No se pudo guardar", await host.Html());
         await host.Invoke("Submit");

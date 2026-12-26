@@ -1,4 +1,5 @@
 @using AuraStay.Web.Common.Ui.Dialogs
+@inject ILogger<BookingCancellationModal> Log
 
 @if (Booking is { } booking)
 {
@@ -50,16 +51,16 @@
         }
         string reason;
         try { reason = BookingCancellationRules.RequireReason(_reason); }
-        catch (InvalidOperationException ex) { _error = ex.Message; return; }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { _error = ex.Message; return; }
         _submitting = true;
         try
         {
             _error = await OnConfirm(reason);
             if (_error is null) await OnClose.InvokeAsync();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _error = "No se pudo confirmar la cancelación. Revisa la reserva antes de volver a intentarlo.";
+            _error = Log.ReportAction(ex, "No se pudo confirmar la cancelación. Revisa la reserva antes de volver a intentarlo.");
         }
         finally { _submitting = false; }
     }
