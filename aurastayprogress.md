@@ -11106,3 +11106,27 @@ Pedido: revisar la idempotencia de pagos y reservas y las transacciones.
 4. Caja con dos PIN en DEV; antes hay que crear cuentas.
 
 **En espera:** etiquetas e impresora, hasta que se compre el equipo.
+
+## 174. Nomenclatura de reservas por negocio · Claude · 26 de diciembre de 2026
+
+Pedido: que cada negocio ponga las letras de sus códigos de reserva, sin una vista nueva. Maqueta aprobada el mismo día.
+
+- **Dónde:** Propiedad › Identidad, bloque «Código de reserva»: letras (2 a 5), «Generar» y numeración con año o sin año. La vista previa enseña el siguiente código.
+- **Reservas existentes:** conservan su código. `AuraStay` sigue con `AUR` y con año hasta que se cambie.
+- **Letras ocupadas:** no se admiten las que ya usa el sistema (`EQ`, `OP`, `SRV`, `CHK`, `CNT`, `TAG`).
+- **Buscadores:** Inicio, Equipaje, Alertas y Reservas de mesa muestran las letras del negocio. Los ejemplos del catálogo de notificaciones siguen con `AUR`.
+- **Instalación nueva:** `--setup` saca las letras del nombre.
+- **Importes negativos:** la base ya no los admite en reservas ni en pagos. La migración `BookingCodeFormatAndAmountChecks` recalcula antes los pagados que hubiera en negativo.
+
+**Migración aplicada a mano en `AuraStay`** el mismo día: la app local ya corría el código nuevo y fallaba con «Invalid column name 'BookingCodeLetters'». Siguen las 177 reservas.
+
+**Comprobado en el navegador** con una base temporal, ya borrada: letras reservadas, cambio, guardado y buscador de Equipaje. La lista de reservas anteriores se vio con datos puestos a mano. No se revisó en el teléfono.
+
+**Para continuar**
+
+1. Correos de reserva: confirmación, recordatorio (falta decidir la antelación) e historial.
+2. Teléfono de la propiedad, para ofrecer «Llamar a recepción».
+3. Caja con dos PIN en DEV; antes hay que crear cuentas.
+
+**En espera:** etiquetas e impresora, hasta que se compre el equipo.
+

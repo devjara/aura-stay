@@ -8,7 +8,7 @@
 
             <div class="col-xl-3 col-md-6">
                 <SearchField Small="true"
-                             Placeholder="Nombre, teléfono, correo o AUR-…"
+                             Placeholder="@($"Nombre, teléfono, correo o {(BookingCodeExample.Length > 0 ? BookingCodeExample : "código de reserva")}")"
                              AriaLabel="Buscar una reserva de mesa"
                              Value="@Filter.Search"
                              ValueChanged="OnSearchChanged" />
@@ -99,6 +99,10 @@
 </div>
 
 @code {
+    /// <summary>Cómo empiezan los códigos de reserva del negocio, ej. <c>AUR-…</c>; lo reparte el diseño principal.</summary>
+    [CascadingParameter(Name = AuraStay.Web.Features.Hospitality.Bookings.Services.BookingCodeHint.CascadeName)]
+    public string BookingCodeExample { get; set; } = "";
+
     [Parameter, EditorRequired]
     public TableBookingFilter Filter { get; set; } = new();
 

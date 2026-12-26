@@ -1,5 +1,5 @@
 <div class="card custom-card mb-3"><div class="card-body py-3"><div class="notification-filters d-flex gap-2 flex-wrap align-items-center">
-    <div class="notification-search"><SearchField Small="true" Placeholder="Título, mensaje o código AUR-, EQ-, OP-…" AriaLabel="Buscar alertas" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div>
+    <div class="notification-search"><SearchField Small="true" Placeholder="@($"Título, mensaje o código {(BookingCodeExample.Length > 0 ? BookingCodeExample + ", " : "")}EQ-…, OP-…")" AriaLabel="Buscar alertas" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div>
     <select class="form-select form-select-sm" aria-label="Módulo" @bind="_module"><option value="">Todos los módulos</option>@foreach (var module in NotificationDisplay.Modules) { <option>@module</option> }</select>
     <select class="form-select form-select-sm" aria-label="Estado de lectura" @bind="_read"><option value="">Todas las alertas</option><option value="unread">Sin leer</option><option value="read">Leídas</option></select>
     <select class="form-select form-select-sm" aria-label="Prioridad" @bind="_priority"><option value="">Todas las prioridades</option><option value="Critical">Crítica / Acción requerida</option><option value="Operational">Operativa</option><option value="Informational">Informativa</option></select>
@@ -33,6 +33,10 @@
     </div>
 </div>
 @code {
+    /// <summary>Cómo empiezan los códigos de reserva del negocio, ej. <c>AUR-…</c>; lo reparte el diseño principal.</summary>
+    [CascadingParameter(Name = AuraStay.Web.Features.Hospitality.Bookings.Services.BookingCodeHint.CascadeName)]
+    public string BookingCodeExample { get; set; } = "";
+
     [Parameter] public IReadOnlyList<AlertCard> Alerts { get; set; } = [];
     [Parameter] public EventCallback<AlertCard> OnRead { get; set; }
     [Parameter] public EventCallback<AlertCard> OnNavigate { get; set; }

@@ -1,0 +1,52 @@
+<fieldset class="booking-code-fields">
+    <legend>Código de reserva</legend>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label fs-12" for="pr-code-letters">Tus letras</label>
+            <div class="input-group">
+                <input type="text" id="pr-code-letters" class="form-control font-monospace @(Problem is null ? "" : "is-invalid")"
+                       maxlength="@BookingCodeFormat.MaxLetters" autocomplete="off"
+                       aria-describedby="pr-code-letters-help" aria-invalid="@(Problem is null ? "false" : "true")"
+                       @bind:get="Value.Letters" @bind:set="OnLettersInput" @bind:event="oninput" />
+                <button type="button" class="btn btn-light" @onclick="GenerateAsync">
+                    <i class="ti ti-wand me-1" aria-hidden="true"></i>Generar
+                </button>
+            </div>
+            <span id="pr-code-letters-help" role="status" class="fs-11 @(Problem is null ? "text-muted" : "text-danger")">
+                @(Problem ?? "De 2 a 5 letras o números, sin espacios ni acentos.")
+            </span>
+        </div>
+        <div class="col-md-6">
+            <span class="form-label fs-12 d-block" id="pr-code-year">Numeración</span>
+            <div class="btn-group d-flex" role="group" aria-labelledby="pr-code-year">
+                <button type="button" class="btn @(Value.WithYear ? "btn-primary" : "btn-light")"
+                        aria-pressed="@(Value.WithYear ? "true" : "false")" @onclick="() => SetYearAsync(true)">Con año</button>
+                <button type="button" class="btn @(Value.WithYear ? "btn-light" : "btn-primary")"
+                        aria-pressed="@(Value.WithYear ? "false" : "true")" @onclick="() => SetYearAsync(false)">Sin año</button>
+            </div>
+            <span class="text-muted fs-11">@(Value.WithYear ? "Vuelve a empezar en 0001 cada año." : "Sigue contando, sin volver a empezar.")</span>
+        </div>
+    </div>
+    <p>Solo cambia las reservas nuevas. Las que ya existen conservan su código, porque el huésped ya lo tiene.</p>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired]
+    public BookingCodeFormat Value { get; set; } = BookingCodeFormat.Default;
+
+    [Parameter]
+    public EventCallback<BookingCodeFormat> ValueChanged { get; set; }
+
+    /// <summary>El nombre del que «Generar» saca las letras.</summary>
+    [Parameter]
+    public string PropertyName { get; set; } = "";
+
+    private string? Problem => BookingCodeFormat.Problem(Value.Letters);
+
+    private Task OnLettersInput(string? letters) =>
+        ValueChanged.InvokeAsync(Value with { Letters = BookingCodeFormat.Normalize(letters) });
+
+    private Task GenerateAsync() => ValueChanged.InvokeAsync(Value with { Letters = BookingCodeFormat.Suggest(PropertyName) });
+
+    private Task SetYearAsync(bool withYear) => ValueChanged.InvokeAsync(Value with { WithYear = withYear });
+}

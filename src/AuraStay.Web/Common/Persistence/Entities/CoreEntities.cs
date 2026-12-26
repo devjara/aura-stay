@@ -16,6 +16,12 @@ public class Property
     public string DefaultCurrency { get; set; } = "MXN";
     public string DefaultLanguage { get; set; } = "es";
 
+    /// <summary>Las letras con que empiezan los códigos de reserva, ej. <c>AUR</c>.</summary>
+    public string BookingCodeLetters { get; set; } = "AUR";
+
+    /// <summary>Si el código lleva el año y la numeración vuelve a empezar con él.</summary>
+    public bool BookingCodeWithYear { get; set; } = true;
+
     /// <summary>Impuesto por defecto, ej. <c>16.00</c>. Fuente del <c>TaxAmount</c> de la reserva.</summary>
     public decimal TaxRatePercent { get; set; }
 

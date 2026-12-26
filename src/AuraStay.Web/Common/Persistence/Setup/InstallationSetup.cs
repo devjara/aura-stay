@@ -2,6 +2,7 @@ using System.Globalization;
 using AuraStay.Web.Common.Security;
 using System.Text;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 
@@ -63,6 +64,7 @@ public static class InstallationSetup
             ThemeKey = "aura-cabanas",
             DefaultCurrency = "MXN",
             DefaultLanguage = "es",
+            BookingCodeLetters = BookingCodeFormat.Suggest(name),
             TaxRatePercent = 16.00m,
             DepositPercent = 30.00m,
             LongStayMinNights = 7,

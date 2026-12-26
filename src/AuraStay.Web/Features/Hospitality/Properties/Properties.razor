@@ -7,7 +7,9 @@
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject PropertyService Store
 @inject BookingService Bookings
+@inject BookingCodeHint CodeHint
 @inject IJSRuntime Js
+@inject ILogger<Properties> Log
 
 <PageTitle>Propiedad · AuraStay</PageTitle>
 
@@ -90,6 +92,10 @@ else
                                 <span class="text-muted fs-11">
                                     Dirección de tu alojamiento, sin espacios.
                                 </span>
+                            </div>
+
+                            <div class="col-12">
+                                <BookingCodeFields Value="_form.BookingCodes" ValueChanged="OnCodesChangedAsync" PropertyName="@_form.Name" />
                             </div>
 
                             <div class="col-md-4">
@@ -308,11 +314,11 @@ else
                     <span class="property-settings-save-state">@(IsDirty ? "Tienes cambios sin guardar" : "Ajustes al día")</span>
                     <button type="button" class="btn btn-light border d-inline-flex align-items-center"
                             disabled="@(!IsDirty || _saving || !_canEdit)"
-                            @onclick="Revert">
+                            @onclick="RevertAsync">
                         Descartar cambios
                     </button>
                     <button type="submit" class="btn btn-primary property-settings-save d-inline-flex align-items-center"
-                            disabled="@(!IsDirty || _saving || !_canEdit)">
+                            disabled="@(!IsDirty || _saving || !_canEdit || BookingCodeFormat.Problem(_form.BookingCodes.Letters) is not null)">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -327,7 +333,7 @@ else
             </div>
 
             <div class="col-xl-5">
-                <PropertySummaryCard Draft="_form.ToSettings(_saved!.Id)" HasUnsavedChanges="IsDirty"
+                <PropertySummaryCard Draft="_form.ToSettings(_saved!.Id)" HasUnsavedChanges="IsDirty" Codes="_codes" CodesFailed="_codesFailed"
                                      OnCopyUrl="CopyPropertyUrlAsync" UrlCopyFeedback="@_copyUrlFeedback" />
             </div>
         </div>
@@ -359,6 +365,47 @@ else
         _saved = await Store.GetAsync();
         _form = _saved is null ? null : PropertyForm.From(_saved);
         _loading = false;
+        await PreviewCodesAsync();
+    }
+
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _codesLoad = new();
+    private BookingCodePreview? _codes;
+    private bool _codesFailed;
+
+    private async Task OnCodesChangedAsync(BookingCodeFormat codes)
+    {
+        _form!.BookingCodes = codes;
+        await PreviewCodesAsync();
+    }
+
+    /// <summary>
+    /// Los códigos que saldrían con lo que hay en el formulario. Si no se pueden leer, el resto de la pantalla sigue.
+    /// </summary>
+    private async Task PreviewCodesAsync()
+    {
+        if (_form is null)
+            return;
+
+        var format = _form.BookingCodes;
+        _codesFailed = false;
+
+        if (BookingCodeFormat.Problem(format.Letters) is not null)
+        {
+            _codesLoad.Begin();
+            _codes = _codes is null ? null : _codes with { Next = "—", After = "—" };
+            return;
+        }
+
+        try
+        {
+            await _codesLoad.RunAsync(() => Bookings.PreviewCodesAsync(format), preview => _codes = preview);
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "No se pudo leer el siguiente código de reserva.");
+            _codes = null;
+            _codesFailed = true;
+        }
     }
 
     private void OnNameChanged(string? name) => _form!.Name = name ?? "";
@@ -505,10 +552,11 @@ else
         return slug.Length <= 100 ? slug : slug[..100].TrimEnd('-');
     }
 
-    private void Revert()
+    private async Task RevertAsync()
     {
         _form = PropertyForm.From(_saved!);
         _copyUrlFeedback = null;
+        await PreviewCodesAsync();
     }
 
     private async Task SaveAsync()
@@ -532,6 +580,7 @@ else
         _form = PropertyForm.From(_saved);
 
         Bookings.InvalidatePolicy();
+        CodeHint.Set(_saved.BookingCodes);
 
         Toasts.Success(
             $"Ajustes guardados: {Describe(_saved)}.");
@@ -565,6 +614,8 @@ else
 
         public string Language { get; set; } = "es";
 
+        public BookingCodeFormat BookingCodes { get; set; } = BookingCodeFormat.Default;
+
         public TimeOnly CheckInTime { get; set; }
 
         public TimeOnly CheckOutTime { get; set; }
@@ -588,6 +639,7 @@ else
             ThemeKey = s.ThemeKey,
             Currency = s.Currency,
             Language = s.Language,
+            BookingCodes = s.BookingCodes,
             CheckInTime = s.CheckInTime,
             CheckOutTime = s.CheckOutTime,
             TaxRatePercent = s.TaxRatePercent,
@@ -610,6 +662,7 @@ else
             DepositPercent: DepositPercent,
             WhatsAppEnabled: WhatsAppEnabled,
             WhatsAppNumber: string.IsNullOrWhiteSpace(WhatsAppNumber) ? null : WhatsAppNumber,
+            BookingCodes: BookingCodes,
             LongStayMinNights: LongStayMinNights,
             LongStayPercent: LongStayPercent);
 
@@ -622,6 +675,7 @@ else
             ThemeKey = ThemeKey,
             Currency = Currency,
             Language = Language,
+            BookingCodes = BookingCodes,
             CheckInTime = CheckInTime,
             CheckOutTime = CheckOutTime,
             TaxRatePercent = TaxRatePercent,
@@ -639,6 +693,7 @@ else
             && ThemeKey == s.ThemeKey
             && Currency == s.Currency
             && Language == s.Language
+            && BookingCodes == s.BookingCodes
             && CheckInTime == s.CheckInTime
             && CheckOutTime == s.CheckOutTime
             && TaxRatePercent == s.TaxRatePercent

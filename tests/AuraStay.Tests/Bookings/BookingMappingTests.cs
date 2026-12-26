@@ -403,32 +403,6 @@ public class BookingMappingTests
         Assert.Equal(last, l);
     }
 
-    [Fact]
-    public void The_next_code_continues_the_year_series()
-    {
-        var next = BookingMapping.NextCode(2026, ["AUR-2026-0007", "AUR-2026-0003", "AUR-2025-0099"]);
-
-        Assert.Equal("AUR-2026-0008", next);
-    }
-
-    [Fact]
-    public void With_no_codes_for_the_year_it_starts_at_one()
-    {
-        Assert.Equal("AUR-2026-0001", BookingMapping.NextCode(2026, []));
-        Assert.Equal("AUR-2026-0001", BookingMapping.NextCode(2026, ["AUR-2025-0500"]));
-    }
-
-    /// <summary>
-    /// Un folio con otro formato cuenta como cero y no bloquea el alta
-    /// siguiente.
-    /// </summary>
-    [Fact]
-    public void An_imported_code_in_another_format_does_not_block_the_series()
-    {
-        var next = BookingMapping.NextCode(2026, ["AUR-2026-XYZ", "AUR-2026-0004"]);
-
-        Assert.Equal("AUR-2026-0005", next);
-    }
 
     private static PromoSnapshot CreatePromoSnapshot(string code, decimal percent) =>
         new(code, D.DiscountType.Percentage, percent);

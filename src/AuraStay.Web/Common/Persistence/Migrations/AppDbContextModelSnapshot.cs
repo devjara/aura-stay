@@ -336,6 +336,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.ToTable("Bookings", "core", t =>
                         {
+                            t.HasCheckConstraint("CK_Bookings_Amounts", "[SubtotalAmount] >= 0 AND [AddonsAmount] >= 0 AND [DiscountAmount] >= 0 AND [TaxAmount] >= 0 AND [ServicesAmount] >= 0 AND [TotalAmount] >= 0 AND [PaidAmount] >= 0");
+
                             t.HasCheckConstraint("CK_Bookings_Occupancy", "[Adults] >= 1 AND [Children] >= 0");
 
                             t.HasCheckConstraint("CK_Bookings_Stay", "[CheckOut] > [CheckIn]");
@@ -2321,6 +2323,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.ToTable("Payments", "core", t =>
                         {
+                            t.HasCheckConstraint("CK_Payments_Amount", "[Amount] > 0");
+
                             t.HasCheckConstraint("CK_Payments_Owner", "([BookingId] IS NOT NULL AND [TableCheckId] IS NULL) OR ([BookingId] IS NULL AND [TableCheckId] IS NOT NULL)");
                         });
                 });
@@ -2532,6 +2536,14 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("BookingCodeLetters")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<bool>("BookingCodeWithYear")
+                        .HasColumnType("bit");
+
                     b.Property<string>("BrandColor")
                         .HasMaxLength(7)
                         .HasColumnType("nchar(7)")
@@ -2606,6 +2618,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.ToTable("Properties", "core", t =>
                         {
+                            t.HasCheckConstraint("CK_Properties_BookingCodeLetters", "LEN([BookingCodeLetters]) >= 2 AND [BookingCodeLetters] COLLATE Latin1_General_BIN2 NOT LIKE '%[^A-Z0-9]%'");
+
                             t.HasCheckConstraint("CK_Properties_BrandColor", "[BrandColor] IS NULL OR [BrandColor] COLLATE Latin1_General_BIN2 LIKE '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'");
 
                             t.HasCheckConstraint("CK_Properties_LongStay", "[LongStayPercent] >= 0 AND [LongStayPercent] <= 50 AND [LongStayMinNights] BETWEEN 2 AND 365");

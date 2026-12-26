@@ -17,6 +17,36 @@
     </div>
 
     <div class="card-body property-live-body">
+        <section aria-label="Código de las próximas reservas">
+            @if (CodesFailed)
+            {
+                <p class="property-live-warning" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>No se pudo leer cuál es tu próximo código. Puedes guardar igual.</p>
+            }
+            else if (Codes is not null)
+            {
+                <div class="booking-code-next" role="status">
+                    <span>Tu próxima reserva será</span>
+                    <strong>@Codes.Next</strong>
+                    <span>Después @Codes.After</span>
+                    @if (BookingCodeFormat.Problem(Draft.BookingCodes.Letters) is null)
+                    {
+                        <span>Los buscadores usarán @(Draft.BookingCodes.Letters)-…</span>
+                    }
+                </div>
+                @if (Codes.Recent.Count > 0)
+                {
+                    <h3 class="booking-code-title">Así conviven en Reservaciones</h3>
+                    <ul class="booking-code-list">
+                        <li class="is-next"><strong>@Codes.Next</strong><span>La siguiente</span></li>
+                        @foreach (var existing in Codes.Recent)
+                        {
+                            <li @key="existing"><strong>@existing</strong><span>Ya existía: no cambia</span></li>
+                        }
+                    </ul>
+                }
+            }
+        </section>
+
         <section class="property-live-browser" aria-label="Vista de ejemplo de la identidad web">
             <div class="property-live-browser-bar">
                 <span class="property-live-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -128,6 +158,13 @@
 
     [Parameter]
     public bool HasUnsavedChanges { get; set; }
+
+    /// <summary>Los códigos que saldrían con lo tecleado; <c>null</c> mientras se leen.</summary>
+    [Parameter]
+    public BookingCodePreview? Codes { get; set; }
+
+    [Parameter]
+    public bool CodesFailed { get; set; }
 
     [Parameter]
     public EventCallback OnCopyUrl { get; set; }

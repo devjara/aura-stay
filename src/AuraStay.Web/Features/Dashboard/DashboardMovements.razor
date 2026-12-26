@@ -60,7 +60,7 @@
     </div>
 
     <div class="dash-toolbar">
-        <SearchField Placeholder="Buscar huésped, unidad o código AUR-…" AriaLabel="Buscar en los movimientos de hoy"
+        <SearchField Placeholder="@($"Buscar huésped, unidad o código {BookingCodeExample}".TrimEnd())" AriaLabel="Buscar en los movimientos de hoy"
                      Value="@_search" ValueChanged="OnSearchChanged" />
         <select class="form-select" aria-label="Estado del movimiento" value="@_scope" @onchange="OnScopeChanged">
             <option value="@Scope.All">Todos los estados</option>
@@ -154,6 +154,10 @@
 </section>
 
 @code {
+    /// <summary>Cómo empiezan los códigos de reserva del negocio, ej. <c>AUR-…</c>; lo reparte el diseño principal.</summary>
+    [CascadingParameter(Name = AuraStay.Web.Features.Hospitality.Bookings.Services.BookingCodeHint.CascadeName)]
+    public string BookingCodeExample { get; set; } = "";
+
     /// <summary>Si puede crear reservas; lo pone el panel para todas sus tarjetas.</summary>
     [CascadingParameter(Name = "CanBook")] public bool CanBook { get; set; }
 
