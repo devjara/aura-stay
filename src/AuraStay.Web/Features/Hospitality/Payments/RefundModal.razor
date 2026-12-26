@@ -144,6 +144,7 @@
 
     private OverlayAnimator _overlay = null!;
     private RefundForm _form = new();
+    private Guid _command;
     private string? _error;
     private bool _saving;
     private CashApprovalFields? _approval;
@@ -165,6 +166,7 @@
         if (IsOpen && !_overlay.IsMounted)
         {
             _form = new RefundForm { Amount = Refundable };
+            _command = Guid.CreateVersion7();
             _error = null;
             _saving = false;
 
@@ -215,6 +217,7 @@
         {
             _error = await OnSubmit(new RefundDraft
             {
+                Command = _command,
                 PaymentId = movement.Id,
                 Amount = amount,
                 Reason = _form.Reason ?? "",

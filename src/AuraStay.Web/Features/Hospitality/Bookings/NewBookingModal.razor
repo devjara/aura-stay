@@ -767,6 +767,8 @@
         catch (JSDisconnectedException) { }
     }
 
+    private Guid _bookingCommand, _depositCommand;
+
     /// <summary>
     /// Deja el formulario como recién abierto. <paramref name="keepPreset"/>
     /// es falso después de crear: el preset venía de la celda que se pinchó en
@@ -774,6 +776,8 @@
     /// </summary>
     private void ResetDraft(bool keepPreset = true)
     {
+        _bookingCommand = Guid.CreateVersion7();
+        _depositCommand = Guid.CreateVersion7();
         var today = PricingSource.Today;
 
         var preset = keepPreset ? Preset : null;
@@ -1110,8 +1114,8 @@
 
         var booking = new Booking
         {
-            Id = Guid.Empty,                 // lo asigna el store
-            Code = string.Empty,             // idem
+            Id = _bookingCommand,
+            Code = string.Empty,
             Status = BookingStatus.Pending,
             Source = _draft.Source,
             GuestName = InputSanitizer.PersonName(_draft.GuestName, 80)!,
@@ -1135,8 +1139,8 @@
         .WithQuote(_quote, ResolvedCoupon, _taxRate);
 
         var deposit = _draft.RegisterDeposit && _draft.DepositAmount > 0
-            ? (_draft.DepositAmount, _draft.DepositMethod)
-            : ((decimal, PaymentMethod)?)null;
+            ? new BookingDeposit(_draft.DepositAmount, _draft.DepositMethod, _depositCommand)
+            : null;
 
         if (OnCreate is null)
         {
@@ -1172,7 +1176,7 @@
         }
         catch (Exception ex)
         {
-            _outcome = CreateOutcome.Failed(Log.ReportAction(ex, "No se pudo confirmar el resultado del alta. Revisa Reservaciones antes de volver a intentar para evitar duplicados."));
+            _outcome = CreateOutcome.Failed(Log.ReportAction(ex, "No se pudo confirmar el resultado del alta. Vuelve a guardar: si la reserva ya se creó, no se repite."));
             _rateRules = null;
             _quote = PricingQuote.Empty;
         }
@@ -1200,7 +1204,7 @@
     }
 
     /// <summary>Reserva recién compuesta más el anticipo opcional a registrar.</summary>
-    public sealed record NewBookingResult(Booking Booking, (decimal Amount, PaymentMethod Method)? Deposit);
+    public sealed record NewBookingResult(Booking Booking, BookingDeposit? Deposit);
 
     /// <summary>
     /// Cómo fue una operación que el modal enseña sin cerrarse: el alta y la

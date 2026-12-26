@@ -27,14 +27,13 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
         for (var attempt = 1; ; attempt++)
         {
             await using var db = await factory.CreateDbContextAsync(ct);
+            await using var tx = await DbLocks.BeginAsync(db, DbLocks.Table(reservationId), ct);
             var view = await TableOrderStore.ReadAsync(db, propertyId, reservationId, ct)
                 ?? throw new InvalidOperationException("Esa mesa no existe.");
 
             var closed = view.Checks.Where(c => c.IsClosed).Select(c => c.Id).ToHashSet();
             var open = view.Lines.Where(l => l.State != TableLineState.Cancelled && (l.CheckId is null || !closed.Contains(l.CheckId.Value))).ToList();
             var plan = TableCheckRules.Plan(request, [.. open.Select(l => l.Seat)]);
-
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
 
             try
             {
@@ -91,6 +90,14 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
     public async Task<TableView> PayAsync(Guid propertyId, Guid checkId, CheckPayment payment, Guid? staffUserId, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
+
+        var table = await db.TableChecks.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.Id == checkId && c.PropertyId == propertyId)
+            .Select(c => (Guid?)c.RestaurantReservationId)
+            .FirstOrDefaultAsync(ct)
+            ?? throw new InvalidOperationException("Esa cuenta ya no existe.");
+
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Table(table), ct);
 
         var check = await db.TableChecks.IgnoreQueryFilters()
             .Include(c => c.Reservation)
@@ -179,6 +186,7 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch (DbUpdateConcurrencyException ex)
         {

@@ -50,6 +50,41 @@ public sealed class GuestPortalPinSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
+    /// Una estancia anterior a la que no se le dio salida no estorba a quien está ahora en la unidad.
+    /// </summary>
+    [Fact]
+    public async Task An_expired_stay_without_checkout_does_not_block_the_current_guest()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await WithStayAsync(async stay =>
+        {
+            var expired = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
+            await using (var db = database.CreateContext())
+            {
+                var row = (E.Booking)db.Entry(await db.Bookings.IgnoreQueryFilters().SingleAsync(b => b.Id == stay.Id)).CurrentValues.ToObject();
+                row.Id = expired;
+                row.RowVersion = null;
+                row.BookingCode = $"OLD-{Guid.NewGuid():N}"[..20];
+                row.CheckIn = row.CheckIn.AddDays(-9);
+                row.CheckOut = row.CheckIn.AddDays(3);
+                db.Bookings.Add(row);
+                await db.SaveChangesAsync();
+            }
+
+            try
+            {
+                var pin = await Chat(clock).RegeneratePinAsync(stay.Id);
+                Assert.Equal(stay.Id, (await Portal(clock).SignInAsync(stay.Unit, pin)).BookingId);
+            }
+            finally
+            {
+                await using var db = database.CreateContext();
+                await db.Bookings.IgnoreQueryFilters().Where(b => b.Id == expired).ExecuteDeleteAsync();
+            }
+        });
+    }
+
+    /// <summary>
     /// A la hora de salida el portal se cierra solo, aunque recepción aún no haga el check-out.
     /// </summary>
     [Fact]

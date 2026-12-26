@@ -1,4 +1,3 @@
-using System.Data;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Hospitality.Availability.Models;
 using Microsoft.EntityFrameworkCore;
@@ -93,7 +92,7 @@ public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
         if (Validate(from, to, kind, note) is { } problem) return Failed(problem);
 
         await using var db = await factory.CreateDbContextAsync(ct);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Nights(propertyId), ct);
 
         var units = await db.Units.IgnoreQueryFilters()
             .Where(u => u.PropertyId == propertyId && names.Contains(u.Name))
@@ -147,7 +146,7 @@ public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
         if (Validate(from, to, kind, note) is { } problem) return Failed(problem);
 
         await using var db = await factory.CreateDbContextAsync(ct);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Nights(propertyId), ct);
 
         var row = await db.ManualBlocks.IgnoreQueryFilters()
             .FirstOrDefaultAsync(b => b.Id == id && b.PropertyId == propertyId, ct);

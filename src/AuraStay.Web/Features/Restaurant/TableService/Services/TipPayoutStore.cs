@@ -84,10 +84,14 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
         if (day != DateOnly.FromDateTime(clock.GetLocalNow().DateTime))
             throw new InvalidOperationException("Solo se reparten las propinas de hoy. Actualiza la vista.");
 
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Tips(propertyId), ct);
+
+        if (await RepeatedAsync(propertyId, command, ct) is { } finished)
+            return finished;
+
         var today = await DayAsync(propertyId, day, ct);
         var total = TableCheckRules.Payout(shares, today.Remaining);
-
-        await using var db = await factory.CreateDbContextAsync(ct);
 
         var ids = shares.Select(s => s.UserId).ToList();
         var names = await db.Users.IgnoreQueryFilters().AsNoTracking()
@@ -127,6 +131,7 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
         {

@@ -487,28 +487,31 @@ else
         if (_selected?.Id == updated.Id)
             _selected = updated;
 
-        Toasts.Success($"{updated.Code} · {args.Target.Label()}.");
+        if (updated.Status == args.Target)
+            Toasts.Success($"{updated.Code} · {args.Target.Label()}.");
+        else
+            Toasts.Error($"{updated.Code} sigue en {updated.Status.Label()}: ese cambio ya no era posible.");
 
         await ReloadAsync();
     }
 
-    private async Task RegisterPaymentAsync(
-        (Booking Booking, decimal Amount, PaymentMethod Method, string? Reference) args)
+    private async Task<bool> RegisterPaymentAsync(
+        (Booking Booking, decimal Amount, PaymentMethod Method, string? Reference, Guid Command) args)
     {
         Booking? updated;
         try
         {
             updated = await BookingStore.RegisterPaymentAsync(
-                args.Booking.Id, args.Amount, args.Method, args.Reference);
+                args.Booking.Id, args.Amount, args.Method, args.Reference, args.Command);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Toasts.Error(Log.ReportAction(ex));
-            return;
+            Toasts.Error(Log.ReportAction(ex, "No pudimos confirmar el resultado. Vuelve a guardar: lo que ya se registró no se repite."));
+            return false;
         }
 
         if (updated is null)
-            return;
+            return false;
 
         if (_selected?.Id == updated.Id)
             _selected = updated;
@@ -517,6 +520,7 @@ else
             $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.");
 
         await ReloadAsync();
+        return true;
     }
 
     /// <summary>
@@ -528,13 +532,7 @@ else
         Booking created;
         try
         {
-            created = await BookingStore.CreateAsync(result.Booking);
-
-            if (result.Deposit is { } deposit)
-            {
-                created = await BookingStore.RegisterPaymentAsync(
-                    created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
-            }
+            created = await BookingStore.CreateWithDepositAsync(result.Booking, result.Deposit);
         }
         catch (QuoteOutdatedException ex)
         {
@@ -542,7 +540,7 @@ else
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return NewBookingModal.CreateOutcome.Failed(Log.ReportAction(ex));
+            return NewBookingModal.CreateOutcome.Failed(Log.ReportAction(ex, "No pudimos confirmar el resultado. Vuelve a guardar: lo que ya se registró no se repite."));
         }
 
         CloseNewBooking();

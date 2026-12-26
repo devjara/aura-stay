@@ -500,7 +500,12 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
     /// </summary>
     private async Task<string?> RegisterAsync(PaymentDraft draft)
     {
-        var result = await Store.RegisterAsync(draft);
+        PaymentResult result;
+        try { result = await Store.RegisterAsync(draft); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Log.ReportAction(ex, "No pudimos confirmar el cobro. Vuelve a enviarlo: si ya se registró, no se repite.");
+        }
 
         if (!result.Ok)
             return result.Error;
@@ -532,7 +537,12 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 
     private async Task<string?> RefundAsync(RefundDraft draft)
     {
-        var result = await Store.RefundAsync(draft);
+        PaymentResult result;
+        try { result = await Store.RefundAsync(draft); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Log.ReportAction(ex, "No pudimos confirmar el reembolso. Vuelve a enviarlo: si ya se registró, no se repite.");
+        }
 
         if (!result.Ok)
             return result.Error;

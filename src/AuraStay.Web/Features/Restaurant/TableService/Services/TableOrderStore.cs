@@ -185,6 +185,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             throw new InvalidOperationException($"La cantidad va de 1 a {MaxQuantity}.");
 
         await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Table(reservationId), ct);
         var table = await TableAsync(db, propertyId, reservationId, ct);
 
         if (table.Status != TableStatus.Seated)
@@ -223,6 +224,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         });
 
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return (await ReadAsync(db, propertyId, reservationId, ct))!;
     }
 

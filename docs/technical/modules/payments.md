@@ -974,10 +974,22 @@ Entero: el cobro pasa a «Reembolsado» y deja de ofrecer el botón.
 Parcial: sigue «Exitoso», porque todavía queda dinero devuelto a
 medias que puede devolverse del todo más tarde.
 
-#### `PaymentService.SyncPaidAmountAsync()`
+#### `PaymentService.CollectedAsync()`
 
 
-Cobros liquidados menos reembolsos liquidados. Lo pendiente y lo fallido no cuentan: la columna dice cuánto dinero ha entrado, no cuánto se ha intentado.
+Cobros menos reembolsos. Lo pendiente y lo fallido no cuentan: la columna dice cuánto dinero ha entrado, no cuánto se ha intentado.
+
+**Un cobro en `Refunded` sí cuenta.** Al devolverlo entero cambia de estado y además se crea la fila del reembolso. Antes solo se sumaba lo `Succeeded`, así que se restaba dos veces y la reserva quedaba en negativo.
+
+#### `PaymentService.SaveAsync()`
+
+
+El movimiento y `Bookings.PaidAmount` van en el mismo guardado. El `RowVersion` de la reserva hace que, de dos cobros o reembolsos cruzados, el segundo no guarde nada y reciba `PaymentCommands.RaceMessage`.
+
+#### `CashShiftStamp.ForAsync()`
+
+
+Marca la caja como modificada para que su `RowVersion` entre en el guardado. Si la caja se cierra mientras se cobra, el cobro no se registra: antes quedaba sellado en un corte ya hecho, sin contarse.
 
 #### `PaymentService.FullName()`
 

@@ -207,6 +207,7 @@
 
     private OverlayAnimator _overlay = null!;
     private PaymentForm _form = new();
+    private Guid _command;
     private FlatpickrOptions _dateOptions = new();
     private PayableBooking? _selected;
     private string? _error;
@@ -226,6 +227,7 @@
         {
             _today = DateOnly.FromDateTime(DateTime.Now);
             _form = new PaymentForm { PaidOn = _today };
+            _command = Guid.CreateVersion7();
 
             _dateOptions = new FlatpickrOptions
             {
@@ -332,6 +334,7 @@
         var approval = NeedsApproval ? _approval?.Capture() : null;
         var draft = new PaymentDraft
         {
+            Command = _command,
             BookingId = bookingId,
             Provider = _form.Provider,
             Concept = _form.Concept,

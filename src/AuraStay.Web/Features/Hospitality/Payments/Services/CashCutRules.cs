@@ -150,17 +150,21 @@ public static class CashShiftStamp
     public const string NoOpenBoxMessage = "Abre tu caja en Pagos antes de cobrar o devolver en efectivo.";
 
     /// <summary>
-    /// La cajita abierta de quien mueve el dinero, si la tiene y el método es de mostrador.
+    /// La cajita abierta de quien mueve el dinero, si la tiene y el método es de mostrador. La deja marcada en el contexto: si se cierra antes de guardar, el movimiento no entra.
     /// </summary>
     public static async Task<Guid?> ForAsync(AppDbContext db, Guid propertyId, Guid? holderUserId, PaymentProvider provider,
         CancellationToken ct = default)
     {
         if (holderUserId is not { } holder || !CashCutRules.DeskProviders.Contains(provider)) return null;
 
-        return await db.CashShifts.IgnoreQueryFilters()
-            .Where(s => s.PropertyId == propertyId && s.Status == CashShiftStatus.Open && s.OpenedByUserId == holder)
-            .Select(s => (Guid?)s.Id)
-            .FirstOrDefaultAsync(ct);
+        var shift = await db.CashShifts.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => s.PropertyId == propertyId && s.Status == CashShiftStatus.Open && s.OpenedByUserId == holder, ct);
+
+        if (shift is null) return null;
+
+        db.Entry(shift).Property(s => s.UpdatedAtUtc).CurrentValue = DateTime.UtcNow;
+        db.Entry(shift).Property(s => s.UpdatedAtUtc).IsModified = true;
+        return shift.Id;
     }
 
     /// <summary>

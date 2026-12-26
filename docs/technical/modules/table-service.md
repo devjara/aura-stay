@@ -24,7 +24,7 @@ Lleva `Code` (`CHK-0412`), que la propuesta no tenía: la maqueta lo enseña en 
 
 #### `PaymentConfiguration`
 
-`CK_Payments_Owner` exige exactamente uno de `BookingId` y `TableCheckId`. Con los dos, `PaymentService.SyncPaidAmountAsync()` sumaría al pago de la estancia lo que se cobró en el restaurante. Un hospedado que paga la mesa con tarjeta deja un cobro de la cuenta, no de su reserva.
+`CK_Payments_Owner` exige exactamente uno de `BookingId` y `TableCheckId`. Con los dos, `PaymentService.CollectedAsync()` sumaría al pago de la estancia lo que se cobró en el restaurante. Un hospedado que paga la mesa con tarjeta deja un cobro de la cuenta, no de su reserva.
 
 ### Lecturas de `core.Payments` que cambiaron
 

@@ -1190,6 +1190,8 @@ Va después de guardar la transición y fuera de su transacción, a propósito: 
 
 #### `BookingService.RegisterPaymentAsync()`
 
+Comprueba estado y saldo con `PaymentCommands.Refusal`: el detalle de la reserva no puede cobrar de más. Con el mismo `command`, repetirlo no cobra dos veces.
+
 En `var type = row.PaidAmount <= 0m`:
 
 Mismo criterio que la semilla: un solo cobro que cubre el total es un
@@ -1265,8 +1267,8 @@ La vista solo entiende InvalidOperationException, y es a
 propósito: una pantalla no tiene por qué saber que detrás hay EF
 Core. Lo que sí tiene que poder es decirle a recepción qué pasó.
 
-El caso realista es el índice único (PropertyId, BookingCode):
-dos altas a la vez piden el mismo folio y la segunda choca.
+Desde el 26 de diciembre de 2026 las altas van por turnos
+(`DbLocks.Nights`), así que ya no chocan por el folio.
 
 En `_log.LogInformation(`:
 
@@ -1373,7 +1375,7 @@ sale, y recepción decide si lo quita o cobra el precio entero.
 #### `BookingService.NextCodeAsync()`
 
 
-Se traen los códigos del año y se calcula en memoria, que son decenas de filas y no hay que parsear en SQL. El índice único es `(PropertyId, BookingCode)`, así que dos altas simultáneas podrían pedir el mismo número: la que pierda recibe un `DbUpdateException` y el alta falla con mensaje en vez de guardar un folio duplicado. Reintentarlo aquí es lo siguiente que toca cuando haya más de un recepcionista a la vez.
+Se traen los códigos del año y se calcula en memoria, que son decenas de filas y no hay que parsear en SQL. El índice único es `(PropertyId, BookingCode)`. Dos altas simultáneas ya no piden el mismo número, porque `CreateAsync` toma antes el turno de `DbLocks.Nights`.
 
 ### [`Features/Hospitality/Bookings/Services/CompanionSheet.cs`](../../../src/AuraStay.Web/Features/Hospitality/Bookings/Services/CompanionSheet.cs)
 

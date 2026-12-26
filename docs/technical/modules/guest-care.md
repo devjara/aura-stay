@@ -426,6 +426,8 @@ El slug de una unidad es único dentro de su propiedad. Con más de una propieda
 
 #### `GuestPortalService.SignInAsync()`
 
+Si en la unidad quedó una estancia vencida sin salida registrada, se ignora: se toma la más reciente que tenga el portal abierto.
+
 En `if (!throttle.TryPinAttempt(client))`:
 
 Primero el freno por conexión: cuenta también los PIN mal formados.

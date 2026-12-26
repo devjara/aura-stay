@@ -58,11 +58,12 @@ public sealed class GuestPortalService(
         if (!ChatRules.IsPinShaped(pin)) throw new InvalidOperationException(Rejected);
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var stay = await InHouse(db, unit.PropertyId)
+        var stays = await InHouse(db, unit.PropertyId)
             .Where(b => b.UnitId == unit.UnitId)
+            .OrderByDescending(b => b.CheckIn)
             .Select(b => new { b.Id, b.Status, b.CheckOut, b.CheckOutTime, PropertyTime = db.Properties.IgnoreQueryFilters().Where(p => p.Id == b.PropertyId).Select(p => p.CheckOutTime).First() })
-            .FirstOrDefaultAsync(ct);
-        if (stay is null || !ChatRules.PortalOpen(stay.Status, ChatRules.CheckoutUtc(stay.CheckOut, stay.CheckOutTime, stay.PropertyTime), Now))
+            .ToListAsync(ct);
+        if (stays.FirstOrDefault(s => ChatRules.PortalOpen(s.Status, ChatRules.CheckoutUtc(s.CheckOut, s.CheckOutTime, s.PropertyTime), Now)) is not { } stay)
             throw new InvalidOperationException(Rejected);
 
         var access = await db.GuestPortalAccess.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(a => a.BookingId == stay.Id, ct);

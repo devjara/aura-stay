@@ -15,6 +15,15 @@ public static class DbLocks
     /// <summary>Los lugares de un restaurante en un día.</summary>
     public static string Seats(Guid restaurantId, DateOnly day) => $"seats:{restaurantId:N}:{day:yyyyMMdd}";
 
+    /// <summary>Lo que ocupa noches en una propiedad: reservas y bloqueos.</summary>
+    public static string Nights(Guid propertyId) => $"nights:{propertyId:N}";
+
+    /// <summary>La comanda y las cuentas de una mesa.</summary>
+    public static string Table(Guid reservationId) => $"table:{reservationId:N}";
+
+    /// <summary>El reparto de propinas de una propiedad.</summary>
+    public static string Tips(Guid propertyId) => $"tips:{propertyId:N}";
+
     /// <summary>Abre una transacción y toma el turno.</summary>
     public static async Task<IDbContextTransaction> BeginAsync(AppDbContext db, string resource, CancellationToken ct = default)
     {
