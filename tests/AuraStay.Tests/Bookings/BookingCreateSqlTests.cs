@@ -3,6 +3,8 @@ using System.Security.Claims;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Hospitality.Availability.Models;
+using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Microsoft.AspNetCore.Http;
@@ -21,6 +23,128 @@ namespace AuraStay.Tests.Bookings;
 [Collection("SQL Server")]
 public class BookingCreateSqlTests(SqlTestDatabase database)
 {
+    /// <summary>
+    /// Ocho personas reservan la misma unidad y las mismas noches a la vez: se guarda una.
+    /// </summary>
+    [Fact]
+    public async Task Simultaneous_bookings_of_the_same_nights_leave_only_one()
+    {
+        var from = FarAway(2100);
+        var (unit, _) = await RuleAsync(from, from.AddDays(2), 2_000m);
+        var drafts = new List<Booking>();
+
+        await using (var db = database.CreateContext())
+            for (var i = 0; i < 8; i++)
+                drafts.Add(await DraftAsync(Service(db), db, unit, from, from.AddDays(2)));
+
+        var errors = await Task.WhenAll(drafts.Select(d => Task.Run(() => Record.ExceptionAsync(async () =>
+        {
+            await using var db = database.CreateContext();
+            await Service(db).CreateAsync(d);
+        }))));
+
+        Assert.Single(errors, e => e is null);
+        Assert.All(errors.Where(e => e is not null), e => Assert.IsType<InvalidOperationException>(e));
+
+        await using var check = database.CreateContext();
+        Assert.Equal(1, await check.Bookings.IgnoreQueryFilters().CountAsync(b => b.CheckIn == from && b.Unit!.Name == unit.Name));
+    }
+
+    /// <summary>
+    /// Ocho altas a la vez en fechas distintas: entran todas, cada una con su folio.
+    /// </summary>
+    [Fact]
+    public async Task Simultaneous_bookings_of_different_nights_all_get_their_own_code()
+    {
+        var from = FarAway(2150);
+        var (unit, _) = await RuleAsync(from, from.AddDays(20), 2_000m);
+        var drafts = new List<Booking>();
+
+        await using (var db = database.CreateContext())
+            for (var i = 0; i < 8; i++)
+                drafts.Add(await DraftAsync(Service(db), db, unit, from.AddDays(i * 2), from.AddDays(i * 2 + 2)));
+
+        var codes = await Task.WhenAll(drafts.Select(d => Task.Run(async () =>
+        {
+            await using var db = database.CreateContext();
+            return (await Service(db).CreateAsync(d)).Code;
+        })));
+
+        Assert.Equal(8, codes.Distinct().Count());
+    }
+
+    /// <summary>
+    /// Reservar y bloquear las mismas noches a la vez: gana uno de los dos.
+    /// </summary>
+    [Fact]
+    public async Task A_booking_and_a_block_never_share_the_same_nights()
+    {
+        for (var round = 0; round < 6; round++)
+        {
+            var from = FarAway(2200 + round * 3);
+            var (unit, _) = await RuleAsync(from, from.AddDays(2), 2_000m);
+            Booking draft;
+            await using (var db = database.CreateContext())
+                draft = await DraftAsync(Service(db), db, unit, from, from.AddDays(2));
+
+            var booking = Task.Run(() => Record.ExceptionAsync(async () =>
+            {
+                await using var db = database.CreateContext();
+                await Service(db).CreateAsync(draft);
+            }));
+            var block = Task.Run(() => new ManualBlockStore(new SqlContextFactory(database)).CreateManyAsync(SeedIds.Property, [unit.Name],
+                from, from.AddDays(2), BlockKind.Maintenance, null, true, new BlockActor(SeedIds.Management, "Prueba", "Admin")));
+
+            Assert.NotEqual(await booking is null, (await block).Succeeded);
+        }
+    }
+
+    /// <summary>
+    /// La misma alta enviada otra vez devuelve la reserva ya creada.
+    /// </summary>
+    [Fact]
+    public async Task Repeating_a_creation_returns_the_same_booking()
+    {
+        var from = FarAway(2300);
+        var (unit, _) = await RuleAsync(from, from.AddDays(2), 2_000m);
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var draft = await DraftAsync(service, db, unit, from, from.AddDays(2)) with { Id = Guid.CreateVersion7() };
+
+        var first = await service.CreateAsync(draft);
+        var again = await service.CreateAsync(draft);
+
+        Assert.Equal(first.Code, again.Code);
+        Assert.Equal(1, await db.Bookings.IgnoreQueryFilters().CountAsync(b => b.CheckIn == from && b.Unit!.Name == unit.Name));
+
+        var changed = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(draft with { CheckOut = from.AddDays(1) }));
+        Assert.Contains(first.Code, changed.Message);
+    }
+
+    /// <summary>
+    /// Si el anticipo no entró, repetir el alta con los mismos identificadores solo cobra el anticipo.
+    /// </summary>
+    [Fact]
+    public async Task Repeating_a_creation_with_deposit_completes_only_what_was_missing()
+    {
+        var from = FarAway(2320);
+        var (unit, _) = await RuleAsync(from, from.AddDays(2), 2_000m);
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var draft = await DraftAsync(service, db, unit, from, from.AddDays(2)) with { Id = Guid.CreateVersion7() };
+        var tooMuch = new BookingDeposit(draft.Total + 1m, PaymentMethod.Transfer, Guid.CreateVersion7());
+        var deposit = tooMuch with { Amount = 500m };
+
+        var failed = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateWithDepositAsync(draft, tooMuch));
+        Assert.Contains("falta el anticipo", failed.Message);
+
+        await service.CreateWithDepositAsync(draft, deposit);
+        var created = await service.CreateWithDepositAsync(draft, deposit);
+
+        Assert.Equal(500m, created.Paid);
+        Assert.Equal(1, await db.Payments.IgnoreQueryFilters().CountAsync(p => p.BookingId == draft.Id));
+    }
+
     /// <summary>
     /// Las llegadas de hoy se cuentan por estado en una sola consulta, y cuadran con
     /// el conteo directo de la base.

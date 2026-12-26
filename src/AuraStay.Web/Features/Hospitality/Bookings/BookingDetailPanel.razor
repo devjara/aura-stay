@@ -403,14 +403,14 @@
     public bool ShowWristbands { get; set; }
 
     [Parameter]
-    public EventCallback<(Booking Booking, decimal Amount, PaymentMethod Method, string? Reference)> OnRegisterPayment { get; set; }
+    public Func<(Booking Booking, decimal Amount, PaymentMethod Method, string? Reference, Guid Command), Task<bool>>? OnRegisterPayment { get; set; }
 
     /// <summary>Switch <c>whatsapp_enabled</c> de la propiedad (vendrá del CMS).</summary>
     [Parameter]
     public bool WhatsAppEnabled { get; set; } = true;
 
     private IReadOnlyList<BookingTransition> _transitions = [];
-    private bool _showPaymentForm;
+    private bool _showPaymentForm, _paying;
     private PaymentDraft _paymentDraft = new();
     private Guid _lastBookingId;
 
@@ -469,10 +469,16 @@
         if (Booking is null || Booking.Status == BookingStatus.Cancelled)
             return;
 
-        await OnRegisterPayment.InvokeAsync(
-            (Booking, _paymentDraft.Amount, _paymentDraft.Method, _paymentDraft.Reference));
+        if (OnRegisterPayment is null || _paying)
+            return;
 
-        _showPaymentForm = false;
+        _paying = true;
+        try
+        {
+            if (await OnRegisterPayment((Booking, _paymentDraft.Amount, _paymentDraft.Method, _paymentDraft.Reference, _paymentDraft.Command)))
+                _showPaymentForm = false;
+        }
+        finally { _paying = false; }
     }
 
     private async Task CloseAsync()
@@ -504,6 +510,8 @@
     /// <summary>Modelo del formulario de cobro, con validación de anotaciones.</summary>
     private sealed class PaymentDraft
     {
+        public Guid Command { get; } = Guid.CreateVersion7();
+
         [Range(0.01, 1_000_000, ErrorMessage = "El importe debe ser mayor que cero.")]
         public decimal Amount { get; set; }
 

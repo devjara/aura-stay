@@ -11083,3 +11083,26 @@ Pedido: que la base de desarrollo parta solo del Administrador, sin gerente, sin
 **En espera:** etiquetas en Android y iPhone e impresora de 58 y 80 mm. El equipo aún no se compra.
 
 Las reservas `AUR-…` de la base son datos de ejemplo: no hay nada que decidir sobre `AUR-2026-0166` ni `AUR-2026-0112`, aunque el apartado 169 lo pidiera.
+
+## 173. Sin dobles cobros ni dobles reservas · Claude · 26 de diciembre de 2026
+
+Pedido: revisar la idempotencia de pagos y reservas y las transacciones.
+
+- **Reservas y bloqueos:** comprobaban las noches y luego guardaban, así que una reserva y un bloqueo podían quedarse con las mismas. Ahora pasan por turnos. Las altas simultáneas tampoco fallan ya por pedir el mismo folio.
+- **Reintentos:** cada alta, cobro y reembolso lleva su identificador. Repetirlo tras un corte devuelve lo ya guardado; si solo faltó el anticipo, solo se cobra el anticipo.
+- **Cobros y reembolsos:** el movimiento y el saldo se guardan juntos. El detalle de la reserva ya no deja cobrar más que el saldo.
+- **Reembolso completo:** restaba dos veces y dejaba el pagado en negativo. Corregido en el código, y `AUR-2026-0164` puesta en $0 en `AuraStay`; no queda ninguna reserva con pagado negativo.
+- **Caja:** un cobro en efectivo ya no entra en una caja que se cierra en ese momento.
+- **Restaurante:** cuentas y propinas también van por turnos.
+- **Portal del huésped:** una estancia vencida sin salida ya no impide entrar con el PIN correcto.
+
+**Comprobado:** 6 de las 8 pruebas iniciales fallaban con el código anterior. Sin migración. **Sin comprobar en el navegador.**
+
+**Para continuar**
+
+1. **Nomenclatura de reservas por negocio:** `AUR` está fijo en `BookingMapping.CodePrefix`; falta que cada cliente ponga la suya. Lleva pantalla (maqueta primero) y migración. En la misma migración, impedir en la base importes negativos.
+2. Correos de reserva: confirmación, recordatorio (falta decidir la antelación) e historial.
+3. Teléfono de la propiedad, para ofrecer «Llamar a recepción».
+4. Caja con dos PIN en DEV; antes hay que crear cuentas.
+
+**En espera:** etiquetas e impresora, hasta que se compre el equipo.

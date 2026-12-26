@@ -292,6 +292,7 @@ public sealed class BookingService : IBookingStore
         decimal amount,
         PaymentMethod method,
         string? reference,
+        Guid? command = null,
         CancellationToken ct = default)
     {
         await _guard.RequireAsync(ModuleAccess.Bookings);
@@ -308,6 +309,18 @@ public sealed class BookingService : IBookingStore
             return await SingleAsync(db, row, ct);
         }
 
+        amount = Math.Round(amount, 2);
+
+        if (command is { } sent)
+        {
+            var (done, mismatch) = await Payments.Services.PaymentCommands.FindAsync(db, sent, row.Id, null, amount, ct);
+            if (mismatch is not null) throw new InvalidOperationException(mismatch);
+            if (done) return await FindByIdAsync(id, ct);
+        }
+
+        if (Payments.Services.PaymentCommands.Refusal(row.Status == D.BookingStatus.Cancelled, row.TotalAmount, row.PaidAmount, amount) is { } refusal)
+            throw new InvalidOperationException(refusal);
+
         var now = DateTime.UtcNow;
         var provider = BookingMapping.ToEntity(method);
 
@@ -317,7 +330,7 @@ public sealed class BookingService : IBookingStore
 
         db.Payments.Add(new E.Payment
         {
-            Id = Guid.CreateVersion7(),
+            Id = command ?? Guid.CreateVersion7(),
             PropertyId = row.PropertyId,
             BookingId = row.Id,
             Provider = provider,
@@ -340,7 +353,21 @@ public sealed class BookingService : IBookingStore
         row.PaidAmount += amount;
         row.UpdatedAtUtc = now;
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || SqlConflicts.IsDuplicate(ex))
+        {
+            _log.LogWarning(ex, "Cobro en {Codigo} cruzado con otro movimiento.", row.BookingCode);
+            db.ChangeTracker.Clear();
+
+            if (command is { } repeated
+                && (await Payments.Services.PaymentCommands.FindAsync(db, repeated, id, null, amount, ct)).Done)
+                return await FindByIdAsync(id, ct);
+
+            throw new InvalidOperationException(Payments.Services.PaymentCommands.RaceMessage);
+        }
 
         _log.LogInformation(
             "Cobro de {Importe} ({Tipo}) en {Codigo}.",
@@ -364,6 +391,11 @@ public sealed class BookingService : IBookingStore
                 "La sesion no tiene propiedad asignada: no se puede dar de alta una reserva.");
         }
 
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Nights(propertyId), ct);
+
+        if (await RepeatedAsync(db, draft, ct) is { } repeated)
+            return repeated;
+
         var unit = await db.Units
             .Include(u => u.Category)
             .FirstOrDefaultAsync(u => u.Name == draft.UnitName, ct)
@@ -378,7 +410,7 @@ public sealed class BookingService : IBookingStore
         var addonIds = await AddonIdsAsync(db, draft, ct);
 
         var now = DateTime.UtcNow;
-        var bookingId = Guid.CreateVersion7();
+        var bookingId = draft.Id == Guid.Empty ? Guid.CreateVersion7() : draft.Id;
 
         var row = new E.Booking
         {
@@ -489,6 +521,7 @@ public sealed class BookingService : IBookingStore
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch (DbUpdateException ex)
         {
@@ -510,6 +543,30 @@ public sealed class BookingService : IBookingStore
         return await FindByIdAsync(bookingId, ct)
             ?? throw new InvalidOperationException(
                 $"La reserva {row.BookingCode} se guardó pero no se pudo volver a leer.");
+    }
+
+    /// <summary>
+    /// La reserva que esta misma alta ya dejó guardada, o <c>null</c> si es la primera vez.
+    /// </summary>
+    private async Task<Booking?> RepeatedAsync(AppDbContext db, Booking draft, CancellationToken ct)
+    {
+        if (draft.Id == Guid.Empty)
+            return null;
+
+        var saved = await db.Bookings.AsNoTracking()
+            .Where(b => b.Id == draft.Id)
+            .Select(b => new { b.BookingCode, Unit = b.Unit!.Name, b.CheckIn, b.CheckOut, Email = b.Guest == null ? null : b.Guest.Email })
+            .FirstOrDefaultAsync(ct);
+
+        if (saved is null)
+            return null;
+
+        if (saved.Unit != draft.UnitName || saved.CheckIn != draft.CheckIn || saved.CheckOut != draft.CheckOut
+            || !string.Equals(saved.Email ?? "", draft.GuestEmail ?? "", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"Esta alta ya creó la reserva {saved.BookingCode} con otros datos. Revísala en Reservaciones antes de crear otra.");
+
+        return await FindByIdAsync(draft.Id, ct);
     }
 
     /// <summary>

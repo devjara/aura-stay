@@ -323,6 +323,34 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal(2, await db.TipPayoutShares.IgnoreQueryFilters().CountAsync(s => s.TipPayoutId == payout.Id));
     }
 
+    /// <summary>
+    /// Ocho cobros de la misma cuenta a la vez dejan uno, y ocho repartos distintos a la vez no pasan de las propinas del día.
+    /// </summary>
+    [Fact]
+    public async Task Simultaneous_table_payments_and_payouts_move_the_money_once()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Tacos", 100m);
+        var table = await ServedTableAsync(dish, seats: 1);
+        var check = (await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.One))).Checks[0].Id;
+
+        var pays = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Record.ExceptionAsync(() =>
+            Checks.PayAsync(Property, check, new CheckPayment(TableCheckBilling.Cash, 10m), SeedIds.Reception)))));
+
+        Assert.Single(pays, e => e is null);
+        Assert.All(pays.Where(e => e is not null), e => Assert.IsType<InvalidOperationException>(e));
+
+        var day = DateOnly.FromDateTime(DateTime.Now);
+        var remaining = (await Tips.DayAsync(Property, day)).Remaining;
+        TipShare[] shares = [new(SeedIds.Reception, "", remaining)];
+
+        var payouts = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Record.ExceptionAsync(() =>
+            Tips.PayoutAsync(Property, day, TipPayoutMethod.Manual, shares, Guid.NewGuid(), Manager)))));
+
+        Assert.Single(payouts, e => e is null);
+        Assert.Equal(0m, (await Tips.DayAsync(Property, day)).Remaining);
+    }
+
     private TableOrderStore Orders => new(new Factory(database), TimeProvider.System, NullLogger<TableOrderStore>.Instance);
 
     private TableCheckStore Checks => new(new Factory(database), TimeProvider.System, NullLogger<TableCheckStore>.Instance);

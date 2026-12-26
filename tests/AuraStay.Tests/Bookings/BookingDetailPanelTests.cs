@@ -84,8 +84,7 @@ public sealed class BookingDetailPanelTests
             {
                 ["Booking"] = booking,
                 ["CanEdit"] = true,
-                ["OnRegisterPayment"] = EventCallback.Factory.Create<(Booking, decimal, PaymentMethod, string?)>(new object(),
-                    (Action<(Booking, decimal, PaymentMethod, string?)>)(_ => payments++))
+                ["OnRegisterPayment"] = (Func<(Booking, decimal, PaymentMethod, string?, Guid), Task<bool>>)(_ => { payments++; return Task.FromResult(true); })
             }));
             var panel = InteractivePanel.Current;
             await panel.TriggerAsync("OpenPaymentForm");

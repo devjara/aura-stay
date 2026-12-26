@@ -10,6 +10,9 @@ namespace AuraStay.Web.Features.Hospitality.Payments.Services;
 /// <summary>Lo que recepción teclea para cobrar.</summary>
 public sealed record PaymentDraft
 {
+    /// <summary>La operación: repetirla no cobra dos veces.</summary>
+    public Guid Command { get; init; } = Guid.CreateVersion7();
+
     public required Guid BookingId { get; init; }
     public required PaymentProvider Provider { get; init; }
     public required PaymentType Concept { get; init; }
@@ -40,6 +43,9 @@ public enum PaymentDating
 /// <summary>Lo que pide el modal de reembolso.</summary>
 public sealed record RefundDraft
 {
+    /// <summary>La operación: repetirla no devuelve dos veces.</summary>
+    public Guid Command { get; init; } = Guid.CreateVersion7();
+
     public required Guid PaymentId { get; init; }
     public required decimal Amount { get; init; }
     public required string Reason { get; init; }
@@ -266,6 +272,9 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
         if (amount <= 0m)
             return PaymentResult.Fail("El importe tiene que ser mayor que cero.");
 
+        if (await RepeatedAsync(db, draft.Command, draft.BookingId, null, amount, ct) is { } repeated)
+            return repeated;
+
         var booking = await db.Bookings.FirstOrDefaultAsync(b => b.Id == draft.BookingId, ct);
 
         if (booking is null)
@@ -313,7 +322,7 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
 
         var payment = new E.Payment
         {
-            Id = Guid.CreateVersion7(),
+            Id = draft.Command,
             PropertyId = propertyId,
             BookingId = booking.Id,
             Provider = draft.Provider,
@@ -332,12 +341,11 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
             CashShiftId = shift
         };
 
+        booking.PaidAmount = Math.Round(await CollectedAsync(db, booking.Id, ct) + amount, 2);
+        booking.UpdatedAtUtc = DateTime.UtcNow;
         db.Payments.Add(payment);
-        await db.SaveChangesAsync(ct);
 
-        await SyncPaidAmountAsync(db, booking.Id, ct);
-
-        return await ProjectAsync(payment.Id, ct);
+        return await SaveAsync(db, draft.Command, booking.Id, null, amount, ct);
     }
 
     /// <summary>
@@ -363,6 +371,9 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
         if (original is null)
             return PaymentResult.Fail("El movimiento no existe o no pertenece a esta propiedad.");
 
+        if (await RepeatedAsync(db, draft.Command, original.BookingId, original.Id, Math.Round(draft.Amount, 2), ct) is { } repeated)
+            return repeated;
+
         if (original.PaymentType == PaymentType.Refund)
             return PaymentResult.Fail("Un reembolso no se reembolsa.");
 
@@ -373,6 +384,10 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
 
         if (amount <= 0m)
             return PaymentResult.Fail("El importe tiene que ser mayor que cero.");
+
+        if (original.BookingId is not { } bookingId
+            || await db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct) is not { } booking)
+            return PaymentResult.Fail("Desde aquí solo se devuelven cobros de una reserva.");
 
         var refundable = await RefundableAsync(original.Id, ct);
 
@@ -395,7 +410,7 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
 
         var refund = new E.Payment
         {
-            Id = Guid.CreateVersion7(),
+            Id = draft.Command,
             PropertyId = propertyId,
             BookingId = original.BookingId,
 
@@ -422,15 +437,13 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
 
         db.Payments.Add(refund);
 
+        booking.PaidAmount = Math.Round(await CollectedAsync(db, booking.Id, ct) - amount, 2);
+        booking.UpdatedAtUtc = DateTime.UtcNow;
+
         if (amount == refundable)
             original.Status = PaymentStatus.Refunded;
 
-        await db.SaveChangesAsync(ct);
-
-        if (original.BookingId is { } bookingId)
-            await SyncPaidAmountAsync(db, bookingId, ct);
-
-        return await ProjectAsync(refund.Id, ct);
+        return await SaveAsync(db, draft.Command, booking.Id, original.Id, amount, ct);
     }
 
     /// <summary>
@@ -454,26 +467,39 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
             : NoRefundMessage;
 
     /// <summary>
-    /// Recalcula <c>Bookings.PaidAmount</c> desde las filas de pago.
+    /// Lo cobrado de una reserva menos lo devuelto, según sus filas de pago. Un cobro devuelto entero sigue contando como cobrado: lo resta su reembolso.
     /// </summary>
-    private async Task SyncPaidAmountAsync(AppDbContext db, Guid bookingId, CancellationToken ct)
+    private static async Task<decimal> CollectedAsync(AppDbContext db, Guid bookingId, CancellationToken ct) =>
+        await db.Payments.AsNoTracking()
+            .Where(p => p.BookingId == bookingId && (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.Refunded))
+            .SumAsync(p => p.PaymentType == PaymentType.Refund ? -p.Amount : p.Amount, ct);
+
+    /// <summary>El movimiento que esta misma operación ya guardó, o <c>null</c> si es la primera vez.</summary>
+    private async Task<PaymentResult?> RepeatedAsync(AppDbContext db, Guid command, Guid? bookingId, Guid? refunds, decimal amount,
+        CancellationToken ct)
     {
-        var booking = await db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct);
+        var (done, mismatch) = await PaymentCommands.FindAsync(db, command, bookingId, refunds, amount, ct);
 
-        if (booking is null)
-            return;
+        return mismatch is not null ? PaymentResult.Fail(mismatch) : done ? await ProjectAsync(command, ct) : null;
+    }
 
-        var rows = await db.Payments.AsNoTracking()
-            .Where(p => p.BookingId == bookingId && p.Status == PaymentStatus.Succeeded)
-            .Select(p => new { p.PaymentType, p.Amount })
-            .ToListAsync(ct);
+    /// <summary>
+    /// Guarda el movimiento y el saldo de la reserva juntos. Si otro movimiento se cruzó, no guarda nada.
+    /// </summary>
+    private async Task<PaymentResult> SaveAsync(AppDbContext db, Guid command, Guid bookingId, Guid? refunds, decimal amount,
+        CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || SqlConflicts.IsDuplicate(ex))
+        {
+            db.ChangeTracker.Clear();
+            return await RepeatedAsync(db, command, bookingId, refunds, amount, ct) ?? PaymentResult.Fail(PaymentCommands.RaceMessage);
+        }
 
-        var charged = rows.Where(r => r.PaymentType != PaymentType.Refund).Sum(r => r.Amount);
-        var refunded = rows.Where(r => r.PaymentType == PaymentType.Refund).Sum(r => r.Amount);
-
-        booking.PaidAmount = Math.Round(charged - refunded, 2);
-
-        await db.SaveChangesAsync(ct);
+        return await ProjectAsync(command, ct);
     }
 
     /// <summary>Relee un movimiento recién escrito con sus nombres resueltos.</summary>

@@ -379,7 +379,7 @@ Recibe la propiedad de forma explícita, para probarlo contra la base sin sesió
 
 - El alta en lote es todo o nada: si una unidad choca, no se crea ninguna.
 - Choca con reservas vivas, con otros bloqueos y con retenciones web sin caducar, con el mismo solape semiabierto que el alta de reservas.
-- Comprobar y escribir van en una transacción serializable: dos pestañas que bloquean la misma cabaña a la vez no pueden entrar las dos.
+- Comprobar y escribir van con el turno `DbLocks.Nights` tomado, el mismo del alta de reservas: ni dos bloqueos ni un bloqueo y una reserva pueden entrar a la vez en las mismas noches.
 - Los bloqueos de la sincronización iCal no se tocan a mano.
 
 Cada cambio deja línea en `auth.AuditEntries`, módulo `bookings`. Un contexto propio por operación, de la fábrica.

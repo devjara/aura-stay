@@ -11,9 +11,28 @@ pasar la comprobación a la vez. `DbLocks.BeginAsync(db, recurso)` abre una tran
 toma un turno con nombre en SQL Server (`sp_getapplock`): el segundo espera y comprueba
 con lo del primero ya guardado. El turno se suelta al terminar la transacción, también si falla.
 
+| Turno | Quién lo toma |
+|---|---|
+| `Seats` | Alta y edición de una reserva de mesa |
+| `Nights` | Alta de una reserva; alta y edición de bloqueos |
+| `Table` | Anotar platillos, repartir y cobrar las cuentas de una mesa |
+| `Tips` | Reparto de propinas |
+
+- **iCal no toma `Nights`:** lo que llega de una OTA no se puede rechazar. Si coincide con
+  un alta, la siguiente sincronización vuelve a buscar choques y avisa.
 - **La comprobación va después de tomar el turno**, nunca antes.
 - **Espera 10 segundos;** pasado ese tiempo sale `BusyMessage`, un motivo nuestro.
 - **Quien no toma el turno no espera:** cada sitio que escribe sobre lo mismo tiene que pedirlo.
+
+## Operaciones que se pueden repetir · 26 de diciembre de 2026
+
+Si la conexión se corta al guardar, nadie sabe si quedó. Por eso el formulario crea el
+identificador de la operación al abrirse y lo conserva en cada reintento.
+
+- **El identificador es el `Id` de la fila** de la reserva, del cobro o del reembolso. La
+  clave primaria impide guardarla dos veces, y no hizo falta migración.
+- **Repetir con los mismos datos** devuelve lo ya guardado.
+- **Repetir con otros datos** se rechaza y se dice qué quedó registrado.
 
 ## `SqlConflicts`: por qué se rechazó un guardado · 26 de diciembre de 2026
 

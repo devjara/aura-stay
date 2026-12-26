@@ -49,15 +49,19 @@ public interface IBookingStore
     /// </summary>
     Task<Booking?> TransitionAsync(Guid id, BookingStatus target, string? reason = null, CancellationToken ct = default);
 
+    /// <summary>
+    /// Cobra una reserva. Con el mismo <c>command</c>, repetirlo no cobra dos veces.
+    /// </summary>
     Task<Booking?> RegisterPaymentAsync(
         Guid id,
         decimal amount,
         PaymentMethod method,
         string? reference,
+        Guid? command = null,
         CancellationToken ct = default);
 
     /// <summary>
-    /// Da de alta la reserva del borrador y le asigna id y código.
+    /// Da de alta la reserva del borrador y le asigna código. Si el borrador trae id, repetirlo devuelve la misma reserva.
     /// </summary>
     Task<Booking> CreateAsync(Booking draft, CancellationToken ct = default);
 }
