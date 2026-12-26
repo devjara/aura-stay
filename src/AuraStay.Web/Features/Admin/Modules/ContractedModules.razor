@@ -5,6 +5,7 @@
 @using AuraStay.Web.Features.Admin.Modules.Services
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject ContractedModuleService Store
+@inject ILogger<ContractedModules> Log
 
 <PageTitle>Módulos contratados · AuraStay</PageTitle>
 
@@ -103,9 +104,9 @@
                 ? $"{row.Name} ya tiene el sitio web: su equipo verá el CMS."
                 : $"{row.Name} ya no tiene el sitio web: su equipo deja de ver el CMS. El contenido se conserva.");
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Toasts.Error(ex.Message);
+            Toasts.Error(Log.ReportAction(ex));
         }
         finally
         {

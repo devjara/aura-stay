@@ -1,3 +1,4 @@
+@inject ILogger<WebhookEditor> Log
 <NotificationDialog Title="@(IsNew ? "Nuevo webhook (n8n)" : "Editar webhook (n8n)")" Size="modal-lg" OnClose="OnClose">
     <ChildContent>
         <EditForm Model="Draft" OnSubmit="SaveAsync">
@@ -36,6 +37,6 @@
     private void SelectAll() => Draft.Events = Rules.Select(x => x.Key).ToHashSet();
     private void ToggleEvent(string key, bool enabled) { if (enabled) Draft.Events.Add(key); else Draft.Events.Remove(key); }
     private void InvalidateProbe() { _probedUrl = null; Draft.LastHttpStatus = null; }
-    private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(Draft); _probedUrl = Draft.Url; } catch (InvalidOperationException ex) { _error = ex.Message; } }
-    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(Draft); } catch (InvalidOperationException ex) { _error = ex.Message; } }
+    private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(Draft); _probedUrl = Draft.Url; } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }
+    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(Draft); } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }
 }

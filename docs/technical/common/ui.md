@@ -277,6 +277,28 @@ categorías») y `OnRetry`; el componente pone dibujo, texto y botones.
 - **Un SVG usado con `<use>` no hereda el `fill="none"` de su raíz:** cada trazo
   del dibujo necesita el suyo o sale relleno de negro.
 
+#### `ActionFailures` · cuando falla una acción
+
+`LoadError` es para lo que no cargó; esto, para guardar, cobrar, borrar. La pantalla
+atrapa **cualquier** error y enseña `Log.ReportAction(ex)`:
+
+```csharp
+catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
+```
+
+- **Por qué no basta `catch (InvalidOperationException ex)`.** EF envuelve en ese mismo
+  tipo los cortes, los tiempos agotados y los interbloqueos de SQL Server, con un
+  mensaje técnico en inglés que acababa en pantalla. Y lo que no era de ese tipo
+  cerraba la ventana y se perdía lo escrito.
+- **`IsExplained()`** dice si el mensaje lo escribió AuraStay para la persona. Va en el
+  `when` cuando el tratamiento cambia según el motivo. Un motivo propio **no lleva
+  causa interna**: se registra antes de lanzarlo.
+- **Lo demás** sale con código, el mismo del log, y con un texto que no afirma que el
+  cambio no se hizo: tras un tiempo agotado no se sabe.
+- **El huésped no ve códigos:** el portal tiene sus propios textos.
+- `ActionFailuresTests` revisa que ninguna pantalla atrape
+  `InvalidOperationException` sin `when`, ni `Exception` sin nombrarla.
+
 ### [`Common/Ui/Skeletons/`](../../../src/AuraStay.Web/Common/Ui/Skeletons/) · cargas · 23 de diciembre de 2026
 
 #### `Skeleton`

@@ -4,6 +4,7 @@
 @rendermode InteractiveServer
 @implements IAsyncDisposable
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject ILogger<Supplies> Log
 @inject SupplyService Store
 @inject SupplyCountService Counts
 @using AuraStay.Web.Common.Security
@@ -139,12 +140,12 @@ else
         if (_busy) return;
         _busy = true; _editorError = _movementError = null;
         try { await action(); }
-        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); if (_draft is not null) _editorError = ex.Message; if (_movement is not null) _movementError = ex.Message; if (_countDraft is not null) _countError = ex.Message; }
-        catch (Exception) { const string failed = "No se pudo confirmar la operación. Reintenta para comprobar su resultado."; Toasts.Error(failed); if (_countDraft is not null) _countError = failed; }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { Toasts.Error(ex.Message); if (_draft is not null) _editorError = ex.Message; if (_movement is not null) _movementError = ex.Message; if (_countDraft is not null) _countError = ex.Message; }
+        catch (Exception ex) { var failed = Log.ReportAction(ex, "No se pudo confirmar la operación. Reintenta para comprobar su resultado."); Toasts.Error(failed); if (_countDraft is not null) _countError = failed; }
         finally
         {
             try { await RefreshAsync(); }
-            catch (Exception) { Toasts.Error("No se pudieron actualizar las existencias. Cierra y vuelve a abrir la vista antes de registrar otro cambio."); }
+            catch (Exception ex) { Toasts.Error(Log.ReportAction(ex, "No se pudieron actualizar las existencias. Cierra y vuelve a abrir la vista antes de registrar otro cambio.")); }
             finally { _busy = false; }
         }
     }

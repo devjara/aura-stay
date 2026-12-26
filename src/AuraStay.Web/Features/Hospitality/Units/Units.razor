@@ -3,6 +3,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject UnitService Store
+@inject ILogger<Units> Log
 
 <PageTitle>Unidades · AuraStay</PageTitle>
 
@@ -163,7 +164,7 @@ else
             _categories = await Store.CategoriesAsync();
             Toasts.Success("Puerta actualizada. La verás al volver al panel de inicio.");
         }
-        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
         finally { _savingDoor = false; }
     }
 

@@ -4,6 +4,19 @@ Notas técnicas del código.
 
 En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
 
+## `SqlConflicts`: por qué se rechazó un guardado · 26 de diciembre de 2026
+
+Un `catch (DbUpdateException)` sin condición culpaba a «otra persona» de cualquier
+error. Ahora se pregunta: `IsDuplicate` (2601, 2627), `IsReferenced` (547) e `IsRace`
+(repetido o interbloqueo, 1205). Miran toda la cadena de causas, porque EF envuelve el
+interbloqueo en `InvalidOperationException` y no en `DbUpdateException`.
+
+- **Reservas de mesa:** la transacción es `Serializable`, así que dos personas en el
+  mismo turno acaban en interbloqueo. Antes una veía un error técnico; ahora, «Otra
+  persona estaba reservando ese mismo turno».
+- **No se activó `EnableRetryOnFailure`:** EF no lo admite junto con las transacciones
+  que abre el código, y repetir solo un cobro exigiría revisar cada una.
+
 ## Una operación, un contexto · 15 de diciembre de 2026
 
 `AppDbContext` se registra dos veces en `Program.cs`: con `AddDbContext` (vive lo que dura el circuito) y con `AddDbContextFactory(..., ServiceLifetime.Scoped)`. La fábrica es `Scoped` para que cada contexto que crea resuelva el `ITenantContext` del circuito y conserve los filtros por propiedad.

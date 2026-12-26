@@ -4,6 +4,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUsers)]
 @rendermode InteractiveServer
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject ILogger<StaffAccess> Log
 
 <PageTitle>Usuarios y roles · AuraStay</PageTitle>
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Usuarios y roles</h1><p class="fs-12 text-muted mb-0">Control de accesos del equipo, permisos por módulo y registro de actividad de la propiedad</p></div><div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3 justify-content-md-end"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Usuarios y roles</li></ol></nav><button type="button" class="btn btn-sm btn-light" @onclick="NewRole"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo rol</button><button type="button" class="btn btn-sm btn-primary" @onclick="InviteMember"><i aria-hidden="true" class="ri-user-add-line me-1"></i>Invitar usuario</button></div></div>
@@ -67,7 +68,7 @@ else
     private IReadOnlySet<string> _modulesOff = new HashSet<string>();
     private async Task RefreshAsync() { _members = await Store.GetMembersAsync(); _roles = await Store.GetRolesAsync(); _audit = await Store.GetAuditAsync(); _kpis = await Store.GetKpisAsync(); _modulesOff = await Store.GetModulesOffAsync(); }
     private void Notify(string message, bool ok = true) { if (ok) Toasts.Success(message); else Toasts.Error(message); }
-    private async Task<bool> RunAsync(Func<Task> action, string? success = null) { try { await action(); await RefreshAsync(); if (success is not null) Notify(success); return true; } catch (InvalidOperationException ex) { Notify(ex.Message, false); return false; } }
+    private async Task<bool> RunAsync(Func<Task> action, string? success = null) { try { await action(); await RefreshAsync(); if (success is not null) Notify(success); return true; } catch (Exception ex) when (ex is not OperationCanceledException) { Notify(Log.ReportAction(ex), false); return false; } }
     private void InviteMember() { if (_roles.Count == 0) { Notify("Crea primero un rol.", false); return; } _newMember = true; _memberDraft = new() { RoleId = (_roles.FirstOrDefault(x => !x.Protected) ?? _roles[0]).Id }; }
     private void EditMember(StaffMemberRow member) { _newMember = false; _memberDraft = member with { }; }
     private async Task SaveMemberAsync(InviteMemberRequest request) { var name = request.Member.Name; var password = await Store.SaveMemberAsync(request); _memberDraft = null; await RefreshAsync(); Notify(password is not null ? "Cuenta creada. Queda pendiente hasta que entre por primera vez." : "Usuario actualizado. Si cambió su perfil o su acceso, sus sesiones abiertas se cierran en unos minutos."); if (password is not null) ShowPassword(name, password); }

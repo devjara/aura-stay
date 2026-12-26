@@ -382,6 +382,25 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.False(await check.RestaurantMenuDocuments.AnyAsync(d => d.RestaurantId == venue.Id));
     }
 
+    /// <summary>
+    /// Varias personas reservan el mismo turno a la vez: ninguna ve un error técnico y nunca se pasa de la capacidad.
+    /// </summary>
+    [Fact]
+    public async Task Simultaneous_bookings_never_overfill_or_break()
+    {
+        var venue = NewVenue() with { MaxCapacityPerSlot = 6 };
+        Assert.Null(await Menu().SaveVenueAsync(venue));
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 8)
+            .Select(_ => Task.Run(() => Tables().SaveAsync(Table(venue.Id, new(20, 0), 2)))));
+
+        await using var db = database.CreateContext();
+        var seated = await db.RestaurantReservations.Where(r => r.RestaurantId == venue.Id).SumAsync(r => r.PartySize);
+
+        Assert.InRange(seated, 2, 6);
+        Assert.Equal(seated / 2, answers.Count(a => a is null));
+    }
+
     private static readonly DateOnly Tomorrow = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
 
     private static Venue NewVenue(params VenueSchedule[] schedules) => new(

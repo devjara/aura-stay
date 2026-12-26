@@ -56,8 +56,12 @@
         {
             <div class="bg-light rounded p-3">
                 <label class="form-label fs-12" for="staff-goal-notes"><i aria-hidden="true" class="ri-lock-line me-1"></i>Notas privadas de gerencia / dueño</label>
-                <textarea id="staff-goal-notes" class="form-control" rows="3" maxlength="2000" placeholder="Acuerdos o retroalimentación del mes…" @bind="_notes"></textarea>
-                <div class="d-flex align-items-center justify-content-between gap-2 mt-2"><span class="text-muted fs-11">Solo Admin / Dueño · Una nota por persona y mes.</span><button type="button" class="btn btn-sm btn-primary-light" disabled="@_busy" @onclick="SaveNotes"><i class="ti ti-device-floppy me-1" aria-hidden="true"></i>Guardar nota</button></div>
+                @if (_notesFailed)
+                {
+                    <LoadError What="la nota privada" Text="No se puede editar hasta leerla, para no borrar la que ya existe." Size="EmptySize.Line" OnRetry="LoadNotesAsync" />
+                }
+                <textarea id="staff-goal-notes" class="form-control" rows="3" maxlength="2000" placeholder="Acuerdos o retroalimentación del mes…" disabled="@_notesFailed" @bind="_notes"></textarea>
+                <div class="d-flex align-items-center justify-content-between gap-2 mt-2"><span class="text-muted fs-11">Solo Admin / Dueño · Una nota por persona y mes.</span><button type="button" class="btn btn-sm btn-primary-light" disabled="@(_busy || _notesFailed)" @onclick="SaveNotes"><i class="ti ti-device-floppy me-1" aria-hidden="true"></i>Guardar nota</button></div>
             </div>
         }
     </div>
@@ -80,7 +84,7 @@
     private Dictionary<Guid, decimal?> _actual = [];
     private string _notes = "";
     private TeamArea _area;
-    private bool _busy;
+    private bool _busy, _notesFailed;
     private string? _error, _message;
     private bool CanManage => State.Access.CanManageMember(Member.Id);
     private TeamMember CurrentMember => State.Member(Member.Id) ?? Member;
@@ -90,7 +94,14 @@
     {
         _area = Member.Area;
         ResetActuals();
-        _notes = await State.NotesAsync(Member.Id, Month);
+        await LoadNotesAsync();
+    }
+
+    private async Task LoadNotesAsync()
+    {
+        var notes = await State.NotesAsync(Member.Id, Month);
+        _notesFailed = notes is null;
+        _notes = notes ?? "";
     }
 
     private void ResetActuals() => _actual = Goals.ToDictionary(g => g.Id, g => (decimal?)g.Actual);
@@ -112,6 +123,7 @@
 
     private async Task SaveNotes()
     {
+        if (_notesFailed) return;
         _message = null; _error = null;
         _busy = true;
         try { _error = await State.SaveNotesAsync(Member.Id, Month, _notes); }

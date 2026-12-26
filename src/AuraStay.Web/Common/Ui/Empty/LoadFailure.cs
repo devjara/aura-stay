@@ -22,7 +22,7 @@ public static class LoadFailures
         ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(exception);
 
-        if (IsOurs(exception))
+        if (exception.IsExplained())
         {
             log.LogWarning(exception, "Carga fallida: {What}.", what);
             return new(null, exception.Message);
@@ -32,8 +32,4 @@ public static class LoadFailures
         log.LogError(exception, "Carga fallida: {What}. Código {Code}.", what, code);
         return new(code);
     }
-
-    private static bool IsOurs(Exception exception) =>
-        exception is InvalidOperationException { InnerException: null }
-        && exception.Source?.StartsWith("AuraStay", StringComparison.Ordinal) == true;
 }

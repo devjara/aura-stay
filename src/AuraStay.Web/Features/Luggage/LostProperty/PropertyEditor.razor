@@ -1,4 +1,5 @@
 @using AuraStay.Web.Common.Ui.Forms
+@inject ILogger<PropertyEditor> Log
 
 <div class="property-editor-root">
 <PropertyDialog Title="@Title" CssClass="property-editor" OnClose="OnClose">
@@ -160,7 +161,7 @@
             _saving = true;
             await OnSave.InvokeAsync(clean);
         }
-        catch (InvalidOperationException ex) { _error = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
         finally { _saving = false; }
     }
 }

@@ -55,12 +55,12 @@ public sealed class TeamGoalsState(StaffGoalService service, ILogger<TeamGoalsSt
             await LoadAsync();
             return null;
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex.IsExplained())
         {
             if (ex.Message == StaffGoalStore.ConcurrencyMessage) await LoadAsync();
             return ex.Message;
         }
-        catch (Exception) { return "No se pudo guardar la meta. Reintenta en un momento."; }
+        catch (Exception ex) { return log.ReportAction(ex, "No se pudo guardar la meta. Reintenta en un momento."); }
     }
 
     public async Task<(int Added, string? Error)> ApplyTemplateAsync(TeamArea area, DateOnly month)
@@ -71,29 +71,30 @@ public sealed class TeamGoalsState(StaffGoalService service, ILogger<TeamGoalsSt
             await LoadAsync();
             return (added, null);
         }
-        catch (InvalidOperationException ex) { return (0, ex.Message); }
-        catch (Exception) { return (0, "No se pudo aplicar la plantilla. Reintenta en un momento."); }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { return (0, ex.Message); }
+        catch (Exception ex) { return (0, log.ReportAction(ex, "No se pudo aplicar la plantilla. Reintenta en un momento.")); }
     }
 
-    public async Task<string> NotesAsync(Guid memberId, DateOnly month)
+    /// <summary>La nota del mes, o <c>null</c> si no se pudo leer: así no se confunde con una nota vacía.</summary>
+    public async Task<string?> NotesAsync(Guid memberId, DateOnly month)
     {
         if (!Access.IsOwner) return "";
         try { return await service.NoteAsync(memberId, month); }
-        catch (Exception) { return ""; }
+        catch (Exception ex) { log.ReportAction(ex); return null; }
     }
 
     public async Task<string?> SaveNotesAsync(Guid memberId, DateOnly month, string value)
     {
         try { await service.SaveNoteAsync(memberId, month, value); return null; }
-        catch (InvalidOperationException ex) { return ex.Message; }
-        catch (Exception) { return "No se pudo guardar la nota. Reintenta en un momento."; }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { return ex.Message; }
+        catch (Exception ex) { return log.ReportAction(ex, "No se pudo guardar la nota. Reintenta en un momento."); }
     }
 
     public async Task<string?> SetAreaAsync(Guid memberId, TeamArea area)
     {
         try { await service.SetAreaAsync(memberId, area); await LoadAsync(); return null; }
-        catch (InvalidOperationException ex) { return ex.Message; }
-        catch (Exception) { return "No se pudo cambiar el área. Reintenta en un momento."; }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { return ex.Message; }
+        catch (Exception ex) { return log.ReportAction(ex, "No se pudo cambiar el área. Reintenta en un momento."); }
     }
 
     private static DateOnly FirstOf(DateOnly day) => new(day.Year, day.Month, 1);

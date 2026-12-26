@@ -3,6 +3,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewNotifications)]
 @rendermode InteractiveServer
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject ILogger<NotificationCenter> Log
 @inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject IJSRuntime Js
 @inject NotificationCenterService Store
@@ -91,7 +92,7 @@ else
         _alerts = await Store.GetAlertsAsync(); _rules = await Store.GetRulesAsync(); _endpoints = await Store.GetEndpointsAsync(); _deliveries = await Store.GetDeliveriesAsync(); _kpis = await Store.GetKpisAsync();
     }
     private void Notify(string message, bool ok = true) { if (ok) Toasts.Success(message); else Toasts.Error(message); }
-    private async Task<bool> RunAsync(Func<Task> action, string? success = null) { try { await action(); await RefreshAsync(); if (success is not null) Notify(success); return true; } catch (InvalidOperationException ex) { await RefreshAsync(); Notify(ex.Message, false); return false; } }
+    private async Task<bool> RunAsync(Func<Task> action, string? success = null) { try { await action(); await RefreshAsync(); if (success is not null) Notify(success); return true; } catch (Exception ex) when (ex is not OperationCanceledException) { Notify(Log.ReportAction(ex), false); if (ex.IsExplained()) await RefreshAsync(); return false; } }
     private Task MarkAllReadAsync() => RunAsync(() => Store.MarkAllReadAsync(),"Todas las alertas se marcaron como leídas.");
     private Task ToggleReadAsync(AlertCard alert) => RunAsync(() => Store.SetReadAsync(alert.Id, !alert.IsRead), alert.IsRead ? "Alerta marcada como no leída." : "Alerta marcada como leída.");
     private void ShowDestination(AlertCard alert) => Nav.NavigateTo(alert.Destination);

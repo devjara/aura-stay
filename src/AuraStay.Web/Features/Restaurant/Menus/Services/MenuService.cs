@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Ui.Categories;
@@ -308,7 +309,7 @@ public sealed class MenuService(
         {
             await CategoryLookup.ResolveAsync(db, CategoryCatalog.Dishes, actor.PropertyId, dish.Category.Id, dish.Category.SubcategoryId);
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex.IsExplained())
         {
             return ex.Message;
         }
@@ -483,7 +484,7 @@ public sealed class MenuService(
             await db.SaveChangesAsync();
             return null;
         }
-        catch (DbUpdateException) when (duplicateMessage is not null)
+        catch (DbUpdateException ex) when (duplicateMessage is not null && SqlConflicts.IsDuplicate(ex))
         {
             return duplicateMessage;
         }

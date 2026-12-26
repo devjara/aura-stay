@@ -251,7 +251,7 @@
                     {
                         _order = await TableDesk.GetAsync(tableId, _refreshCancellation.Token);
                     }
-                    catch (InvalidOperationException ex)
+                    catch (Exception ex) when (ex is not OperationCanceledException)
                     {
                         Log.LogWarning(ex, "No se pudo leer la comanda de la mesa {TableId}.", tableId);
                     }

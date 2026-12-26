@@ -187,7 +187,7 @@ public sealed class RateRuleService(
         catch (DbUpdateException ex)
         {
             log.LogWarning(ex, "No se pudieron crear las reglas «{Name}».", name);
-            return [];
+            throw new InvalidOperationException($"No se pudo guardar «{name}». Inténtalo de nuevo.");
         }
 
         log.LogInformation(

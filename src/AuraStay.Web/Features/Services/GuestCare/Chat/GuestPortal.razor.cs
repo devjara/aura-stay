@@ -1,4 +1,5 @@
 using AuraStay.Web.Features.Services.GuestCare.Models;
+using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Features.Services.GuestCare.Services;
 using AuraStay.Web.Common.Domain;
 using Microsoft.AspNetCore.Components;
@@ -131,7 +132,9 @@ public partial class GuestPortal
             _pin = ""; _notice = null;
             await OpenAsync(session);
         }
-        catch (InvalidOperationException ex) { _error = ex.Message; _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token); }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { _error = ex.Message; _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token); }
+        catch (Exception ex) when (ex is not (OperationCanceledException or JSDisconnectedException))
+        { Log.LogError(ex, "El portal no pudo abrir la sesión de un huésped."); _error = "No pudimos entrar en este momento. Inténtalo de nuevo o avisa a recepción."; }
         finally { _dbGate.Release(); _busy = false; }
     }
     /// <summary>Abre la conversación. Quien llama ya tiene el turno de <see cref="_dbGate"/>.</summary>
@@ -174,7 +177,8 @@ public partial class GuestPortal
             _expiry = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
             _ = ExpireAtAsync(stay.CheckoutAt, _expiry.Token);
         }
-        catch (InvalidOperationException) { await CloseAsync("Tu sesión expiró o el PIN fue actualizado por recepción."); }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { await CloseAsync("Tu sesión expiró o el PIN fue actualizado por recepción."); }
+        catch (Exception ex) when (_stay is not null && ex is not OperationCanceledException) { Log.LogWarning(ex, "El portal no pudo actualizarse; conserva lo que ya mostraba."); }
     }
     private async Task ExpireAtAsync(DateTimeOffset at, CancellationToken ct)
     {
@@ -220,7 +224,7 @@ public partial class GuestPortal
         _busy = true; _error = null;
         await _dbGate.WaitAsync(_lifetime.Token);
         try { await Portal.SendAsync(current, id, text, _lifetime.Token); await ReloadCoreAsync(); _scrollPending = true; return true; }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex.IsExplained())
         {
             if (await Portal.ResumeAsync(current.Token, _lifetime.Token) is null) await CloseAsync("Tu sesión expiró o el PIN fue actualizado por recepción.");
             else _error = ex.Message;
@@ -259,7 +263,7 @@ public partial class GuestPortal
             _cart.Clear(); _notes = ""; _orderCommand = null; _scheduled = false; CloseSheet(); OpenChat();
             await ReloadCoreAsync();
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex.IsExplained())
         {
             if (await Portal.ResumeAsync(current.Token, _lifetime.Token) is null) await CloseAsync("Tu sesión expiró o el PIN fue actualizado por recepción.");
             else _orderError = ex.Message;

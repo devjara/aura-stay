@@ -274,6 +274,11 @@
                 </div>
             }
 
+            @if (_conflictsUnknown)
+            {
+                <LoadError What="la disponibilidad de la unidad" Text="El precio es correcto; comprueba en Disponibilidad si está libre." Size="EmptySize.Line" OnRetry="RecalculateAsync" />
+            }
+
             @if (_conflicts.Count > 0)
             {
                 <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
@@ -393,6 +398,7 @@
 
     private QuoteBreakdown _quote = QuoteBreakdown.Empty;
     private IReadOnlyList<string> _conflicts = [];
+    private bool _conflictsUnknown;
     private bool _showSettings;
 
     private Unit? SelectedUnit => Rates.Units.FirstOrDefault(u => u.Name == _unitName);
@@ -453,7 +459,7 @@
             _coupons = await Catalog.GetCouponsAsync();
             _failure = null;
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _failure = Log.ReportLoad(ex, "los ajustes de la propiedad");
         }
@@ -592,15 +598,19 @@
             _settings,
             _longStay);
 
+        _conflictsUnknown = false;
+
         try
         {
             _conflicts = _quote.IsValid && _unitName is { } unit
                 ? await Availability.FindConflictsAsync(unit, _checkIn, _checkOut)
                 : [];
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            Log.LogWarning(ex, "El cotizador no pudo comprobar si {Unit} está libre.", _unitName);
             _conflicts = [];
+            _conflictsUnknown = true;
         }
     }
 

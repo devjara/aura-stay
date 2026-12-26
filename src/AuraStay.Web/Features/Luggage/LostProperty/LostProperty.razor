@@ -9,6 +9,7 @@
 @rendermode InteractiveServer
 @inject IJSRuntime Js
 @inject LostPropertyService Store
+@inject ILogger<LostProperty> Log
 
 <PageTitle>Objetos perdidos · AuraStay</PageTitle>
 
@@ -145,7 +146,7 @@ else
     {
         _actionError = null;
         try { await action(); await RefreshAsync(); Toasts.Success(success); CloseDetail(); }
-        catch (InvalidOperationException ex) { _actionError = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _actionError = Log.ReportAction(ex); }
     }
     private Task NotifyAsync(PropertyDetail.NoticeRequest request) => RunActionAsync(() => Store.NotifyAsync(_selected!.Code, request.Channel, request.Message), "Aviso registrado. El objeto queda como Notificado.");
     private Task ClaimAsync(PropertyDetail.ClaimRequest request) => RunActionAsync(() => Store.ClaimAsync(_selected!.Code, request.Method, request.Receiver, request.Identification, request.Notes), "Entrega registrada. El objeto está Reclamado.");
