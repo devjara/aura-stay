@@ -15,7 +15,7 @@ Registrar periféricos del mostrador, administrar placas fijas y el inventario f
 
 ops.Peripherals, ops.FixedPlates y ops.LuggageTags; la ocupación del tag se deduce de folios abiertos de guardaequipaje.
 
-Una conexión TCP aceptada no demuestra impresión correcta. USB y navegador requieren comprobación humana. La placa /guest/agenda sigue pendiente de decidir su destino.
+La tarjeta de cada equipo dice cuándo fue su última prueba correcta; la conexión no se vigila de forma continua. Una conexión TCP aceptada no demuestra impresión correcta. USB y navegador requieren comprobación humana. La placa /guest/agenda sigue pendiente de decidir su destino.
 
 ## Casos de uso
 

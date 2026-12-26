@@ -21,7 +21,7 @@
     {
         <div class="unit-empty">
             <DashboardEmpty Art="EmptyArt.Units" Icon="ti-door" Tone="neutral" Title="@($"Hoy no hay estancia en {Unit.Name}")"
-                            Text="@DoorRules.Label(Unit.State)" Action="@(Unit.State == DoorState.Free ? "Nueva reserva" : null)"
+                            Text="@DoorRules.Label(Unit.State)" Action="@(CanBook && Unit.State == DoorState.Free ? "Nueva reserva" : null)"
                             Href="@NewBookingHref" Tall="true" />
         </div>
     }
@@ -113,6 +113,9 @@
 </div>
 
 @code {
+    /// <summary>Si puede crear reservas; lo pone el panel para todas sus tarjetas.</summary>
+    [CascadingParameter(Name = "CanBook")] public bool CanBook { get; set; }
+
     [Parameter, EditorRequired] public DashboardUnitToday Unit { get; set; } = new(default, "", "", DoorStyle.Standard, default, DoorState.Free, null, []);
 
     /// <summary>El huso de la propiedad, para leer la hora de los pedidos.</summary>

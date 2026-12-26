@@ -249,6 +249,7 @@ cobra le salía casi todo en cero.
   tipo, y los filtros trabajan en memoria. La cuenta de una mesa sustituye a sus
   pagos para no repetirlos, y un conteo es un renglón aunque ajuste varios insumos.
   Los cambios de configuración salen de `AuditEntries`, con el texto guardado.
+- **Equipaje** (26 de diciembre de 2026): recibir y entregar son dos registros, cada uno de quien lo hizo (`LuggageEventsAsync`). Una entrega autorizada con piezas pendientes se lee «Entregaste equipaje incompleto» y dice cuántas salieron. Se nombra el folio, no al huésped. Los pedidos dejan el tono de Equipaje y usan el de Eventos, para no confundirlos en la lista.
 - **Gerencia no lleva caja:** no ve «Tu caja», cobros ni reservas creadas. En su
   lugar ve lo que autorizó a otras personas y los cortes que revisó en el mes
   (`ApprovedByUserId`, `ReviewedByUserId`). Es gerencia quien tiene en su perfil el
@@ -264,7 +265,7 @@ cobra le salía casi todo en cero.
   Administrador; al Administrador, que se lo asigne en Usuarios y roles.
 
 **Pruebas:** `MyActivityTests` (reglas y vista) y `MyActivitySqlTests` (metas,
-propinas, insumos y cortes: lo de otra persona no aparece).
+propinas, insumos, equipaje y cortes: lo de otra persona no aparece).
 
 ### [`Features/Admin/Roles/ExceptionEditor.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/ExceptionEditor.razor)
 

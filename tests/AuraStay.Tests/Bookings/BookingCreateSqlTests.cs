@@ -60,6 +60,9 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         Assert.Equal(count, await db.Bookings.IgnoreQueryFilters().CountAsync());
     }
 
+    /// <summary>
+    /// La entrada pide el día y el cobro completo. La estancia se mueve a hoy para poder darla y vuelve a sus fechas, para no ocupar la unidad en otras pruebas.
+    /// </summary>
     [Fact]
     public async Task Arrival_requires_full_payment_and_departure_rechecks_new_charges_across_sessions()
     {
@@ -77,7 +80,13 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         Assert.Equal(BookingStatus.Confirmed, (await service.FindByIdAsync(booking.Id))!.Status);
         await using (var other = database.CreateContext())
             await Service(other).RegisterPaymentAsync(booking.Id, booking.Total - 100m, PaymentMethod.Transfer, null);
+
+        var early = await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(booking.Id, BookingStatus.CheckedIn));
+        Assert.Contains("a partir de ese día", early.Message);
+        Assert.Equal(BookingStatus.Confirmed, (await service.FindByIdAsync(booking.Id))!.Status);
+        await ArriveOnAsync(service.Today);
         Assert.Equal(BookingStatus.CheckedIn, (await service.TransitionAsync(booking.Id, BookingStatus.CheckedIn))!.Status);
+        await ArriveOnAsync(checkIn);
 
         await using (var other = database.CreateContext())
         {
@@ -98,6 +107,12 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
             h.BookingId == booking.Id && h.ToStatus == AuraStay.Web.Common.Domain.BookingStatus.CheckedIn));
         Assert.Equal(1, await check.BookingStatusHistory.IgnoreQueryFilters().CountAsync(h =>
             h.BookingId == booking.Id && h.ToStatus == AuraStay.Web.Common.Domain.BookingStatus.CheckedOut));
+
+        async Task ArriveOnAsync(DateOnly day)
+        {
+            await using var other = database.CreateContext();
+            await other.Bookings.IgnoreQueryFilters().Where(b => b.Id == booking.Id).ExecuteUpdateAsync(b => b.SetProperty(x => x.CheckIn, day));
+        }
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public sealed class LuggageServiceSqlTests(SqlTestDatabase database)
     private static StoragePiece Piece(string tag) => new(Guid.NewGuid(), tag, LuggagePieceKind.Suitcase, false, null);
 
     private LuggageService Service() =>
-        new(new SqlContextFactory(database), new Tenant(), TestGuard.Allow, NullLogger<LuggageService>.Instance);
+        new(new SqlContextFactory(database), new Tenant(), TestSession.For(null), TestGuard.Allow, NullLogger<LuggageService>.Instance);
 
     private sealed class Tenant : ITenantContext
     {

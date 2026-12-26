@@ -22,8 +22,14 @@ public sealed record PeripheralCard
     public DateTime? LastHeartbeatAtUtc { get; set; }
     public int UsageToday { get; set; }
     public bool IsPrinter => Kind is PeripheralKind.Printer58 or PeripheralKind.Printer80;
-    public string StatusLabel => !Active ? "En pausa" : Connected ? "Conectado" : "Sin conexión";
+    public string StatusLabel => StatusAt(DateTime.UtcNow);
     public string StatusColor => !Active ? "secondary" : Connected ? "success" : "danger";
+
+    /// <summary>Lo que se sabe del equipo: su última prueba y de cuándo es. No hay una conexión que se vigile.</summary>
+    public string StatusAt(DateTime nowUtc) => !Active ? "En pausa"
+        : !Connected ? "Sin conexión"
+        : LastHeartbeatAtUtc is { } tested ? $"Última prueba correcta: {HardwareLabels.Age(nowUtc - tested)}"
+        : "Última prueba correcta";
     public string Icon => IsPrinter ? "ri-printer-line" : Kind == PeripheralKind.NfcReader ? "ri-rfid-line" : "ri-qr-scan-2-line";
     public string UsageLabel => $"{UsageToday} {(IsPrinter ? "tickets impresos" : "lecturas")}";
 }
@@ -75,7 +81,14 @@ public static class HardwareLabels
     public static string RelativeTime(DateTime? timestamp)
     {
         if (!timestamp.HasValue) return "Sin lecturas";
-        var age = DateTime.UtcNow - timestamp.Value;
-        return age.TotalSeconds < 60 ? $"Hace {Math.Max(1, (int)age.TotalSeconds)} seg" : age.TotalMinutes < 60 ? $"Hace {(int)age.TotalMinutes} min" : age.TotalHours < 24 ? $"Hace {(int)age.TotalHours} h" : $"Hace {(int)age.TotalDays} días";
+        var age = Age(DateTime.UtcNow - timestamp.Value);
+        return $"H{age[1..]}";
     }
+
+    /// <summary>«hace 40 seg», «hace 5 min», «hace 3 h», «hace 1 día», «hace 24 días».</summary>
+    public static string Age(TimeSpan age) =>
+        age.TotalSeconds < 60 ? $"hace {Math.Max(1, (int)age.TotalSeconds)} seg"
+        : age.TotalMinutes < 60 ? $"hace {(int)age.TotalMinutes} min"
+        : age.TotalHours < 24 ? $"hace {(int)age.TotalHours} h"
+        : (int)age.TotalDays == 1 ? "hace 1 día" : $"hace {(int)age.TotalDays} días";
 }

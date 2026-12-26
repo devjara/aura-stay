@@ -22,6 +22,8 @@
 
         <div class="offcanvas-body">
 
+            @if (_transitions.Count == 0 || CanEdit)
+            {
             <div class="mb-4">
                 @if (_transitions.Count == 0)
                 {
@@ -37,20 +39,25 @@
                     <div class="btn-list">
                         @foreach (var transition in _transitions)
                         {
-                            var paymentError = BookingPaymentRules.TransitionError(booking, transition.Target);
+                            var blocked = BookingLifecycle.BlockReason(booking, transition.Target, Today);
                             <button type="button" class="btn btn-sm @transition.ButtonClass" @key="transition.Target"
-                                    disabled="@(paymentError is not null)" title="@paymentError"
+                                    disabled="@(blocked is not null)"
                                     @onclick="() => OnTransition.InvokeAsync((booking, transition.Target))">
                                 <i class="@transition.Icon me-1"></i>@transition.Label
                             </button>
                         }
                     </div>
+                    @foreach (var error in _transitions.Select(t => BookingDateRules.ArrivalError(t.Target, booking.CheckIn, Today)).OfType<string>())
+                    {
+                        <div class="alert alert-info py-2 mt-2 mb-0 fs-12" role="status">@error</div>
+                    }
                     @foreach (var error in _transitions.Select(t => BookingPaymentRules.TransitionError(booking, t.Target)).OfType<string>().Distinct())
                     {
                         <div class="alert alert-warning py-2 mt-2 mb-0 fs-12" role="status">@error Puedes registrar el cobro en la sección Pagos de este detalle.</div>
                     }
                 }
             </div>
+            }
 
             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Huésped</h6>
             <div class="card custom-card shadow-none border mb-4">
@@ -302,7 +309,7 @@
                         </ul>
                     }
 
-                    @if (booking.Status == BookingStatus.Cancelled)
+                    @if (booking.Status == BookingStatus.Cancelled && CanEdit)
                     {
                         <button type="button" class="btn btn-sm btn-primary-light w-100" disabled
                                 title="No se pueden registrar pagos en una reserva cancelada">
@@ -315,14 +322,14 @@
                             <i class="ti ti-circle-check me-1"></i>Folio liquidado.
                         </div>
                     }
-                    else if (!_showPaymentForm)
+                    else if (CanEdit && !_showPaymentForm)
                     {
                         <button type="button" class="btn btn-sm btn-primary-light w-100"
                                 @onclick="OpenPaymentForm">
                             <i class="ti ti-plus me-1"></i>Registrar pago en recepción
                         </button>
                     }
-                    else
+                    else if (CanEdit)
                     {
                         <EditForm Model="_paymentDraft" OnValidSubmit="SubmitPaymentAsync" FormName="register-payment">
                             <DataAnnotationsValidator />
@@ -376,6 +383,14 @@
     /// <summary>Reserva mostrada. <c>null</c> cierra el panel.</summary>
     [Parameter]
     public Booking? Booking { get; set; }
+
+    /// <summary>Si puede cambiar reservas. Sin eso solo se consultan.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>El día de hoy en la propiedad: antes de la llegada no hay check-in.</summary>
+    [Parameter]
+    public DateOnly Today { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
     [Parameter]
     public EventCallback OnClose { get; set; }
@@ -442,7 +457,7 @@
 
     private void OpenPaymentForm()
     {
-        if (Booking is null || Booking.Status == BookingStatus.Cancelled) return;
+        if (!CanEdit || Booking is null || Booking.Status == BookingStatus.Cancelled) return;
         _paymentDraft = new PaymentDraft { Amount = Math.Round(Booking?.Balance ?? 0m, 2) };
         _showPaymentForm = true;
     }

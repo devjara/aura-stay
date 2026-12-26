@@ -308,6 +308,12 @@ Desde el 25 de diciembre de 2026 el encabezado (`.dash-head`) es una tarjeta de 
 
 Atiende también `/inicio/unidad/{UnitId}`. Así el detalle reutiliza el CSS con alcance del panel (`.dash ::deep`) y su recarga cada minuto. El detalle solo se abre con la vista Reservas; sin ella sale un aviso, no un error. `OnParametersSetAsync` vuelve a leer solo cuando cambian la unidad o la vista.
 
+#### Nueva reserva según el permiso · 26 de diciembre de 2026
+
+`Dashboard.razor` pregunta a `IEditGuard` si la sesión puede editar Reservas y lo reparte a sus tarjetas con el valor en cascada `CanBook`. Sin él, la cabecera, los movimientos y el detalle de un cuarto o unidad libre no ofrecen «Nueva reserva». Las pruebas lo ponen con `AddCascadingValue("CanBook", …)`.
+
+Las fechas largas salen de `DashboardText.LongDay` («Sábado 26 de diciembre»); `text-transform: capitalize` ponía mayúscula a cada palabra.
+
 #### `DashboardDoors.razor`
 
 Desde el rediseño aprobado el 11 de diciembre de 2026, cada cuarto es un botón nativo independiente en una cuadrícula adaptable. Los nombres completos, categoría, huésped y estado son texto HTML; las ilustraciones decorativas son imágenes WebP con transparencia en `wwwroot/assets/images/rooms/`, generadas con Image Gen a partir de la propuesta elegida. Hay seis imágenes; «Sale y llega» comparte la puerta entreabierta de llegada y se distingue por su texto e icono. No se deduce disponibilidad del dibujo.

@@ -19,6 +19,7 @@ public sealed class LuggageService
 
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
+    private readonly SessionUser _user;
     private readonly IEditGuard _guard;
     private readonly ILogger<LuggageService> _log;
 
@@ -35,10 +36,11 @@ public sealed class LuggageService
 
     private int _tagPoolSize = DefaultTagPoolSize;
 
-    public LuggageService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, ILogger<LuggageService> log)
+    public LuggageService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, SessionUser user, IEditGuard guard, ILogger<LuggageService> log)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
+        _user = user;
         _guard = guard;
         _log = log;
     }
@@ -425,6 +427,7 @@ public sealed class LuggageService
             StorageRackId = draft.RackId,
             Moment = draft.Moment,
             ReceivedAtUtc = draft.ReceivedAt.ToUniversalTime(),
+            ReceivedByUserId = _user.Id,
 
             DeliveredAtUtc = null,
             PartialReason = null,
@@ -539,9 +542,10 @@ public sealed class LuggageService
         var missing = row.Pieces.Count(p => p.VerifiedAtUtc is null);
 
         if (missing > 0 && string.IsNullOrWhiteSpace(reason))
-            return $"Faltan {missing} piezas por verificar. Autoriza la entrega parcial y escribe el motivo.";
+            return $"{(missing == 1 ? "Falta 1 pieza" : $"Faltan {missing} piezas")} por verificar. Autoriza la entrega parcial y escribe el motivo.";
 
         row.DeliveredAtUtc = DateTime.UtcNow;
+        row.DeliveredByUserId = _user.Id;
         row.PartialReason = missing == 0 ? null : reason!.Trim();
 
         await db.SaveChangesAsync(ct);

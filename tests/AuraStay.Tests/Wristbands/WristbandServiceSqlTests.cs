@@ -111,7 +111,7 @@ public sealed class WristbandServiceSqlTests(SqlTestDatabase database) : IAsyncL
             otherCode = await read.Bookings.Where(b => b.Id == other).Select(b => b.BookingCode).SingleAsync();
 
         await using var db = database.CreateContext();
-        var luggage = new LuggageService(new SqlContextFactory(database), new Tenant(SeedIds.Property), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<LuggageService>.Instance);
+        var luggage = new LuggageService(new SqlContextFactory(database), new Tenant(SeedIds.Property), AuraStay.Tests.Support.TestSession.For(null), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<LuggageService>.Instance);
 
         (Guid Id, StorageTicket Ticket) Draft(string band, string? bookingCode = null)
         {

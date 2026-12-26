@@ -4,7 +4,7 @@ using AuraStay.Web.Features.Hospitality.Reporting.Models;
 namespace AuraStay.Web.Features.Admin.Roles.Models;
 
 /// <summary>De qué es un registro de «Mi actividad».</summary>
-public enum MyActivityKind { Payments, Cash, Bookings, Orders, Tables, Supplies, Counts, Approvals, Changes }
+public enum MyActivityKind { Payments, Cash, Bookings, Orders, Luggage, Tables, Supplies, Counts, Approvals, Changes }
 
 /// <summary>Un renglón de «Lo que registraste».</summary>
 public sealed record MyActivityEvent(DateTimeOffset At, MyActivityKind Kind, string Icon, string What, string Reference, decimal? Amount = null)

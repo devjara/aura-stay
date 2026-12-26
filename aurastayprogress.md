@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 26 de diciembre de 2026 · apartado 167, paquetes de Identity al día, pruebas que no dependen del orden y PR a develop.
-**Base integrada:** `develop` en `d10e2de`, squash del PR #29. Trae toasts, vistas sin contenido, skeletons, logotipo, menú por permisos y avisos por perfil. Desplegado en dev como `0.2.0-dev.135`. Nada a UAT ni a producción.
-**Trabajo local:** rama `feature/activity-ribbon-staff-card`, con PR a `develop`. `frontendhandoff.md` sigue modificado y se queda fuera de los commits.
-**Última validación registrada:** 2288 pruebas correctas en local (26 de diciembre), en un solo proceso y en cuatro partes a la vez.
-**Dónde empezar:** apartado 167, bloque **«Para continuar»**; 166 para el detalle de esta entrega; 159–165 para lo ya integrado; apartado 99 para la lista anterior de pendientes técnicos.
+**Última actualización:** 26 de diciembre de 2026 · apartado 168, cinco correcciones del recorrido por perfiles.
+**Base integrada:** `develop` en `bb61c8b`, squash del PR #30. Desplegado en dev como `0.2.0-dev.142`. Nada a UAT ni a producción.
+**Trabajo local:** rama `feature/role-review-fixes`, con PR a `develop`. `frontendhandoff.md` sigue modificado y se queda fuera de los commits.
+**Última validación registrada:** 2309 pruebas correctas en local (26 de diciembre), en un solo proceso y en cuatro partes a la vez.
+**Dónde empezar:** apartado 168, bloque **«Para continuar»**; 166 y 167 para la entrega anterior; 159–165 para lo ya integrado; apartado 99 para la lista anterior de pendientes técnicos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -10970,3 +10970,30 @@ Rama `feature/activity-ribbon-staff-card`. Sin commit ni PR hasta que el usuario
 1. Decidir la llegada antes de su fecha (pendiente 7 del 166) y la etiqueta de los dispositivos (pendiente 8).
 2. Entrar con Recepción, Cocina, Housekeeping y Meseros, y guardar datos de verdad.
 3. Decir qué categorías se quieren administrar (pendiente 1 del 166).
+
+## 168. Cinco correcciones del recorrido por perfiles · Claude · 26 de diciembre de 2026
+
+El 26 de diciembre se recorrieron las pantallas con Recepción, Housekeeping, Cocina y Meseros, ya con el PR #30 en `develop` y en dev. Salieron cinco cosas, y el usuario pidió corregirlas.
+
+**Hecho**
+
+- **Equipaje con autor.** El folio guarda quién lo recibe y quién lo entrega, y sale en «Mi actividad» y en la ficha. Migración `LuggageTicketAuthors`: dos columnas opcionales en `ops.LuggageTickets`. Los folios anteriores se quedan sin autor.
+- **Reservas para quien solo las ve.** Sin «Nueva reserva», cambios de estado ni registro de pagos, en Reservas, en el detalle que abre Disponibilidad y en el Inicio. El servicio lo sigue exigiendo.
+- **Textos.** «Sábado 26 de diciembre» en los cuartos del Inicio; «1 pieza», «1 bulto recibido» y «su tag volvió al pool» en Equipaje.
+- **Check-in desde el día de llegada.** Antes de su fecha, el botón sale apagado con el motivo y el servicio lo rechaza.
+- **Dispositivos.** «Última prueba correcta: hace 24 días» en lugar de «Conectado». El indicador de arriba decía lo mismo («en línea, ahora») y se cambió también.
+
+El porqué de cada una está en `docs/technical/modules/`: `luggage-storage.md`, `bookings.md`, `dashboard.md`, `devices.md` y `users-and-roles.md`.
+
+**Base local**
+
+- Migración aplicada a `AuraStay`, con respaldo previo comprobado: `AuraStay_antes_equipaje_20261226.bak`, en la carpeta `Backup` de SQL Server.
+- `AUR-2026-0166` llega en febrero de 2027 y figura en casa desde el 7 de diciembre. La regla nueva no corrige lo ya guardado.
+
+**Para continuar**
+
+1. Integrar el PR en `develop` cuando el usuario lo diga. El despliegue en dev aplica la migración.
+2. Decidir qué hacer con `AUR-2026-0166`.
+3. Decir qué categorías se quieren administrar (pendiente 1 del 166).
+4. Comprobar si dos personas pueden reservar la misma unidad a la vez (apartado 167).
+5. Desactivar las cuentas `prueba.*` al terminar las pruebas.

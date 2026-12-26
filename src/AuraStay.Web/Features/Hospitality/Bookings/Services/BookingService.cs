@@ -211,6 +211,7 @@ public sealed class BookingService : IBookingStore
             return await SingleAsync(db, row, ct);
         }
 
+        BookingDateRules.RequireArrivalDay(target, row.CheckIn, Today);
         BookingPaymentRules.RequirePayment(target, row.PaidAmount, row.TotalAmount);
         var cancellationReason = target == BookingStatus.Cancelled
             ? BookingCancellationRules.RequireReason(reason)

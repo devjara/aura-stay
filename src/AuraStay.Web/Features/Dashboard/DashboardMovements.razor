@@ -40,7 +40,7 @@
     {
         <DashboardEmpty Art="EmptyArt.Bookings" Tall="true" Icon="ti-calendar-off" Tone="info" Title="Hoy no hay llegadas ni salidas"
                         Text="@(FrontDesk.SellableUnits > 0 ? "Cuando alguien llegue o se vaya hoy, aparecerá aquí con su saldo." : "Da de alta tus unidades para empezar a recibir reservas.")"
-                        Action="@(FrontDesk.SellableUnits > 0 ? "Nueva reserva" : "Configurar unidades")"
+                        Action="@(FrontDesk.SellableUnits > 0 ? CanBook ? "Nueva reserva" : null : "Configurar unidades")"
                         Href="@(FrontDesk.SellableUnits > 0 ? "/hospitality/bookings?nueva=1" : "/hospitality/units")" />
     }
     else
@@ -154,6 +154,9 @@
 </section>
 
 @code {
+    /// <summary>Si puede crear reservas; lo pone el panel para todas sus tarjetas.</summary>
+    [CascadingParameter(Name = "CanBook")] public bool CanBook { get; set; }
+
     public const int PageSize = 10;
 
     [Parameter, EditorRequired] public DashboardFrontDesk FrontDesk { get; set; } = new(0, 0, 0, 0, [], []);

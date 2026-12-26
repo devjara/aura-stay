@@ -114,6 +114,16 @@ reserva, por lo que hoy no lo ofrecen ni aplican. Se solicitó al usuario
 definir si la vigencia corresponde a captura o entrada; todavía no se cambia
 esa política ni los datos del cupón.
 
+### El check-in no se da antes del día de llegada · 26 de diciembre de 2026
+
+`BookingDateRules.ArrivalError` lo impide si la llegada es posterior a hoy, y el mensaje dice la fecha. `BookingService.TransitionAsync` lo exige antes del cobro. Llegar tarde sigue permitido. Las reservas que ya estaban en casa no se tocan. Para recibir a alguien un día antes hay que cambiar primero las fechas de su reserva.
+
+`BookingLifecycle.BlockReason` junta los dos motivos, primero el día y después el cobro, y es lo que apaga el botón en `BookingTable` y `BookingDetailPanel`. El detalle enseña los dos avisos.
+
+### Quien solo ve Reservas no tiene botones de cambio · 26 de diciembre de 2026
+
+`BookingTable` y `BookingDetailPanel` reciben `CanEdit`, apagado si nadie lo pone. Sin él no salen «Nueva reserva», confirmar, check-in, check-out, cancelar ni registrar pago; quedan «Ver detalle», el padrón y las consultas. Es solo para no ofrecer lo que se va a negar: el permiso lo sigue exigiendo el servicio con `IEditGuard`. Disponibilidad pasa el mismo valor al panel.
+
 ### Requisitos de cobro para check-in y check-out
 
 `BookingPaymentRules` exige saldo liquidado para entrada y para salida (la
@@ -1530,6 +1540,12 @@ En `var verb = parts.Count > 1 || changes == QuoteChange.NightRates ? "cambiaron
 **Parámetro `LongStay`:** El descuento por estancia larga.
 
 ## Pruebas
+
+### Día de llegada y solo ver · 26 de diciembre de 2026
+
+- **`BookingArrivalDayTests`**: la regla sola, con sus bordes.
+- **`BookingDetailPanelTests`**: tabla y detalle sin botones para quien solo ve, y check-in apagado hasta su día.
+- **`BookingCreateSqlTests.Arrival_requires_full_payment…`**: una llegada futura ya liquidada no entra. Para seguir la prueba, la estancia se mueve a hoy en la base y vuelve a sus fechas; si se quedara, ocuparía la unidad en las pruebas de Disponibilidad.
 
 ### Desglose de la tira · 16 de diciembre de 2026
 

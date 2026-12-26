@@ -68,7 +68,7 @@ public sealed class SameServiceConcurrencySqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Luggage_answers_overlapping_reads()
     {
-        var service = new LuggageService(Factory, new FixedProperty(), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<LuggageService>.Instance);
+        var service = new LuggageService(Factory, new FixedProperty(), AuraStay.Tests.Support.TestSession.For(null), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<LuggageService>.Instance);
 
         await OverlapAsync(() => service.KpisAsync(), () => service.OccupancyAsync());
     }

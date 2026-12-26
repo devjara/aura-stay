@@ -14,6 +14,8 @@ Recibir equipaje por folio, asignar bodega y tags, verificar piezas por lectura 
 
 ops.LuggageTickets, ops.LuggagePieces, ops.StorageRacks y ops.LuggageTags; LuggageService es la fuente del estado operativo.
 
+Cada folio guarda quién lo recibió y quién lo entregó, y sale en la actividad de cada persona. Los folios anteriores al 26 de diciembre de 2026 no tienen ese dato.
+
 La selección NFC en pantalla no demuestra lectura de hardware. No se libera un tag desde Dispositivos mientras haya equipaje en bodega. Falta validación física del QR impreso.
 
 ## Casos de uso

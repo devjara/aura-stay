@@ -344,6 +344,10 @@ Los tags dañados o perdidos no cuentan en el pool. Los `Mock` anteriores los co
 
 **La base guarda UTC y la pantalla habla en hora local.** Las columnas se llaman `…Utc` y los modelos de vista no, así que la conversión ocurre en los dos sentidos dentro de este archivo y en ningún otro sitio. Dejarla a medias es lo que hace que un folio recién creado aparezca con seis horas de antigüedad.
 
+#### Quién recibe y quién entrega · 26 de diciembre de 2026
+
+`CreateAsync` guarda `ReceivedByUserId` y `DeliverAsync` guarda `DeliveredByUserId`, los dos de la sesión (`SessionUser`). Son dos columnas porque casi nunca es la misma persona. Los folios anteriores (migración `LuggageTicketAuthors`) se quedan sin autor: no se rellenan, porque no hay de dónde saberlo. Sale en «Mi actividad» y en la ficha; ver `users-and-roles.md`.
+
 #### `LuggageService.DefaultTagPoolSize`
 
 
@@ -514,6 +518,8 @@ importaciones juntas dejarian varios nombres ambiguos. Misma precaucion que
 en Reservas de mesa.
 
 ## Pruebas
+
+`LuggageStaysSqlTests.A_ticket_remembers_who_received_it_and_who_handed_it_over`: recibe una persona, entrega otra, y un segundo intento de entrega no cambia el autor.
 
 ### [`tests/Luggage/LuggageStorageTests.cs`](../../../tests/AuraStay.Tests/Luggage/LuggageStorageTests.cs)
 

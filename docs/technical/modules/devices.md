@@ -149,6 +149,12 @@ En `Scans30Days = 0`:
 No hay página pública que registre los escaneos todavía: cero es la
 verdad, y una cifra sembrada sería inventada.
 
+### La etiqueta de un periférico · 26 de diciembre de 2026
+
+`PeripheralCard.StatusAt` dice «Última prueba correcta: hace 24 días» en lugar de «Conectado». Nada vigila la conexión: `LastProbeOk` y `LastHeartbeatAtUtc` solo cambian cuando alguien prueba el equipo, así que «Conectado» prometía algo que no se sabe. Por lo mismo, el indicador pasa de «Periféricos en línea · Ahora» a «Periféricos que responden · Última prueba». «Sin conexión» y «En pausa» no cambian.
+
+Pruebas: `PeripheralStatusTests`, con la hora como parámetro.
+
 ## Nuevo dispositivo: actualización visual · 17 de diciembre de 2026
 
 ### `PeripheralEditor.razor` y `PeripheralEditor.razor.css`

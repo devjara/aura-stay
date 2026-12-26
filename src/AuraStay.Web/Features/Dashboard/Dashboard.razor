@@ -8,6 +8,7 @@
 @inject ReceptionBoardService Board
 @inject RestaurantBoardService Dining
 @inject AuraStay.Web.Features.Restaurant.TableService.Services.TableServiceDesk TableDesk
+@inject AuraStay.Web.Common.Security.IEditGuard Guard
 @inject TimeProvider Clock
 @inject ILogger<Dashboard> Log
 @implements IAsyncDisposable
@@ -41,7 +42,7 @@
             <button type="button" class="btn btn-light" disabled="@_loading" @onclick="RefreshAsync" aria-label="Actualizar el panel">
                 <i class="ti ti-refresh @(_loading ? "" : "me-1")" aria-hidden="true"></i>@(_loading ? "Actualizando…" : "Actualizar")
             </button>
-            @if (!IsDetail && _view != DashboardView.Restaurant && _snapshot?.FrontDesk is not null)
+            @if (!IsDetail && _view != DashboardView.Restaurant && _canBook && _snapshot?.FrontDesk is not null)
             {
                 <a class="btn btn-primary" href="/hospitality/bookings?nueva=1">
                     <i class="ti ti-plus me-1" aria-hidden="true"></i>Nueva reserva
@@ -73,7 +74,7 @@
             }
             else if (_unit is not null)
             {
-                <DashboardUnitDetail Unit="_unit" TimeZone="Clock.LocalTimeZone" />
+                <CascadingValue Name="CanBook" Value="_canBook"><DashboardUnitDetail Unit="_unit" TimeZone="Clock.LocalTimeZone" /></CascadingValue>
             }
             else if (!_loading && !_error)
             {
@@ -99,7 +100,7 @@
         {
             @if (_view == DashboardView.Reservations && _reception is not null && _snapshot.HasProperty)
             {
-                <DashboardReceptionContent Snapshot="_snapshot" Reception="_reception" />
+                <CascadingValue Name="CanBook" Value="_canBook"><DashboardReceptionContent Snapshot="_snapshot" Reception="_reception" /></CascadingValue>
             }
             else if (_view == DashboardView.Restaurant && _dining is not null && _snapshot.HasProperty)
             {
@@ -107,7 +108,7 @@
             }
             else
             {
-                <DashboardContent Snapshot="_snapshot" />
+                <CascadingValue Name="CanBook" Value="_canBook"><DashboardContent Snapshot="_snapshot" /></CascadingValue>
             }
         }
         @if (_snapshot is null && _unit is null && _table is null && _loading)
@@ -146,6 +147,7 @@
     /// <summary>La vista pedida en la dirección: <c>direccion</c>, <c>reservas</c> o <c>restaurante</c>.</summary>
     [SupplyParameterFromQuery(Name = DashboardViews.Query)]
     public string? ViewFromQuery { get; set; }
+    private bool _canBook;
     private bool _loading;
     private bool _error;
     private DateTimeOffset? _updatedAt;
@@ -233,6 +235,7 @@
         try
         {
             if (_views.Count == 0) _views = await Store.ViewsAsync();
+            _canBook = await Guard.AllowsAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings);
             _view = DashboardViews.Pick(_views, ViewFromQuery);
 
             if (UnitId is { } unitId)

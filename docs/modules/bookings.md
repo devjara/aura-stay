@@ -28,6 +28,9 @@ folio. Recepción cobra al huésped y registra el pago en «Pagos» del detalle 
 en el módulo de Pagos; cambiar el estado no ejecuta un cobro automático.
 Si falta el cobro requerido, la acción queda deshabilitada con una explicación.
 
+El check-in se registra desde el día de llegada, no antes. Quien solo puede ver
+Reservas consulta la lista y el detalle, sin botones para cambiarlos.
+
 Cancelar una reserva exige escribir un motivo de hasta 300 caracteres y marcar
 la confirmación explícita. La acción se ejecuta únicamente al pulsar
 «Confirmar cancelación»; volver o cerrar conserva la reserva. El motivo,

@@ -103,8 +103,14 @@ public class LuggageTicket
 
     public DateTime ReceivedAtUtc { get; set; }
 
+    /// <summary>Quién lo recibió. <c>null</c> en los folios anteriores a este dato.</summary>
+    public Guid? ReceivedByUserId { get; set; }
+
     /// <summary><c>null</c> mientras el folio siga en bodega.</summary>
     public DateTime? DeliveredAtUtc { get; set; }
+
+    /// <summary>Quién lo entregó. <c>null</c> si sigue en bodega o es anterior a este dato.</summary>
+    public Guid? DeliveredByUserId { get; set; }
 
     /// <summary>
     /// Por qué se entregó incompleto, si se autorizó la excepción.

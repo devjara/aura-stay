@@ -39,6 +39,10 @@ public static class BookingLifecycle
         _ => []
     };
 
+    /// <summary>Qué impide hoy ese cambio, o <c>null</c> si ya se puede hacer. Primero el día y después el cobro.</summary>
+    public static string? BlockReason(Booking booking, BookingStatus target, DateOnly today) =>
+        BookingDateRules.ArrivalError(target, booking.CheckIn, today) ?? BookingPaymentRules.TransitionError(booking, target);
+
     public static bool CanTransition(BookingStatus from, BookingStatus to) =>
         AllowedFrom(from).Any(t => t.Target == to);
 
