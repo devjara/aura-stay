@@ -10954,10 +10954,12 @@ Rama `feature/activity-ribbon-staff-card`. Sin commit ni PR hasta que el usuario
 - **Paquetes (pendiente 6 del 166).** Identity y EF Core pasan de 10.0.15 a 10.0.16. `dotnet list package --vulnerable --include-transitive` ya no encuentra ninguno.
 - **Cruce de Cabaña Marea (pendiente 9).** No era un fallo de la aplicación. En una prueba del portal, el 1 de diciembre, se alargó a mano en la base la salida de `AUR-2026-0010`, del 27 de noviembre al 8 de diciembre, y no se devolvió. Ya está otra vez en el 27 de noviembre.
 - **Pruebas que dependían del orden.** Las de caja, pedidos y PIN dejaban estancias de hoy en la base compartida, y según el orden fallaban hasta tres de Disponibilidad y Equipaje. Ahora las cancelan al terminar. Detalle en `docs/technical/testing.md`, `TestStays`.
+- **Fallo al azar en la CI.** La siembra de pagos cortaba un GUID v7 a 16 caracteres, casi todos la hora, y dos pagos del mismo milisegundo podían repetir identificador. Ahora usa el GUID completo.
+- **Los tres arreglos del recorrido, vistos en Chrome** con la cuenta de Administrador: fecha del Inicio, nota de «Mi actividad» y calendario de la ficha. En el calendario faltaban los días bloqueados de otro mes, que la plantilla pintaba más oscuros; corregido en `aurastay.css`.
 
 **Entorno**
 
-- La actualización de Visual Studio del 25 de diciembre quitó el SDK de .NET 10 de esta máquina, y `global.json` lo exige. Hay que instalarlo de nuevo para compilar.
+- La actualización de Visual Studio del 25 de diciembre quitó el SDK de .NET 10 de esta máquina, y `global.json` lo exige. Ya está instalado el 10.0.405.
 
 **Por revisar**
 
@@ -10965,7 +10967,6 @@ Rama `feature/activity-ribbon-staff-card`. Sin commit ni PR hasta que el usuario
 
 **Para continuar**
 
-1. Instalar el SDK de .NET 10, abrir la aplicación y ver los tres arreglos del recorrido: fecha del Inicio, nota de «Mi actividad» y días apagados del calendario.
-2. Decidir la llegada antes de su fecha (pendiente 7 del 166) y la etiqueta de los dispositivos (pendiente 8).
-3. Entrar con Recepción, Cocina, Housekeeping y Meseros, y guardar datos de verdad.
-4. Decir qué categorías se quieren administrar (pendiente 1 del 166).
+1. Decidir la llegada antes de su fecha (pendiente 7 del 166) y la etiqueta de los dispositivos (pendiente 8).
+2. Entrar con Recepción, Cocina, Housekeeping y Meseros, y guardar datos de verdad.
+3. Decir qué categorías se quieren administrar (pendiente 1 del 166).
