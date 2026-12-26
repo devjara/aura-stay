@@ -265,6 +265,47 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     private static DateOnly FarAway(int offset) => DateOnly.FromDateTime(DateTime.Today).AddDays(600 + offset);
 
     /// <summary>
+    /// Al cambiar las letras, la vista previa anuncia el código que sale de verdad, aunque el servicio ya hubiera
+    /// leído la propiedad, y las reservas anteriores conservan el suyo.
+    /// </summary>
+    [Fact]
+    public async Task A_new_nomenclature_applies_to_the_next_booking_only()
+    {
+        var from = FarAway(2900);
+        var (unit, _) = await RuleAsync(from, from.AddDays(4), 2_000m);
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var first = await service.CreateAsync(await DraftAsync(service, db, unit, from, from.AddDays(2)));
+
+        try
+        {
+            await SetCodesAsync("ZQ7", false);
+            var preview = await service.PreviewCodesAsync(new("ZQ7", false));
+            var second = await service.CreateAsync(await DraftAsync(service, db, unit, from.AddDays(2), from.AddDays(4)));
+
+            Assert.Equal("ZQ7-0001", preview.Next);
+            Assert.Equal("ZQ7-0002", preview.After);
+            Assert.Equal(2, preview.Recent.Count);
+            Assert.Equal(preview.Next, second.Code);
+            Assert.StartsWith("AUR-", first.Code);
+            await using var check = database.CreateContext();
+            Assert.Equal(first.Code, (await check.Bookings.IgnoreQueryFilters().SingleAsync(b => b.Id == first.Id)).BookingCode);
+        }
+        finally
+        {
+            await SetCodesAsync("AUR", true);
+        }
+    }
+
+    private async Task SetCodesAsync(string letters, bool withYear)
+    {
+        await using var db = database.CreateContext();
+        await db.Properties.Where(p => p.Id == SeedIds.Property).ExecuteUpdateAsync(set => set
+            .SetProperty(p => p.BookingCodeLetters, letters)
+            .SetProperty(p => p.BookingCodeWithYear, withYear));
+    }
+
+    /// <summary>
     /// Cada noche guarda su tarifa y el nombre de la regla que la fijó, no la
     /// tarifa promedio con «Tarifa Base» en todas.
     /// </summary>

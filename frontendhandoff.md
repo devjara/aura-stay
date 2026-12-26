@@ -2,11 +2,10 @@
 
 ## Estado vigente · Claude · 26 de diciembre de 2026
 
-Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 a 173. Si algo no coincide, vale lo que diga su apartado 173.
+Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 a 174. Si algo no coincide, vale lo que diga su apartado 174.
 
 ### Pendiente de desarrollo
 
-- **Nomenclatura de reservas por negocio:** `AUR` está fijo en `BookingMapping.CodePrefix`; falta que cada cliente ponga la suya. Lleva pantalla (maqueta primero) y migración. En la misma migración, impedir en la base importes negativos.
 - **Correos de reserva:** confirmación, recordatorio (falta decidir con cuántos días de antelación) e historial de envíos. Contrato en [docs/design/email/README.md](docs/design/email/README.md).
 - **Teléfono de la propiedad:** no hay dónde guardarlo, y por eso el portal no ofrece «Llamar a recepción».
 - **Caja con dos PIN:** probarla en DEV. Antes hay que crear cuentas: hoy solo existe la del Administrador.

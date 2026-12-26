@@ -195,6 +195,7 @@ namespace AuraStay.Web
 
 
             builder.Services.AddScoped<BookingService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Bookings.Services.BookingCodeHint>();
             builder.Services.AddScoped<IBookingStore>(sp => sp.GetRequiredService<BookingService>());
 
             builder.Services.AddScoped<PropertyService>();

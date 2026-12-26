@@ -984,11 +984,24 @@ public sealed class BookingService : IBookingStore
     }
 
     /// <summary>
-    /// El siguiente folio del año.
+    /// El siguiente código de reserva, con la nomenclatura que la propiedad tiene en este momento.
     /// </summary>
     private async Task<string> NextCodeAsync(AppDbContext db, CancellationToken ct)
     {
-        var prefix = BookingMapping.CodePrefix(Today.Year);
+        var format = await CodeFormatAsync(db, ct);
+
+        return format.Code(Today.Year, await NextNumberAsync(db, format, ct));
+    }
+
+    private async Task<BookingCodeFormat> CodeFormatAsync(AppDbContext db, CancellationToken ct) =>
+        await db.Properties.AsNoTracking()
+            .Where(p => p.Id == _tenant.PropertyId)
+            .Select(p => new BookingCodeFormat(p.BookingCodeLetters, p.BookingCodeWithYear))
+            .FirstOrDefaultAsync(ct) ?? BookingCodeFormat.Default;
+
+    private async Task<int> NextNumberAsync(AppDbContext db, BookingCodeFormat format, CancellationToken ct)
+    {
+        var prefix = format.Prefix(Today.Year);
 
         var codes = await db.Bookings
             .AsNoTracking()
@@ -996,6 +1009,27 @@ public sealed class BookingService : IBookingStore
             .Select(b => b.BookingCode)
             .ToListAsync(ct);
 
-        return BookingMapping.NextCode(Today.Year, codes);
+        return format.NextNumber(Today.Year, codes);
+    }
+
+    /// <summary>La nomenclatura de reservas de la propiedad.</summary>
+    public async Task<BookingCodeFormat> GetCodeFormatAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await CodeFormatAsync(db, ct);
+    }
+
+    /// <summary>Qué códigos saldrían con una nomenclatura todavía sin guardar.</summary>
+    public async Task<BookingCodePreview> PreviewCodesAsync(BookingCodeFormat format, CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var next = await NextNumberAsync(db, format, ct);
+        var recent = await db.Bookings.AsNoTracking()
+            .OrderByDescending(b => b.CreatedAtUtc).ThenByDescending(b => b.BookingCode)
+            .Select(b => b.BookingCode)
+            .Take(2)
+            .ToListAsync(ct);
+
+        return new(format.Code(Today.Year, next), format.Code(Today.Year, next + 1), recent);
     }
 }

@@ -22,6 +22,12 @@ atmósferas de plantilla, dirección copiable y burbuja WhatsApp; no publica un 
 La línea de 24 horas muestra salida, entrada y limpieza, con advertencia si la
 ventana es inferior a dos horas o no existe.
 
+El bloque «Código de reserva» de Identidad fija cómo se numeran las reservas
+nuevas: de 2 a 5 letras o números, con año (`CAB-2026-0001`, vuelve a empezar
+cada año) o sin él (`CAB-0001`). «Generar» saca las letras del nombre. La vista
+previa enseña el siguiente código. Las reservas existentes conservan el suyo, y
+no se admiten las letras que ya usa el sistema: EQ, OP, SRV, CHK, CNT y TAG.
+
 El simulador compara tres noches con el mínimo configurado de estancia larga,
 a una tarifa de ejemplo de 2,000 por noche. Usa el motor real de reservas para
 descuento e impuesto sobre hospedaje neto, y muestra anticipo y saldo restante.
@@ -39,6 +45,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 2 | Modificar horarios de entrada y salida | Se conserva la política de la casa y se distingue de un horario pactado en una reserva. |
 | 3 | Cambiar descuento de estancia larga | Se requiere además permiso de edición de Tarifas, por afectar el precio. |
 | 4 | Habilitar contacto WhatsApp | Solo un número utilizable produce el enlace correspondiente. |
+| 5 | Cambiar las letras del código de reserva | La siguiente reserva sale con el código de la vista previa; las anteriores no cambian. |
 
 ## Preparación y validación por ambiente
 

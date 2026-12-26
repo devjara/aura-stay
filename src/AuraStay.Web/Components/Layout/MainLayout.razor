@@ -10,6 +10,11 @@
 @inject AuraStay.Web.Common.Security.AccessGrantCache Grants
 @inject MenuDataService Menu
 @inject NavigationManager Navigation
+@inject BookingCodeHint CodeHint
+@inject BookingService Bookings
+@inject ILogger<MainLayout> Log
+@implements IDisposable
+@using AuraStay.Web.Features.Hospitality.Bookings.Services
 @using AuraStay.Web.Common.Modules
 @using AuraStay.Web.Common.Security
 
@@ -31,7 +36,9 @@
     <div class="main-content app-content">
         <div id="MainLayoutContainer" class="container-fluid page-container">
             <SectionErrorBoundary @ref="_section" Name="@_screen?.Title" Home="@(new Uri(Navigation.Uri).AbsolutePath != "/")">
-                @Body
+                <CascadingValue Name="@BookingCodeHint.CascadeName" Value="CodeHint.Example">
+                    @Body
+                </CascadingValue>
             </SectionErrorBoundary>
         </div>
 
@@ -122,7 +129,32 @@
         Menu.Restrict(Tenant.IsSuperAdmin, enabled, grants, off);
         _plan = MenuPlan.Build(Menu.GetMenuData());
         SyncScreen();
+
+        CodeHint.Changed += OnCodeHintChanged;
+        await LoadCodeHintAsync();
     }
+
+    /// <summary>
+    /// Las letras de los códigos de reserva para los buscadores. Si no se pueden leer, la ayuda sale sin ejemplo.
+    /// </summary>
+    private async Task LoadCodeHintAsync()
+    {
+        if (Tenant.PropertyId is null)
+            return;
+
+        try
+        {
+            CodeHint.Set(await Bookings.GetCodeFormatAsync());
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "No se pudo leer la nomenclatura de reservas.");
+        }
+    }
+
+    private void OnCodeHintChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => CodeHint.Changed -= OnCodeHintChanged;
 
 
 }

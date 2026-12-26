@@ -1,5 +1,6 @@
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Properties.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -70,6 +71,7 @@ public sealed class PropertyService
 
             Currency = row.DefaultCurrency.Trim(),
             Language = row.DefaultLanguage.Trim(),
+            BookingCodes = new(row.BookingCodeLetters, row.BookingCodeWithYear),
 
             CheckInTime = row.CheckInTime,
             CheckOutTime = row.CheckOutTime,
@@ -113,6 +115,9 @@ public sealed class PropertyService
         var longStayChanged = row.LongStayMinNights != draft.LongStayMinNights
                            || row.LongStayPercent != draft.LongStayPercent;
 
+        var codesChanged = row.BookingCodeLetters != draft.BookingCodes.Letters
+                        || row.BookingCodeWithYear != draft.BookingCodes.WithYear;
+
         var (canEdit, canEditDiscount) = await AccessAsync();
         if (!canEdit)
             return PropertyResult.Failed("Tu perfil permite ver la propiedad, pero no cambiar sus ajustes.");
@@ -124,6 +129,8 @@ public sealed class PropertyService
         row.ThemeKey = draft.ThemeKey;
         row.DefaultCurrency = draft.Currency;
         row.DefaultLanguage = draft.Language;
+        row.BookingCodeLetters = draft.BookingCodes.Letters;
+        row.BookingCodeWithYear = draft.BookingCodes.WithYear;
         row.CheckInTime = draft.CheckInTime;
         row.CheckOutTime = draft.CheckOutTime;
         row.TaxRatePercent = draft.TaxRatePercent;
@@ -156,6 +163,13 @@ public sealed class PropertyService
             _log.LogInformation(
                 "Descuento por estancia larga: {Percent}% desde {Nights} noches. Afecta a las altas siguientes.",
                 draft.LongStayPercent, draft.LongStayMinNights);
+        }
+
+        if (codesChanged)
+        {
+            _log.LogInformation(
+                "Nomenclatura de reservas: letras {Letters}, con año {WithYear}. Afecta a las altas siguientes.",
+                draft.BookingCodes.Letters, draft.BookingCodes.WithYear);
         }
 
         if (timesChanged)
@@ -196,6 +210,9 @@ public sealed class PropertyService
         if (!PropertyLanguages.IsKnown(draft.Language))
             return "El idioma principal no es uno de los admitidos.";
 
+        if (BookingCodeFormat.Problem(draft.BookingCodes.Letters) is { } codeProblem)
+            return $"Código de reserva: {codeProblem}";
+
         if (draft.TaxRatePercent is < 0m or > 100m)
             return "El impuesto va entre 0 y 100.";
 
@@ -234,6 +251,7 @@ public sealed record PropertyDraft(
     decimal DepositPercent,
     bool WhatsAppEnabled,
     string? WhatsAppNumber,
+    BookingCodeFormat BookingCodes,
     int LongStayMinNights = 7,
     decimal LongStayPercent = 8m);
 

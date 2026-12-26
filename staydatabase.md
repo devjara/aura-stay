@@ -147,12 +147,17 @@ escribe Usuarios y roles.
 | `IsActive` | `bool` | NOT NULL | Estado de la propiedad |
 | `LongStayMinNights` | `int` | NOT NULL, default `7`, 2–365 | Noches desde las que aplica el descuento por estancia larga |
 | `LongStayPercent` | `decimal(5,2)` | NOT NULL, default `8.00`, 0–50 | Descuento por estancia larga sobre el hospedaje; `0` lo apaga |
+| `BookingCodeLetters` | `string(5)` | NOT NULL, 2–5 de `A-Z0-9` | Letras de los códigos de reserva. Las propiedades anteriores al 26 dic 2026 conservan `AUR` |
+| `BookingCodeWithYear` | `bool` | NOT NULL | Si el código lleva el año (`CAB-2026-0001`) o no (`CAB-0001`) |
 | `BrandColor` | `char(7)?` | NULL, `#RRGGBB` en mayúsculas | Color del negocio que sustituye al primario de la plantilla; `NULL` = el de AuraStay (`#0F766E`) |
 
 `CK_Properties_LongStay` acota las dos columnas. Las escribe la pantalla
 Propiedad: los ajustes piden *Propiedad · editar* y el descuento además
 *Tarifas · editar*. El alta de reservas lo vuelve a leer al guardar y rechaza
 una cotización hecha con otro porcentaje.
+
+`CK_Properties_BookingCodeLetters` acota las letras. Las escribe la pantalla
+Propiedad, que además rechaza las que ya usa el sistema (`EQ`, `OP`, `SRV`…).
 
 `CK_Properties_BrandColor` solo deja pasar `#` y seis dígitos hexadecimales en
 mayúsculas (con intercalación binaria, porque la de la base no distingue
@@ -358,7 +363,7 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `UnitId` | `Guid` | **FK** → `core.Units` | Unidad reservada |
 | `GuestId` | `Guid?` | **FK** → `core.Guests` | `NULL` solo si vino por iCal sin datos |
 | `PromoCodeId` | `Guid?` | **FK** → `core.PromoCodes` | Cupón aplicado (opcional) |
-| `BookingCode` | `string(20)` | **UNIQUE (PropertyId, BookingCode)**, NOT NULL | Ej. `AUR-2026-0042`. Único **por propiedad**, como el resto del esquema: dos resorts generando la misma serie chocarían con un único global |
+| `BookingCode` | `string(20)` | **UNIQUE (PropertyId, BookingCode)**, NOT NULL | Ej. `AUR-2026-0042`; las letras y el año salen de `core.Properties`. Único **por propiedad**, como el resto del esquema: dos resorts generando la misma serie chocarían con un único global |
 | `Source` | `string(30)` | NOT NULL | `web`, `booking_ical`, `airbnb_ical`, `manual` |
 | `ExternalUid` | `string(255)?` | **UNIQUE (UnitId, ExternalUid)** | UID de evento iCal (índice filtrado) |
 | `IcalLastSeenAtUtc` | `DateTime?` | NULL | Última pasada de sincronización que **vio** este evento en el feed. `NULL` si no vino por iCal |
@@ -380,6 +385,8 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de creación |
 | `UpdatedAtUtc` | `DateTime` | NOT NULL | Última modificación |
 | `RowVersion` | `byte[]` | **ConcurrencyToken** | Protege transiciones de estado |
+
+**CHECK** `CK_Bookings_Amounts`: ningún importe de la reserva, incluido `PaidAmount`, puede ser negativo.
 
 ### `core.BookingGuests` *(Acompañantes con nombre)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -496,6 +503,8 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 | `ApprovedByUserId` | `Guid?` | **FK** → `auth.Users`, `Restrict` | Quien autorizó con su PIN, distinto de quien lo pidió (`RecordedByUserId`): un reembolso hecho desde Pagos o, desde el 15 de diciembre de 2026, un cobro fechado en otro día por alguien sin el permiso crítico de Pagos. Índice filtrado `IS NOT NULL`. Añadida el 14 de diciembre de 2026 (migración `RefundApproval`) |
 | `PaidAtUtc` | `DateTime` | NOT NULL | Fecha efectiva del pago |
 | `CashShiftId` | `Guid?` | **FK** → `ops.CashShifts`, `Restrict` | El turno de caja abierto cuando recepción lo registró (efectivo, transferencia, terminal). **Se sella al escribir, no se deduce de `PaidAtUtc`**, que quien cobra puede fechar en el pasado. `null` en pasarelas, semilla y lo cobrado sin caja abierta. Índice filtrado `IS NOT NULL`. Añadida el 3 de diciembre de 2026 |
+
+**CHECK** `CK_Payments_Amount`: `Amount > 0`. Un reembolso también se guarda en positivo y lo distingue `PaymentType`.
 
 **CHECK** `CK_Payments_Owner`: un cobro es **o** de una estancia (`BookingId`) **o** de una cuenta de mesa (`TableCheckId`), nunca de las dos ni de ninguna. Si un cobro del restaurante llevara también la reserva, `Booking.PaidAmount` lo sumaría como pago de la estancia.
 

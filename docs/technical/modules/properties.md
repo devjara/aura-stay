@@ -205,6 +205,14 @@ En `private static string Describe(PropertySettings s) =>`:
 
 Se repiten las cuatro cifras que cambian dinero y operación en vez de un «guardado» a secas: es el acuse de que lo que se tecleó es lo que quedó, y el campo que se cambió por error se ve aquí y no en la siguiente reserva.
 
+En `private async Task PreviewCodesAsync()`:
+
+Si no se puede leer el siguiente código, se avisa en la vista previa y el resto de la pantalla sigue: se puede guardar igual. Va con `LatestLoad` porque se pide en cada tecla.
+
+### [`Features/Hospitality/Properties/BookingCodeFields.razor`](../../../src/AuraStay.Web/Features/Hospitality/Properties/BookingCodeFields.razor)
+
+El bloque «Código de reserva» de Identidad. El campo usa `@bind:get`/`@bind:set` y no `value` con `@oninput`: al quitar un signo el valor puede quedar igual que antes, y sin el enlace Blazor no repintaría el campo.
+
 ### [`Features/Hospitality/Properties/PropertySummaryCard.razor`](../../../src/AuraStay.Web/Features/Hospitality/Properties/PropertySummaryCard.razor)
 
 El simulador vivo del 8 de diciembre sustituye el resumen y el ejemplo estático
@@ -280,6 +288,10 @@ El switch encendido sin número deja a las cuatro pieles públicas con
 un botón de WhatsApp que no lleva a ningún sitio, y ahí no hay nadie
 mirando el log.
 
+En `if (BookingCodeFormat.Problem(draft.BookingCodes.Letters)`:
+
+Cambiar la nomenclatura solo afecta a las altas siguientes. Las reservas que ya existen conservan su código, porque el huésped ya lo tiene en su correo.
+
 #### `PropertyDraft`
 
 
@@ -292,6 +304,10 @@ En `@using AuraStay.Web.Features.Hospitality.Bookings.Models`:
 Money vive en Reservaciones, que es su dueño.
 
 ## Pruebas
+
+### [`tests/Properties/PropertyBookingCodeSqlTests.cs`](../../../tests/AuraStay.Tests/Properties/PropertyBookingCodeSqlTests.cs)
+
+Que la nomenclatura se guarda, que el servidor rechaza letras que no sirven y que la base no admite importes negativos ni letras fuera de formato.
 
 ### [`tests/Properties/PropertySettingsTests.cs`](../../../tests/AuraStay.Tests/Properties/PropertySettingsTests.cs)
 

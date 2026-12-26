@@ -252,23 +252,4 @@ public static class BookingMapping
             _ => (parts[0], parts[1])
         };
     }
-
-    /// <summary>Prefijo de los códigos de un año: <c>AUR-2026-</c>.</summary>
-    public static string CodePrefix(int year) => $"AUR-{year}-";
-
-    /// <summary>
-    /// El siguiente código libre del año, visto el mayor que ya existe.
-    /// </summary>
-    public static string NextCode(int year, IEnumerable<string> existing)
-    {
-        var prefix = CodePrefix(year);
-
-        var last = existing
-            .Where(code => code.StartsWith(prefix, StringComparison.Ordinal))
-            .Select(code => int.TryParse(code[prefix.Length..], out var n) ? n : 0)
-            .DefaultIfEmpty(0)
-            .Max();
-
-        return $"{prefix}{last + 1:0000}";
-    }
 }

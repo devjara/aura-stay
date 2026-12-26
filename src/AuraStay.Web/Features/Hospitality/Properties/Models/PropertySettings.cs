@@ -1,3 +1,5 @@
+using AuraStay.Web.Features.Hospitality.Bookings.Models;
+
 namespace AuraStay.Web.Features.Hospitality.Properties.Models;
 
 /// <summary>
@@ -20,6 +22,9 @@ public sealed record PropertySettings
 
     /// <summary>Código ISO de 2 letras. La columna es <c>CHAR(2)</c>.</summary>
     public required string Language { get; init; }
+
+    /// <summary>Cómo se numeran las reservas nuevas.</summary>
+    public BookingCodeFormat BookingCodes { get; init; } = BookingCodeFormat.Default;
 
     /// <summary>Hora de entrada de la casa. La reserva puede pactar otra.</summary>
     public required TimeOnly CheckInTime { get; init; }

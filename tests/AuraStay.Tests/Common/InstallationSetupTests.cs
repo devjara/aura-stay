@@ -2,10 +2,13 @@ using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Persistence.Entities;
 using AuraStay.Web.Common.Persistence.Interceptors;
 using AuraStay.Web.Common.Persistence.Setup;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -67,6 +70,8 @@ public sealed class InstallationSetupSqlTests : IAsyncLifetime
         Assert.All(profiles, p => Assert.NotEmpty(p.Grants));
         Assert.Equal("Cabañas El Mirador", property.Name);
         Assert.Equal("cabanas-el-mirador", property.Slug);
+        Assert.Equal("MIR", property.BookingCodeLetters);
+        Assert.True(property.BookingCodeWithYear);
         Assert.True(role.IsSystem);
         Assert.Equal("admin@mirador.test", admin.Email);
         Assert.Equal(role.Id, admin.AccessRoleId);
@@ -76,6 +81,51 @@ public sealed class InstallationSetupSqlTests : IAsyncLifetime
         Assert.Equal(2, await read.Users.CountAsync());
         Assert.Equal(0, await read.Units.CountAsync());
         Assert.Equal(0, await read.Bookings.CountAsync());
+    }
+
+    /// <summary>
+    /// Una base anterior a la nomenclatura propia: conserva <c>AUR</c> con año, y un pagado en negativo se recalcula
+    /// con sus movimientos antes de prohibirlos.
+    /// </summary>
+    [Fact]
+    public async Task Upgrading_keeps_the_old_nomenclature_and_repairs_negative_paid_amounts()
+    {
+        await using (var db = CreateContext())
+        {
+            await InstallationSetup.RunAsync(db, "Cabañas El Mirador", "admin@mirador.test", TimeProvider.System);
+            var property = await db.Properties.SingleAsync();
+            var category = new Category { Id = Guid.CreateVersion7(), PropertyId = property.Id, Name = "Cabaña" };
+            var unit = new Unit { Id = Guid.CreateVersion7(), PropertyId = property.Id, UnitCategoryId = category.Id, Name = "Uno", Slug = "uno", MaxAdults = 2 };
+            var booking = new Booking
+            {
+                Id = Guid.CreateVersion7(), PropertyId = property.Id, UnitId = unit.Id, BookingCode = "AUR-2026-0001",
+                CheckIn = new(2026, 1, 1), CheckOut = new(2026, 1, 2), Adults = 1, Currency = "MXN"
+            };
+            db.AddRange(category, unit, booking);
+            foreach (var (type, status, amount) in new[]
+                     {
+                         (PaymentType.Deposit, PaymentStatus.Refunded, 2000m), (PaymentType.Refund, PaymentStatus.Succeeded, 2000m),
+                         (PaymentType.Balance, PaymentStatus.Succeeded, 500m), (PaymentType.Balance, PaymentStatus.Failed, 900m)
+                     })
+                db.Add(new Payment
+                {
+                    Id = Guid.CreateVersion7(), PropertyId = property.Id, BookingId = booking.Id, PaymentType = type,
+                    Status = status, Amount = amount, Currency = "MXN", PaidAtUtc = DateTime.UtcNow
+                });
+            await db.SaveChangesAsync();
+
+            await db.GetService<IMigrator>().MigrateAsync("CatalogCategories");
+            await db.Database.ExecuteSqlRawAsync("UPDATE core.Bookings SET PaidAmount = -2000");
+        }
+
+        await using (var db = CreateContext())
+            await db.Database.MigrateAsync();
+
+        await using var read = CreateContext();
+        var upgraded = await read.Properties.SingleAsync();
+        Assert.Equal("AUR", upgraded.BookingCodeLetters);
+        Assert.True(upgraded.BookingCodeWithYear);
+        Assert.Equal(500m, (await read.Bookings.IgnoreQueryFilters().SingleAsync()).PaidAmount);
     }
 
     /// <summary>

@@ -944,10 +944,25 @@ Avisa y no lanza: una diferencia de un céntimo no es motivo para dejar a recepc
 
 Misma regla que usa la semilla, y por eso vive aquí y no duplicada en las dos: un huésped dado de alta desde el panel tiene que quedar partido igual que uno sembrado, o el mismo correo produciría dos filas distintas según por dónde entró.
 
-#### `BookingMapping.NextCode()`
+### [`Features/Hospitality/Bookings/Models/BookingCodeFormat.cs`](../../../src/AuraStay.Web/Features/Hospitality/Bookings/Models/BookingCodeFormat.cs)
 
+La nomenclatura del negocio: sus letras y si el código lleva el año. Sustituye al prefijo `AUR` que estaba fijo en `BookingMapping`. Se elige en Propiedad › Identidad.
 
-Un código que no termine en número cuenta como 0, que es lo que hacía el mock: así una fila importada con otro formato no bloquea el alta siguiente.
+#### `BookingCodeFormat.NextNumber()`
+
+Un código que no termine en número cuenta como 0: así una fila importada con otro formato no bloquea el alta siguiente. Por lo mismo, al pasar a «sin año», `AUR-2026-0167` no cuenta para la serie `AUR-`, que empieza en `AUR-0001`.
+
+#### `BookingCodeFormat.Reserved`
+
+Las letras que ya encabezan otros códigos. Si un módulo nuevo estrena un prefijo de 2 a 5 caracteres, se añade aquí. Los de caja (`T-`, `X-`, `Z-`) no hacen falta: el mínimo son dos.
+
+#### `BookingCodeFormat.Suggest()`
+
+Si la última palabra no sirve (una sola letra o reservada) prueba con las anteriores, luego con el nombre entero y al final `RES`. La usan el botón «Generar» y `--setup`.
+
+### [`Features/Hospitality/Bookings/Services/BookingCodeHint.cs`](../../../src/AuraStay.Web/Features/Hospitality/Bookings/Services/BookingCodeHint.cs)
+
+Solo sirve para los textos de ayuda de los buscadores. `MainLayout` la llena y la reparte en cascada; Propiedad la cambia al guardar. Si no se puede leer, el buscador sale sin ejemplo: no es motivo para cortar la pantalla. Otra pestaña abierta la ve al recargar.
 
 ### [`tests/Support/Fixtures/BookingSeed.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/BookingSeed.cs)
 
@@ -1372,10 +1387,16 @@ con el descuento aplicado y sin cupón al que apuntar, que es dinero
 descontado sin motivo registrado. Si el código no vale, el alta no
 sale, y recepción decide si lo quita o cobra el precio entero.
 
+#### `BookingService.PreviewCodesAsync()`
+
+Usa el mismo cálculo que el alta, para que la vista previa de Propiedad no prometa un código distinto. No reserva el número: si entra otra reserva antes, el siguiente cambia.
+
 #### `BookingService.NextCodeAsync()`
 
 
-Se traen los códigos del año y se calcula en memoria, que son decenas de filas y no hay que parsear en SQL. El índice único es `(PropertyId, BookingCode)`. Dos altas simultáneas ya no piden el mismo número, porque `CreateAsync` toma antes el turno de `DbLocks.Nights`.
+La nomenclatura se lee de la base en cada alta y no de la política guardada en el circuito: si alguien la cambia en otra pestaña, la reserva siguiente ya la lleva.
+
+Se traen los códigos de la serie y se calcula en memoria, que no hay que parsear en SQL. El índice único es `(PropertyId, BookingCode)`. Dos altas simultáneas ya no piden el mismo número, porque `CreateAsync` toma antes el turno de `DbLocks.Nights`.
 
 ### [`Features/Hospitality/Bookings/Services/CompanionSheet.cs`](../../../src/AuraStay.Web/Features/Hospitality/Bookings/Services/CompanionSheet.cs)
 

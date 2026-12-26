@@ -13,6 +13,9 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
             t.HasCheckConstraint("CK_Properties_LongStay",
                 "[LongStayPercent] >= 0 AND [LongStayPercent] <= 50 AND [LongStayMinNights] BETWEEN 2 AND 365");
 
+            t.HasCheckConstraint("CK_Properties_BookingCodeLetters",
+                "LEN([BookingCodeLetters]) >= 2 AND [BookingCodeLetters] COLLATE Latin1_General_BIN2 NOT LIKE '%[^A-Z0-9]%'");
+
             t.HasCheckConstraint("CK_Properties_BrandColor",
                 "[BrandColor] IS NULL OR [BrandColor] COLLATE Latin1_General_BIN2 LIKE '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'");
         });
@@ -25,6 +28,7 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
         b.Property(x => x.ThemeKey).HasMaxLength(50).IsRequired();
         b.Property(x => x.DefaultCurrency).HasMaxLength(3).IsFixedLength().IsRequired();
         b.Property(x => x.DefaultLanguage).HasMaxLength(2).IsFixedLength().IsRequired();
+        b.Property(x => x.BookingCodeLetters).HasMaxLength(5).IsRequired();
         b.Property(x => x.TaxRatePercent).HasPrecision(5, 2);
         b.Property(x => x.DepositPercent).HasPrecision(5, 2);
 
@@ -421,6 +425,8 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         {
             t.HasCheckConstraint("CK_Bookings_Stay", "[CheckOut] > [CheckIn]");
             t.HasCheckConstraint("CK_Bookings_Occupancy", "[Adults] >= 1 AND [Children] >= 0");
+            t.HasCheckConstraint("CK_Bookings_Amounts",
+                "[SubtotalAmount] >= 0 AND [AddonsAmount] >= 0 AND [DiscountAmount] >= 0 AND [TaxAmount] >= 0 AND [ServicesAmount] >= 0 AND [TotalAmount] >= 0 AND [PaidAmount] >= 0");
         });
 
         b.HasOne<Property>()
@@ -631,7 +637,10 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
     public void Configure(EntityTypeBuilder<Payment> b)
     {
         b.ToTable("Payments", "core", t =>
-            t.HasCheckConstraint("CK_Payments_Owner", "([BookingId] IS NOT NULL AND [TableCheckId] IS NULL) OR ([BookingId] IS NULL AND [TableCheckId] IS NOT NULL)"));
+        {
+            t.HasCheckConstraint("CK_Payments_Owner", "([BookingId] IS NOT NULL AND [TableCheckId] IS NULL) OR ([BookingId] IS NULL AND [TableCheckId] IS NOT NULL)");
+            t.HasCheckConstraint("CK_Payments_Amount", "[Amount] > 0");
+        });
 
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
