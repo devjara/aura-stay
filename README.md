@@ -62,7 +62,7 @@ de cada uno están en el [índice funcional por módulo](docs/modules/README.md)
 | `/notifications` | Notificaciones y configuración de canales | SQL + red para webhooks |
 | `/devices` | Periféricos, placas y tags | SQL + equipo del mostrador |
 | `/admin/roles` | Usuarios, perfiles y permisos | SQL |
-| `/configuration/appearance` | Centro de Marca y QR | SQL |
+| `/configuration/appearance` | Marca del negocio y QR | SQL |
 
 **Ninguna de estas pantallas sigue en maqueta.** Las últimas fueron Disponibilidad y Bloqueos
 manuales (apartado 61 de la bitácora), y Restaurantes y Reservas de mesa (apartado 64), que
@@ -646,26 +646,25 @@ formas (`core.PropertyLogos`), desde Configuración › Apariencia
 (`Features/Configuration/Appearance/`):
 
 - `App.razor` pinta `--primary-rgb` en el `<html>` desde el servidor, con
-  `BrandingCache` (singleton, 5 minutos, se invalida al guardar). También
-  declara `--brand-radius`, `--brand-font-heading` y `--brand-font-body`, y
+  `BrandingCache` (singleton, 5 minutos, se invalida al guardar), y
   pone de favicon el logo cuadrado.
 - **Sin sesión** (login, portal, carta) se usa la única propiedad activa de la
   instalación (`BrandingCache.InstallationPropertyAsync`). Con dos o más, o si
   la lectura falla, queda el teal.
-- El resto del Centro de Marca vive en `core.PropertyBrandSettings`:
-  - estilo, textos de login, portal y ticket, ancho del ticket,
-    monocromático y QR;
-  - `BrandingService.GetStudioAsync`/`SaveStudioAsync` lo guardan todo de una
+- El resto de la marca vive en `core.PropertyBrandSettings`:
+  - textos de login, portal, ticket, QR y carta, Wi-Fi, mensajes rápidos,
+    teléfonos y ancho del ticket;
+  - `BrandingService.SaveAsync` lo guarda con el color, de una
     vez, validado por `BrandDefaults.Validate`.
 - `StateService.retrieveFromLocalStorage` **ya no restaura el primario** que
   el panel de Vyzor guardaba por navegador: lo pisaba, y con un valor vacío lo
   borraba. El color es de la marca, no de cada equipo.
-- `BrandingService` guarda con el permiso *Unidades · editar* y deja la
+- `BrandingService` guarda con el permiso *Apariencia · editar* y deja la
   acción en la bitácora. El color se normaliza a `#RRGGBB`; uno poco legible
   se guarda igual, y `BrandRules.IsReadable`/`ReadableShade` (WCAG, 4.5:1
   contra blanco) le dan a la pantalla el aviso y una sugerencia.
 - Las imágenes: PNG, JPEG o WebP por firma, **sin SVG**.
-  - Los logos (`wide`, `square`, y `monochrome` solo en PNG), hasta 1 MB; la
+  - Los logos (`wide` y `square`), hasta 1 MB; la
     portada (`cover`), hasta 4 MB.
   - Viven en Cloudinary; `/branding/{propiedad}/logo/{forma}?v={subida}` redirige sin sesión,
     con caché pública de un día.

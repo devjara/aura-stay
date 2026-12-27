@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Persistence.Entities;
 using AuraStay.Web.Features.Configuration.Appearance.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -88,22 +89,17 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
     {
         _installation = null;
         _entries.TryRemove(propertyId, out _);
-        _images.TryRemove((propertyId, LogoVariant.Square), out _);
-        _images.TryRemove((propertyId, LogoVariant.Monochrome), out _);
+        _images.TryRemove(propertyId, out _);
     }
 
-    private readonly ConcurrentDictionary<(Guid, LogoVariant), (DateTime At, BrandImage? Image)> _images = new();
+    private readonly ConcurrentDictionary<Guid, (DateTime At, BrandImage? Image)> _images = new();
 
     /// <summary>
-    /// Los bytes de una imagen de la marca, para meterla dentro de un QR.
-    /// Solo el cuadrado y el monocromático: son los que van al centro.
+    /// Los bytes del logo cuadrado, para meterlo dentro de un QR.
     /// </summary>
-    public async Task<BrandImage?> ImageAsync(Guid propertyId, LogoVariant variant, CancellationToken ct = default)
+    public async Task<BrandImage?> SquareLogoAsync(Guid propertyId, CancellationToken ct = default)
     {
-        if (variant is not (LogoVariant.Square or LogoVariant.Monochrome))
-            throw new ArgumentOutOfRangeException(nameof(variant), "Solo el logo cuadrado y el monocromático van dentro de un QR.");
-
-        if (_images.TryGetValue((propertyId, variant), out var entry) && DateTime.UtcNow - entry.At < Lifetime)
+        if (_images.TryGetValue(propertyId, out var entry) && DateTime.UtcNow - entry.At < Lifetime)
             return entry.Image;
 
         try
@@ -111,7 +107,7 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var row = await db.PropertyLogos.IgnoreQueryFilters().AsNoTracking()
-                .Where(l => l.PropertyId == propertyId && l.Variant == variant)
+                .Where(l => l.PropertyId == propertyId && l.Variant == LogoVariant.Square)
                 .Select(l => new { l.ContentType, l.PublicId, l.Version, l.Content })
                 .FirstOrDefaultAsync(ct);
 
@@ -120,7 +116,7 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
                 : row?.Content;
             var image = row is not null && content is not null ? new BrandImage(row.ContentType, content) : null;
 
-            _images[(propertyId, variant)] = (DateTime.UtcNow, image);
+            _images[propertyId] = (DateTime.UtcNow, image);
             return image;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -162,7 +158,6 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
         {
             Color = color,
             PropertyName = property?.Name ?? "",
-            MonochromeLogoUrl = UrlOf(LogoVariant.Monochrome),
             CustomCoverUrl = UrlOf(LogoVariant.Cover),
             Settings = settings is null ? BrandDefaults.Settings : BrandingMapping.ToSettings(settings)
         };
@@ -175,32 +170,29 @@ public sealed record BrandImage(string ContentType, byte[] Content);
 /// <summary>De la fila a los ajustes y de vuelta.</summary>
 public static class BrandingMapping
 {
-    public static BrandStudioSettings ToSettings(Common.Persistence.Entities.PropertyBrandSettings s) => new(
-        s.Radius, s.Typography, s.LoginCover, s.LoginTitle, s.LoginSubtitle, s.LoginShowSignature,
-        s.PortalWelcome, s.PortalNeutralBubbles, s.PortalShowDirectory,
-        s.TicketBusinessName, s.TicketContact, s.TicketFooter, s.TicketPrintLogo, s.TicketWidthMm,
-        s.AutoMonochrome, s.QrUseBrandColor, s.QrShowLogo, s.QrFrameText);
+    public static BrandStudioSettings ToSettings(PropertyBrandSettings s) => new(
+        s.LoginCover, s.LoginTitle, s.LoginSubtitle,
+        s.PortalWelcome, s.WifiName, s.WifiPassword, [.. s.PortalQuickMessages],
+        [.. s.PortalPhones.Select(p => new PortalPhone(p.Area, p.Number))],
+        s.TicketBusinessName, s.TicketContact, s.TicketFooter, s.TicketWidthMm,
+        s.QrFrameText, s.MenuPhrase);
 
-    public static void Apply(BrandStudioSettings from, Common.Persistence.Entities.PropertyBrandSettings to)
+    public static void Apply(BrandStudioSettings from, PropertyBrandSettings to)
     {
-        to.Radius = (byte)from.Radius;
-        to.Typography = from.Typography;
         to.LoginCover = from.LoginCover;
         to.LoginTitle = from.LoginTitle;
         to.LoginSubtitle = from.LoginSubtitle;
-        to.LoginShowSignature = from.LoginShowSignature;
         to.PortalWelcome = from.PortalWelcome;
-        to.PortalNeutralBubbles = from.PortalNeutralBubbles;
-        to.PortalShowDirectory = from.PortalShowDirectory;
+        to.WifiName = from.WifiName;
+        to.WifiPassword = from.WifiPassword;
+        to.PortalQuickMessages = [.. from.QuickMessages];
+        to.PortalPhones = [.. from.Phones.Select(p => new PortalPhoneLine { Area = p.Area, Number = p.Number })];
         to.TicketBusinessName = from.TicketBusinessName;
         to.TicketContact = from.TicketContact;
         to.TicketFooter = from.TicketFooter;
-        to.TicketPrintLogo = from.TicketPrintLogo;
         to.TicketWidthMm = (byte)from.TicketWidthMm;
-        to.AutoMonochrome = from.AutoMonochrome;
-        to.QrUseBrandColor = from.QrUseBrandColor;
-        to.QrShowLogo = from.QrShowLogo;
         to.QrFrameText = from.QrFrameText;
+        to.MenuPhrase = from.MenuPhrase;
     }
 }
 
@@ -211,7 +203,6 @@ public static class BrandingPaths
     {
         LogoVariant.Wide => "wide",
         LogoVariant.Square => "square",
-        LogoVariant.Monochrome => "monochrome",
         _ => "cover"
     };
 
@@ -219,7 +210,6 @@ public static class BrandingPaths
     {
         "wide" => LogoVariant.Wide,
         "square" => LogoVariant.Square,
-        "monochrome" => LogoVariant.Monochrome,
         "cover" => LogoVariant.Cover,
         _ => null
     };

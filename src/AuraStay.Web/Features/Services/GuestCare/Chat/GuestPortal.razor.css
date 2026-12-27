@@ -132,7 +132,7 @@
 .guest-order-advice span { display: block; font-size: 10px; color: #6a8a75; margin-top: 5px; }
 @keyframes guest-pulse { 50% { box-shadow: 0 0 0 5px #36a78508; opacity: .55; } }
 @media (min-width: 600px) { .guest-portal { border-inline: 1px solid #e0e9e3; } .guest-sheet { margin-bottom: 20px; border-radius: 22px; } }
-@media (max-width: 359px) { .guest-gate { padding-inline: 20px; } .guest-header { padding-inline: 12px; } .guest-header h1 { font-size: 15px; } .guest-tabs button { font-size: 11px; gap: 4px; } .guest-service-card { gap: 7px; padding-inline: 10px; } .guest-service-icon { display: none; } .guest-order-card { margin-left: 0; } .guest-review-item { gap: 6px; } }
+@media (max-width: 359px) { .guest-gate { padding-inline: 20px; } .guest-cover { width: calc(100% + 40px); margin-inline: -20px; } .guest-header { padding-inline: 12px; } .guest-header h1 { font-size: 15px; } .guest-tabs button { font-size: 11px; gap: 4px; } .guest-service-card { gap: 7px; padding-inline: 10px; } .guest-service-icon { display: none; } .guest-order-card { margin-left: 0; } .guest-review-item { gap: 6px; } }
 @media (prefers-reduced-motion: reduce) { .guest-led { animation: none; } }
 
 /* Acabado hotelero: bosque, arena y superficies claras, sin alterar los flujos. */
@@ -144,7 +144,7 @@
     background: #faf9f5;
 }
 .guest-header {
-    background: linear-gradient(120deg, #183f35, #285d4e);
+    background: var(--guest-header, linear-gradient(120deg, #183f35, #285d4e));
     border-bottom: 0;
     padding-bottom: 18px;
     box-shadow: 0 4px 18px #173d3512;
@@ -158,7 +158,7 @@
     border: 1px solid #ffffff25;
     border-radius: 16px;
 }
-.guest-connection { color: #d0e1d6; }
+.guest-connection { color: var(--guest-header-text, #d0e1d6); }
 .guest-led { background: #8cd3ab; }
 .guest-header .guest-icon-button { background: #ffffff0d; border-color: #ffffff26; color: #f0f4e9; }
 .guest-header .guest-icon-button:hover { background: #ffffff20; }
@@ -288,8 +288,13 @@
 .guest-brand img { max-width:180px; max-height:48px; object-fit:contain; }
 .guest-mini-brand img { width:36px; height:36px; object-fit:contain; }
 
-/* Los ajustes visuales pertenecen a la propiedad resuelta por el portal. */
-.guest-portal { font-family: var(--brand-font-body, system-ui, sans-serif); }
-.guest-portal :is(h1,h2,h3) { font-family: var(--brand-font-heading, system-ui, sans-serif); }
-.guest-portal :is(.guest-primary,.guest-service-card,.guest-pin) { border-radius: var(--brand-radius, 8px); }
-.guest-portal .mine .guest-bubble { background: var(--guest-bubble-color, var(--guest-teal)); border-color: var(--guest-bubble-color, var(--guest-teal)); }
+.guest-portal, .guest-portal :is(h1,h2,h3) { font-family: system-ui, sans-serif; }
+.guest-portal :is(.guest-primary,.guest-service-card,.guest-pin) { border-radius: 8px; }
+.guest-portal .mine .guest-bubble { background: var(--guest-teal); border-color: var(--guest-teal); }
+.guest-gate.has-cover { justify-content: flex-start; padding-top: 0; }
+.guest-cover { flex: 0 0 auto; width: calc(100% + 56px); height: clamp(130px, 26vh, 230px); margin: 0 -28px 24px; object-fit: cover; }
+.guest-avatar { overflow: hidden; font-size: 14px; }
+.guest-avatar img { width: 100%; height: 100%; object-fit: contain; }
+.guest-wifi { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 9px 16px; background: rgba(var(--primary-rgb), .08); color: #29483e; font-size: 13px; }
+.guest-wifi strong { user-select: all; overflow-wrap: anywhere; }
+.guest-directory a { padding: 12px 8px; color: var(--guest-teal); font-weight: 700; text-decoration: underline; }

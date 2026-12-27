@@ -2,12 +2,12 @@
 
 ## Estado vigente · Claude · 26 de diciembre de 2026
 
-Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 a 174. Si algo no coincide, vale lo que diga su apartado 174.
+Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 a 178. Si algo no coincide, vale lo que diga su apartado 178.
 
 ### Pendiente de desarrollo
 
 - **Correos de reserva:** confirmación, recordatorio (falta decidir con cuántos días de antelación) e historial de envíos. Contrato en [docs/design/email/README.md](docs/design/email/README.md).
-- **Teléfono de la propiedad:** no hay dónde guardarlo, y por eso el portal no ofrece «Llamar a recepción».
+- **Sitio público conectado:** páginas del CMS, disponibilidad, precios y reserva, para el cliente que quiera su web hecha por AuraStay.
 - **Caja con dos PIN:** probarla en DEV. Antes hay que crear cuentas: hoy solo existe la del Administrador.
 
 Las reservas `AUR-…` de la base son datos de ejemplo: no hay nada que decidir sobre ellas.
@@ -23,6 +23,7 @@ No es trabajo por hacer ahora; se retoma cuando haya etiquetas e impresora.
 
 - **Sin contenido:** `EmptyState`. **Cargando:** `Skeleton`. **No cargó:** `LoadError` con `Log.ReportLoad`. **Falló una acción:** `Log.ReportAction`. Nunca hechos a mano; ver [ui.md](docs/technical/common/ui.md).
 - **Categorías:** las de `core.Categories`, que administra cada negocio. No se escriben listas fijas; ver [categories.md](docs/technical/modules/categories.md).
+- **Marca del negocio:** color, textos, Wi-Fi y teléfonos salen de `BrandSnapshot`; nada de textos ni extensiones fijas. Ver [appearance.md](docs/modules/appearance.md).
 - **Alta, cobro o reembolso:** el formulario crea el identificador de la operación al abrirse y lo conserva al reintentar; ver [persistence.md](docs/technical/common/persistence.md).
 - **Una pantalla visible se acuerda con maqueta** antes de programarla.
 - **Una sola base de desarrollo, `AuraStay`**, que comparten la app local y DEV. Una migración nueva se aplica al desplegar `develop`; hasta entonces, su pantalla puede fallar en local.

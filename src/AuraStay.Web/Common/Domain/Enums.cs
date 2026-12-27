@@ -447,12 +447,6 @@ public enum LogoVariant
     /// </summary>
     Square,
 
-    /// <summary>
-    /// El logo a una tinta para las impresoras térmicas, cuando el negocio no
-    /// quiere el que se saca solo del cuadrado. Solo PNG.
-    /// </summary>
-    Monochrome,
-
     /// <summary>La portada propia del login, hasta 4 MB.</summary>
     Cover
 }

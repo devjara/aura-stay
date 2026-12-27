@@ -17,7 +17,7 @@ bitácora. El proveedor queda detrás de `IEmailTransport` y
 
 ## Cómo fluye un correo
 
-La configuración visual está en Centro de Marca, sección «Correo del alojamiento» (`/configuration/appearance#property-email`). `PropertyEmailPanel` llama al contrato existente `PropertyEmailService`; `PropertyEmailEditor` presenta el remitente, respuesta, dirección local, dominio y registros DNS. Usa el permiso de consulta/edición de Unidades que ya protege el Centro de Marca y comprueba edición/ocupación antes de invocar los comandos. La retirada requiere confirmación. Sin `SendsForReal`, no permite conectar ni comprobar dominios; guardar el remitente sigue disponible.
+La configuración visual está en Configuración › Avisos, pestaña «Correo del alojamiento» (`/configuration/notifications`). `PropertyEmailPanel` llama al contrato existente `PropertyEmailService`; `PropertyEmailEditor` presenta el remitente, respuesta, dirección local, dominio y registros DNS. Usa el permiso de consulta/edición de Notificaciones y comprueba edición/ocupación antes de invocar los comandos. La retirada requiere confirmación. Sin `SendsForReal`, no permite conectar ni comprobar dominios; guardar el remitente sigue disponible.
 
 Los registros DNS conservan el valor completo, seleccionable y con salto de línea para cadenas largas. Se distingue el dominio verificado del remitente efectivo mientras la verificación está pendiente. No se muestran claves del proveedor ni se añade un envío de prueba desde esta sección. Los diseños de correos de reserva e historial están en [la propuesta de correo](../../design/email/README.md), pendientes de contratos de backend; no se han activado envíos de reserva.
 

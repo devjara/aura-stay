@@ -8,6 +8,7 @@
 @inject IJSRuntime Js
 @inject NotificationCenterService Store
 @inject NavigationManager Nav
+@inject AuraStay.Web.Common.Security.IEditGuard Guard
 
 <PageTitle>Notificaciones y webhooks · AuraStay</PageTitle>
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3">
@@ -49,6 +50,7 @@
 }
 else
 {
+    @if (_tab == 3) { <AuraStay.Web.Features.Notifications.Email.PropertyEmailPanel CanEdit="_canEditEmail" /> }
     <div hidden="@(_tab != 0)"><AlertInbox Alerts="_alerts" OnRead="ToggleReadAsync" OnNavigate="ShowDestination" /></div>
     <div hidden="@(_tab != 1)"><EventRuleMatrix Rules="_rules" OnChange="ChangeChannelAsync" OnPayload="ShowRulePayload" OnTest="TestRuleAsync" /></div>
     <div hidden="@(_tab != 2)"><WebhookConnections Endpoints="_endpoints" Deliveries="_deliveries" OnToggle="ToggleEndpointAsync" OnTest="TestEndpointAsync" OnEdit="EditWebhook" OnDelete="ConfirmDelete" OnPayload="ShowDeliveryPayload" OnRetry="RetryAsync" /></div>
@@ -81,11 +83,12 @@ else
     private string? _probeResult, _copyFeedback;
     private bool _isNew;
     private int _tab;
-    private readonly (string Label, string Icon)[] _tabs = [("Centro de alertas", "ri-notification-3-line"), ("Reglas por evento", "ri-toggle-line"), ("Webhooks y conexión n8n", "ri-webhook-line")];
+    private readonly (string Label, string Icon)[] _tabs = [("Centro de alertas", "ri-notification-3-line"), ("Reglas por evento", "ri-toggle-line"), ("Webhooks y conexión n8n", "ri-webhook-line"), ("Correo del alojamiento", "ri-mail-settings-line")];
     private IReadOnlyList<KpiSegment>? DeliverySegments => _kpis.SuccessfulDeliveries + _kpis.FailedDeliveries == 0 ? null : [
         new("Entregadas", _kpis.SuccessfulDeliveries.ToString("N0"), _kpis.SuccessfulDeliveries, KpiTone.Success),
         new("Fallidas", _kpis.FailedDeliveries.ToString("N0"), _kpis.FailedDeliveries, KpiTone.Danger)];
-    protected override async Task OnInitializedAsync() { await RefreshAsync(); _loaded = true; }
+    protected override async Task OnInitializedAsync() { _canEditEmail = await Guard.AllowsAsync(AuraStay.Web.Common.Security.ModuleAccess.Notifications); await RefreshAsync(); _loaded = true; }
+    private bool _canEditEmail;
     private bool _loaded;
     private async Task RefreshAsync()
     {

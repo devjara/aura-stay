@@ -1,8 +1,8 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 <div class="brand-ticket-heading">
-    @if (Brand.Settings.TicketPrintLogo && Brand.ThermalLogoUrl is { } logo)
+    @if (Brand.SquareLogoUrl is { } logo)
     {
-        <img src="@logo" alt="Logo del negocio" class="brand-ticket-logo @(Brand.ThermalLogoNeedsFilter ? "brand-monochrome" : "")" />
+        <img src="@logo" alt="Logo del negocio" class="brand-ticket-logo brand-monochrome" />
     }
     <strong>@(string.IsNullOrWhiteSpace(Brand.TicketBusinessName) ? "AuraStay" : Brand.TicketBusinessName)</strong>
     @if (!string.IsNullOrWhiteSpace(Brand.Settings.TicketContact)) { <div class="brand-ticket-contact">@Brand.Settings.TicketContact</div> }

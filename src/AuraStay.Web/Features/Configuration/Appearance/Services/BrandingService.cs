@@ -25,53 +25,24 @@ public sealed class BrandingService(
 {
     public const string NoEditMessage = "Tu perfil permite ver la apariencia, pero no cambiarla.";
 
-    /// <summary>La marca actual y si quien mira puede cambiarla.</summary>
-    public async Task<Branding> GetAsync(CancellationToken ct = default)
+    /// <summary>La marca actual, con sus ajustes, y si quien mira puede cambiarla.</summary>
+    public async Task<BrandStudio> GetAsync(CancellationToken ct = default)
     {
         var propertyId = tenant.PropertyId
             ?? throw new InvalidOperationException("Selecciona una propiedad para ver su apariencia.");
 
         await using var db = await factory.CreateDbContextAsync(ct);
 
-        var color = await db.Properties.AsNoTracking()
+        var property = await db.Properties.AsNoTracking()
             .Where(p => p.Id == propertyId)
-            .Select(p => p.BrandColor)
-            .FirstOrDefaultAsync(ct);
-
-        var logos = await db.PropertyLogos.AsNoTracking()
-            .Where(l => l.PropertyId == propertyId)
-            .Select(l => new LogoInfo(l.Variant, "", l.ContentType, l.SizeBytes, l.UploadedAtUtc))
-            .ToListAsync(ct);
-
-        LogoInfo? Of(LogoVariant variant) =>
-            logos.FirstOrDefault(l => l.Variant == variant) is { } logo
-                ? logo with { Url = BrandingPaths.LogoUrl(propertyId, variant, logo.UploadedAtUtc) }
-                : null;
-
-        return new Branding(color, Of(LogoVariant.Wide), Of(LogoVariant.Square), await ActorAsync() is not null);
-    }
-
-    /// <summary>
-    /// El resto del Centro de Marca: estilo, login, portal, ticket,
-    /// monocromático y QR, con la portada y el PNG monocromático propios.
-    /// </summary>
-    public async Task<BrandStudio> GetStudioAsync(CancellationToken ct = default)
-    {
-        var propertyId = tenant.PropertyId
-            ?? throw new InvalidOperationException("Selecciona una propiedad para ver su apariencia.");
-
-        await using var db = await factory.CreateDbContextAsync(ct);
-
-        var name = await db.Properties.AsNoTracking()
-            .Where(p => p.Id == propertyId)
-            .Select(p => p.Name)
-            .FirstOrDefaultAsync(ct) ?? "";
+            .Select(p => new { p.Name, p.BrandColor })
+            .FirstAsync(ct);
 
         var row = await db.PropertyBrandSettings.AsNoTracking()
             .FirstOrDefaultAsync(s => s.PropertyId == propertyId, ct);
 
         var images = await db.PropertyLogos.AsNoTracking()
-            .Where(l => l.PropertyId == propertyId && (l.Variant == LogoVariant.Monochrome || l.Variant == LogoVariant.Cover))
+            .Where(l => l.PropertyId == propertyId)
             .Select(l => new LogoInfo(l.Variant, "", l.ContentType, l.SizeBytes, l.UploadedAtUtc))
             .ToListAsync(ct);
 
@@ -82,49 +53,62 @@ public sealed class BrandingService(
 
         return new BrandStudio(
             row is null ? BrandDefaults.Settings : BrandingMapping.ToSettings(row),
-            name,
-            Of(LogoVariant.Monochrome),
+            property.Name,
+            property.BrandColor,
+            Of(LogoVariant.Wide),
+            Of(LogoVariant.Square),
             Of(LogoVariant.Cover),
             row?.UpdatedAtUtc,
             await ActorAsync() is not null);
     }
 
     /// <summary>
-    /// Guarda todos los ajustes del Centro de Marca de una vez.
+    /// Guarda el color y los ajustes de una vez: o todo o nada. Un color vacío vuelve al de AuraStay.
     /// </summary>
-    public async Task<string?> SaveStudioAsync(BrandStudioSettings input, CancellationToken ct = default)
+    public async Task<string?> SaveAsync(string? colorInput, BrandStudioSettings input, CancellationToken ct = default)
     {
         if (await ActorAsync() is not { } actor)
             return NoEditMessage;
 
+        if (!BrandRules.TryNormalizeColor(colorInput, out var color))
+            return "Ese color no es válido. Usa el formato #RRGGBB, por ejemplo #0F766E.";
+
         await using var db = await factory.CreateDbContextAsync(ct);
 
-        var uploaded = await db.PropertyLogos
-            .Where(l => l.PropertyId == actor.PropertyId && (l.Variant == LogoVariant.Monochrome || l.Variant == LogoVariant.Cover))
-            .Select(l => l.Variant)
-            .ToListAsync(ct);
+        var hasCover = await db.PropertyLogos
+            .AnyAsync(l => l.PropertyId == actor.PropertyId && l.Variant == LogoVariant.Cover, ct);
 
-        if (BrandDefaults.Validate(input, uploaded.Contains(LogoVariant.Cover), uploaded.Contains(LogoVariant.Monochrome),
-                out var clean) is { } error)
+        if (BrandDefaults.Validate(input, hasCover, out var clean) is { } error)
             return error;
 
+        var property = await db.Properties.FirstAsync(p => p.Id == actor.PropertyId, ct);
         var row = await db.PropertyBrandSettings.FirstOrDefaultAsync(s => s.PropertyId == actor.PropertyId, ct);
         var before = row is null ? BrandDefaults.Settings : BrandingMapping.ToSettings(row);
 
-        if (row is not null && before == clean)
+        if (property.BrandColor == color && before == clean)
             return null;
 
-        if (row is null)
+        if (property.BrandColor != color)
         {
-            row = new E.PropertyBrandSettings { PropertyId = actor.PropertyId };
-            db.PropertyBrandSettings.Add(row);
+            property.BrandColor = color;
+            Audit(db, actor, color is null
+                ? "Volvió al color de AuraStay"
+                : $"Cambió el color del negocio a {color}");
         }
 
-        BrandingMapping.Apply(clean, row);
-        row.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
-        row.UpdatedByUserId = actor.UserId;
+        if (before != clean)
+        {
+            if (row is null)
+            {
+                row = new E.PropertyBrandSettings { PropertyId = actor.PropertyId };
+                db.PropertyBrandSettings.Add(row);
+            }
 
-        Audit(db, actor, $"Cambió la marca del negocio: {Describe(before, clean)}");
+            BrandingMapping.Apply(clean, row);
+            row.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
+            row.UpdatedByUserId = actor.UserId;
+            Audit(db, actor, $"Cambió la marca del negocio: {Describe(before, clean)}");
+        }
 
         await db.SaveChangesAsync(ct);
         cache.Invalidate(actor.PropertyId);
@@ -140,58 +124,28 @@ public sealed class BrandingService(
     {
         var parts = new List<string>();
 
-        if (before.Radius != after.Radius || before.Typography != after.Typography)
-            parts.Add("estilo");
-        if (before.LoginCover != after.LoginCover || before.LoginTitle != after.LoginTitle ||
-            before.LoginSubtitle != after.LoginSubtitle || before.LoginShowSignature != after.LoginShowSignature)
-            parts.Add("login");
-        if (before.PortalWelcome != after.PortalWelcome || before.PortalNeutralBubbles != after.PortalNeutralBubbles ||
-            before.PortalShowDirectory != after.PortalShowDirectory)
-            parts.Add("portal");
+        if (before.LoginCover != after.LoginCover || before.LoginTitle != after.LoginTitle || before.LoginSubtitle != after.LoginSubtitle)
+            parts.Add("inicio de sesión");
+        if (before.PortalWelcome != after.PortalWelcome || !before.QuickMessages.SequenceEqual(after.QuickMessages))
+            parts.Add("portal del huésped");
+        if (before.WifiName != after.WifiName || before.WifiPassword != after.WifiPassword)
+            parts.Add("Wi-Fi");
+        if (!before.Phones.SequenceEqual(after.Phones))
+            parts.Add("teléfonos");
         if (before.TicketBusinessName != after.TicketBusinessName || before.TicketContact != after.TicketContact ||
-            before.TicketFooter != after.TicketFooter || before.TicketPrintLogo != after.TicketPrintLogo ||
-            before.TicketWidthMm != after.TicketWidthMm)
+            before.TicketFooter != after.TicketFooter || before.TicketWidthMm != after.TicketWidthMm)
             parts.Add("ticket");
-        if (before.AutoMonochrome != after.AutoMonochrome)
-            parts.Add("monocromático");
-        if (before.QrUseBrandColor != after.QrUseBrandColor || before.QrShowLogo != after.QrShowLogo ||
-            before.QrFrameText != after.QrFrameText)
+        if (before.QrFrameText != after.QrFrameText)
             parts.Add("códigos QR");
+        if (before.MenuPhrase != after.MenuPhrase)
+            parts.Add("carta");
 
-        return parts.Count == 0 ? "primer guardado, sin cambios" : string.Join(", ", parts);
+        return string.Join(", ", parts);
     }
 
     /// <summary>Lo más que puede pesar cada imagen.</summary>
     public static int MaxBytes(LogoVariant variant) =>
         variant == LogoVariant.Cover ? BrandDefaults.MaxCoverBytes : BrandRules.MaxLogoBytes;
-
-    /// <summary>
-    /// Guarda el color del negocio. Vacío vuelve al de AuraStay.
-    /// </summary>
-    public async Task<string?> SaveColorAsync(string? input, CancellationToken ct = default)
-    {
-        if (await ActorAsync() is not { } actor)
-            return NoEditMessage;
-
-        if (!BrandRules.TryNormalizeColor(input, out var color))
-            return "Ese color no es válido. Usa el formato #RRGGBB, por ejemplo #0F766E.";
-
-        await using var db = await factory.CreateDbContextAsync(ct);
-        var property = await db.Properties.FirstAsync(p => p.Id == actor.PropertyId, ct);
-
-        if (property.BrandColor == color)
-            return null;
-
-        property.BrandColor = color;
-        Audit(db, actor, color is null
-            ? "Volvió al color de AuraStay"
-            : $"Cambió el color del negocio a {color}");
-
-        await db.SaveChangesAsync(ct);
-        cache.Invalidate(actor.PropertyId);
-
-        return null;
-    }
 
     /// <summary>
     /// Sube una imagen de la marca; si ya había una de esa forma, la sustituye.
@@ -233,9 +187,6 @@ public sealed class BrandingService(
 
         var contentType = BrandRules.DetectImageType(bytes);
 
-        if (variant == LogoVariant.Monochrome && contentType != "image/png")
-            return "La versión monocromática tiene que ser una imagen PNG.";
-
         if (contentType is null)
             return variant == LogoVariant.Cover
                 ? "La portada tiene que ser una imagen PNG, JPG o WebP."
@@ -270,8 +221,8 @@ public sealed class BrandingService(
         logo.UploadedAtUtc = clock.GetUtcNow().UtcDateTime;
         logo.UploadedByUserId = actor.UserId;
 
-        if (variant is LogoVariant.Cover or LogoVariant.Monochrome)
-            await UseOwnImageAsync(db, actor, variant, own: true, ct);
+        if (variant == LogoVariant.Cover)
+            await UseOwnCoverAsync(db, actor, own: true, ct);
 
         Audit(db, actor, $"Subió {VariantLabel(variant)} ({Math.Max(1, bytes.Length / 1024)} KB)");
 
@@ -307,8 +258,8 @@ public sealed class BrandingService(
 
         db.PropertyLogos.Remove(logo);
 
-        if (variant is LogoVariant.Cover or LogoVariant.Monochrome)
-            await UseOwnImageAsync(db, actor, variant, own: false, ct);
+        if (variant == LogoVariant.Cover)
+            await UseOwnCoverAsync(db, actor, own: false, ct);
 
         Audit(db, actor, $"Quitó {VariantLabel(variant)}");
 
@@ -322,11 +273,10 @@ public sealed class BrandingService(
     }
 
     /// <summary>
-    /// Elige o deja de elegir la imagen propia: la portada <c>custom</c> o el
-    /// monocromático no automático. Sin fila de ajustes la crea con los de
-    /// AuraStay, porque es donde vive la elección.
+    /// Elige o deja de elegir la portada propia. Sin fila de ajustes la crea
+    /// con los de AuraStay, porque es donde vive la elección.
     /// </summary>
-    private async Task UseOwnImageAsync(AppDbContext db, Actor actor, LogoVariant variant, bool own, CancellationToken ct)
+    private async Task UseOwnCoverAsync(AppDbContext db, Actor actor, bool own, CancellationToken ct)
     {
         var row = await db.PropertyBrandSettings.FirstOrDefaultAsync(s => s.PropertyId == actor.PropertyId, ct);
 
@@ -340,10 +290,7 @@ public sealed class BrandingService(
             db.PropertyBrandSettings.Add(row);
         }
 
-        if (variant == LogoVariant.Cover)
-            row.LoginCover = own ? BrandDefaults.CustomCover : row.LoginCover == BrandDefaults.CustomCover ? "resort" : row.LoginCover;
-        else
-            row.AutoMonochrome = !own;
+        row.LoginCover = own ? BrandDefaults.CustomCover : row.LoginCover == BrandDefaults.CustomCover ? "resort" : row.LoginCover;
 
         row.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
         row.UpdatedByUserId = actor.UserId;
@@ -353,7 +300,6 @@ public sealed class BrandingService(
     {
         LogoVariant.Wide => "el logo horizontal",
         LogoVariant.Square => "el logo cuadrado",
-        LogoVariant.Monochrome => "el logo monocromático",
         _ => "la portada del login"
     };
 

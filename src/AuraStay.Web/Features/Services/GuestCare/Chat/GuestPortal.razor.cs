@@ -1,3 +1,5 @@
+using AuraStay.Web.Features.Configuration.Appearance.Models;
+using AuraStay.Web.Features.Configuration.Appearance.Services;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Features.Services.GuestCare.Services;
@@ -12,7 +14,8 @@ public partial class GuestPortal
 {
     [Inject] private AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache BrandCache { get; set; } = default!;
     private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
-    private string BrandStyle => _brand.CssVariables + (_brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --guest-teal: rgb({rgb});" : "") + $"--guest-bubble-color: {(_brand.Settings.PortalNeutralBubbles ? "#263238" : "var(--guest-teal)")};";
+    private string BrandStyle => _brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --guest-teal: rgb({rgb}); --guest-header: {BrandRules.ReadableShade(_brand.Color!)}; --guest-header-text: #fff;" : "";
+    private IReadOnlyList<PortalPhone> Phones => _brand.Settings.Phones;
     [Inject] private GuestPortalService Portal { get; set; } = default!;
     [Inject] private GuestOrderService Orders { get; set; } = default!;
     [Inject] private ProtectedLocalStorage Storage { get; set; } = default!;
@@ -42,7 +45,7 @@ public partial class GuestPortal
     private DotNetObjectReference<GuestPortal>? _reference;
     private Task? _watchTask;
     private bool _ready, _active, _busy, _scrollPending, _focusPending, _sheetPending, _unread, _disposed;
-    private bool _extensionsOpen, _orderOpen, _scheduled;
+    private bool _phonesOpen, _orderOpen, _scheduled;
     private int _tab;
     private string _pin = "", _text = "", _notes = "";
     private Guid _category;
@@ -52,10 +55,8 @@ public partial class GuestPortal
     private DateTime _scheduledDate = DateTime.Today;
     private Guid? _pendingId, _orderCommand;
     private string StorageKey => $"aurastay.guest.{_unit!.UnitId:N}";
-    private static readonly string[] QuickRequests = ["Toallas extra", "Limpieza", "Hielo / Agua", "Reportar falla", "Extender estancia", "Pedir cuenta"];
     private IReadOnlyList<CategoryTag> Categories => [.. _catalog.Select(x => x.Category).DistinctBy(x => x.Id)];
     private IReadOnlyList<CategoryTag> Subcategories => [.. _catalog.Select(x => x.Category).Where(x => x.Id == _category && x.SubcategoryId is not null).DistinctBy(x => x.SubcategoryId)];
-    private static readonly (string Name, string Number, string Icon)[] Extensions = [("Recepción", "0", "ri-customer-service-2-line"), ("Alimentos y bebidas", "102", "ri-restaurant-2-line"), ("Spa / Concierge", "105", "ri-sparkling-line"), ("Emergencias 24h", "911", "ri-shield-cross-line")];
     private int ItemCount => _cart.Values.Sum();
     private string DeliveryTiming
     {
@@ -242,9 +243,9 @@ public partial class GuestPortal
         if (quantity == 0) _cart.Remove(key); else _cart[key] = quantity;
         _orderCommand = null;
     }
-    private void OpenExtensions() { _extensionsOpen = true; _orderOpen = false; _sheetPending = true; }
-    private void OpenOrderSheet() { _orderOpen = true; _extensionsOpen = false; _orderError = null; _sheetPending = true; }
-    [JSInvokable] public void CloseSheet() { _extensionsOpen = _orderOpen = false; StateHasChanged(); }
+    private void OpenPhones() { _phonesOpen = true; _orderOpen = false; _sheetPending = true; }
+    private void OpenOrderSheet() { _orderOpen = true; _phonesOpen = false; _orderError = null; _sheetPending = true; }
+    [JSInvokable] public void CloseSheet() { _phonesOpen = _orderOpen = false; StateHasChanged(); }
     [JSInvokable] public async Task ConnectionRestoredAsync() { if (!_disposed && _session is not null && !_busy) { await ReloadAsync(); StateHasChanged(); } }
     private async Task SubmitOrderAsync()
     {
@@ -286,7 +287,7 @@ public partial class GuestPortal
         _subscription?.Dispose(); _subscription = null; _expiry?.Cancel();
         _session = null; _stay = null; _messages = []; _orders = []; _catalog = [];
         _cart.Clear(); _quickIds.Clear(); _text = _pin = ""; _pendingId = _orderCommand = null;
-        _extensionsOpen = _orderOpen = _unread = false; _notice = reason; _error = null;
+        _phonesOpen = _orderOpen = _unread = false; _notice = reason; _error = null;
         if (_unit is not null) { await Storage.DeleteAsync(StorageKey); _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token); }
     }
     public async ValueTask DisposeAsync()

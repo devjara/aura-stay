@@ -38,12 +38,12 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         {
             var service = Service(propertyId);
 
-            Assert.Null(await service.SaveColorAsync("#1d4ed8"));
+            Assert.Null(await service.SaveAsync("#1d4ed8", BrandDefaults.Settings));
             var saved = await service.GetAsync();
             Assert.Equal("#1D4ED8", saved.Color);
             Assert.True(saved.CanEdit);
 
-            Assert.Null(await service.SaveColorAsync(""));
+            Assert.Null(await service.SaveAsync("", BrandDefaults.Settings));
             var reset = await service.GetAsync();
             Assert.Null(reset.Color);
             Assert.Equal(BrandRules.AuraStayColor, reset.EffectiveColor);
@@ -69,10 +69,10 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         {
             var service = Service(propertyId);
 
-            Assert.NotNull(await service.SaveColorAsync("amarillo"));
+            Assert.NotNull(await service.SaveAsync("amarillo", BrandDefaults.Settings));
             Assert.Null((await service.GetAsync()).Color);
 
-            Assert.Null(await service.SaveColorAsync("#FFD400"));
+            Assert.Null(await service.SaveAsync("#FFD400", BrandDefaults.Settings));
             Assert.Equal("#FFD400", (await service.GetAsync()).Color);
         });
     }
@@ -88,7 +88,7 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         {
             var service = Service(propertyId, Anonymous);
 
-            Assert.Equal(BrandingService.NoEditMessage, await service.SaveColorAsync("#1D4ED8"));
+            Assert.Equal(BrandingService.NoEditMessage, await service.SaveAsync("#1D4ED8", BrandDefaults.Settings));
             Assert.Equal(BrandingService.NoEditMessage,
                 await service.UploadLogoAsync(LogoVariant.Wide, new MemoryStream(BrandRulesTests.Png)));
             Assert.Equal(BrandingService.NoEditMessage, await service.RemoveLogoAsync(LogoVariant.Wide));
@@ -257,7 +257,7 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         await WithPropertyAsync(async propertyId =>
         {
             var service = Service(propertyId);
-            Assert.Null(await service.SaveColorAsync("#1D4ED8"));
+            Assert.Null(await service.SaveAsync("#1D4ED8", BrandDefaults.Settings));
             Assert.Null(await service.UploadLogoAsync(LogoVariant.Wide, new MemoryStream(BrandRulesTests.Png)));
 
             await using var db = database.CreateContext();
@@ -285,18 +285,19 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
 
     private static BrandStudioSettings Custom => BrandDefaults.Settings with
     {
-        Radius = 14,
-        Typography = "editorial",
         LoginCover = "forest",
         LoginTitle = "  Bienvenidos al bosque  ",
         PortalWelcome = "Pide tu PIN en recepción.",
-        PortalNeutralBubbles = true,
+        WifiName = "Lago_Huespedes",
+        WifiPassword = "clave-de-prueba",
+        QuickMessages = ["Leña", "Toallas extra"],
+        Phones = [new("Recepción", "0"), new("Spa", "105")],
         TicketBusinessName = "Cabañas del Lago",
-        TicketContact = "Km 4 carretera al lago · Tel. 55 1234 5678",
-        TicketFooter = "Red: Lago_Huespedes\r\n¡Gracias!",
+        TicketContact = "Km 4 carretera al lago",
+        TicketFooter = "¡Gracias!\r\nVuelve pronto",
         TicketWidthMm = 58,
-        QrUseBrandColor = false,
-        QrFrameText = "Escanea para ver la carta"
+        QrFrameText = "Escanea para ver la carta",
+        MenuPhrase = "Del lago a tu mesa."
     };
 
     /// <summary>
@@ -311,16 +312,16 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         {
             var service = Service(propertyId);
 
-            var fresh = await service.GetStudioAsync();
+            var fresh = await service.GetAsync();
             Assert.Equal(BrandDefaults.Settings, fresh.Settings);
             Assert.Null(fresh.UpdatedAtUtc);
             Assert.Equal("Marca de prueba", fresh.PropertyName);
             Assert.True(fresh.CanEdit);
 
-            Assert.Null(await service.SaveStudioAsync(Custom));
+            Assert.Null(await service.SaveAsync("", Custom));
 
-            var saved = await service.GetStudioAsync();
-            Assert.Equal(Custom with { LoginTitle = "Bienvenidos al bosque", TicketFooter = "Red: Lago_Huespedes\n¡Gracias!" }, saved.Settings);
+            var saved = await service.GetAsync();
+            Assert.Equal(Custom with { LoginTitle = "Bienvenidos al bosque", TicketFooter = "¡Gracias!\nVuelve pronto" }, saved.Settings);
             Assert.Equal(Now.UtcDateTime, saved.UpdatedAtUtc);
 
             await using var db = database.CreateContext();
@@ -328,7 +329,7 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
                 .Where(a => a.PropertyId == propertyId)
                 .Select(a => a.Action)
                 .SingleAsync();
-            Assert.Equal("Cambió la marca del negocio: estilo, login, portal, ticket, códigos QR", action);
+            Assert.Equal("Cambió la marca del negocio: inicio de sesión, portal del huésped, Wi-Fi, teléfonos, ticket, códigos QR, carta", action);
         });
     }
 
@@ -337,8 +338,10 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
     /// no queda nada a medias.
     /// </summary>
     [Theory]
-    [InlineData("radius")]
-    [InlineData("typography")]
+    [InlineData("wifi")]
+    [InlineData("phone")]
+    [InlineData("messages")]
+    [InlineData("message")]
     [InlineData("cover")]
     [InlineData("width")]
     [InlineData("title")]
@@ -350,41 +353,88 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
             var service = Service(propertyId);
             var input = broken switch
             {
-                "radius" => Custom with { Radius = 5 },
-                "typography" => Custom with { Typography = "comic-sans" },
+                "wifi" => Custom with { WifiName = "" },
+                "phone" => Custom with { Phones = [new("Spa", "")] },
+                "messages" => Custom with { QuickMessages = [.. Enumerable.Range(1, BrandDefaults.MaxQuickMessages + 1).Select(i => $"Mensaje {i}")] },
+                "message" => Custom with { QuickMessages = [new string('a', BrandDefaults.QuickMessageMax + 1)] },
                 "cover" => Custom with { LoginCover = "/etc/passwd" },
                 "width" => Custom with { TicketWidthMm = 110 },
                 "title" => Custom with { LoginTitle = new string('a', BrandDefaults.TitleMax + 1) },
                 _ => Custom with { TicketBusinessName = "Cabañas\u0007" }
             };
 
-            Assert.NotNull(await service.SaveStudioAsync(input));
+            Assert.NotNull(await service.SaveAsync("", input));
 
-            var studio = await service.GetStudioAsync();
+            var studio = await service.GetAsync();
             Assert.Equal(BrandDefaults.Settings, studio.Settings);
             Assert.Null(studio.UpdatedAtUtc);
         });
     }
 
     /// <summary>
-    /// Guardar los ajustes no toca el color ni los logos, que tienen sus
-    /// propias operaciones.
+    /// El color y los textos se guardan juntos: un color malo tampoco deja
+    /// pasar los textos. Los logos no se tocan.
     /// </summary>
     [Fact]
-    public async Task Saving_the_studio_keeps_color_and_logos()
+    public async Task Color_and_texts_are_saved_together_and_logos_stay()
     {
         await WithPropertyAsync(async propertyId =>
         {
             var service = Service(propertyId);
-            Assert.Null(await service.SaveColorAsync("#2E5A44"));
             Assert.Null(await service.UploadLogoAsync(LogoVariant.Square, new MemoryStream(BrandRulesTests.Png)));
 
-            Assert.Null(await service.SaveStudioAsync(Custom));
-            Assert.Null(await service.SaveStudioAsync(Custom with { Radius = 2 }));
+            Assert.NotNull(await service.SaveAsync("verde", Custom));
+            Assert.Equal(BrandDefaults.Settings, (await service.GetAsync()).Settings);
+
+            Assert.Null(await service.SaveAsync("#2E5A44", Custom));
 
             var brand = await service.GetAsync();
             Assert.Equal("#2E5A44", brand.Color);
+            Assert.Equal("Lago_Huespedes", brand.Settings.WifiName);
             Assert.NotNull(brand.Square);
+        });
+    }
+
+    /// <summary>
+    /// Los renglones vacíos y los mensajes repetidos se quitan solos, y las
+    /// listas pueden quedar vacías.
+    /// </summary>
+    [Fact]
+    public async Task Lists_are_cleaned_and_can_be_empty()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId);
+
+            Assert.Null(await service.SaveAsync("", Custom with
+            {
+                QuickMessages = [" Leña ", "leña", " "],
+                Phones = [new(" Spa ", " 105 "), new("", " ")]
+            }));
+
+            var saved = (await service.GetAsync()).Settings;
+            Assert.Equal(["Leña"], saved.QuickMessages);
+            Assert.Equal([new PortalPhone("Spa", "105")], saved.Phones);
+
+            Assert.Null(await service.SaveAsync("", saved with { QuickMessages = [], Phones = [] }));
+            saved = (await service.GetAsync()).Settings;
+            Assert.Empty(saved.QuickMessages);
+            Assert.Empty(saved.Phones);
+        });
+    }
+
+    /// <summary>La clave del Wi-Fi no se escribe en la bitácora.</summary>
+    [Fact]
+    public async Task The_wifi_password_never_reaches_the_audit_log()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            Assert.Null(await Service(propertyId).SaveAsync("", Custom));
+
+            await using var db = database.CreateContext();
+            var entries = await db.AuditEntries.IgnoreQueryFilters().Where(a => a.PropertyId == propertyId).ToListAsync();
+            Assert.NotEmpty(entries);
+            Assert.DoesNotContain(entries, a => System.Text.Json.JsonSerializer.Serialize(a).Contains("clave-de-prueba"));
         });
     }
 
@@ -400,13 +450,13 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
             var service = Service(propertyId);
 
             Assert.Equal("Sube primero la portada propia.",
-                await service.SaveStudioAsync(Custom with { LoginCover = BrandDefaults.CustomCover }));
+                await service.SaveAsync("", Custom with { LoginCover = BrandDefaults.CustomCover }));
 
             var photo = new byte[2 * 1_048_576];
             BrandRulesTests.Png.CopyTo(photo, 0);
             Assert.Null(await service.UploadLogoAsync(LogoVariant.Cover, new MemoryStream(photo)));
 
-            var studio = await service.GetStudioAsync();
+            var studio = await service.GetAsync();
             Assert.Equal(BrandDefaults.CustomCover, studio.Settings.LoginCover);
             Assert.StartsWith($"/branding/{propertyId}/logo/cover?v=", studio.Cover!.Url);
 
@@ -417,42 +467,11 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
             }
 
             Assert.Null(await service.RemoveLogoAsync(LogoVariant.Cover));
-            Assert.Equal("resort", (await service.GetStudioAsync()).Settings.LoginCover);
+            Assert.Equal("resort", (await service.GetAsync()).Settings.LoginCover);
 
             var tooBig = new byte[BrandDefaults.MaxCoverBytes + 1];
             BrandRulesTests.Png.CopyTo(tooBig, 0);
             Assert.NotNull(await service.UploadLogoAsync(LogoVariant.Cover, new MemoryStream(tooBig)));
-        });
-    }
-
-    /// <summary>
-    /// El monocromático propio solo en PNG. Subirlo apaga el automático y
-    /// quitarlo lo vuelve a encender; sin él, no se puede apagar.
-    /// </summary>
-    [Fact]
-    public async Task The_monochrome_logo_is_png_only_and_switches_auto_mode()
-    {
-        await WithPropertyAsync(async propertyId =>
-        {
-            var service = Service(propertyId);
-            byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
-
-            Assert.NotNull(await service.SaveStudioAsync(Custom with { AutoMonochrome = false }));
-            Assert.Equal("La versión monocromática tiene que ser una imagen PNG.",
-                await service.UploadLogoAsync(LogoVariant.Monochrome, new MemoryStream(jpeg)));
-
-            Assert.Null(await service.UploadLogoAsync(LogoVariant.Monochrome, new MemoryStream(BrandRulesTests.Png)));
-            Assert.False((await service.GetStudioAsync()).Settings.AutoMonochrome);
-
-            await using (var db = database.CreateContext())
-            {
-                var brand = await BrandingCache.LoadAsync(db, propertyId);
-                Assert.Equal(brand.MonochromeLogoUrl, brand.ThermalLogoUrl);
-                Assert.False(brand.ThermalLogoNeedsFilter);
-            }
-
-            Assert.Null(await service.RemoveLogoAsync(LogoVariant.Monochrome));
-            Assert.True((await service.GetStudioAsync()).Settings.AutoMonochrome);
         });
     }
 
@@ -464,19 +483,18 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         {
             var service = Service(propertyId, Anonymous);
 
-            Assert.Equal(BrandingService.NoEditMessage, await service.SaveStudioAsync(Custom));
+            Assert.Equal(BrandingService.NoEditMessage, await service.SaveAsync("", Custom));
             Assert.Equal(BrandingService.NoEditMessage,
                 await service.UploadLogoAsync(LogoVariant.Cover, new MemoryStream(BrandRulesTests.Png)));
 
-            var studio = await service.GetStudioAsync();
+            var studio = await service.GetAsync();
             Assert.False(studio.CanEdit);
             Assert.Equal(BrandDefaults.Settings, studio.Settings);
         });
     }
 
     /// <summary>
-    /// Lo que pintan las páginas: las variables de radio y tipografía, el
-    /// nombre del ticket (el de la propiedad si va vacío) y el favicon.
+    /// Lo que pintan las páginas: el nombre del ticket (el de la propiedad si va vacío) y el favicon.
     /// </summary>
     [Fact]
     public async Task The_snapshot_carries_the_studio_for_every_channel()
@@ -484,15 +502,13 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         await WithPropertyAsync(async propertyId =>
         {
             var service = Service(propertyId);
-            Assert.Null(await service.SaveStudioAsync(Custom with { TicketBusinessName = "" }));
+            Assert.Null(await service.SaveAsync("", Custom with { TicketBusinessName = "" }));
             Assert.Null(await service.UploadLogoAsync(LogoVariant.Square, new MemoryStream(BrandRulesTests.Png)));
 
             await using var db = database.CreateContext();
             var brand = await BrandingCache.LoadAsync(db, propertyId);
 
-            Assert.Equal(14, brand.Settings.Radius);
-            Assert.Contains("--brand-radius: 14px;", brand.CssVariables);
-            Assert.Contains("--brand-font-heading: Georgia", brand.CssVariables);
+            Assert.Equal("Del lago a tu mesa.", brand.Settings.MenuPhrase);
             Assert.Equal("Marca de prueba", brand.TicketBusinessName);
             Assert.Equal(brand.SquareLogoUrl, brand.FaviconUrl);
             Assert.Equal(BrandDefaults.Covers["forest"], brand.LoginCoverUrl);

@@ -1,0 +1,9 @@
+.ap-image { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .625rem; }
+.ap-image-now { display: flex; align-items: center; justify-content: center; flex: 0 0 5rem; height: 3.25rem; padding: .375rem; border: 1px solid var(--default-border); border-radius: .625rem; background: #fff; }
+.ap-image-now img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ap-image-text { flex: 1 1 6.5rem; min-width: 0; }
+.ap-image-text strong, .ap-image-text small { display: block; }
+.ap-image-text small { color: var(--text-muted); font-size: .8125rem; }
+.ap-image-remove { min-height: 2.75rem; border: 0; padding: 0 .25rem; background: transparent; color: var(--menu-active-ink); font-weight: 600; }
+.ap-image-change { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 0; border: 1px solid var(--input-border); border-radius: .625rem; padding: 0 .875rem; font-weight: 600; cursor: pointer; }
+.ap-image-change:focus-within, .ap-image-remove:focus-visible { outline: 2px solid var(--menu-active-ink); outline-offset: 2px; }

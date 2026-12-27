@@ -132,12 +132,6 @@ El primario es el del negocio, o el de AuraStay de la hoja de
 estilos. Ya no el que cada navegador eligiera en el panel de
 Vyzor: el color es de la marca, no de cada equipo.
 
-En `style += brand.CssVariables + " ";`:
-
-Radio y tipografía del Centro de Marca. Solo se declaran: los
-estilos que los usen (var(--brand-radius), var(--brand-font-*))
-son los que deciden dónde se aplican.
-
 ### [`Components/Layout/CustomLayout.razor`](../../../src/AuraStay.Web/Components/Layout/CustomLayout.razor)
 
 En `@Body`:

@@ -391,10 +391,10 @@ Todas usan el mismo `AppDbContext` con ámbito del circuito. Si una recarga segu
 
 Se conserva tras un fallo: el backend reconoce el mismo mensaje en el reintento.
 
-#### `GuestPortal.Extensions`
+#### `GuestPortal.Phones`
 
 
-Directorio informativo inicial. No inicia llamadas ni reemplaza la configuración de telefonía.
+Los teléfonos útiles y los mensajes rápidos los pone cada negocio en Apariencia. Sin teléfonos no hay botón ni directorio. El Wi-Fi se pinta solo dentro de la vista con sesión, después del PIN.
 
 #### `GuestPortal.DeliveryTiming`
 

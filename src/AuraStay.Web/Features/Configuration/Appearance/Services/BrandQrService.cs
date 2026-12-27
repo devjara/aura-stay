@@ -17,25 +17,9 @@ public sealed class BrandQrService(ITenantContext tenant, BrandingCache cache)
             return BrandQr.Svg(payload, "#000000", null, false, ariaLabel, sizeMm);
 
         var brand = await cache.ForAsync(propertyId, ct);
-        var settings = brand.Settings;
-        var color = BrandQr.ModuleColor(brand.Color, settings.QrUseBrandColor, medium);
-
-        BrandImage? logo = null;
-        var monochrome = false;
-
-        if (settings.QrShowLogo)
-        {
-            if (medium != QrMedium.Screen && !settings.AutoMonochrome && brand.MonochromeLogoUrl is not null)
-            {
-                logo = await cache.ImageAsync(propertyId, LogoVariant.Monochrome, ct);
-            }
-
-            if (logo is null && brand.SquareLogoUrl is not null)
-            {
-                logo = await cache.ImageAsync(propertyId, LogoVariant.Square, ct);
-                monochrome = medium != QrMedium.Screen;
-            }
-        }
+        var color = BrandQr.ModuleColor(brand.Color, useBrandColor: true, medium);
+        var logo = brand.SquareLogoUrl is null ? null : await cache.SquareLogoAsync(propertyId, ct);
+        var monochrome = logo is not null && medium != QrMedium.Screen;
 
         return BrandQr.Svg(payload, color, logo, monochrome, ariaLabel, sizeMm);
     }
