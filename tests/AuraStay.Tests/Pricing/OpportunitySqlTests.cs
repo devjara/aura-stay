@@ -35,6 +35,7 @@ public sealed class OpportunitySqlTests(SqlTestDatabase database) : IAsyncLifeti
     public async Task DisposeAsync()
     {
         await using var db = database.CreateContext();
+        await db.AuditEntries.IgnoreQueryFilters().Where(a => a.AtUtc >= new DateTime(2034, 1, 1)).ExecuteDeleteAsync();
         await db.PriceDecisions.IgnoreQueryFilters().Where(d => d.UnitId == _unit).ExecuteDeleteAsync();
         await db.RateRules.IgnoreQueryFilters().Where(r => r.UnitId == _unit).ExecuteDeleteAsync();
         await db.Competitors.IgnoreQueryFilters().ExecuteDeleteAsync();
