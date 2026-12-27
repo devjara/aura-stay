@@ -254,6 +254,8 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `Slug` | `string(150)` | **UNIQUE (PropertyId, Slug)** | URL pública |
 | `Description` | `string(1500)?` | NULL | Descripción corta |
 | `BasePrice` | `decimal(12,2)` | NOT NULL | Tarifa base por noche |
+| `MinPrice` | `decimal(12,2)?` | NULL, **CHECK** > 0 y ≤ `MaxPrice` | Lo menos que se acepta en una oferta |
+| `MaxPrice` | `decimal(12,2)?` | NULL, **CHECK** > 0 | Lo más que se cobra en fechas fuertes |
 | `MaxAdults` | `int` | NOT NULL | Capacidad máxima adultos |
 | `MaxChildren` | `int` | NOT NULL | Capacidad máxima niños |
 | `AreaSqm` | `int?` | NULL | Superficie en $m^2$ |
@@ -284,6 +286,39 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 |---|---|---|---|
 | `UnitId` | `Guid` | **PK, FK** → `core.Units` | Unidad |
 | `AmenityId` | `Guid` | **PK, FK** → `core.Amenities` | Amenidad |
+
+### `core.LocalEvents` *(Ferias de la Zona)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, **INDEX** con `StartDate` | Propiedad |
+| `Name` | `string(80)` | NOT NULL | Ej. `Feria del pueblo` |
+| `StartDate` / `ThroughDate` | `DateOnly` | **CHECK** `ThroughDate >= StartDate` | Primer y último día |
+| `Demand` | `string(10)` | NOT NULL | `medium`, `high` |
+
+### `core.Competitors` *(Alojamientos con los que se Compara)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, **INDEX** | Propiedad |
+| `Name` | `string(80)` | NOT NULL | Nombre |
+| `WeekendPrice` | `decimal(12,2)` | **CHECK** > 0 | Una noche de fin de semana |
+| `PriceSeenAtUtc` | `datetime2(3)` | NOT NULL | Cuándo se vio ese precio |
+
+### `core.PriceDecisions` *(Ideas de Precio Decididas)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, **INDEX** con `EndDate` | Propiedad |
+| `UnitId` | `Guid` | **FK** → `core.Units`, **Cascade** | Unidad |
+| `Kind` | `string(10)` | NOT NULL | `gap`, `market`, `fair` |
+| `StartDate` / `EndDate` | `DateOnly` | **CHECK** `EndDate > StartDate` | Primera noche y día de salida |
+| `PreviousAmount` | `decimal(12,2)` | **CHECK** ≥ 0 | Lo que costaban esas noches |
+| `PricePerNight` | `decimal(12,2)` | **CHECK** > 0 | El precio decidido |
+| `IsApproved` | `bool` | NOT NULL | Aprobada o descartada |
+| `RateRuleId` | `Guid?` | sin **FK** | La regla creada. Se puede borrar desde Reglas de tarifa |
+| `DecidedByUserId` | `Guid` | **FK** → `auth.Users` | Quién decidió |
+| `DecidedAtUtc` | `datetime2(3)` | NOT NULL | Cuándo |
 
 ### `core.RateRules` *(Reglas de Tarifa)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

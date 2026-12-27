@@ -16,7 +16,8 @@ Archivos: `Leads.razor`, `LeadList.razor`, `EventCard.razor`, `EventPaymentModal
 - **Si alguien borra el bloqueo** desde Bloqueos manuales, la unidad vuelve a «Elegida» (`SetNull`).
 - **Hospedaje:** usa `BookingQuoteEngine`, con las mismas reglas de tarifa que una reserva. Se guarda al elegir y se recalcula si cambian la fecha o las noches. No suma impuestos ni descuento por estancia larga.
 - **Pagos:** van a `core.Payments` con `InquiryId` y el sello de caja, así que entran en el corte. Piden el permiso de editar Pagos. El identificador de la operación es el de la fila: repetirla no cobra dos veces.
-- **Sin devolución:** todavía no hay reembolso de un evento. Descartar uno pagado avisa de que el dinero no se devuelve solo. Estos cobros no salen en la lista de Pagos, que solo une reservas.
+- **Devoluciones:** `PaymentService.RefundEventAsync`, con la misma ventana y las mismas comprobaciones que una reserva (`AddRefundAsync`): motivo, dos PIN, caja abierta si es efectivo y nunca más de lo cobrado. Usa el turno `DbLocks.Event`. Lo pagado es lo cobrado menos lo devuelto, y se vuelve a deber. Descartar un evento no devuelve nada por sí solo.
+- **Lista de Pagos:** estos cobros no salen ahí, porque solo une reservas. Se ven en la ficha y en el corte.
 - **`StateHasChanged` en `PayAsync` y `SaveRulesAsync`:** la ventana los llama con un `Func`, que no repinta a la página. Sin eso, el pago se guardaba y la ventana seguía abierta.
 - **Celular:** se ve la lista o la ficha, no las dos. `is-open` solo se pone al tocar una solicitud.
 

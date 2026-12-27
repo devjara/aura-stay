@@ -90,7 +90,14 @@
                 <ul class="event-card__payments">
                     @foreach (var payment in Plan.Payments)
                     {
-                        <li @key="payment.Id"><span>@payment.PaidAt.ToString("d MMM", InquiryRow.Culture) · @payment.Provider.Label()</span><strong>@Money.Format(payment.Amount)</strong></li>
+                        <li @key="payment.Id">
+                            <span>@payment.PaidAt.ToString("d MMM", InquiryRow.Culture) · @(payment.IsRefund ? "Devolución · " : "")@payment.Provider.Label()</span>
+                            @if (CanRefund && payment.Refundable > 0m)
+                            {
+                                <button type="button" class="btn btn-sm btn-light" disabled="@Busy" aria-label="@($"Devolver el pago de {Money.Format(payment.Amount)}")" @onclick="() => OnRefund.InvokeAsync(payment)">Devolver</button>
+                            }
+                            <strong>@(payment.IsRefund ? "−" : "")@Money.Format(payment.Amount)</strong>
+                        </li>
                     }
                 </ul>
             }
@@ -191,6 +198,11 @@
     [Parameter] public EventCallback<InquiryStatus> OnStatus { get; set; }
     [Parameter] public EventCallback<EventUnitOption> OnUnit { get; set; }
     [Parameter] public EventCallback OnPay { get; set; }
+
+    /// <summary>Si quien mira puede devolver dinero.</summary>
+    [Parameter] public bool CanRefund { get; set; }
+
+    [Parameter] public EventCallback<EventPayment> OnRefund { get; set; }
     [Parameter] public EventCallback<EventTask> OnTask { get; set; }
     [Parameter] public EventCallback<EventTask> OnRemoveTask { get; set; }
     [Parameter] public EventCallback<string> OnAddTask { get; set; }
@@ -226,7 +238,7 @@
     private string LeavingText(InquiryStatus target)
     {
         var held = Plan.Units.Any(u => u.IsHeld) ? " Sus unidades vuelven a la venta." : "";
-        var paid = Row.Paid > 0m ? $" Ya pagó {Money.Format(Row.Paid)}: esto no devuelve el dinero." : "";
+        var paid = Row.Paid > 0m ? $" Ya pagó {Money.Format(Row.Paid)}: devuélvelo aparte, en la lista de pagos." : "";
         return (target == InquiryStatus.Discarded ? "¿Descartar el evento?" : "¿Quitar la confirmación?") + held + paid;
     }
 

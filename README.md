@@ -40,6 +40,7 @@ de cada uno están en el [índice funcional por módulo](docs/modules/README.md)
 | `/hospitality/units` | Unidades y galerías | SQL |
 | `/hospitality/bookings` | Reservaciones | SQL |
 | `/hospitality/availability` | Tape chart de disponibilidad | SQL |
+| `/hospitality/opportunities` | Oportunidades | SQL |
 | `/hospitality/rate-rules` | Reglas de tarifa | SQL |
 | `/hospitality/pricing` | Motor de precios | SQL |
 | `/hospitality/addons` | Servicios premium | SQL |

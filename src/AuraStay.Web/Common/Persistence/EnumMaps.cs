@@ -112,6 +112,15 @@ public static class EnumMaps
         (Domain.SyncStatus.Ok, "ok"),
         (Domain.SyncStatus.Error, "error"));
 
+    public static readonly ValueConverter<DemandLevel, string> DemandLevel = For(
+        (Domain.DemandLevel.Medium, "medium"),
+        (Domain.DemandLevel.High, "high"));
+
+    public static readonly ValueConverter<PriceIdeaKind, string> PriceIdeaKind = For(
+        (Domain.PriceIdeaKind.Gap, "gap"),
+        (Domain.PriceIdeaKind.Market, "market"),
+        (Domain.PriceIdeaKind.Fair, "fair"));
+
     public static readonly ValueConverter<PrivateEventType, string> PrivateEventType = For(
         (Domain.PrivateEventType.Wedding, "wedding"),
         (Domain.PrivateEventType.Honeymoon, "honeymoon"),

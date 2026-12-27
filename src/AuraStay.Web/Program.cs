@@ -344,6 +344,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddHostedService<ChatArchiveService>();
 
             builder.Services.AddScoped<RateRuleService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Opportunities.Services.OpportunityService>();
 
             builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Pricing.Services.PricingCatalog>();
 

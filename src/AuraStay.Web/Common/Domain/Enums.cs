@@ -496,3 +496,18 @@ public enum TipPayoutMethod
     ByChecks,
     Manual
 }
+
+/// <summary>Cuánta gente se espera en una fecha fuerte.</summary>
+public enum DemandLevel
+{
+    Medium,
+    High
+}
+
+/// <summary>De dónde sale una idea de precio.</summary>
+public enum PriceIdeaKind
+{
+    Gap,
+    Market,
+    Fair
+}

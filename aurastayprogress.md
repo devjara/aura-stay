@@ -11402,3 +11402,20 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 2. Emitir lo que esperan los flujos: resumen del día, noches vacías y eventos por vencer.
 3. Conectar «Avisos» en n8n.
 4. Lo demás sigue en los apartados 184 y 185.
+
+## 187. Oportunidades y devoluciones de eventos · Claude · 27 de diciembre de 2026
+
+- **Solicitudes de eventos** integrada en `develop` (PR #47).
+- **Devoluciones de eventos:** se aprovecha lo de las reservas: misma ventana, motivo, dos PIN y caja.
+- **Oportunidades:** noches vacías, ferias, festivos y precios de la zona. El dueño ajusta, aprueba o descarta, y aprobar crea la regla de tarifa.
+- **Migración nueva:** `PriceOpportunities`.
+
+**Probado en el navegador** con una base temporal. La devolución con dos PIN, solo con pruebas automáticas. Suite completa: 2533 pruebas correctas. **Sin probar:** celular.
+
+**Para continuar**
+
+1. Emitir lo que esperan los flujos: resumen del día, noches vacías, ferias y eventos por vencer.
+2. Conectar «Avisos» en n8n.
+3. Leer los precios de la competencia sin teclearlos: faltan la zona y de 5 a 8 competidores.
+4. Decidir si el total de un evento lleva impuestos.
+5. Lo demás sigue en los apartados 184 y 185.

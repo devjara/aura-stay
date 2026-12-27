@@ -13,8 +13,16 @@ public sealed record EventUnitOption(Guid UnitId, string Name, int Places, decim
 /// <summary>Algo que hay que tener listo antes de la fecha.</summary>
 public sealed record EventTask(Guid Id, string Name, bool IsDone);
 
-/// <summary>Un cobro del evento.</summary>
-public sealed record EventPayment(Guid Id, DateTime PaidAt, PaymentProvider Provider, decimal Amount, string? RecordedBy);
+/// <summary>Un cobro del evento o su devolución.</summary>
+public sealed record EventPayment(Guid Id, DateTime PaidAt, PaymentProvider Provider, decimal Amount, string? RecordedBy)
+{
+    public string Currency { get; init; } = "MXN";
+
+    public bool IsRefund { get; init; }
+
+    /// <summary>Lo que todavía se puede devolver de este cobro.</summary>
+    public decimal Refundable { get; init; }
+}
 
 /// <summary>Lo que la propiedad permite en un tipo de evento.</summary>
 public sealed record EventRule(PrivateEventType Type, int? MaxGuests = null, TimeOnly? MusicUntil = null, decimal? DamageDeposit = null)

@@ -1,0 +1,319 @@
+@page "/hospitality/opportunities"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
+@rendermode InteractiveServer
+
+@using AuraStay.Web.Common.Security
+@using AuraStay.Web.Common.Ui
+
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
+@inject OpportunityService Store
+@inject ILogger<Opportunities> Log
+
+<PageTitle>Oportunidades · AuraStay</PageTitle>
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="page-title fw-medium fs-18 mb-0">Oportunidades</h1>
+        <span class="text-muted fs-12">Dónde puedes ganar más. Nada cambia hasta que tú lo apruebes.</span>
+    </div>
+    @if (_board is { Units.Count: > 0 })
+    {
+        <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Limits)"><i class="ti ti-adjustments me-1" aria-hidden="true"></i>Precio mínimo y máximo</button>
+    }
+</div>
+
+@if (_failure is { } failure)
+{
+    <LoadError What="las oportunidades" Failure="failure" Size="EmptySize.Page" OnRetry="ReloadAsync" />
+}
+else if (_board is not { } board)
+{
+    <KpiGrid Label="Resumen de oportunidades" Loading="true">
+        <KpiCard Label="Noches que puedes llenar" Icon="ti ti-moon" Value="$0" />
+        <KpiCard Label="De más por subir precio" Icon="ti ti-trending-up" Value="$0" />
+        <KpiCard Label="Aprobado hoy" Icon="ti ti-circle-check" Value="$0" />
+        <KpiCard Label="Ganado este mes" Icon="ti ti-coins" Value="$0" />
+    </KpiGrid>
+    <Skeleton Shape="SkeletonShape.List" Label="Buscando oportunidades…" />
+}
+else if (board.Units.Count == 0)
+{
+    <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Units" Title="Primero agrega tus unidades" Text="Con sus precios y reservas podremos decirte dónde ganar más." />
+}
+else
+{
+    <KpiGrid Label="Resumen de oportunidades">
+        <KpiCard Label="Noches que puedes llenar" Icon="ti ti-moon" Tone="@(GapGain > 0m ? KpiTone.Info : KpiTone.Neutral)" Value="@Money.Format(GapGain)" Caption="Si se venden con la oferta" />
+        <KpiCard Label="De más por subir precio" Icon="ti ti-trending-up" Tone="@(RaiseGain > 0m ? KpiTone.Orange : KpiTone.Neutral)" Value="@Money.Format(RaiseGain)" Caption="Si se venden al precio nuevo" />
+        <KpiCard Label="Aprobado hoy" Icon="ti ti-circle-check" Tone="@(ApprovedCount > 0 ? KpiTone.Success : KpiTone.Neutral)" Value="@Money.Format(board.ApprovedToday.Sum(d => d.Gain))"
+                 Caption="@(ApprovedCount switch { 0 => "Sin cambios todavía", 1 => "1 cambio aplicado", _ => $"{ApprovedCount} cambios aplicados" })" />
+        <KpiCard Label="@($"Ganado en {board.Today.ToString("MMMM", OpportunityText.Culture)}")" Icon="ti ti-coins" Tone="@(board.Earned > 0m ? KpiTone.Success : KpiTone.Neutral)" Value="@Money.Format(board.Earned)"
+                 Caption="@(board.EarnedNights switch { 0 => "Aún sin noches vendidas", 1 => "De 1 noche vendida con estas ideas", _ => $"De {board.EarnedNights} noches vendidas con estas ideas" })" />
+    </KpiGrid>
+
+    @if (board.UnitsWithoutLimits > 0)
+    {
+        <div class="ideas-notice" role="status">
+            <span><i class="ti ti-info-circle me-1" aria-hidden="true"></i>@(board.UnitsWithoutLimits == 1 ? "Falta el precio mínimo o máximo de 1 unidad." : $"Falta el precio mínimo o máximo de {board.UnitsWithoutLimits} unidades.") Sin ellos no proponemos cambios.</span>
+            <button type="button" class="btn btn-primary" @onclick="() => OpenAsync(Dialog.Limits)">Poner precios</button>
+        </div>
+    }
+
+    <div class="ideas-layout">
+        <section class="ideas-layout__main" aria-labelledby="ideas-title">
+            <div class="ideas-head">
+                <h2 id="ideas-title">@(board.Ideas.Count switch { 0 when board.UnitsWithoutLimits == board.Units.Count => "Empieza por tus precios", 0 => "Todo revisado", 1 => "Queda 1 por decidir", _ => $"Tienes {board.Ideas.Count} por decidir" })</h2>
+                <div class="ideas-filters" role="group" aria-label="Qué mostrar">
+                    @foreach (var (value, label) in Filters)
+                    {
+                        <button type="button" @key="value" aria-pressed="@(_filter == value ? "true" : "false")" @onclick="() => Show(value)">@label</button>
+                    }
+                </div>
+            </div>
+
+            @foreach (var idea in ShownIdeas.Take(_take))
+            {
+                <OpportunityCard @key="idea.Key" Idea="idea" Price="PriceOf(idea)" Busy="_busy" OnPrice="price => _prices[idea.Key] = price" OnDecide="approve => DecideAsync(idea, approve)" />
+            }
+
+            @if (ShownIdeas.Count > _take)
+            {
+                <button type="button" class="btn btn-light ideas-more" @onclick="() => _take += Page">Ver @Math.Min(Page, ShownIdeas.Count - _take) más</button>
+            }
+
+            @if (ShownIdeas.Count == 0 && ShownDecided.Count == 0)
+            {
+                @if (_filter == Filter.Approved)
+                {
+                    <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Goals" Title="Nada aprobado vigente" Text="Los precios que apruebes quedan aquí hasta que pase su fecha." />
+                }
+                else if (_filter != Filter.All)
+                {
+                    <EmptyState Kind="EmptyKind.NoMatches" Title="Sin ideas de este tipo" Text="Prueba con otro filtro." OnAction="() => Show(Filter.All)" />
+                }
+                else
+                {
+                    <EmptyState Kind="EmptyKind.AllDone" Art="EmptyArt.Goals" Title="Sin oportunidades por ahora" Text="@(board.UnitsWithoutLimits == board.Units.Count ? "Pon el precio mínimo y máximo de tus unidades y empezamos a buscar." : "Aquí saldrán noches vacías, ferias y precios de la zona que te convenga revisar.")" />
+                }
+            }
+
+            @foreach (var item in ShownDecided)
+            {
+                <article class="ideas-decided" @key="item.Id">
+                    <div>
+                        <h3>@item.UnitName · @OpportunityText.Span(item.Key.From, item.Key.To)</h3>
+                        <span class="@(item.IsApproved ? "is-approved" : "")">@(item.IsApproved ? $"Aprobado a {Money.Format(item.Price)} por noche" : "Descartada")</span>
+                    </div>
+                    <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => UndoAsync(item)">Deshacer</button>
+                </article>
+            }
+        </section>
+
+        <aside class="ideas-layout__side">
+            <section class="ideas-panel" aria-labelledby="market-title">
+                <div>
+                    <h2 id="market-title">Precios cerca de ti</h2>
+                    <span class="ideas-muted">Una noche, del @OpportunityText.Span(board.Market.From, board.Market.To)</span>
+                </div>
+                @if (board.Market.Competitors.Count == 0)
+                {
+                    <p class="ideas-muted mb-0">Anota lo que cobran tres alojamientos parecidos y te decimos si vas bajo.</p>
+                }
+                else
+                {
+                    @foreach (var (name, price, own) in Bars(board.Market))
+                    {
+                        <div class="ideas-bar @(own ? "is-own" : "")" @key="name">
+                            <div><span>@name</span><span>@Money.Format(price)</span></div>
+                            <div class="ideas-bar__track"><div style="width: @Width(board.Market, price)%"></div></div>
+                        </div>
+                    }
+                    <p class="ideas-muted mb-0">@MarketNote(board.Market)</p>
+                }
+                <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)">@(board.Market.Competitors.Count == 0 ? "Elegir competidores" : "Actualizar precios")</button>
+            </section>
+
+            <section class="ideas-panel" aria-labelledby="dates-title">
+                <div>
+                    <h2 id="dates-title">Ferias y fechas fuertes</h2>
+                    <span class="ideas-muted">Los festivos llegan solos. Las ferias las anotas tú.</span>
+                </div>
+                @foreach (var date in board.Dates.Where(d => !d.IsHoliday).Concat(board.Dates.Where(d => d.IsHoliday).Take(4)).OrderBy(d => d.From))
+                {
+                    <div class="ideas-date" @key="date">
+                        <span class="ideas-date__day"><strong>@date.From.Day</strong><span>@date.From.ToString("MMM", OpportunityText.Culture).TrimEnd('.')</span></span>
+                        <span class="ideas-date__text"><strong>@date.Name</strong><span class="ideas-muted">Hasta el @date.To.ToString("d MMM", OpportunityText.Culture).TrimEnd('.') · @date.DemandLabel</span></span>
+                        @if (date.LocalEventId is { } id)
+                        {
+                            <button type="button" class="btn btn-sm btn-icon btn-light" disabled="@_busy" aria-label="@($"Quitar {date.Name}")" @onclick="() => ChangeAsync(() => Store.RemoveLocalEventAsync(id))"><i class="ti ti-x" aria-hidden="true"></i></button>
+                        }
+                    </div>
+                }
+                <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.LocalEvent)">Anotar una feria</button>
+            </section>
+        </aside>
+    </div>
+
+    @if (_dialog == Dialog.Limits)
+    {
+        <PriceLimitsModal Units="board.Units" OnClose="Close" OnSubmit="@(limits => SaveAsync(() => Store.SaveLimitsAsync(limits), "Límites guardados."))" />
+    }
+    else if (_dialog == Dialog.Competitors)
+    {
+        <CompetitorsModal Competitors="board.Market.Competitors" OnClose="Close" OnSubmit="@(drafts => SaveAsync(() => Store.SaveCompetitorsAsync(drafts), "Competidores guardados."))" />
+    }
+    else if (_dialog == Dialog.LocalEvent)
+    {
+        <LocalEventModal Today="board.Today" OnClose="Close" OnSubmit="@(draft => SaveAsync(() => Store.AddLocalEventAsync(draft), "Feria anotada."))" />
+    }
+}
+
+@code {
+    private enum Filter { All, Gap, Market, Fair, Approved }
+
+    private enum Dialog { None, Limits, Competitors, LocalEvent }
+
+    private static readonly (Filter Value, string Label)[] Filters =
+        [(Filter.All, "Todas"), (Filter.Gap, "Noches vacías"), (Filter.Market, "Mercado"), (Filter.Fair, "Ferias"), (Filter.Approved, "Aprobadas")];
+
+    private readonly Dictionary<IdeaKey, decimal> _prices = [];
+    private OpportunityBoard? _board;
+    private LoadFailure? _failure;
+    private const int Page = 10;
+    private int _take = Page;
+    private Filter _filter;
+    private Dialog _dialog;
+    private bool _busy;
+
+    private IReadOnlyList<PriceIdea> ShownIdeas => _board is not { } board ? [] : _filter switch
+    {
+        Filter.All => board.Ideas,
+        Filter.Approved => [],
+        _ => [.. board.Ideas.Where(i => i.Key.Kind == KindOf(_filter))]
+    };
+
+    private IReadOnlyList<DecidedIdea> ShownDecided => _board is not { } board ? [] : _filter switch
+    {
+        Filter.Approved => [.. board.Decided.Where(d => d.IsApproved)],
+        Filter.All => [.. board.Decided.Where(d => d.DecidedOn == board.Today)],
+        _ => [.. board.Decided.Where(d => d.DecidedOn == board.Today && d.Key.Kind == KindOf(_filter))]
+    };
+
+    private decimal GapGain => _board?.Ideas.Where(i => i.Key.Kind == PriceIdeaKind.Gap).Sum(i => i.GainAt(PriceOf(i))) ?? 0m;
+
+    private decimal RaiseGain => _board?.Ideas.Where(i => i.Key.Kind != PriceIdeaKind.Gap).Sum(i => i.GainAt(PriceOf(i))) ?? 0m;
+
+    private int ApprovedCount => _board?.ApprovedToday.Count() ?? 0;
+
+    private void Show(Filter filter)
+    {
+        _filter = filter;
+        _take = Page;
+    }
+
+    private static PriceIdeaKind KindOf(Filter filter) => filter switch
+    {
+        Filter.Gap => PriceIdeaKind.Gap,
+        Filter.Market => PriceIdeaKind.Market,
+        _ => PriceIdeaKind.Fair
+    };
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _board = await Store.LoadAsync();
+            _failure = null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _failure = Log.ReportLoad(ex, "las oportunidades");
+        }
+    }
+
+    /// <summary>El precio que se está proponiendo, dentro de los límites de ahora.</summary>
+    private decimal PriceOf(PriceIdea idea) => _prices.TryGetValue(idea.Key, out var price) ? Math.Clamp(price, idea.Floor, idea.Ceiling) : idea.Price;
+
+    private Task DecideAsync(PriceIdea idea, bool approve) => ChangeAsync(() => Store.SetDecisionAsync(idea.Key, PriceOf(idea), approve),
+        approve ? $"{idea.UnitName} queda a {Money.Format(PriceOf(idea))} por noche." : "Idea descartada.");
+
+    private Task UndoAsync(DecidedIdea item) => ChangeAsync(() => Store.RemoveDecisionAsync(item.Id),
+        item.IsApproved ? $"{item.UnitName} vuelve a su precio de antes." : null);
+
+    private async Task ChangeAsync(Func<Task<string?>> change, string? done = null)
+    {
+        if (_busy || !await Gate.CheckAsync(ModuleAccess.Pricing))
+            return;
+
+        _busy = true;
+
+        try
+        {
+            var error = await TryAsync(change);
+            await ReloadAsync();
+
+            if (error is not null)
+                Toasts.Error(error);
+            else if (done is not null)
+                Toasts.Success(done);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task<string?> SaveAsync(Func<Task<string?>> save, string done)
+    {
+        if (await TryAsync(save) is { } error)
+            return error;
+
+        _dialog = Dialog.None;
+        await ReloadAsync();
+        Toasts.Success(done);
+        StateHasChanged();
+        return null;
+    }
+
+    private async Task<string?> TryAsync(Func<Task<string?>> change)
+    {
+        try
+        {
+            return await change();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Log.ReportAction(ex);
+        }
+    }
+
+    private async Task OpenAsync(Dialog dialog)
+    {
+        if (await Gate.CheckAsync(ModuleAccess.Pricing))
+            _dialog = dialog;
+    }
+
+    private void Close() => _dialog = Dialog.None;
+
+    private static IEnumerable<(string Name, decimal Price, bool Own)> Bars(MarketView market)
+    {
+        var bars = market.Competitors.Select(c => (c.Name, c.Price, Own: false));
+        return (market.Own is { } own ? bars.Append(("Tú", own, true)) : bars).OrderByDescending(b => b.Item2);
+    }
+
+    private static int Width(MarketView market, decimal price) =>
+        (int)Math.Round(100m * price / Math.Max(market.Own ?? 0m, market.Competitors.Max(c => c.Price)));
+
+    private static string MarketNote(MarketView market)
+    {
+        if (market.Typical is not { } typical || market.Own is not { } own)
+            return $"Hacen falta {MarketView.Needed} precios de los últimos {OpportunityService.FreshDays} días para comparar.";
+
+        var gap = own - typical;
+        var place = gap == 0m ? "Tú cobras lo mismo" : $"Tú estás {Money.Format(Math.Abs(gap))} {(gap < 0m ? "abajo" : "arriba")}";
+        return $"El precio típico es {Money.Format(typical)}. {place}, con el {market.Occupancy} % ocupado ese fin de semana.";
+    }
+}

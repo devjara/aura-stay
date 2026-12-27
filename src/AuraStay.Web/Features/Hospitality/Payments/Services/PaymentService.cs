@@ -374,45 +374,120 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
         if (await RepeatedAsync(db, draft.Command, original.BookingId, original.Id, Math.Round(draft.Amount, 2), ct) is { } repeated)
             return repeated;
 
-        if (original.PaymentType == PaymentType.Refund)
-            return PaymentResult.Fail("Un reembolso no se reembolsa.");
-
-        if (original.Status != PaymentStatus.Succeeded)
-            return PaymentResult.Fail("Solo se devuelve dinero de un cobro exitoso.");
-
-        var amount = Math.Round(draft.Amount, 2);
-
-        if (amount <= 0m)
-            return PaymentResult.Fail("El importe tiene que ser mayor que cero.");
-
         if (original.BookingId is not { } bookingId
             || await db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct) is not { } booking)
             return PaymentResult.Fail("Desde aquí solo se devuelven cobros de una reserva.");
 
+        if (await AddRefundAsync(db, propertyId, original, draft, reason, ct) is { } refused)
+            return PaymentResult.Fail(refused);
+
+        var amount = Math.Round(draft.Amount, 2);
+        booking.PaidAmount = Math.Round(await CollectedAsync(db, booking.Id, ct) - amount, 2);
+        booking.UpdatedAtUtc = DateTime.UtcNow;
+
+        return await SaveAsync(db, draft.Command, booking.Id, original.Id, amount, ct);
+    }
+
+    /// <summary>
+    /// Devuelve dinero de un cobro de un evento privado, con las mismas reglas que el de una reserva. Trae el motivo si no se pudo, o <c>null</c>.
+    /// </summary>
+    public async Task<string?> RefundEventAsync(RefundDraft draft, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (tenant.PropertyId is not { } propertyId)
+            return "No hay propiedad activa en la sesión.";
+
+        if (await DeniedAsync(refund: true) is { } denied)
+            return denied;
+
+        var reason = draft.Reason?.Trim() ?? "";
+
+        if (reason.Length == 0)
+            return "Escribe el motivo del reembolso.";
+
+        var inquiryId = await db.Payments.Where(p => p.Id == draft.PaymentId).Select(p => p.InquiryId).FirstOrDefaultAsync(ct);
+
+        if (inquiryId is not { } inquiry)
+            return "Ese cobro no es de un evento de esta propiedad.";
+
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Event(inquiry), ct);
+        var original = await db.Payments.FirstAsync(p => p.Id == draft.PaymentId, ct);
+        var amount = Math.Round(draft.Amount, 2);
+        var (done, mismatch) = await PaymentCommands.FindAsync(db, draft.Command, null, original.Id, amount, ct);
+
+        if (done || mismatch is not null)
+            return mismatch;
+
+        if (await AddRefundAsync(db, propertyId, original, draft, reason, ct) is { } refused)
+            return refused;
+
+        var title = await db.PrivateEventInquiries.Where(i => i.Id == inquiry).Select(i => i.Title).FirstAsync(ct);
+        db.AuditEntries.Add(new E.AuditEntry
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = propertyId,
+            ActorUserId = session.Id!.Value,
+            ActorName = session.FullName ?? "Usuario",
+            ActorRole = "",
+            Module = "events",
+            Action = $"Devolvió {Bookings.Models.Money.FormatExact(amount)} del evento «{title}»",
+            AtUtc = DateTime.UtcNow
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return null;
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || SqlConflicts.IsDuplicate(ex))
+        {
+            return "Los pagos de este evento o tu caja cambiaron hace un instante. Revísalos y vuelve a intentarlo.";
+        }
+    }
+
+    /// <summary>Si quien está en sesión puede devolver dinero.</summary>
+    public async Task<bool> CanRefundAsync() => await DeniedAsync(refund: true) is null;
+
+    /// <summary>
+    /// Comprueba el reembolso y lo deja listo para guardar, sea de una reserva o de un evento. Trae el motivo si no se puede.
+    /// </summary>
+    private async Task<string?> AddRefundAsync(AppDbContext db, Guid propertyId, E.Payment original, RefundDraft draft, string reason,
+        CancellationToken ct)
+    {
+        if (original.PaymentType == PaymentType.Refund)
+            return "Un reembolso no se reembolsa.";
+
+        if (original.Status != PaymentStatus.Succeeded)
+            return "Solo se devuelve dinero de un cobro exitoso.";
+
+        var amount = Math.Round(draft.Amount, 2);
+
+        if (amount <= 0m)
+            return "El importe tiene que ser mayor que cero.";
+
         var refundable = await RefundableAsync(original.Id, ct);
 
         if (refundable <= 0m)
-            return PaymentResult.Fail("Este cobro ya se devolvió entero.");
+            return "Este cobro ya se devolvió entero.";
 
         if (amount > refundable)
-        {
-            return PaymentResult.Fail(
-                $"Solo quedan {Bookings.Models.Money.FormatExact(refundable)} por devolver de este cobro.");
-        }
+            return $"Solo quedan {Bookings.Models.Money.FormatExact(refundable)} por devolver de este cobro.";
 
         if (await ApprovalFailureAsync(propertyId, draft, ct) is { } refused)
-            return PaymentResult.Fail(refused);
+            return refused;
 
         var refundShift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, original.Provider, ct);
 
         if (CashShiftStamp.MissingCashBox(original.Provider, refundShift))
-            return PaymentResult.Fail(CashShiftStamp.NoOpenBoxMessage);
+            return CashShiftStamp.NoOpenBoxMessage;
 
-        var refund = new E.Payment
+        db.Payments.Add(new E.Payment
         {
             Id = draft.Command,
             PropertyId = propertyId,
             BookingId = original.BookingId,
+            InquiryId = original.InquiryId,
 
             Provider = original.Provider,
 
@@ -433,17 +508,12 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
             ApprovedByUserId = draft.ApproverId,
 
             CashShiftId = refundShift
-        };
-
-        db.Payments.Add(refund);
-
-        booking.PaidAmount = Math.Round(await CollectedAsync(db, booking.Id, ct) - amount, 2);
-        booking.UpdatedAtUtc = DateTime.UtcNow;
+        });
 
         if (amount == refundable)
             original.Status = PaymentStatus.Refunded;
 
-        return await SaveAsync(db, draft.Command, booking.Id, original.Id, amount, ct);
+        return null;
     }
 
     /// <summary>

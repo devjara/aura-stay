@@ -111,7 +111,7 @@ public sealed class MenuPlanTests
         var plan = PlanFor(ModuleAccess.Bookings, ModuleAccess.Pricing, ModuleAccess.Properties, ModuleAccess.Units, ModuleAccess.Supplies,
             ModuleAccess.Payments, ModuleAccess.Reports, ModuleAccess.Luggage, ModuleAccess.LostProperty, ModuleAccess.Notifications);
 
-        Assert.Equal(19, plan.Screens.Count);
+        Assert.Equal(20, plan.Screens.Count);
         Assert.Equal(["Hospedaje", "Operación", "Módulos", "Configuración"], plan.Tabs.Select(t => t.Name));
         Assert.All(plan.Tabs, t => Assert.Equal("/index", t.Groups[0].Screens[0].Path));
         Assert.Equal("Operación", plan.TabOf(plan.Find("/operation/payments")).Name);

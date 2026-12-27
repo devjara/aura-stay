@@ -34,6 +34,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 5 | Confirmar con unidades elegidas | Aparecen bloqueadas en Disponibilidad con el motivo Evento privado. |
 | 6 | Registrar un anticipo en efectivo | Pide caja abierta y entra en su corte. |
 | 7 | Quitar la confirmación | Las unidades vuelven a la venta. |
+| 8 | Devolver un pago con dos PIN | Sale en la ficha con signo menos y el evento vuelve a deberlo. |
 
 ## Preparación y validación por ambiente
 

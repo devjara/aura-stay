@@ -5,11 +5,15 @@
 @using AuraStay.Web.Common.Domain
 @using AuraStay.Web.Common.Security
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Features.Hospitality.Payments
+@using AuraStay.Web.Features.Hospitality.Payments.Models
+@using AuraStay.Web.Features.Hospitality.Payments.Services
 
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject LeadService Store
 @inject EventPlanService Plans
+@inject PaymentService Payments
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject ILogger<Leads> Log
@@ -68,6 +72,7 @@ else
                 {
                     <EventCard Row="row" Plan="plan" Coordinators="_coordinators" Clash="_clash" Busy="_busy"
                                OnBack="() => _opened = false" OnStatus="SetStatusAsync" OnUnit="ToggleUnitAsync" OnPay="OpenPaymentAsync"
+                               CanRefund="_canRefund" OnRefund="OpenRefundAsync"
                                OnTask="ToggleTaskAsync" OnRemoveTask="RemoveTaskAsync" OnAddTask="AddTaskAsync" OnRules="OpenRulesAsync"
                                OnGuests="OpenGuestsAsync" OnCopy="CopyAsync" OnEdit="OpenEdit" OnAssign="AssignAsync" />
                 }
@@ -84,6 +89,9 @@ else
 {
     <EventPaymentModal @key="paying.Id" Row="paying" OnClose="() => _showPayment = false" OnSubmit="PayAsync" />
 }
+
+<RefundModal IsOpen="_showRefund" Target="_refundTarget" Refundable="_refundable" Approvers="_approvers"
+             OnClose="() => _showRefund = false" OnSubmit="RefundAsync" />
 
 @if (_showRules && _plan is { } ruled)
 {
@@ -116,6 +124,11 @@ else
     private bool _busy;
     private bool _showPayment;
     private bool _showRules;
+    private bool _canRefund;
+    private bool _showRefund;
+    private RefundTarget? _refundTarget;
+    private decimal _refundable;
+    private IReadOnlyList<CashApprover> _approvers = [];
 
     private bool _showGuests;
     private InquiryRow? _guestsOf;
@@ -142,6 +155,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await ReloadAsync();
+        _canRefund = await Payments.CanRefundAsync();
 
         if (NewInquiry && await Gate.CheckAsync(ModuleAccess.Events))
             ApplyQueryPreload();
@@ -325,6 +339,38 @@ else
         _showPayment = false;
         await ReloadAsync();
         Toasts.Success("Pago registrado.");
+        StateHasChanged();
+        return null;
+    }
+
+    private async Task OpenRefundAsync(EventPayment payment)
+    {
+        if (_selected is not { } row)
+            return;
+
+        try
+        {
+            _approvers = await Payments.ApproversAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Error(Log.ReportAction(ex, "No pudimos abrir la devolución."));
+            return;
+        }
+
+        _refundTarget = new RefundTarget(payment.Id, payment.Amount, payment.Currency, payment.Provider, "Evento", row.Title, "el evento");
+        _refundable = payment.Refundable;
+        _showRefund = true;
+    }
+
+    private async Task<string?> RefundAsync(RefundDraft draft)
+    {
+        if (await TryAsync(() => Payments.RefundEventAsync(draft)) is { } error)
+            return error;
+
+        _showRefund = false;
+        await ReloadAsync();
+        Toasts.Success("Devolución registrada.");
         StateHasChanged();
         return null;
     }

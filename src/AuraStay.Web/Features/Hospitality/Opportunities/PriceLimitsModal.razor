@@ -1,0 +1,82 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+
+<AppDialog Id="price-limits" Title="Precio mínimo y máximo" OnClose="CloseAsync">
+    <EditForm Model="this" OnSubmit="SubmitAsync">
+        <div class="modal-body d-flex flex-column gap-3">
+            @if (_error is { } error)
+            {
+                <div class="alert alert-danger py-2 mb-0" role="alert">@error</div>
+            }
+            <p class="mb-0">Ninguna idea se sale de estos precios por noche. Lo que aún no tiene límite trae una propuesta: ajústala antes de guardar.</p>
+            @foreach (var row in _rows)
+            {
+                <fieldset @key="row.Id">
+                    <legend class="fs-14 fw-semibold mb-1">@row.Name <span class="text-muted fw-normal fs-12">base @Money.Format(row.Base)</span></legend>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label fs-12" for="@($"min-{row.Id:N}")">Mínimo</label>
+                            <CurrencyInput id="@($"min-{row.Id:N}")" class="form-control" @bind-Value="row.Min" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fs-12" for="@($"max-{row.Id:N}")">Máximo</label>
+                            <CurrencyInput id="@($"max-{row.Id:N}")" class="form-control" @bind-Value="row.Max" />
+                        </div>
+                    </div>
+                </fieldset>
+            }
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar límites")</button>
+        </div>
+    </EditForm>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<UnitLimits> Units { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el motivo si no se guardó, o <c>null</c>.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyList<UnitLimits>, Task<string?>> OnSubmit { get; set; } = null!;
+
+    private List<Row> _rows = [];
+    private bool _saving;
+    private string? _error;
+
+    protected override void OnInitialized() => _rows = [.. Units.Select(u => new Row
+    {
+        Id = u.Id,
+        Name = u.Name,
+        Base = u.BasePrice,
+        Min = u.MinPrice ?? Suggest(u.BasePrice, 0.75m),
+        Max = u.MaxPrice ?? Suggest(u.BasePrice, 1.40m)
+    })];
+
+    private static decimal Suggest(decimal price, decimal share)
+    {
+        var step = OpportunityRules.StepFor(price);
+        return Math.Max(step, Math.Round(price * share / step) * step);
+    }
+
+    private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (_saving)
+            return;
+
+        _saving = true;
+        _error = null;
+        _error = await OnSubmit([.. _rows.Select(r => new UnitLimits(r.Id, r.Name, r.Base, r.Min > 0m ? r.Min : null, r.Max > 0m ? r.Max : null))]);
+        _saving = false;
+    }
+
+    private sealed class Row
+    {
+        public Guid Id { get; init; }
+        public string Name { get; init; } = "";
+        public decimal Base { get; init; }
+        public decimal Min { get; set; }
+        public decimal Max { get; set; }
+    }
+}

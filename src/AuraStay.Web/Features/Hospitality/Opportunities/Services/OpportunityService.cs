@@ -1,0 +1,380 @@
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Input;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Automation;
+using AuraStay.Web.Features.Events.Leads.Services;
+using AuraStay.Web.Features.Hospitality.Bookings.Models;
+using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using AuraStay.Web.Features.Hospitality.Opportunities.Models;
+using AuraStay.Web.Features.Hospitality.RateRules.Services;
+using Microsoft.EntityFrameworkCore;
+using BookingStatus = AuraStay.Web.Common.Domain.BookingStatus;
+using E = AuraStay.Web.Common.Persistence.Entities;
+using UnitStatus = AuraStay.Web.Common.Domain.UnitStatus;
+
+namespace AuraStay.Web.Features.Hospitality.Opportunities.Services;
+
+/// <summary>
+/// Propone precios, guarda lo que el dueño decide y lo convierte en reglas de tarifa. Los métodos que escriben devuelven el motivo si algo no se pudo, o <c>null</c>.
+/// </summary>
+public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, SessionUser session,
+    TimeProvider clock)
+{
+    public const string NoPropertyMessage = "No hay propiedad activa en la sesión.";
+    public const string StaleMessage = "Esta idea ya cambió: puede que esas noches se vendieran o que el precio sea otro. Revisa la lista.";
+    public const string OtherRuleMessage = "Otra regla de tarifa con prioridad 10 manda en esas noches. Cámbiala en Reglas de tarifa y vuelve a aprobar.";
+    public const int MaxCompetitors = 8;
+
+    /// <summary>Un precio de la zona más viejo que esto ya no cuenta.</summary>
+    public const int FreshDays = 30;
+
+    /// <summary>La prioridad más alta de las reglas de tarifa.</summary>
+    private const int TopPriority = 10;
+
+    private const decimal MaxAmount = 9_999_999m;
+
+    private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+
+    /// <summary>Todo lo de la pantalla. <c>null</c> si no hay propiedad en la sesión.</summary>
+    public async Task<OpportunityBoard?> LoadAsync(CancellationToken ct = default)
+    {
+        if (tenant.PropertyId is not { } propertyId)
+            return null;
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var (input, competitors) = await InputAsync(db, propertyId, ct);
+        var friday = OpportunityRules.NextWeekend(input.Today);
+        var sunday = friday.AddDays(2);
+        decimal? own = input.Units.Count == 0
+            ? null
+            : Math.Round(input.Units.Average(u => BookingQuoteEngine.NightsFor(input.Rules, u.Name, u.BasePrice, friday, sunday).Average(n => n.Rate)), 0);
+        var (earned, nights) = await EarnedAsync(db, propertyId, ct);
+
+        return new OpportunityBoard(input.Today, input.Units, OpportunityRules.Build(input), input.Decided, input.Dates,
+            new MarketView(competitors, input.MarketPrice, own, friday, sunday, OpportunityRules.Occupancy(input, friday, sunday)), earned, nights);
+    }
+
+    /// <summary>
+    /// Aprueba o descarta una idea. Aprobar crea la regla de tarifa; antes se vuelve a calcular, por si esas noches ya se vendieron.
+    /// </summary>
+    public async Task<string?> SetDecisionAsync(IdeaKey key, decimal price, bool approve, CancellationToken ct = default)
+    {
+        await guard.RequireAsync(ModuleAccess.Pricing);
+
+        if (tenant.PropertyId is not { } propertyId)
+            return NoPropertyMessage;
+
+        if (session.Id is not { } actor)
+            return EditDeniedException.Text;
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Nights(propertyId), ct);
+        var (input, _) = await InputAsync(db, propertyId, ct);
+
+        if (OpportunityRules.Build(input).FirstOrDefault(i => i.Key == key) is not { } idea)
+            return StaleMessage;
+
+        price = Math.Round(price, 2);
+
+        if (price < idea.Floor || price > idea.Ceiling)
+            return $"El precio va de {Money.Format(idea.Floor)} a {Money.Format(idea.Ceiling)} por noche.";
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        Guid? ruleId = null;
+
+        if (approve)
+        {
+            var rule = new E.RateRule
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = propertyId,
+                UnitId = key.UnitId,
+                Name = idea.Title,
+                StartDate = key.From,
+                ThroughDate = key.To.AddDays(-1),
+                PriceOverride = price,
+                MinNights = 1,
+                Priority = TopPriority,
+                IsActive = true,
+                CreatedByUserId = actor,
+                CreatedAtUtc = now
+            };
+            var unit = input.Units.First(u => u.Id == key.UnitId);
+            var rules = input.Rules.Append(RateRuleService.ToModel(rule, unit.Name, null)).ToList();
+
+            if (BookingQuoteEngine.NightsFor(rules, unit.Name, unit.BasePrice, key.From, key.To).Any(n => n.Rate != price))
+                return OtherRuleMessage;
+
+            db.RateRules.Add(rule);
+            ruleId = rule.Id;
+        }
+
+        db.PriceDecisions.Add(new E.PriceDecision
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = propertyId,
+            UnitId = key.UnitId,
+            Kind = key.Kind,
+            StartDate = key.From,
+            EndDate = key.To,
+            PreviousAmount = idea.CurrentAmount,
+            PricePerNight = price,
+            IsApproved = approve,
+            RateRuleId = ruleId,
+            DecidedByUserId = actor,
+            DecidedAtUtc = now
+        });
+
+        if (approve)
+            Audit(db, propertyId, actor, now, $"Aprobó {Money.Format(price)} por noche en {idea.UnitName}, {OpportunityText.Span(key.From, key.To)}");
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return null;
+    }
+
+    /// <summary>Deshace una decisión y quita su regla. Lo que ya se reservó conserva su precio.</summary>
+    public async Task<string?> RemoveDecisionAsync(Guid decisionId, CancellationToken ct = default)
+    {
+        await guard.RequireAsync(ModuleAccess.Pricing);
+
+        if (tenant.PropertyId is not { } propertyId)
+            return NoPropertyMessage;
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Nights(propertyId), ct);
+        var decision = await db.PriceDecisions.FirstOrDefaultAsync(d => d.Id == decisionId && d.PropertyId == propertyId, ct);
+
+        if (decision is null)
+            return null;
+
+        if (decision.RateRuleId is { } ruleId && await db.RateRules.FirstOrDefaultAsync(r => r.Id == ruleId, ct) is { } rule)
+            db.RateRules.Remove(rule);
+
+        db.PriceDecisions.Remove(decision);
+
+        if (decision.IsApproved && session.Id is { } actor)
+            Audit(db, propertyId, actor, clock.GetUtcNow().UtcDateTime,
+                $"Deshizo el precio de {Money.Format(decision.PricePerNight)}, {OpportunityText.Span(decision.StartDate, decision.EndDate)}");
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return null;
+    }
+
+    /// <summary>Guarda el precio mínimo y máximo de cada unidad.</summary>
+    public async Task<string?> SaveLimitsAsync(IReadOnlyList<UnitLimits> limits, CancellationToken ct = default)
+    {
+        await guard.RequireAsync(ModuleAccess.Pricing);
+
+        if (tenant.PropertyId is not { } propertyId)
+            return NoPropertyMessage;
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var ids = limits.Select(l => l.Id).ToArray();
+        var units = await db.Units.Where(u => u.PropertyId == propertyId && ids.Contains(u.Id)).ToListAsync(ct);
+
+        foreach (var unit in units)
+        {
+            var wanted = limits.First(l => l.Id == unit.Id);
+
+            if (wanted.MinPrice is <= 0m || wanted.MinPrice > unit.BasePrice)
+                return $"El mínimo de {unit.Name} va de $1 a su tarifa base, {Money.Format(unit.BasePrice)}.";
+
+            if (wanted.MaxPrice is > MaxAmount || wanted.MaxPrice < unit.BasePrice)
+                return $"El máximo de {unit.Name} no puede ser menor que su tarifa base, {Money.Format(unit.BasePrice)}.";
+
+            unit.MinPrice = wanted.MinPrice;
+            unit.MaxPrice = wanted.MaxPrice;
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return "Otra persona acaba de cambiar una de estas unidades. Vuelve a abrir la ventana.";
+        }
+    }
+
+    /// <summary>Guarda la lista completa de competidores. Un precio que no cambió conserva su fecha mientras siga vigente.</summary>
+    public async Task<string?> SaveCompetitorsAsync(IReadOnlyList<CompetitorDraft> drafts, CancellationToken ct = default)
+    {
+        await guard.RequireAsync(ModuleAccess.Pricing);
+
+        if (tenant.PropertyId is not { } propertyId)
+            return NoPropertyMessage;
+
+        var clean = drafts.Select(d => new CompetitorDraft(InputSanitizer.Text(d.Name ?? "", 80) ?? "", Math.Round(d.WeekendPrice, 2)))
+            .Where(d => d.Name.Length > 0 || d.WeekendPrice > 0m).ToList();
+
+        if (clean.Count > MaxCompetitors)
+            return $"Elige hasta {MaxCompetitors} competidores.";
+
+        if (clean.Any(d => d.Name.Length == 0 || d.WeekendPrice is <= 0m or > MaxAmount))
+            return "Cada competidor lleva nombre y precio.";
+
+        if (clean.DistinctBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).Count() != clean.Count)
+            return "Hay un competidor repetido.";
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var before = await db.Competitors.Where(c => c.PropertyId == propertyId).ToListAsync(ct);
+        db.Competitors.RemoveRange(before);
+        db.Competitors.AddRange(clean.Select(d => new E.Competitor
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = propertyId,
+            Name = d.Name,
+            WeekendPrice = d.WeekendPrice,
+            PriceSeenAtUtc = before.FirstOrDefault(b => b.Name == d.Name && b.WeekendPrice == d.WeekendPrice && IsFresh(b.PriceSeenAtUtc, now))
+                ?.PriceSeenAtUtc ?? now
+        }));
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return "Otra persona acaba de cambiar la lista. Vuelve a abrirla.";
+        }
+    }
+
+    public async Task<string?> AddLocalEventAsync(LocalEventDraft draft, CancellationToken ct = default)
+    {
+        await guard.RequireAsync(ModuleAccess.Pricing);
+
+        if (tenant.PropertyId is not { } propertyId)
+            return NoPropertyMessage;
+
+        var name = InputSanitizer.Text(draft.Name ?? "", 80) ?? "";
+
+        if (name.Length == 0)
+            return "Escribe el nombre de la feria.";
+
+        if (draft.Through < draft.From)
+            return "El último día no puede ser antes del primero.";
+
+        if (draft.Through < Today || draft.From > Today.AddYears(2))
+            return "Elige fechas de hoy a dos años.";
+
+        if (draft.Through.DayNumber - draft.From.DayNumber > 31)
+            return "Una feria dura hasta un mes. Para una temporada, usa Reglas de tarifa.";
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        db.LocalEvents.Add(new E.LocalEvent
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = propertyId,
+            Name = name,
+            StartDate = draft.From,
+            ThroughDate = draft.Through,
+            Demand = draft.Demand
+        });
+        await db.SaveChangesAsync(ct);
+        return null;
+    }
+
+    public async Task<string?> RemoveLocalEventAsync(Guid id, CancellationToken ct = default)
+    {
+        await guard.RequireAsync(ModuleAccess.Pricing);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await db.LocalEvents.Where(e => e.Id == id && e.PropertyId == tenant.PropertyId).ExecuteDeleteAsync(ct);
+        return null;
+    }
+
+    private static bool IsFresh(DateTime seenAtUtc, DateTime now) => seenAtUtc >= now.AddDays(-FreshDays);
+
+    private async Task<(OpportunityInput Input, IReadOnlyList<CompetitorPrice> Competitors)> InputAsync(AppDbContext db, Guid propertyId, CancellationToken ct)
+    {
+        var today = Today;
+        var until = today.AddDays(OpportunityRules.HorizonDays + 32);
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        var units = await db.Units.AsNoTracking()
+            .Where(u => u.PropertyId == propertyId && u.Status == UnitStatus.Active && u.BasePrice > 0m)
+            .OrderBy(u => u.Name)
+            .Select(u => new UnitLimits(u.Id, u.Name, u.BasePrice, u.MinPrice, u.MaxPrice))
+            .ToListAsync(ct);
+        var rules = await EventQuote.RulesAsync(db, propertyId, today, until.DayNumber - today.DayNumber, ct);
+        var busy = await AutomationReader.BusyAsync(db, propertyId, today, until, ct);
+
+        var local = await db.LocalEvents.AsNoTracking()
+            .Where(e => e.PropertyId == propertyId && e.ThroughDate >= today && e.StartDate < until)
+            .ToListAsync(ct);
+        var currency = await db.Properties.Where(p => p.Id == propertyId).Select(p => p.DefaultCurrency).FirstOrDefaultAsync(ct);
+        IEnumerable<StrongDate> dates = local.Select(e => new StrongDate(e.Name, e.StartDate,
+            e.ThroughDate > e.StartDate ? e.ThroughDate : e.StartDate.AddDays(1), e.Demand, e.Id));
+
+        if (currency?.Trim() == "MXN")
+            dates = dates.Concat(MexicanHolidays.Between(today, until));
+
+        var competitors = await db.Competitors.AsNoTracking()
+            .Where(c => c.PropertyId == propertyId)
+            .OrderByDescending(c => c.WeekendPrice)
+            .Select(c => new CompetitorPrice(c.Name, c.WeekendPrice, c.PriceSeenAtUtc))
+            .ToListAsync(ct);
+
+        var decided = await (
+            from d in db.PriceDecisions.AsNoTracking()
+            join u in db.Units.AsNoTracking() on d.UnitId equals u.Id
+            where d.PropertyId == propertyId && d.EndDate > today
+                && (!d.IsApproved || db.RateRules.Any(r => r.Id == d.RateRuleId && r.IsActive))
+            orderby d.DecidedAtUtc descending
+            select new { Decision = d, u.Name }).ToListAsync(ct);
+
+        var input = new OpportunityInput(today, units, rules, busy.ToLookup(b => b.UnitId, b => (b.From, b.To)), [.. dates.OrderBy(d => d.From)],
+            OpportunityRules.Typical([.. competitors.Where(c => IsFresh(c.SeenAtUtc, now)).Select(c => c.Price)]),
+            [.. decided.Select(x => new DecidedIdea(x.Decision.Id,
+                new IdeaKey(x.Decision.UnitId, x.Decision.Kind, x.Decision.StartDate, x.Decision.EndDate), x.Name, x.Decision.IsApproved,
+                x.Decision.PricePerNight, x.Decision.PreviousAmount, LocalDay(x.Decision.DecidedAtUtc)))]);
+
+        return (input, competitors);
+    }
+
+    /// <summary>Lo ganado con reservas que entraron este mes sobre noches con una idea aprobada antes.</summary>
+    private async Task<(decimal Amount, int Nights)> EarnedAsync(AppDbContext db, Guid propertyId, CancellationToken ct)
+    {
+        var today = Today;
+        var monthStart = TimeZoneInfo.ConvertTimeToUtc(new DateTime(today.Year, today.Month, 1), clock.LocalTimeZone);
+        var rows = await (
+            from d in db.PriceDecisions.AsNoTracking()
+            join b in db.Bookings.AsNoTracking() on d.UnitId equals b.UnitId
+            where d.PropertyId == propertyId && d.IsApproved && b.Status != BookingStatus.Cancelled
+                && b.CreatedAtUtc >= monthStart && b.CreatedAtUtc >= d.DecidedAtUtc && b.CheckIn < d.EndDate && b.CheckOut > d.StartDate
+            select new { d.Kind, d.StartDate, d.EndDate, d.PricePerNight, d.PreviousAmount, b.CheckIn, b.CheckOut }).ToListAsync(ct);
+
+        decimal amount = 0m;
+        var nights = 0;
+
+        foreach (var row in rows)
+        {
+            var sold = Math.Min(row.EndDate.DayNumber, row.CheckOut.DayNumber) - Math.Max(row.StartDate.DayNumber, row.CheckIn.DayNumber);
+            var total = row.EndDate.DayNumber - row.StartDate.DayNumber;
+            nights += sold;
+            amount += OpportunityText.Gain(row.Kind, row.PricePerNight, total, row.PreviousAmount) / total * sold;
+        }
+
+        return (Math.Round(amount, 2), nights);
+    }
+
+    private DateOnly LocalDay(DateTime utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), clock.LocalTimeZone));
+
+    private void Audit(AppDbContext db, Guid propertyId, Guid actor, DateTime now, string action) => db.AuditEntries.Add(new E.AuditEntry
+    {
+        Id = Guid.CreateVersion7(),
+        PropertyId = propertyId,
+        ActorUserId = actor,
+        ActorName = session.FullName ?? "Usuario",
+        ActorRole = "",
+        Module = "pricing",
+        Action = action.Length > 500 ? action[..500] : action,
+        AtUtc = now
+    });
+}

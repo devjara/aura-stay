@@ -52,16 +52,21 @@ public sealed class EventPlanService(IDbContextFactory<AppDbContext> dbFactory, 
             from p in db.Payments.AsNoTracking()
             join u in db.Users.AsNoTracking() on p.RecordedByUserId equals u.Id into staff
             from u in staff.DefaultIfEmpty()
-            where p.InquiryId == inquiryId && p.Status == PaymentStatus.Succeeded
+            where p.InquiryId == inquiryId && (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.Refunded)
             orderby p.PaidAtUtc descending
-            select new { p.Id, p.PaidAtUtc, p.Provider, p.Amount, RecordedBy = u != null ? u.FullName : null })
+            select new { p.Id, p.PaidAtUtc, p.Provider, p.Amount, p.Currency, p.PaymentType, p.RefundsPaymentId, RecordedBy = u != null ? u.FullName : null })
             .ToListAsync(ct);
 
         return new EventPlan(inquiryId,
             await UnitsAsync(db, inquiry, ct),
             [.. inquiry.Tasks.OrderBy(t => t.SortOrder).Select(t => new EventTask(t.Id, t.Name, t.IsDone))],
             rule is null ? new EventRule(inquiry.EventType) : new EventRule(rule.EventType, rule.MaxGuests, rule.MusicUntil, rule.DamageDeposit),
-            [.. payments.Select(p => new EventPayment(p.Id, p.PaidAtUtc.ToLocalTime(), p.Provider, p.Amount, p.RecordedBy))]);
+            [.. payments.Select(p => new EventPayment(p.Id, p.PaidAtUtc.ToLocalTime(), p.Provider, p.Amount, p.RecordedBy)
+            {
+                Currency = p.Currency,
+                IsRefund = p.PaymentType == PaymentType.Refund,
+                Refundable = p.PaymentType == PaymentType.Refund ? 0m : p.Amount - payments.Where(r => r.RefundsPaymentId == p.Id).Sum(r => r.Amount)
+            })]);
     }
 
     /// <summary>Elige o quita una unidad del grupo. En un evento confirmado, además la aparta o la suelta.</summary>
@@ -289,7 +294,9 @@ public sealed class EventPlanService(IDbContextFactory<AppDbContext> dbFactory, 
             return DiscardedMessage;
 
         var lodging = await db.InquiryUnits.Where(u => u.InquiryId == inquiry.Id).SumAsync(u => u.StayAmount, ct);
-        var paid = await db.Payments.Where(p => p.InquiryId == inquiry.Id && p.Status == PaymentStatus.Succeeded).SumAsync(p => p.Amount, ct);
+        var paid = await db.Payments
+            .Where(p => p.InquiryId == inquiry.Id && (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.Refunded))
+            .SumAsync(p => p.PaymentType == PaymentType.Refund ? -p.Amount : p.Amount, ct);
         var owed = inquiry.VenueFee + lodging - paid;
 
         if (owed <= 0m)

@@ -20,6 +20,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 | [Reservaciones y padrón activo](bookings.md) | `Features/Hospitality/Bookings` | Implementado; ver límites y dependencias del módulo |
 | [Pulseras de estancia](wristbands.md) | `Features/Hospitality/Wristbands` | Implementado; una por persona, menores incluidos |
 | [Disponibilidad y calendario](availability.md) | `Features/Hospitality/Availability` | Implementado; ver límites y dependencias del módulo |
+| [Oportunidades](opportunities.md) | `Features/Hospitality/Opportunities` | Implementado; los precios de la zona se anotan a mano |
 | [Reglas de tarifa](rate-rules.md) | `Features/Hospitality/RateRules` | Implementado; ver límites y dependencias del módulo |
 | [Simulador de precios](pricing.md) | `Features/Hospitality/Pricing` | Implementado; ver límites y dependencias del módulo |
 | [Extras y servicios premium de la reserva](addons.md) | `Features/Hospitality/Addons` | Implementado; ver límites y dependencias del módulo |
