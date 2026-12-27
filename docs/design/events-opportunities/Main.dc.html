@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Oportunidades</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.step{padding:0;width:44px;font-size:18px}
+.step:disabled{opacity:.4;cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #64748b">Cabañas El Encino · datos de ejemplo</span>
+<h1 style="margin: 0; font-size: 28px; letter-spacing: -.01em">Oportunidades</h1>
+<span style="font-size: 14px; color: #475569">Dónde puedes ganar más. Nada cambia hasta que tú lo apruebes.</span>
+</div>
+<a href="Eventos.dc.html" style="font-size: 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center">Ver solicitudes de eventos</a>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{tiles}}" as="k" hint-placeholder-count="4"><section class="card" style="flex: 1 1 220px; min-width: 0; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; background: {{k.bg}}">
+<span style="font-size: 13px; font-weight: 600; color: {{k.ink}}">{{k.label}}</span>
+<strong style="font-size: 28px; letter-spacing: -.01em; font-variant-numeric: tabular-nums">{{k.value}}</strong>
+<span style="font-size: 13px; color: #475569">{{k.note}}</span>
+</section></sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="l-t" style="flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px">
+<h2 id="l-t" style="margin: 0; font-size: 18px">{{listTitle}}</h2>
+<div role="group" aria-label="Qué mostrar" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button type="button" class="btn" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="border-radius: 999px; font-size: 13px; background: {{f.bg}}; color: {{f.ink}}; border-color: {{f.line}}">{{f.label}}</button></sc-for>
+</div>
+</div>
+
+<sc-for list="{{items}}" as="o" hint-placeholder-count="6">
+<article class="card" style="padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px">
+<span aria-hidden="true" style="flex: 0 0 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: {{o.bg}}; color: {{o.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{o.icon}}"></path></svg></span>
+<div style="flex: 1 1 230px; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 12px; font-weight: 600; color: {{o.ink}}">{{o.kindLabel}}</span>
+<h3 style="margin: 0; font-size: 16px">{{o.unit}} · {{o.dates}}</h3>
+<span style="font-size: 13px; color: #475569">{{o.why}}</span>
+</div>
+<sc-if value="{{o.open}}" hint-placeholder-val="{{true}}">
+<div style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; align-items: center">
+<div style="display: flex; align-items: center; gap: 6px">
+<button type="button" class="btn step" onClick="{{o.less}}" disabled="{{o.atMin}}" aria-label="Bajar 50 pesos el precio de {{o.unit}}">−</button>
+<strong style="font-size: 18px; min-width: 74px; text-align: center; font-variant-numeric: tabular-nums">{{o.priceText}}</strong>
+<button type="button" class="btn step" onClick="{{o.more}}" disabled="{{o.atMax}}" aria-label="Subir 50 pesos el precio de {{o.unit}}">+</button>
+</div>
+<span style="font-size: 12px; color: #64748b">por noche · hoy {{o.baseText}}</span>
+</div>
+<div style="flex: 0 0 104px; display: flex; flex-direction: column; gap: 2px; text-align: right">
+<strong style="font-size: 18px; color: #1a6b47; font-variant-numeric: tabular-nums">{{o.gainText}}</strong>
+<span style="font-size: 12px; color: #64748b">{{o.gainNote}}</span>
+</div>
+<div style="flex: 0 0 auto; display: flex; gap: 8px; margin-left: auto">
+<button type="button" class="btn" onClick="{{o.drop}}">Descartar</button>
+<button type="button" class="btn main" onClick="{{o.approve}}">Aprobar</button>
+</div>
+</sc-if>
+<sc-if value="{{o.closed}}" hint-placeholder-val="{{false}}">
+<div style="margin-left: auto; display: flex; align-items: center; gap: 12px">
+<span style="font-size: 14px; font-weight: 600; color: {{o.doneInk}}">{{o.doneText}}</span>
+<button type="button" class="btn" onClick="{{o.undo}}">Deshacer</button>
+</div>
+</sc-if>
+</article>
+</sc-for>
+</section>
+
+<aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section class="card" aria-labelledby="c-t" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="c-t" style="margin: 0; font-size: 18px">Precios cerca de ti</h2><span style="font-size: 13px; color: #64748b">Una noche, del 30 de enero al 1 de febrero</span></div>
+<sc-for list="{{rivals}}" as="r" hint-placeholder-count="6"><div style="display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: {{r.weight}}"><span>{{r.name}}</span><span style="font-variant-numeric: tabular-nums">{{r.text}}</span></div>
+<div style="height: 8px; border-radius: 999px; background: #eef2f6"><div style="height: 8px; border-radius: 999px; width: {{r.width}}; background: {{r.color}}"></div></div>
+</div></sc-for>
+<span style="font-size: 13px; color: #475569">El precio típico es $2,050. Tú estás $250 abajo y ya tienes ocupado el 75 %.</span>
+<button type="button" class="btn">Elegir competidores</button>
+</section>
+
+<section class="card" aria-labelledby="f-t" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="f-t" style="margin: 0; font-size: 18px">Ferias y fechas fuertes</h2><span style="font-size: 13px; color: #64748b">Los festivos llegan solos. Las ferias las anotas tú.</span></div>
+<sc-for list="{{dates}}" as="d" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 12px">
+<span style="flex: 0 0 52px; padding: 7px 0; border-radius: 12px; background: #fdeee2; color: #8f4312; display: flex; flex-direction: column; align-items: center; line-height: 1.15"><strong style="font-size: 17px">{{d.day}}</strong><span style="font-size: 12px">{{d.month}}</span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{d.name}}</span><span style="font-size: 13px; color: #64748b">{{d.note}}</span></span>
+</div></sc-for>
+<button type="button" class="btn">Anotar una feria</button>
+</section>
+</aside>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.kinds = {
+gap: { label: 'Noche vacía', bg: '#e3f1fa', ink: '#005c80', icon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z' },
+market: { label: 'Precio del mercado', bg: '#efe9fa', ink: '#5b3aa0', icon: 'M4 20V10M10 20V4M16 20v-8M22 20H2' },
+fair: { label: 'Feria o festivo', bg: '#fdeee2', ink: '#8f4312', icon: 'M5 21V4M5 4h13l-3 4 3 4H5' }
+};
+this.data = [
+{ id: 1, kind: 'gap', unit: 'Cabaña 4', dates: '3 al 7 de enero', why: '4 noches sin vender y faltan 6 días.', base: 2200, price: 2000, min: 2000, max: 2200, nights: 4 },
+{ id: 2, kind: 'gap', unit: 'Cabaña 1', dates: '29 al 31 de diciembre', why: 'Es pasado mañana y sigue libre.', base: 1800, price: 1450, min: 1300, max: 1800, nights: 2 },
+{ id: 3, kind: 'fair', unit: 'Cabaña 1', dates: '10 al 14 de febrero', why: 'Feria del pueblo, demanda alta.', base: 1800, price: 2250, min: 1300, max: 2600, nights: 4 },
+{ id: 4, kind: 'fair', unit: 'Cabaña 4', dates: '10 al 14 de febrero', why: 'Feria del pueblo, demanda alta.', base: 2200, price: 2600, min: 2000, max: 2600, nights: 4 },
+{ id: 5, kind: 'market', unit: 'Cabaña 1', dates: '30 de enero al 1 de febrero', why: 'Las de la zona cobran $2,050 y tú $1,800.', base: 1800, price: 2050, min: 1300, max: 2600, nights: 2 },
+{ id: 6, kind: 'fair', unit: 'Cabaña 4', dates: '13 al 15 de marzo', why: 'Puente de Benito Juárez.', base: 2200, price: 2400, min: 2000, max: 2600, nights: 2 }
+];
+this.state = { filter: 'all', price: {}, done: {} };
+}
+renderVals() {
+const s = this.state, money = n => '$' + Math.round(n).toLocaleString('en-US');
+const price = o => s.price[o.id] ?? o.price;
+const gain = o => (o.kind === 'gap' ? price(o) : price(o) - o.base) * o.nights;
+const sum = (kind, st) => this.data.filter(o => (s.done[o.id] ?? 'open') === st && (kind === 'gap') === (o.kind === 'gap')).reduce((t, o) => t + gain(o), 0);
+const mark = (id, v) => () => this.setState(p => ({ done: { ...p.done, [id]: v } }));
+const move = (o, n) => () => this.setState(p => ({ price: { ...p.price, [o.id]: Math.min(o.max, Math.max(o.min, (p.price[o.id] ?? o.price) + n)) } }));
+const approved = this.data.filter(o => s.done[o.id] === 'yes');
+const open = this.data.filter(o => !s.done[o.id] || s.done[o.id] === 'open').length;
+const shown = this.data.filter(o => s.filter === 'all' || o.kind === s.filter);
+const names = [['all', 'Todas'], ['gap', 'Noches vacías'], ['market', 'Mercado'], ['fair', 'Ferias']];
+return {
+listTitle: open === 0 ? 'Todo revisado' : open === 1 ? 'Queda 1 por decidir' : 'Tienes ' + open + ' por decidir',
+tiles: [
+{ label: 'Noches que puedes llenar', value: money(sum('gap', 'open')), note: 'si se venden con la oferta', bg: '#e3f1fa', ink: '#005c80' },
+{ label: 'De más por subir precio', value: money(sum('up', 'open')), note: 'si se venden al precio nuevo', bg: '#fdeee2', ink: '#8f4312' },
+{ label: 'Aprobado hoy', value: money(approved.reduce((t, o) => t + gain(o), 0)), note: approved.length + (approved.length === 1 ? ' cambio aplicado' : ' cambios aplicados'), bg: '#e2f3ea', ink: '#1a6b47' },
+{ label: 'Ganado en diciembre', value: '$6,420', note: 'de 5 noches vendidas con estas ideas', bg: '#ffffff', ink: '#475569' }
+],
+filters: names.map(([id, label]) => ({ label, on: s.filter === id, pick: () => this.setState({ filter: id }), bg: s.filter === id ? '#d9eeeb' : '#ffffff', ink: s.filter === id ? '#0b5a54' : '#475569', line: s.filter === id ? '#48a69b' : '#cbd5e1' })),
+items: shown.map(o => {
+const k = this.kinds[o.kind], st = s.done[o.id] ?? 'open', p = price(o), g = gain(o);
+return { ...o, bg: k.bg, ink: k.ink, icon: k.icon, kindLabel: k.label, open: st === 'open', closed: st !== 'open',
+priceText: money(p), baseText: money(o.base), atMin: p <= o.min, atMax: p >= o.max,
+gainText: (g < 0 ? '−' : '+') + money(Math.abs(g)), gainNote: o.kind === 'gap' ? 'si se vende' : 'de más',
+less: move(o, -50), more: move(o, 50), approve: mark(o.id, 'yes'), drop: mark(o.id, 'no'), undo: mark(o.id, 'open'),
+doneText: st === 'yes' ? 'Aprobado a ' + money(p) + ' por noche' : 'Descartada', doneInk: st === 'yes' ? '#1a6b47' : '#475569' };
+}),
+rivals: [['Competidor C', 2400], ['Competidor A', 2100], ['Competidor E', 2050], ['Competidor B', 1950], ['Tú', 1800], ['Competidor D', 1700]].map(([name, v]) => ({ name, text: money(v), width: Math.round(v / 24) + '%', color: name === 'Tú' ? '#0f766e' : '#c9bde8', weight: name === 'Tú' ? 700 : 400 })),
+dates: [
+{ day: '1', month: 'feb', name: 'Día de la Constitución', note: 'Festivo · demanda media' },
+{ day: '10', month: 'feb', name: 'Feria del pueblo', note: 'Hasta el 14 · demanda alta' },
+{ day: '15', month: 'mar', name: 'Benito Juárez', note: 'Puente · demanda media' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

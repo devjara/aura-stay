@@ -1,0 +1,36 @@
+@using AuraStay.Web.Common.Domain
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+
+<section class="lead-list" aria-label="Solicitudes">
+    @foreach (var status in StatusText.Pipeline)
+    {
+        var rows = Rows.Where(r => r.Status == status).OrderByDescending(r => r.IsLate(NowUtc)).ToList();
+        if (rows.Count == 0) { continue; }
+
+        <div class="lead-list__group" @key="status">
+            <h2 class="lead-list__title">@StatusText.Plural(status) <span>@rows.Count</span></h2>
+            @foreach (var row in rows)
+            {
+                <button type="button" class="lead-list__item" data-tone="@EventTypeText.Tone(row.EventType)" @key="row.Id"
+                        aria-pressed="@(row.Id == SelectedId ? "true" : "false")" @onclick="() => OnSelect.InvokeAsync(row)">
+                    <span class="lead-list__date"><strong>@row.DesiredDate.Day</strong><span>@row.DesiredDate.ToString("MMM", InquiryRow.Culture).TrimEnd('.')</span></span>
+                    <span class="lead-list__text">
+                        <strong>@row.Title</strong>
+                        <span>@EventTypeText.Label(row.EventType) · @row.GuestsLabel@(row.Total > 0m ? $" · {Money.Format(row.Total)}" : "")</span>
+                        <span class="lead-list__alert @AlertClass(row)">@row.AlertLabel(NowUtc)</span>
+                    </span>
+                </button>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<InquiryRow> Rows { get; set; } = [];
+    [Parameter] public Guid? SelectedId { get; set; }
+    [Parameter] public DateTime NowUtc { get; set; }
+    [Parameter] public EventCallback<InquiryRow> OnSelect { get; set; }
+
+    private string AlertClass(InquiryRow row) =>
+        row.IsLate(NowUtc) ? "is-late" : row.Status == InquiryStatus.Confirmed && row.Owed > 0m ? "is-owed" : "";
+}

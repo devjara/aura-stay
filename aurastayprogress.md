@@ -11380,3 +11380,25 @@ Pedido: preparar la base de los flujos de n8n, que irán antes que la página de
 - **Propuesto:** flujos comunes y una entrada pequeña por cliente, con su secreto. AuraStay enviaría también el resumen y las noches libres, sin que n8n lo consulte.
 - **Pendiente en n8n:** descartar repetidos por la firma y no por `X-AuraStay-Delivery`, que no va firmado.
 - **Pantallas en maqueta:** Oportunidades y mejora de Solicitudes de eventos.
+
+## 186. Solicitudes de eventos con dinero y unidades · Claude · 27 de diciembre de 2026
+
+Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Oportunidades.
+
+- **Pantalla nueva:** lista por estado y ficha con unidades del grupo, dinero, pendientes y reglas. Sustituye a la tabla, el tablero y la ventana de detalle.
+- **Tipos nuevos:** XV años, cumpleaños, reunión de amigos y otro.
+- **Confirmar aparta** las unidades elegidas, todas o ninguna.
+- **Anticipos y pagos** entran en la caja de quien cobra.
+- **Avisos a n8n:** solicitud recibida y evento confirmado, que no se emitían.
+- **Migración nueva:** `PrivateEventPlan`.
+
+**Probado en el navegador** con una base temporal: elegir, cobrar, confirmar, reglas y edición. Suite completa: 2512 pruebas correctas. **Sin probar:** celular.
+
+**Pendiente:** devolver dinero de un evento, y decidir si el total lleva impuestos.
+
+**Para continuar**
+
+1. Oportunidades: noches vacías, precio mínimo y máximo, mercado y ferias.
+2. Emitir lo que esperan los flujos: resumen del día, noches vacías y eventos por vencer.
+3. Conectar «Avisos» en n8n.
+4. Lo demás sigue en los apartados 184 y 185.

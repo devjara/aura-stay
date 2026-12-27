@@ -12,7 +12,12 @@ Gestionar solicitudes de eventos privados, coordinadores, estados y padrón de i
 
 ## Datos y reglas funcionales
 
-events.PrivateEventInquiries y events.InquiryGuests; los coordinadores proceden de usuarios de la propiedad.
+events.PrivateEventInquiries, InquiryGuests, InquiryUnits, InquiryTasks y EventTypeRules; los coordinadores proceden de usuarios de la propiedad.
+
+- El total es la renta del lugar más el hospedaje de las unidades elegidas.
+- Al confirmar, las unidades se apartan todas juntas. Si una ya está ocupada, no se confirma.
+- Una solicitud nueva sin respuesta en 24 horas se marca como urgente.
+- Las reglas (máximo de personas, música y depósito) son por tipo de evento. Avisan, no impiden.
 
 El resumen para compartir no cotiza precios que no existan. Un teléfono no utilizable no debe producir un enlace.
 
@@ -26,6 +31,9 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 2 | Cambiar estado o coordinador | Se actualiza la solicitud dentro de la propiedad. |
 | 3 | Consultar conflicto de boda | Se muestra el conflicto que devuelve el servicio, sin inventar disponibilidad. |
 | 4 | Administrar invitados | Altas, cambios y bajas actualizan el padrón persistido. |
+| 5 | Confirmar con unidades elegidas | Aparecen bloqueadas en Disponibilidad con el motivo Evento privado. |
+| 6 | Registrar un anticipo en efectivo | Pide caja abierta y entra en su corte. |
+| 7 | Quitar la confirmación | Las unidades vuelven a la venta. |
 
 ## Preparación y validación por ambiente
 

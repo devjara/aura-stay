@@ -1,6 +1,7 @@
 using System.Globalization;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Input;
+using AuraStay.Web.Features.Hospitality.Bookings.Models;
 
 namespace AuraStay.Web.Features.Events.Leads.Models;
 
@@ -21,6 +22,59 @@ public sealed record InquiryRow(
     string? AssignedToName,
     DateTime CreatedAtUtc)
 {
+    public int Nights { get; init; } = 1;
+    public decimal VenueFee { get; init; }
+    public decimal Lodging { get; init; }
+    public decimal Paid { get; init; }
+    public int PendingTasks { get; init; }
+
+    public decimal Total => VenueFee + Lodging;
+
+    /// <summary>Lo que falta por pagar. Negativo si pagó de más.</summary>
+    public decimal Owed => Total - Paid;
+
+    /// <summary>El anticipo que se propone: la mitad del total, sin centavos.</summary>
+    public decimal SuggestedDeposit => Math.Min(Math.Ceiling(Total / 2m), Total);
+
+    /// <summary>Horas que se esperan antes de avisar que nadie ha contestado.</summary>
+    public const int AnswerHours = 24;
+
+    public bool IsLate(DateTime nowUtc) => Status == InquiryStatus.New && nowUtc - CreatedAtUtc >= TimeSpan.FromHours(AnswerHours);
+
+    public string NightsLabel => Nights switch { 0 => "sin hospedaje", 1 => "1 noche", _ => $"{Nights} noches" };
+
+    public string LongDateLabel
+    {
+        get
+        {
+            var text = DesiredDate.ToString("dddd d 'de' MMMM 'de' yyyy", Culture);
+            return char.ToUpper(text[0], Culture) + text[1..];
+        }
+    }
+
+    /// <summary>Lo que hay que saber de la solicitud sin abrirla.</summary>
+    public string AlertLabel(DateTime nowUtc)
+    {
+        if (Status == InquiryStatus.Discarded)
+            return Paid > 0m ? $"Descartada con {Money.Format(Paid)} pagados" : "Descartada";
+
+        if (Status == InquiryStatus.Confirmed)
+        {
+            var money = Owed > 0m ? $"Faltan {Money.Format(Owed)}" : Total > 0m ? "Pagado" : "Sin importe";
+            return PendingTasks > 0 ? $"{money} · {PendingTasks} {(PendingTasks == 1 ? "pendiente" : "pendientes")}" : money;
+        }
+
+        if (Paid > 0m)
+            return "Anticipo recibido";
+
+        if (Status == InquiryStatus.InReview)
+            return "Espera el anticipo";
+
+        var hours = Math.Max(0, (int)(nowUtc - CreatedAtUtc).TotalHours);
+        var since = hours switch { 0 => "hace un momento", 1 => "hace 1 hora", < 48 => $"hace {hours} horas", _ => $"hace {hours / 24} días" };
+        return hours >= AnswerHours ? $"Sin responder desde {since}" : $"Llegó {since}";
+    }
+
     public static CultureInfo Culture { get; } = new("es-MX");
 
     /// <summary>A partir de aquí la reserva deja de ser una reserva normal.</summary>
@@ -117,18 +171,23 @@ public static class EventTypeText
         PrivateEventType.Wedding => "Boda",
         PrivateEventType.Honeymoon => "Luna de miel",
         PrivateEventType.PrivateDinner => "Cena privada",
+        PrivateEventType.Quinceanera => "XV años",
+        PrivateEventType.Birthday => "Cumpleaños",
+        PrivateEventType.Gathering => "Reunión de amigos",
+        PrivateEventType.Other => "Otro evento",
         _ => "Corporativo / Grupo"
     };
 
-    /// <summary>
-    /// El color de cada tipo.
-    /// </summary>
-    public static string BadgeClass(PrivateEventType type) => type switch
+    /// <summary>El color de cada tipo, con los nombres de la hoja de estilos de la pantalla.</summary>
+    public static string Tone(PrivateEventType type) => type switch
     {
-        PrivateEventType.Wedding => "bg-warning-transparent",
-        PrivateEventType.Honeymoon => "bg-purple-transparent",
-        PrivateEventType.PrivateDinner => "bg-info-transparent",
-        _ => "bg-primary-transparent"
+        PrivateEventType.Wedding => "purple",
+        PrivateEventType.Honeymoon or PrivateEventType.Quinceanera => "pink",
+        PrivateEventType.Birthday => "orange",
+        PrivateEventType.Gathering => "blue",
+        PrivateEventType.PrivateDinner => "amber",
+        PrivateEventType.Corporate => "teal",
+        _ => "gray"
     };
 
     public static string Icon(PrivateEventType type) => type switch
@@ -136,6 +195,10 @@ public static class EventTypeText
         PrivateEventType.Wedding => "ti ti-heart",
         PrivateEventType.Honeymoon => "ti ti-plane",
         PrivateEventType.PrivateDinner => "ti ti-glass-full",
+        PrivateEventType.Quinceanera => "ti ti-crown",
+        PrivateEventType.Birthday => "ti ti-cake",
+        PrivateEventType.Gathering => "ti ti-users",
+        PrivateEventType.Other => "ti ti-calendar-event",
         _ => "ti ti-briefcase"
     };
 }
@@ -170,21 +233,6 @@ public static class StatusText
         _ => "Descartadas"
     };
 
-    public static string BadgeClass(InquiryStatus status) => status switch
-    {
-        InquiryStatus.New => "bg-warning-transparent",
-        InquiryStatus.InReview => "bg-info-transparent",
-        InquiryStatus.Confirmed => "bg-success-transparent",
-        _ => "bg-light text-muted"
-    };
-
-    public static string Icon(InquiryStatus status) => status switch
-    {
-        InquiryStatus.New => "ti ti-sparkles",
-        InquiryStatus.InReview => "ti ti-search",
-        InquiryStatus.Confirmed => "ti ti-circle-check",
-        _ => "ti ti-circle-x"
-    };
 }
 
 /// <summary>Los tramos del desplegable de fecha deseada.</summary>
@@ -206,7 +254,7 @@ public static class HorizonText
 /// <summary>
 /// Qué estados enseña el filtro.
 /// </summary>
-public enum StatusFilter { Open, New, InReview, Confirmed, Discarded, All }
+public enum StatusFilter { Current, Open, New, InReview, Confirmed, Discarded, All }
 
 public static class StatusFilterText
 {
@@ -214,7 +262,8 @@ public static class StatusFilterText
 
     public static string Label(StatusFilter filter) => filter switch
     {
-        StatusFilter.Open => "Abiertas (Nuevas y En revisión)",
+        StatusFilter.Current => "Vigentes",
+        StatusFilter.Open => "Sin confirmar",
         StatusFilter.New => "Nuevas",
         StatusFilter.InReview => "En revisión",
         StatusFilter.Confirmed => "Confirmadas",
@@ -224,6 +273,7 @@ public static class StatusFilterText
 
     public static bool Matches(StatusFilter filter, InquiryStatus status) => filter switch
     {
+        StatusFilter.Current => status != InquiryStatus.Discarded,
         StatusFilter.Open => status is InquiryStatus.New or InquiryStatus.InReview,
         StatusFilter.New => status == InquiryStatus.New,
         StatusFilter.InReview => status == InquiryStatus.InReview,
@@ -245,9 +295,9 @@ public sealed record LeadFilter
     public string Search { get; init; } = "";
 
     /// <summary>
-    /// Arranca en «Abiertas».
+    /// Arranca en «Vigentes»: todo menos lo descartado y lo que ya pasó y está pagado.
     /// </summary>
-    public StatusFilter Status { get; init; } = StatusFilter.Open;
+    public StatusFilter Status { get; init; } = StatusFilter.Current;
 
     public PrivateEventType? Type { get; init; }
 
@@ -258,7 +308,7 @@ public sealed record LeadFilter
 
     public bool HasAny =>
         !string.IsNullOrWhiteSpace(Search)
-        || Status != StatusFilter.Open
+        || Status != StatusFilter.Current
         || Type is not null
         || Coordinator is not null
         || Horizon != LeadHorizon.All;
@@ -269,6 +319,9 @@ public sealed record LeadFilter
     public bool Matches(InquiryRow row, DateOnly today)
     {
         if (!StatusFilterText.Matches(Status, row.Status))
+            return false;
+
+        if (Status == StatusFilter.Current && row.Status == InquiryStatus.Confirmed && row.IsPast(today) && row.Owed <= 0m)
             return false;
 
         if (Type is { } type && row.EventType != type)
@@ -316,34 +369,39 @@ public sealed record LeadFilter
 /// <summary>Los cuatro indicadores de la tira.</summary>
 public sealed record LeadKpis(
     int New,
-    int InReview,
+    int Late,
+    decimal InPlay,
+    int OpenCount,
     int UpcomingConfirmed,
     int UpcomingGuests,
-    int WeddingDatesBlocked)
+    decimal ConfirmedTotal,
+    decimal Owed,
+    int OwingCount)
 {
-    public static LeadKpis Empty { get; } = new(0, 0, 0, 0, 0);
+    public static LeadKpis Empty { get; } = new(0, 0, 0m, 0, 0, 0, 0m, 0m, 0);
 
     /// <summary>Hay algo sin atender, así que el indicador avisa en ámbar.</summary>
     public bool NeedsAttention => New > 0;
 
-    public static LeadKpis From(IReadOnlyList<InquiryRow> all, DateOnly today)
+    public static LeadKpis From(IReadOnlyList<InquiryRow> all, DateOnly today, DateTime nowUtc)
     {
+        var open = all.Where(i => i.Status is InquiryStatus.New or InquiryStatus.InReview).ToList();
+        var owing = all.Where(i => i.Status == InquiryStatus.Confirmed && i.Owed > 0m).ToList();
+
         var upcoming = all
             .Where(i => i.Status == InquiryStatus.Confirmed && i.DesiredDate >= today)
             .ToList();
 
-        var blocked = all
-            .Where(i => i.BlocksWeddingDate && i.Status == InquiryStatus.Confirmed)
-            .Select(i => i.DesiredDate)
-            .Distinct()
-            .Count();
-
         return new LeadKpis(
             New: all.Count(i => i.Status == InquiryStatus.New),
-            InReview: all.Count(i => i.Status == InquiryStatus.InReview),
+            Late: all.Count(i => i.IsLate(nowUtc)),
+            InPlay: open.Sum(i => i.Total),
+            OpenCount: open.Count,
             UpcomingConfirmed: upcoming.Count,
             UpcomingGuests: upcoming.Sum(i => i.EstimatedGuests),
-            WeddingDatesBlocked: blocked);
+            ConfirmedTotal: upcoming.Sum(i => i.Total),
+            Owed: owing.Sum(i => i.Owed),
+            OwingCount: owing.Count);
     }
 }
 
@@ -359,8 +417,9 @@ public sealed record InquiryDraft(
     string? ClientPhone,
     string? Notes,
     bool BlocksWeddingDate,
-    InquiryStatus Status,
-    Guid? AssignedToUserId);
+    Guid? AssignedToUserId,
+    int Nights,
+    decimal VenueFee);
 
 /// <summary>
 /// La boda que ya tiene tomada una fecha.

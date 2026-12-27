@@ -172,6 +172,10 @@ public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Notes).HasMaxLength(1500);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
+        b.Property(x => x.Nights).HasDefaultValue(1).ValueGeneratedNever();
+        b.Property(x => x.VenueFee).HasPrecision(12, 2);
+        b.Property(x => x.ConfirmedAtUtc).HasColumnType("datetime2(3)");
+
         b.HasIndex(x => new { x.PropertyId, x.DesiredDate }, "IX_PrivateEventInquiries_Agenda");
 
         b.HasIndex(x => new { x.PropertyId, x.DesiredDate }, "UX_PrivateEventInquiries_OneWeddingPerDay")
@@ -179,7 +183,11 @@ public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<
             .HasFilter("[BlocksWeddingDate] = 1 AND [Status] = 'confirmed'");
 
         b.ToTable("PrivateEventInquiries", "events", t =>
-            t.HasCheckConstraint("CK_PrivateEventInquiries_Guests", "[EstimatedGuests] >= 1"));
+        {
+            t.HasCheckConstraint("CK_PrivateEventInquiries_Guests", "[EstimatedGuests] >= 1");
+            t.HasCheckConstraint("CK_PrivateEventInquiries_Nights", "[Nights] BETWEEN 0 AND 30");
+            t.HasCheckConstraint("CK_PrivateEventInquiries_Venue", "[VenueFee] >= 0");
+        });
 
         b.HasOne<Property>()
             .WithMany()
@@ -189,6 +197,74 @@ public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<
         b.HasOne<User>()
             .WithMany()
             .HasForeignKey(x => x.AssignedToUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class InquiryUnitConfiguration : IEntityTypeConfiguration<InquiryUnit>
+{
+    public void Configure(EntityTypeBuilder<InquiryUnit> b)
+    {
+        b.ToTable("InquiryUnits", "events", t => t.HasCheckConstraint("CK_InquiryUnits_Amount", "[StayAmount] >= 0"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.StayAmount).HasPrecision(12, 2);
+        b.HasIndex(x => new { x.InquiryId, x.UnitId }).IsUnique();
+
+        b.HasOne(x => x.Inquiry)
+            .WithMany(x => x.Units)
+            .HasForeignKey(x => x.InquiryId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne<Unit>()
+            .WithMany()
+            .HasForeignKey(x => x.UnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasOne<ManualBlock>()
+            .WithMany()
+            .HasForeignKey(x => x.ManualBlockId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+public sealed class InquiryTaskConfiguration : IEntityTypeConfiguration<InquiryTask>
+{
+    public void Configure(EntityTypeBuilder<InquiryTask> b)
+    {
+        b.ToTable("InquiryTasks", "events");
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.HasIndex(x => new { x.InquiryId, x.SortOrder });
+
+        b.HasOne(x => x.Inquiry)
+            .WithMany(x => x.Tasks)
+            .HasForeignKey(x => x.InquiryId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class EventTypeRuleConfiguration : IEntityTypeConfiguration<EventTypeRule>
+{
+    public void Configure(EntityTypeBuilder<EventTypeRule> b)
+    {
+        b.ToTable("EventTypeRules", "events", t =>
+        {
+            t.HasCheckConstraint("CK_EventTypeRules_Guests", "[MaxGuests] IS NULL OR [MaxGuests] >= 1");
+            t.HasCheckConstraint("CK_EventTypeRules_Deposit", "[DamageDeposit] IS NULL OR [DamageDeposit] >= 0");
+        });
+
+        b.HasKey(x => new { x.PropertyId, x.EventType });
+        b.Property(x => x.EventType).HasConversion(EnumMaps.PrivateEventType).HasMaxLength(30);
+        b.Property(x => x.MusicUntil).HasColumnType("time(0)");
+        b.Property(x => x.DamageDeposit).HasPrecision(12, 2);
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

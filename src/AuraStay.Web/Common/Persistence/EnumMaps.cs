@@ -116,7 +116,11 @@ public static class EnumMaps
         (Domain.PrivateEventType.Wedding, "wedding"),
         (Domain.PrivateEventType.Honeymoon, "honeymoon"),
         (Domain.PrivateEventType.PrivateDinner, "private_dinner"),
-        (Domain.PrivateEventType.Corporate, "corporate"));
+        (Domain.PrivateEventType.Corporate, "corporate"),
+        (Domain.PrivateEventType.Quinceanera, "quinceanera"),
+        (Domain.PrivateEventType.Birthday, "birthday"),
+        (Domain.PrivateEventType.Gathering, "gathering"),
+        (Domain.PrivateEventType.Other, "other"));
 
     public static readonly ValueConverter<InquiryStatus, string> InquiryStatus = For(
         (Domain.InquiryStatus.New, "new"),

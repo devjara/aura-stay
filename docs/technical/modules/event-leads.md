@@ -6,6 +6,20 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### Ficha del evento · 27 de diciembre de 2026
+
+Archivos: `Leads.razor`, `LeadList.razor`, `EventCard.razor`, `EventPaymentModal.razor`, `EventRuleModal.razor`, `Services/EventPlanService.cs` y `Services/EventQuote.cs`. La tabla, el tablero y la ventana de detalle se quitaron. La maqueta y sus desvíos están en [`docs/design/events-opportunities`](../../design/events-opportunities/README.md).
+
+- **Elegida no es apartada.** Elegir una unidad no la quita de la venta. Al confirmar se crea un `ManualBlock` por unidad, todas o ninguna, con el turno `DbLocks.Nights` que usan las reservas.
+- **Dejar de estar confirmada** suelta los bloqueos. Si el evento ya empezó, solo las noches que faltan.
+- **Cambiar fecha o noches** de un evento confirmado con unidades se rechaza: habría que volver a comprobar que estén libres.
+- **Si alguien borra el bloqueo** desde Bloqueos manuales, la unidad vuelve a «Elegida» (`SetNull`).
+- **Hospedaje:** usa `BookingQuoteEngine`, con las mismas reglas de tarifa que una reserva. Se guarda al elegir y se recalcula si cambian la fecha o las noches. No suma impuestos ni descuento por estancia larga.
+- **Pagos:** van a `core.Payments` con `InquiryId` y el sello de caja, así que entran en el corte. Piden el permiso de editar Pagos. El identificador de la operación es el de la fila: repetirla no cobra dos veces.
+- **Sin devolución:** todavía no hay reembolso de un evento. Descartar uno pagado avisa de que el dinero no se devuelve solo. Estos cobros no salen en la lista de Pagos, que solo une reservas.
+- **`StateHasChanged` en `PayAsync` y `SaveRulesAsync`:** la ventana los llama con un `Func`, que no repinta a la página. Sin eso, el pago se guardaba y la ventana seguía abierta.
+- **Celular:** se ve la lista o la ficha, no las dos. `is-open` solo se pone al tocar una solicitud.
+
 ### [`Features/Events/Leads/GuestAvatar.razor`](../../../src/AuraStay.Web/Features/Events/Leads/GuestAvatar.razor)
 
 En `<span class="avatar @SizeClass avatar-rounded @GuestKindText.AvatarClass(Kind) @ExtraClass"`:
@@ -186,98 +200,6 @@ Como métodos y no como lambdas en el atributo: el texto vacío al que
 caen se escribe "" en C#, y dentro de un atributo Razor delimitado por
 comillas eso no hay forma de escribirlo sin pelearse con el escapado.
 
-### [`Features/Events/Leads/LeadBoard.razor`](../../../src/AuraStay.Web/Features/Events/Leads/LeadBoard.razor)
-
-En `<div class="table-responsive">`:
-
-Modo tablero: el embudo en cuatro columnas.
-
-Es la vista con la que se trabaja la bandeja, no con la que se repasa:
-aquí se ve de un golpe dónde se atasca el trabajo —veinte en revisión y
-ninguna confirmada— que es justo lo que una tabla ordenada por fecha
-esconde.
-
-Sin arrastrar y soltar: mover una tarjeta a «Confirmada» puede chocar con
-la regla de una boda por día, y un arrastre que se deshace solo al soltar,
-sin poder enseñar el motivo, se siente roto. Los botones dicen a dónde va
-y pueden explicar por qué no.
-
-En `<button type="button"`:
-
-Un botón y no un div con onclick: se
-llega con el tabulador y se abre con
-Enter.
-
-En `private static IReadOnlyList<InquiryStatus> MovesFrom(InquiryStatus status) => status switch`:
-
-Dos botones como mucho: avanzar y descartar. Desde las columnas finales el único movimiento es volver a revisión, que es lo que se hace cuando un cliente reaparece.
-
-En `private static string MoveColor(InquiryStatus from, InquiryStatus to) => RowAction.Color(`:
-
-El mismo código de color que las acciones de las tablas: descartar es
-rojo, reabrir es ámbar y avanzar es verde.
-
-### [`Features/Events/Leads/LeadDetailModal.razor`](../../../src/AuraStay.Web/Features/Events/Leads/LeadDetailModal.razor)
-
-En `@if (_overlay.IsMounted && Row is { } row)`:
-
-Detalle de una solicitud: lo que se mira al contestarle al cliente.
-
-Cambia estado y coordinador en el sitio, sin pasar por el formulario
-completo, porque es lo que de verdad se hace a diario con un lead. El
-resto de campos se leen aquí y se editan en el otro modal.
-
-En `@if (Clash is { } clash && row.Status != InquiryStatus.Confirmed)`:
-
-Aviso en vivo: se ve antes de intentar confirmar, no
-después de que el guardado lo rechace.
-
-En `<div class="col-12">`:
-
-── El evento ──
-
-En `<div class="col-12">`:
-
-── Contacto ──
-Era cuatro líneas seguidas sin aire —nombre, correo y
-teléfono apilados a `fs-12`— y ninguna se podía usar:
-el correo y el teléfono eran texto, así que escribirle
-al cliente pasaba por seleccionar y copiar.
-
-Ahora es la misma ficha que el panel de Reservaciones:
-avatar, nombre, y cada vía de contacto en su propia
-fila con su acción al final. Es lo que se mira
-mientras se contesta, así que es lo que menos puede
-estar amontonado.
-
-En `@if (row.WhatsAppDigits is { Length: > 0 } digits)`:
-
-Sin los dígitos completos el
-enlace de wa.me no lleva a
-ningún sitio, así que se
-deshabilita en vez de ofrecer
-uno roto. Lo decide el mismo
-`PhoneForWhatsApp` que usan
-Reservaciones y Propiedad.
-
-En `<div class="col-12">`:
-
-── Notas ──
-
-En `@if (row.Status == InquiryStatus.Confirmed)`:
-
-Solo con la fecha ya reservada: antes de confirmar
-no hay nada que bloquear, y el botón prometería un
-salto que no lleva a ninguna parte útil.
-
-En `private static string MailtoLink(InquiryRow row)`:
-
-El asunto lleva el título de la solicitud porque el cliente que pidió presupuesto para una boda y otro para una cena de empresa reciben el mismo correo si no se dice de qué va.
-
-En `private static string WhatsAppLink(string digits, InquiryRow row)`:
-
-Dice «sobre su solicitud» y no «su evento confirmado» a propósito: el lead puede estar en Nueva, y el resumen que se copia al portapapeles ya tiene cuidado de lo mismo.
-
 ### [`Features/Events/Leads/LeadFilterBar.razor`](../../../src/AuraStay.Web/Features/Events/Leads/LeadFilterBar.razor)
 
 En `<div class="card custom-card mb-3">`:
@@ -303,40 +225,6 @@ En `<span class="avatar avatar-md avatar-rounded @(Kpis.NeedsAttention ? "bg-war
 
 Ámbar solo cuando hay algo sin atender: un indicador que
 avisa siempre deja de avisar.
-
-### [`Features/Events/Leads/LeadTable.razor`](../../../src/AuraStay.Web/Features/Events/Leads/LeadTable.razor)
-
-En `<div class="card custom-card">`:
-
-Modo tabla: la bandeja como lista, para repasar y contestar.
-
-Presentacional: no habla con el servicio, solo avisa hacia arriba.
-
-En `@if (row.BlocksWeddingDate)`:
-
-Solo cuando reserva la fecha en
-exclusiva: es lo que explica por qué
-otra boda no cabe ese día.
-
-En `<td class="text-end">`:
-
-Cuatro acciones —detalle, avance, invitados y
-editar—, así que van al menú de tres puntos
-de `RowActions`, cada una con su icono y su
-color. Sin avance posible quedan tres y salen
-como botones.
-
-En `private const int PageSize = 8;`:
-
-Menos que en otras tablas a propósito: cada fila lleva tres líneas de contacto, así que diez ocupan lo que veinte en una lista normal.
-
-En `private static InquiryStatus? NextStatus(InquiryStatus status) => status switch`:
-
-Confirmada y Descartada son finales: desde ahí se cambia por el detalle, a propósito, para que no se deshaga una confirmación de un clic sin querer.
-
-En `protected override void OnParametersSet()`:
-
-`PageSlice{T}.Of` recorta la página al total, así que filtrar estando en la página 4 deja en la 1 en vez de en una página vacía. El número se guarda recortado para que el paginador y la tabla digan lo mismo.
 
 ### [`Features/Events/Leads/Leads.razor`](../../../src/AuraStay.Web/Features/Events/Leads/Leads.razor)
 
@@ -754,3 +642,7 @@ Esta prueba existe por un fallo concreto: el avatar del contacto en el modal de 
 #### `LeadTests.The_clash_message_names_the_wedding_that_took_the_date()`
 
 #### `LeadTests.The_summary_greets_by_first_name_and_states_the_booking()`
+
+### `EventPlanSqlTests`
+
+Crea el servicio una vez por prueba cuando hay dos operaciones a la vez: `TestSession.For` usa `HttpContextAccessor`, y crear otro deja sin persona al anterior.

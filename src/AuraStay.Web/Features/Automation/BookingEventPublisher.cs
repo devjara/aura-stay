@@ -1,5 +1,6 @@
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Features.Events.Leads.Models;
 using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Notifications.GuestEmails.Services;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Automation;
 
 /// <summary>
-/// Revisa las reservas y los cobros recién guardados y emite su evento por los canales encendidos. Cada uno se apunta antes de emitirse: pasar dos veces no lo repite.
+/// Revisa las reservas, los cobros y los eventos privados recién guardados y emite su evento por los canales encendidos. Cada uno se apunta antes de emitirse: pasar dos veces no lo repite.
 /// </summary>
 public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFactory, NotificationCenterService notifications,
     TimeProvider clock, ILogger<BookingEventPublisher> log)
@@ -21,6 +22,9 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
 
     /// <summary>La fila que dice desde cuándo emite una propiedad.</summary>
     public const string StartMark = "start";
+
+    private const string InquiryCreated = "events.private_inquiry_created";
+    private const string InquiryConfirmed = "events.confirmed";
 
     private sealed record Due(string EventKey, Guid SourceId, Guid BookingId, decimal Amount = 0m, string Currency = "", PaymentProvider? Provider = null);
 
@@ -82,6 +86,8 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
             }
         }
 
+        sent += await InquiriesAsync(db, propertyId, from > now - CatchUp ? from : now - CatchUp, now, ct);
+
         await db.PublishedEvents.IgnoreQueryFilters()
             .Where(e => e.PropertyId == propertyId && e.EventType != StartMark && e.PublishedAtUtc < now - Keep)
             .ExecuteDeleteAsync(ct);
@@ -133,24 +139,75 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
         return [.. due.ExceptBy(done, d => d.SourceId)];
     }
 
-    private async Task<bool> PublishAsync(Guid propertyId, Due item, E.Booking booking, DateTime now, CancellationToken ct)
+    /// <summary>Las solicitudes de evento privado que entraron o se confirmaron.</summary>
+    private async Task<int> InquiriesAsync(AppDbContext db, Guid propertyId, DateTime since, DateTime now, CancellationToken ct)
     {
-        if (!await ClaimAsync(propertyId, item.EventKey, item.SourceId, now, ct))
-            return false;
+        var rows = await db.PrivateEventInquiries.IgnoreQueryFilters().AsNoTracking()
+            .Where(i => i.PropertyId == propertyId
+                && (i.CreatedAtUtc > since && i.CreatedAtUtc <= now
+                    || i.Status == InquiryStatus.Confirmed && i.ConfirmedAtUtc > since && i.ConfirmedAtUtc <= now))
+            .Select(i => new { i.Id, i.Title, i.EventType, i.DesiredDate, i.EstimatedGuests, i.ClientName, i.Status, i.CreatedAtUtc, i.ConfirmedAtUtc,
+                Total = i.VenueFee + i.Units.Sum(u => u.StayAmount) })
+            .ToListAsync(ct);
 
+        var ids = rows.Select(r => r.Id).ToArray();
+        var done = (await db.PublishedEvents.IgnoreQueryFilters().AsNoTracking()
+            .Where(e => ids.Contains(e.SourceId)).Select(e => new { e.EventType, e.SourceId }).ToListAsync(ct))
+            .Select(e => (e.EventType, e.SourceId)).ToHashSet();
+        var sent = 0;
+
+        foreach (var row in rows)
+        {
+            var name = row.Title.Length <= 120 ? row.Title : row.Title[..120];
+            var created = row.CreatedAtUtc > since && row.CreatedAtUtc <= now;
+            var confirmed = row.Status == InquiryStatus.Confirmed && row.ConfirmedAtUtc > since && row.ConfirmedAtUtc <= now;
+            var message = $"{row.ClientName} · {row.EstimatedGuests} personas, {row.DesiredDate:dd/MM/yyyy}.";
+            var data = new
+            {
+                title = row.Title,
+                type = EventTypeText.Label(row.EventType),
+                clientName = row.ClientName,
+                eventDate = row.DesiredDate,
+                guests = row.EstimatedGuests,
+                total = row.Total
+            };
+
+            if (created && !done.Contains((InquiryCreated, row.Id))
+                && await EmitAsync(propertyId, InquiryCreated, row.Id, $"Solicitud de evento: {name}", message, null, row.Id, data, now, ct))
+                sent++;
+
+            if (confirmed && !done.Contains((InquiryConfirmed, row.Id))
+                && await EmitAsync(propertyId, InquiryConfirmed, row.Id, $"Evento confirmado: {name}", message, null, row.Id, data, now, ct))
+                sent++;
+        }
+
+        return sent;
+    }
+
+    private Task<bool> PublishAsync(Guid propertyId, Due item, E.Booking booking, DateTime now, CancellationToken ct)
+    {
         var (title, message, data) = Describe(item, booking);
+        return EmitAsync(propertyId, item.EventKey, item.SourceId, title, message, booking.BookingCode, booking.Id, data, now, ct);
+    }
+
+    /// <summary>Apunta el evento y lo emite. Si falla, borra el apunte para que salga en la próxima pasada.</summary>
+    private async Task<bool> EmitAsync(Guid propertyId, string eventKey, Guid sourceId, string title, string message, string? reference,
+        Guid entityId, object data, DateTime now, CancellationToken ct)
+    {
+        if (!await ClaimAsync(propertyId, eventKey, sourceId, now, ct))
+            return false;
 
         try
         {
-            await notifications.PublishAsync(propertyId, item.EventKey, title, message, booking.BookingCode, booking.Id, data, ct);
+            await notifications.PublishAsync(propertyId, eventKey, title, message, reference, entityId, data, ct);
             return true;
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "No se pudo emitir {Event} de la reserva {Code}; se intenta en la próxima pasada.", item.EventKey, booking.BookingCode);
+            log.LogError(ex, "No se pudo emitir {Event} de {Reference}; se intenta en la próxima pasada.", eventKey, reference ?? entityId.ToString());
             await using var db = await dbFactory.CreateDbContextAsync(CancellationToken.None);
             await db.PublishedEvents.IgnoreQueryFilters()
-                .Where(e => e.EventType == item.EventKey && e.SourceId == item.SourceId)
+                .Where(e => e.EventType == eventKey && e.SourceId == sourceId)
                 .ExecuteDeleteAsync(CancellationToken.None);
             return false;
         }

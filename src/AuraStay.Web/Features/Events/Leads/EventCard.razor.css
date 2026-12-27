@@ -1,0 +1,77 @@
+.event-card {
+    display: flex; flex-direction: column; gap: 1.375rem; padding: 1.5rem; border: 1px solid rgba(100, 116, 139, .13); border-radius: 1rem;
+    background: var(--custom-white); box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 20px -10px rgba(16, 24, 40, .12);
+}
+.event-card > section, .event-card__pair > section { display: flex; flex-direction: column; gap: .625rem; min-width: 0; }
+.event-card h2 { margin: 0; font-size: 1.375rem; font-weight: 700; overflow-wrap: anywhere; }
+.event-card h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.event-card .btn { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; }
+.event-card .event-card__back { display: none; align-self: flex-start; }
+.event-card__head, .event-card__section-head, .event-card__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.event-card__head > div:first-child { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+.event-card__section-head { align-items: center; }
+.event-card__kind { font-size: .8125rem; font-weight: 600; color: var(--event-ink); }
+.event-card__muted { font-size: .8125rem; color: #64748b; }
+.event-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.event-card__warning { margin: 0; padding: .625rem .875rem; border-radius: .75rem; background: #fdf0d5; color: #7a4a00; font-size: .8125rem; }
+.event-card__places { font-size: .8125rem; font-weight: 600; }
+.event-card__places.is-ok { color: #1a6b47; }
+.event-card__places.is-short { color: #7a4a00; }
+.event-card__units { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: .625rem; }
+.event-card__unit {
+    display: flex; flex-direction: column; gap: .125rem; min-height: 2.75rem; padding: .75rem .875rem; text-align: left;
+    border: 1.5px solid #cbd5e1; border-radius: .75rem; background: #fff; color: #334155;
+}
+.event-card__unit strong { font-size: .875rem; }
+.event-card__unit span { font-size: .75rem; }
+.event-card__unit:hover:not(:disabled) { border-color: #48a69b; }
+.event-card__unit[aria-pressed="true"] { border-color: #48a69b; background: #d9eeeb; color: #0b5a54; }
+.event-card__unit:disabled:not([aria-pressed="true"]) { border-color: #e2e8f0; background: #f1f5f9; color: #64748b; }
+.event-card__unit:focus-visible { outline: 3px solid #48a69b; outline-offset: 2px; }
+.event-card__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17.5rem, 100%), 1fr)); gap: 1.25rem; }
+.event-card__money { display: flex; flex-direction: column; gap: .5625rem; margin: 0; padding: .875rem 1rem; border-radius: .75rem; background: #f8fafc; color: #1e293b; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.event-card__money > div { display: flex; justify-content: space-between; gap: 1rem; }
+.event-card__money dt { font-weight: inherit; }
+.event-card__money dd { margin: 0; }
+.event-card__money .is-total { padding-top: .5625rem; border-top: 1px solid #dbe3ec; font-weight: 700; }
+.event-card__money .is-paid { color: #1a6b47; }
+.event-card__money .is-owed { font-weight: 700; color: #7a4a00; }
+.event-card__payments { display: flex; flex-direction: column; gap: .375rem; margin: 0; padding: 0; list-style: none; font-size: .8125rem; }
+.event-card__payments li { display: flex; justify-content: space-between; }
+.event-card__task { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.event-card__task label { flex: 1; display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; font-size: .875rem; cursor: pointer; overflow-wrap: anywhere; }
+.event-card__task input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: #0f766e; }
+.event-card__task.is-done label { color: #64748b; }
+.event-card__new-task { display: flex; gap: .5rem; }
+.event-card__rules { display: flex; flex-wrap: wrap; gap: .5rem; }
+.event-card__rules span { padding: .5rem .875rem; border-radius: 999px; background: #eef2f6; color: #334155; font-size: .8125rem; }
+.event-card__contact { display: flex; flex-wrap: wrap; gap: .25rem .875rem; margin: 0; font-size: .875rem; overflow-wrap: anywhere; }
+.event-card__contact a { color: #0f5e57; }
+.event-card__notes { margin: 0; font-size: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.event-card__foot { align-items: center; padding-top: 1.125rem; border-top: 1px solid rgba(100, 116, 139, .16); }
+.event-card__owner { display: flex; align-items: center; gap: .625rem; font-size: .8125rem; white-space: nowrap; }
+.event-card__sure { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .8125rem; font-weight: 600; }
+[data-tone="purple"] { --event-ink: #5b3aa0; }
+[data-tone="pink"] { --event-ink: #8a3a63; }
+[data-tone="orange"] { --event-ink: #8f4312; }
+[data-tone="blue"] { --event-ink: #005c80; }
+[data-tone="amber"] { --event-ink: #7a4a00; }
+[data-tone="teal"] { --event-ink: #0b5a54; }
+[data-tone="gray"] { --event-ink: #475569; }
+@media (max-width: 991.98px) {
+    .event-card { padding: 1.125rem; }
+    .event-card .event-card__back { display: inline-flex; }
+}
+[data-theme-mode="dark"] .event-card { --event-ink: #9fc4dc; }
+[data-theme-mode="dark"] .event-card__muted { color: #a9b4c4; }
+[data-theme-mode="dark"] .event-card__places.is-ok { color: #86d3ab; }
+[data-theme-mode="dark"] .event-card__places.is-short { color: #f2be6e; }
+[data-theme-mode="dark"] .event-card__money { background: rgba(148, 163, 184, .1); color: inherit; }
+[data-theme-mode="dark"] .event-card__money .is-total { border-color: rgba(148, 163, 184, .25); }
+[data-theme-mode="dark"] .event-card__money .is-paid { color: #86d3ab; }
+[data-theme-mode="dark"] .event-card__money .is-owed { color: #f2be6e; }
+[data-theme-mode="dark"] .event-card__unit { border-color: rgba(148, 163, 184, .35); background: transparent; color: inherit; }
+[data-theme-mode="dark"] .event-card__unit[aria-pressed="true"] { border-color: #48a69b; background: rgba(72, 166, 155, .2); color: #b9e6e0; }
+[data-theme-mode="dark"] .event-card__unit:disabled:not([aria-pressed="true"]) { border-color: rgba(148, 163, 184, .2); background: rgba(148, 163, 184, .08); color: #a9b4c4; }
+[data-theme-mode="dark"] .event-card__rules span { background: rgba(148, 163, 184, .14); color: inherit; }
+[data-theme-mode="dark"] .event-card__contact a { color: #86cfc5; }

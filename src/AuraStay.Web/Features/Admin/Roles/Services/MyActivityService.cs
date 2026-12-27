@@ -126,6 +126,7 @@ public sealed class MyActivityService(
             .Select(p => new
             {
                 p.PaidAtUtc, p.PaymentType, p.Provider, p.Status, p.Amount,
+                Event = db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == p.InquiryId).Select(i => i.Title).FirstOrDefault(),
                 Booking = db.Bookings.IgnoreQueryFilters().Where(b => b.Id == p.BookingId).Select(b => b.BookingCode).FirstOrDefault()
             })
             .ToListAsync(ct);
@@ -156,7 +157,7 @@ public sealed class MyActivityService(
             .. payments.Select(p => new MyActivityEvent(Local(p.PaidAtUtc), MyActivityKind.Payments,
                 p.PaymentType == PaymentType.Refund ? "ti ti-receipt-refund" : "ti ti-credit-card",
                 MyActivityRules.PaymentText(p.PaymentType, p.Provider, p.Status),
-                p.Booking is null ? "Sin reserva" : $"Reserva {p.Booking}",
+                p.Booking is not null ? $"Reserva {p.Booking}" : p.Event is not null ? $"Evento {p.Event}" : "Sin reserva",
                 p.PaymentType == PaymentType.Refund ? -p.Amount : p.Amount)
             {
                 IsCharge = p.PaymentType is not (PaymentType.Refund or PaymentType.Tip)

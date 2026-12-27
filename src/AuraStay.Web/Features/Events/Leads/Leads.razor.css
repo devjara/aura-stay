@@ -1,0 +1,8 @@
+.leads-layout { display: grid; grid-template-columns: minmax(20rem, 25rem) minmax(0, 1fr); align-items: start; gap: 1.25rem; margin-bottom: 1.5rem; }
+.leads-layout__list, .leads-layout__card { min-width: 0; }
+@media (max-width: 991.98px) {
+    .leads-layout { grid-template-columns: minmax(0, 1fr); }
+    .leads-layout__card { display: none; }
+    .leads-layout.is-open .leads-layout__card { display: block; }
+    .leads-layout.is-open .leads-layout__list { display: none; }
+}

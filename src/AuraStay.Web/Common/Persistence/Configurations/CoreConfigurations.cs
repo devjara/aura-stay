@@ -642,7 +642,7 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
     {
         b.ToTable("Payments", "core", t =>
         {
-            t.HasCheckConstraint("CK_Payments_Owner", "([BookingId] IS NOT NULL AND [TableCheckId] IS NULL) OR ([BookingId] IS NULL AND [TableCheckId] IS NOT NULL)");
+            t.HasCheckConstraint("CK_Payments_Owner", "(CASE WHEN [BookingId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [TableCheckId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [InquiryId] IS NULL THEN 0 ELSE 1 END) = 1");
             t.HasCheckConstraint("CK_Payments_Amount", "[Amount] > 0");
         });
 
@@ -700,6 +700,13 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         b.HasOne<TableCheck>()
             .WithMany()
             .HasForeignKey(x => x.TableCheckId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasIndex(x => x.InquiryId).HasFilter("[InquiryId] IS NOT NULL");
+
+        b.HasOne<PrivateEventInquiry>()
+            .WithMany()
+            .HasForeignKey(x => x.InquiryId)
             .OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne<CashShift>()

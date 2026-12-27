@@ -490,6 +490,7 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad (acelera cortes) |
 | `BookingId` | `Guid?` | **FK** → `core.Bookings` | Reserva pagada. Opcional desde la migración `RestaurantTableOrders` (11 de diciembre de 2026): un cobro del restaurante no la lleva |
 | `TableCheckId` | `Guid?` | **FK** → `restaurant.TableChecks`, `Restrict` | La cuenta de mesa que paga. Índice filtrado `IS NOT NULL`. Añadida el 11 de diciembre de 2026 |
+| `InquiryId` | `Guid?` | **FK** → `events.PrivateEventInquiries`, `Restrict` | El evento privado que paga. Índice filtrado `IS NOT NULL` |
 | `Provider` | `string(30)` | NOT NULL | `stripe`, `mercadopago`, `transfer`, `cash`, `pos_terminal` |
 | `ProviderEventId` | `string(150)?` | **UNIQUE (Provider, ProviderEventId)** | Idempotencia webhook (filtrado) |
 | `ProviderPaymentRef` | `string(150)?` | NULL | ID de cargo/transacción |
@@ -504,7 +505,7 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 
 **CHECK** `CK_Payments_Amount`: `Amount > 0`. Un reembolso también se guarda en positivo y lo distingue `PaymentType`.
 
-**CHECK** `CK_Payments_Owner`: un cobro es **o** de una estancia (`BookingId`) **o** de una cuenta de mesa (`TableCheckId`), nunca de las dos ni de ninguna. Si un cobro del restaurante llevara también la reserva, `Booking.PaidAmount` lo sumaría como pago de la estancia.
+**CHECK** `CK_Payments_Owner`: un cobro es de una estancia (`BookingId`), de una cuenta de mesa (`TableCheckId`) **o** de un evento privado (`InquiryId`): exactamente uno. Si un cobro del restaurante llevara también la reserva, `Booking.PaidAmount` lo sumaría como pago de la estancia.
 
 **`tip`** es la propina de una cuenta de mesa: entra al corte de su turno de caja (efectivo o terminal) pero no es ingreso. El panel de inicio y Reportes la dejan fuera.
 
@@ -662,7 +663,7 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | Identificador |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
-| `EventType` | `string(30)` | NOT NULL | `wedding`, `honeymoon`, `private_dinner`, `corporate` |
+| `EventType` | `string(30)` | NOT NULL | `wedding`, `honeymoon`, `private_dinner`, `corporate`, `quinceanera`, `birthday`, `gathering`, `other` |
 | `Title` | `string(180)` | NOT NULL | Ej. `Boda Sofía & Marc` |
 | `DesiredDate` | `DateOnly` | **INDEX**, NOT NULL | Fecha solicitada |
 | `EstimatedGuests` | `int` | NOT NULL | Número de invitados |
@@ -674,6 +675,36 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `Status` | `string(20)` | NOT NULL | `new`, `in_review`, `confirmed`, `discarded` |
 | `AssignedToUserId` | `Guid?` | **FK** → `auth.Users` | Coordinador asignado |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de solicitud |
+| `Nights` | `int` | NOT NULL, **CHECK** 0 a 30 | Noches de hospedaje del grupo. `0` = nadie se queda |
+| `VenueFee` | `decimal(12,2)` | NOT NULL, **CHECK** ≥ 0 | Renta del lugar, aparte del hospedaje |
+| `ConfirmedAtUtc` | `DateTime?` | NULL | Última confirmación. La lee el emisor de eventos |
+
+### `events.InquiryUnits` *(Unidades de un Evento Privado)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `InquiryId` | `Guid` | **FK** → `events.PrivateEventInquiries`, **Cascade** | Evento. Único con `UnitId` |
+| `UnitId` | `Guid` | **FK** → `core.Units`, `Restrict` | Unidad elegida |
+| `StayAmount` | `decimal(12,2)` | NOT NULL, **CHECK** ≥ 0 | Hospedaje de todas las noches |
+| `ManualBlockId` | `Guid?` | **FK** → `core.ManualBlocks`, `SetNull` | El bloqueo que la aparta. `NULL` = solo elegida |
+
+### `events.InquiryTasks` *(Pendientes de un Evento Privado)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `InquiryId` | `Guid` | **FK** → `events.PrivateEventInquiries`, **Cascade** | Evento |
+| `Name` | `string(120)` | NOT NULL | Qué falta |
+| `IsDone` | `bool` | NOT NULL | Listo |
+| `SortOrder` | `int` | **INDEX** `(InquiryId, SortOrder)` | Orden |
+
+### `events.EventTypeRules` *(Reglas por Tipo de Evento)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `PropertyId` | `Guid` | **PK**, **FK** → `core.Properties` | Propiedad |
+| `EventType` | `string(30)` | **PK** | Tipo de evento |
+| `MaxGuests` | `int?` | NULL | Máximo de personas |
+| `MusicUntil` | `TimeOnly?` | NULL | Hasta qué hora hay música |
+| `DamageDeposit` | `decimal(12,2)?` | NULL | Depósito por daños |
 
 ### `events.InquiryGuests` *(Lista de Invitados de un Evento Privado)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -1130,7 +1161,7 @@ Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma
 | `UserRole` | `Users.Role` | `SuperAdmin`, `Admin`, `Staff` *(PascalCase: viajan en el JWT, no en SQL de negocio)* |
 | `IcalPlatform` | `IcalFeeds.Platform` | `booking`, `airbnb`, `expedia`, `other` |
 | `SyncStatus` | `IcalFeeds.LastSyncStatus` | `ok`, `error` |
-| `EventType` | `PrivateEventInquiries.EventType` | `wedding`, `honeymoon`, `private_dinner`, `corporate` |
+| `EventType` | `PrivateEventInquiries.EventType`, `EventTypeRules.EventType` | `wedding`, `honeymoon`, `private_dinner`, `corporate`, `quinceanera`, `birthday`, `gathering`, `other` |
 | `InquiryStatus` | `PrivateEventInquiries.Status` | `new`, `in_review`, `confirmed`, `discarded` |
 | `EventGuestKind` | `InquiryGuests.Kind` | `adult`, `minor` |
 | `MealPeriod` | `RestaurantSchedules.MealPeriod` | `breakfast`, `lunch`, `dinner` |

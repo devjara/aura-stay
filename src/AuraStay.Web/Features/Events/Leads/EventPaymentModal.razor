@@ -1,0 +1,71 @@
+@using AuraStay.Web.Common.Domain
+@using AuraStay.Web.Common.Ui.Dialogs
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+@using AuraStay.Web.Features.Hospitality.Payments.Models
+
+<AppDialog Id="event-payment" Title="@($"Registrar pago · {Row.Title}")" OnClose="CloseAsync">
+    <EditForm Model="this" OnSubmit="SubmitAsync">
+        <div class="modal-body d-flex flex-column gap-3">
+            @if (_error is { } error)
+            {
+                <div class="alert alert-danger py-2 mb-0" role="alert">@error</div>
+            }
+            <p class="mb-0">Total @Money.Format(Row.Total) · Ya pagó @Money.Format(Row.Paid) · <strong>Falta @Money.FormatExact(Row.Owed)</strong></p>
+            <div>
+                <label class="form-label" for="ep-amount">Cuánto recibes</label>
+                <CurrencyInput id="ep-amount" class="form-control" @bind-Value="_amount" disabled="@_saving" />
+            </div>
+            <div>
+                <label class="form-label" for="ep-method">Cómo paga</label>
+                <select id="ep-method" class="form-select" @bind="_provider" disabled="@_saving">
+                    @foreach (var provider in PaymentText.DeskProviders)
+                    {
+                        <option value="@provider" @key="provider">@provider.Label()</option>
+                    }
+                </select>
+                @if (_provider == PaymentProvider.Cash)
+                {
+                    <p class="text-muted fs-12 mb-0 mt-1">El efectivo entra a tu caja: tiene que estar abierta en Pagos.</p>
+                }
+            </div>
+            <div>
+                <label class="form-label" for="ep-reference">Referencia <span class="text-muted fw-normal">(opcional)</span></label>
+                <input id="ep-reference" type="text" class="form-control" maxlength="150" @bind="_reference" disabled="@_saving" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@(_saving || _amount <= 0m)">@(_saving ? "Guardando…" : "Registrar pago")</button>
+        </div>
+    </EditForm>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public InquiryRow Row { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el motivo si no se registró, o <c>null</c>.</summary>
+    [Parameter, EditorRequired] public Func<EventPaymentDraft, Task<string?>> OnSubmit { get; set; } = null!;
+
+    private readonly Guid _command = Guid.CreateVersion7();
+    private decimal _amount;
+    private PaymentProvider _provider = PaymentProvider.Transfer;
+    private string _reference = "";
+    private bool _saving;
+    private string? _error;
+
+    protected override void OnInitialized() => _amount = Row.Paid == 0m ? Row.SuggestedDeposit : Row.Owed;
+
+    private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (_saving)
+            return;
+
+        _saving = true;
+        _error = null;
+        _error = await OnSubmit(new EventPaymentDraft(_command, Row.Id, _provider, _amount, _reference));
+        _saving = false;
+    }
+}
