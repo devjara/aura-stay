@@ -31,7 +31,7 @@
         <div class="unit-columns">
             <section class="unit-overview" aria-labelledby="dashboard-unit-room-title">
                 <div class="unit-room">
-                    <img src="@ImageSource" width="307" height="464" alt="" />
+                    <img src="@ImageSource" width="720" height="540" alt="" />
                     <div>
                         <span class="unit-status" data-tone="@DoorRules.Tone(Unit.State)">@DoorRules.Label(Unit.State)</span>
                         <h2 id="dashboard-unit-room-title">@Unit.Name · @DoorRules.Label(Unit.Style)</h2>
@@ -121,15 +121,7 @@
     /// <summary>El huso de la propiedad, para leer la hora de los pedidos.</summary>
     [Parameter] public TimeZoneInfo TimeZone { get; set; } = TimeZoneInfo.Local;
 
-    private string ImageSource => "/assets/images/rooms/door-" + (Unit.State switch
-    {
-        DoorState.Occupied => "occupied",
-        DoorState.Arriving or DoorState.Turnover => "arriving",
-        DoorState.Departing => "departing",
-        DoorState.Maintenance => "maintenance",
-        DoorState.Blocked => "blocked",
-        _ => "free"
-    }) + ".webp";
+    private string ImageSource => Unit.CabinImage ?? CabinArt.For(Unit.UnitId, []);
 
     private string RoomSubtitle => Unit.Category.Length > 0 ? $"{Unit.Category} · {DoorRules.Label(Unit.Style)}" : DoorRules.Label(Unit.Style);
 

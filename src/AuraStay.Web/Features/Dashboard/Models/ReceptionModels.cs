@@ -140,7 +140,7 @@ public sealed record UnitStay(DoorStay Stay, IReadOnlyList<StayPerson> People, I
 /// <summary>Otra unidad con estancia hoy, para saltar a ella desde el detalle.</summary>
 public sealed record UnitLink(Guid Id, string Name, DoorState State);
 
-/// <summary>El detalle de una unidad hoy: su puerta, su estancia y las otras unidades con gente.</summary>
+/// <summary>El detalle de una unidad hoy: su cabaña ilustrada, su estancia y las otras unidades con gente.</summary>
 public sealed record DashboardUnitToday(
     Guid UnitId,
     string Name,
@@ -150,4 +150,5 @@ public sealed record DashboardUnitToday(
     DoorState State,
     UnitStay? Stay,
     IReadOnlyList<UnitLink> Others,
-    bool UsesWristbands = false);
+    bool UsesWristbands = false,
+    string? CabinImage = null);

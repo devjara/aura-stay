@@ -1,3 +1,4 @@
+using AuraStay.Web.Features.Dashboard;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
@@ -115,6 +116,18 @@ public sealed class ReceptionBoardServiceSqlTests(SqlTestDatabase database) : IA
         Assert.Equal([newer, older], stay.Orders.Select(o => o.Id));
         Assert.Equal(2, stay.Orders[1].Lines.Single().Quantity);
         Assert.Contains(unit.Others, o => o.Id == units[0]);
+    }
+
+    /// <summary>El detalle enseña la misma cabaña que el directorio, también en las unidades sin estancia.</summary>
+    [Fact]
+    public async Task The_detail_shows_the_same_cabin_as_the_directory()
+    {
+        var board = (await Service().GetAsync(Day))!;
+        var directory = CabinArt.Assign(board.Doors.Units.Select(u => u.Id));
+
+        Assert.NotEmpty(directory);
+        foreach (var (id, image) in directory)
+            Assert.Equal(image, (await Service().GetUnitAsync(id, Day))!.CabinImage);
     }
 
     /// <summary>Una unidad de otra propiedad, o una sesión sin propiedad, no abre nada.</summary>

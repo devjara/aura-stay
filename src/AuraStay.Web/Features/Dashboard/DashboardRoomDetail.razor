@@ -1,10 +1,14 @@
 <div class="room-detail" aria-labelledby="@HeadingId">
     <header class="room-detail-head">
-        <span class="room-detail-eyebrow">Cuarto seleccionado</span>
+        <span class="room-detail-eyebrow">Cabaña seleccionada</span>
         <h3 id="@HeadingId">@Unit.Name</h3>
         <span class="room-detail-category">@Unit.Category · @DoorRules.Label(Unit.Style)</span>
-        <span class="room-detail-state" data-tone="@DoorRules.Tone(Day.State)">@DoorRules.Label(Day.State)</span>
+        <span class="room-detail-state" data-tone="@DoorRules.Tone(Day.State)">@(Day.State == DoorState.Free ? "Disponible" : DoorRules.Label(Day.State))</span>
     </header>
+    @if (!string.IsNullOrEmpty(ImageSource))
+    {
+        <img class="room-detail-art" src="@ImageSource" width="720" height="540" alt="" />
+    }
     @if (Day.Stay is { } stay)
     {
         <dl class="room-detail-facts">
@@ -21,7 +25,7 @@
         <div class="room-detail-actions">
             @if (Today)
             {
-                <a class="btn btn-primary" href="@($"/inicio/unidad/{Unit.Id}")">Ver cuarto<i class="ti ti-arrow-right ms-2" aria-hidden="true"></i></a>
+                <a class="btn btn-primary" href="@($"/inicio/unidad/{Unit.Id}")">Ver cabaña<i class="ti ti-arrow-right ms-2" aria-hidden="true"></i></a>
             }
             <a class="btn @(Today ? "btn-outline-primary" : "btn-primary")" href="@($"/hospitality/bookings?buscar={Uri.EscapeDataString(stay.Code)}")">Abrir reserva<i class="ti ti-external-link ms-2" aria-hidden="true"></i></a>
             <span class="room-detail-code">Folio: @stay.Code</span>
@@ -31,13 +35,17 @@
     else
     {
         <div class="room-detail-empty">
-            <i class="ti @(Day.State == DoorState.Free ? "ti-door" : "ti-lock")" aria-hidden="true"></i>
-            <strong>@(Day.State == DoorState.Free ? "Listo para una nueva estancia" : "Cuarto fuera de venta")</strong>
-            <p>@(Day.State == DoorState.Free ? "Sin reserva este día. Consulta el calendario para elegir la estancia completa." : Day.State == DoorState.Maintenance ? "Fuera de venta por mantenimiento." : "Bloqueado para este día.")</p>
+            <strong>@(Day.State == DoorState.Free ? "Sin reserva para este día" : "Cabaña fuera de venta")</strong>
+            <span>@DashboardText.LongDay(Day.Date)</span>
+            <p>@(Day.State == DoorState.Free ? "Sin reserva este día. Consulta el calendario para elegir la estancia completa." : Day.State == DoorState.Maintenance ? "Fuera de venta por mantenimiento." : "Bloqueada para este día.")</p>
         </div>
         @if (CanBook && Day.State == DoorState.Free)
         {
             <a class="btn btn-primary" href="@($"/hospitality/bookings?nueva=1&unidad={Uri.EscapeDataString(Unit.Name)}&entrada={Day.Date:yyyy-MM-dd}&salida={Day.Date.AddDays(1):yyyy-MM-dd}")">Nueva reserva<i class="ti ti-plus ms-2" aria-hidden="true"></i></a>
+        }
+        @if (Today)
+        {
+            <a class="btn btn-outline-primary" href="@($"/inicio/unidad/{Unit.Id}")">Ver cabaña<i class="ti ti-external-link ms-2" aria-hidden="true"></i></a>
         }
         <a class="room-detail-calendar" href="/hospitality/availability">Consultar calendario<i class="ti ti-arrow-right ms-1" aria-hidden="true"></i></a>
     }
@@ -51,5 +59,6 @@
     [Parameter, EditorRequired] public DoorDay Day { get; set; } = default!;
     [Parameter] public bool Today { get; set; }
     [Parameter] public bool UsesWristbands { get; set; }
+    [Parameter] public string? ImageSource { get; set; }
     [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
 }

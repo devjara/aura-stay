@@ -2,25 +2,25 @@
     <header class="rooms-heading">
         <div>
             <span class="rooms-eyebrow">Disponibilidad y estancias</span>
-            <h2 id="dashboard-doors-title">Tus cuartos</h2>
-            <p>Encuentra un cuarto y consulta su reserva.</p>
+            <h2 id="dashboard-doors-title">Tus cabañas</h2>
+            <p>Encuentra una cabaña y consulta su reserva.</p>
         </div>
         <a class="btn btn-light" href="/hospitality/availability"><i class="ti ti-calendar me-2" aria-hidden="true"></i>Calendario</a>
     </header>
     @if (Doors.Units.Count == 0 || Doors.Days == 0)
     {
-        <DashboardEmpty Kind="EmptyKind.FirstUse" Art="EmptyArt.Units" Icon="ti-door-off" Title="Aún no hay unidades" Text="Da de alta tus unidades para ver sus cuartos." Action="Configurar unidades" Href="/hospitality/units" Tall="true" />
+        <DashboardEmpty Kind="EmptyKind.FirstUse" Art="EmptyArt.Units" Icon="ti-door-off" Title="Aún no hay unidades" Text="Da de alta tus cabañas para verlas aquí." Action="Configurar unidades" Href="/hospitality/units" Tall="true" />
     }
     else
     {
         <div class="rooms-overview">
             <div class="rooms-summary" aria-label="Resumen del día seleccionado">
-                <span><i class="ti ti-door" aria-hidden="true"></i><strong>@Doors.Units.Count</strong> unidades</span>
-                <span><i class="ti ti-login" aria-hidden="true"></i><strong>@Arrivals</strong> llegadas</span>
-                <span><i class="ti ti-logout" aria-hidden="true"></i><strong>@Departures</strong> salidas</span>
+                <span><i class="ti ti-door" aria-hidden="true"></i><strong>@Doors.Units.Count</strong> @(Doors.Units.Count == 1 ? "cabaña" : "cabañas")</span>
+                <span><i class="ti ti-login" aria-hidden="true"></i><strong>@Arrivals</strong> @(Arrivals == 1 ? "llegada" : "llegadas")</span>
+                <span><i class="ti ti-logout" aria-hidden="true"></i><strong>@Departures</strong> @(Departures == 1 ? "salida" : "salidas")</span>
                 <span class="rooms-occupancy"><strong>@SleepingPct.ToString("0.#", DashboardText.Spanish)%</strong> esa noche</span>
             </div>
-            <div class="rooms-days" role="group" aria-label="Día de los cuartos">
+            <div class="rooms-days" role="group" aria-label="Día de las cabañas">
                 @for (var i = 0; i < Doors.Days; i++)
                 {
                     var index = i;
@@ -31,12 +31,13 @@
                 }
             </div>
         </div>
-        <div class="rooms-explorer">
-            <div class="rooms-directory">
-                <div class="rooms-tools">
-                    <SearchField Placeholder="Buscar cuarto o huésped" AriaLabel="Buscar cuarto, huésped o folio de reserva" Value="@_search" ValueChanged="ChangeSearch" />
+        <div class="rooms-toolbar">
+            <div class="rooms-tools">
+                <SearchField Placeholder="Buscar cabaña o huésped" AriaLabel="Buscar cabaña, huésped o folio de reserva" Value="@_search" ValueChanged="ChangeSearch" />
+                @if (HasCategories)
+                {
                     <label class="rooms-category">
-                        <span class="visually-hidden">Categoría de los cuartos</span>
+                        <span class="visually-hidden">Categoría de las cabañas</span>
                         <select class="form-select" value="@_category" @onchange="ChangeCategory">
                             <option value="">Todas las categorías</option>
                             @foreach (var category in Doors.Units.OrderBy(u => u.CategoryOrder).ThenBy(u => u.Category).Select(u => u.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct())
@@ -45,70 +46,85 @@
                             }
                         </select>
                     </label>
-                </div>
-                <div class="rooms-filters" role="group" aria-label="Estado de los cuartos">
-                    <button type="button" class="rooms-filter" aria-pressed="@(_state is null ? "true" : "false")" @onclick="() => ChangeState(null)">Todos <span>@_scoped.Count</span></button>
-                    @foreach (var state in States.Where(s => Count(s) > 0 || s == _state))
-                    {
-                        <button type="button" class="rooms-filter" data-state="@StateKey(state)" aria-pressed="@(_state == state ? "true" : "false")" @onclick="() => ChangeState(state)">@FilterLabel(state) <span>@Count(state)</span></button>
-                    }
-                </div>
-                <div class="rooms-results" role="status" aria-live="polite">
-                    <span>@(_slice.TotalItems == 0 ? "Sin cuartos para estos filtros" : $"{_slice.RangeLabel} cuartos")</span><span>@DashboardText.LongDay(Date)</span>
-                </div>
+                }
+            </div>
+            <div class="rooms-filters" role="group" aria-label="Estado de las cabañas">
+                <button type="button" class="rooms-filter" aria-pressed="@(_state is null ? "true" : "false")" @onclick="() => ChangeState(null)">Todas <span>@_scoped.Count</span></button>
+                @foreach (var state in States.Where(s => Count(s) > 0 || s == _state))
+                {
+                    <button type="button" class="rooms-filter" data-state="@StateKey(state)" aria-pressed="@(_state == state ? "true" : "false")" @onclick="() => ChangeState(state)">@FilterLabel(state) <span>@Count(state)</span></button>
+                }
+            </div>
+        </div>
+        <div class="rooms-results" role="status" aria-live="polite">
+            <span>@(_slice.TotalItems == 0 ? "Sin cabañas para estos filtros" : $"{_slice.RangeLabel} cabañas")</span><span>@DashboardText.LongDay(Date)</span>
+        </div>
+        <div class="rooms-explorer">
+            <div class="rooms-directory">
                 @if (_slice.TotalItems == 0)
                 {
                     <div class="rooms-no-results">
-                        <DashboardEmpty Kind="EmptyKind.NoMatches" Icon="ti-zoom-cancel" Title="No encontramos cuartos" Text="Prueba otro nombre, categoría o estado." />
+                        <DashboardEmpty Kind="EmptyKind.NoMatches" Icon="ti-zoom-cancel" Title="No encontramos cabañas" Text="Prueba otro nombre, categoría o estado." />
                         <button type="button" class="btn btn-light" @onclick="ClearFilters">Limpiar filtros</button>
                     </div>
                 }
                 else
                 {
-                    <div class="rooms-grid" aria-label="Cuartos de la página actual">
+                    <div class="rooms-grid" aria-label="Cabañas de la página actual">
                         @foreach (var (unit, index) in _slice.Items.Select((unit, index) => (unit, index)))
                         {
                             var door = unit.Days[_day];
                             var selected = unit.Id == _selected;
                             <button type="button" class="room-card" data-state="@StateKey(door.State)" aria-pressed="@(selected ? "true" : "false")" aria-label="@DoorAria(unit, door)" @onclick="() => Select(unit.Id)" @key="unit.Id">
-                                <span class="room-card-choice"><i class="ti @(selected ? "ti-circle-check-filled" : "ti-circle")" aria-hidden="true"></i>@(selected ? "Seleccionado" : "Ver cuarto")</span>
+                                <span class="visually-hidden">@(selected ? "Seleccionada" : "Ver cabaña")</span>
                                 <span class="room-card-body">
-                                    <img class="room-card-art" src="@Art(door.State)" alt="" width="112" height="158" loading="lazy" />
+                                    <img class="room-card-art" src="@Art(unit)" alt="" width="720" height="540" loading="lazy" />
                                     <span class="room-card-info">
-                                        <span class="room-card-name">@unit.Name</span><span class="room-card-category">@unit.Category</span>
-                                        <span class="room-state"><i class="ti @StateIcon(door.State)" aria-hidden="true"></i>@DoorRules.Label(door.State)</span>
-                                        <span class="room-card-guest">@(door.Stay?.Guest ?? FreeCaption(door.State))</span>
+                                        <span class="room-card-name">@unit.Name</span>
+                                        @if (HasCategories)
+                                        {
+                                            <span class="room-card-category">@unit.Category</span>
+                                        }
+                                        <span class="room-state"><i class="ti @StateIcon(door.State)" aria-hidden="true"></i>@(door.State == DoorState.Free ? "Disponible" : DoorRules.Label(door.State))</span>
                                     </span>
                                 </span>
                                 <span class="room-card-foot">
                                     @if (door.Stay is { } stay)
                                     {
+                                        <span class="room-card-guest"><i class="ti ti-user" aria-hidden="true"></i>@stay.Guest</span>
                                         <span><i class="ti ti-users" aria-hidden="true"></i>@DashboardText.Count(stay.People, "persona", "personas")</span>
                                         <span><i class="ti @(stay.PortalActive ? "ti-qrcode" : "ti-link-off")" aria-hidden="true"></i>@(stay.PortalActive ? "Portal activo" : "Sin portal")</span>
                                     }
                                     else
                                     {
-                                        <span><i class="ti @(door.State == DoorState.Free ? "ti-check" : "ti-lock")" aria-hidden="true"></i>@(door.State == DoorState.Free ? "Disponible para reservar" : "Fuera de venta")</span>
+                                        <span><i class="ti @(door.State == DoorState.Free ? "ti-calendar" : "ti-lock")" aria-hidden="true"></i>@(door.State == DoorState.Free ? "Lista para reservar" : FreeCaption(door.State))</span>
                                     }
                                 </span>
                             </button>
                             @if (_showInlineDetail && (index % 2 == 1 || index == _slice.Items.Count - 1) && Selected is { } inlineUnit
                                 && _slice.Items.Skip(index - index % 2).Take(index % 2 + 1).Any(u => u.Id == inlineUnit.Id))
                             {
-                                <div class="rooms-inline-detail"><DashboardRoomDetail Unit="inlineUnit" Day="inlineUnit.Days[_day]" Today="@(_day == 0)" UsesWristbands="Doors.UsesWristbands" HeadingId="room-inline-name" /></div>
+                                <div class="rooms-inline-detail"><DashboardRoomDetail Unit="inlineUnit" Day="inlineUnit.Days[_day]" ImageSource="@Art(inlineUnit)" Today="@(_day == 0)" UsesWristbands="Doors.UsesWristbands" HeadingId="room-inline-name" /></div>
                             }
                         }
                     </div>
                     <div class="rooms-pagination">
-                        <label class="rooms-page-size">Cuartos por página<select class="form-select form-select-sm" value="@_pageSize" @onchange="ChangePageSize"><option value="8">8</option><option value="16">16</option><option value="24">24</option></select></label>
-                        <TablePager TItem="DoorUnit" Slice="_slice" Label="Páginas de los cuartos" PageChanged="ChangePage" />
+                        @if (Doors.Units.Count > 8)
+                        {
+                            <label class="rooms-page-size">Cabañas por página<select class="form-select form-select-sm" value="@_pageSize" @onchange="ChangePageSize"><option value="8">8</option><option value="16">16</option><option value="24">24</option></select></label>
+                            <TablePager TItem="DoorUnit" Slice="_slice" Label="Páginas de las cabañas" PageChanged="ChangePage" />
+                        }
+                        else
+                        {
+                            <span>@DashboardText.Count(_slice.TotalItems, "cabaña", "cabañas") en esta vista</span>
+                        }
                     </div>
                 }
             </div>
-            <aside class="rooms-inspector" aria-label="Detalle del cuarto seleccionado">
+            <aside class="rooms-inspector" aria-label="Detalle de la cabaña seleccionada">
                 @if (Selected is { } picked)
                 {
-                    <DashboardRoomDetail Unit="picked" Day="picked.Days[_day]" Today="@(_day == 0)" UsesWristbands="Doors.UsesWristbands" HeadingId="room-selected-name" />
+                    <DashboardRoomDetail Unit="picked" Day="picked.Days[_day]" ImageSource="@Art(picked)" Today="@(_day == 0)" UsesWristbands="Doors.UsesWristbands" HeadingId="room-selected-name" />
                     <div class="rooms-night">
                         <i class="ti ti-moon" aria-hidden="true"></i><span><strong>@SleepingCaption</strong><span>@DashboardText.LongDay(Date)</span></span>
                         <div class="rooms-night-meter" aria-hidden="true"><span style="width:@DashboardArt.N(SleepingPct)%"></span></div>
@@ -116,7 +132,7 @@
                 }
                 else
                 {
-                    <DashboardEmpty Icon="ti-door" Tone="neutral" Title="Elige un cuarto" Text="Su estancia y sus accesos aparecerán aquí." />
+                    <DashboardEmpty Icon="ti-door" Tone="neutral" Title="Elige una cabaña" Text="Su estancia y sus accesos aparecerán aquí." />
                 }
             </aside>
         </div>
@@ -135,8 +151,10 @@
     private int _pageSize = 8;
     private IReadOnlyList<DoorUnit> _scoped = [];
     private PageSlice<DoorUnit> _slice = PageSlice<DoorUnit>.Empty;
+    private IReadOnlyDictionary<Guid, string> _illustrations = new Dictionary<Guid, string>();
     private static readonly DoorState[] States = [DoorState.Free, DoorState.Arriving, DoorState.Occupied, DoorState.Departing, DoorState.Turnover, DoorState.Maintenance, DoorState.Blocked];
     private DoorUnit? Selected => _slice.Items.FirstOrDefault(u => u.Id == _selected);
+    private bool HasCategories => Doors.Units.Select(u => u.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().Skip(1).Any();
     private DateOnly Date => Doors.From.AddDays(_day);
     private int Sellable => Doors.Units.Count(u => u.Days.Count > _day && u.Days[_day].State is not (DoorState.Maintenance or DoorState.Blocked));
     private int Sleeping => Doors.Units.Count(u => u.Days.Count > _day && DoorRules.SleepsTonight(u.Days[_day].State));
@@ -147,6 +165,7 @@
 
     protected override void OnParametersSet()
     {
+        _illustrations = CabinArt.Assign(Doors.Units.Select(u => u.Id));
         _day = Math.Clamp(_day, 0, Math.Max(0, Doors.Days - 1));
         if (!Doors.Units.Any(u => u.Category == _category)) _category = "";
         Slice();
@@ -182,7 +201,7 @@
     private static string StateKey(DoorState state) => state.ToString().ToLowerInvariant();
     private static string FilterLabel(DoorState state) => state switch
     {
-        DoorState.Free => "Libres", DoorState.Arriving => "Llegadas", DoorState.Occupied => "Ocupadas", DoorState.Departing => "Salidas",
+        DoorState.Free => "Disponibles", DoorState.Arriving => "Llegadas", DoorState.Occupied => "Ocupadas", DoorState.Departing => "Salidas",
         DoorState.Turnover => "Sale y llega", DoorState.Maintenance => "Mantenimiento", _ => "Bloqueadas"
     };
     private static string StateIcon(DoorState state) => state switch
@@ -190,11 +209,11 @@
         DoorState.Free => "ti-check", DoorState.Arriving => "ti-login", DoorState.Departing => "ti-logout", DoorState.Turnover => "ti-arrows-exchange",
         DoorState.Occupied => "ti-bed", DoorState.Maintenance => "ti-tool", _ => "ti-lock"
     };
-    private static string Art(DoorState state) => $"/assets/images/rooms/door-{(state == DoorState.Turnover ? "arriving" : StateKey(state))}.webp";
+    private string Art(DoorUnit unit) => _illustrations[unit.Id];
     private static string FreeCaption(DoorState state) => state switch
     {
         DoorState.Free => "Sin reserva este día", DoorState.Maintenance => "En mantenimiento", _ => "No disponible este día"
     };
     private string DoorAria(DoorUnit unit, DoorDay day) => $"{unit.Name}, {DoorRules.Label(day.State)}"
-        + (day.Stay is { } s ? $", {s.Guest}, {s.People} personas" : "") + (_selected == unit.Id ? ", seleccionado" : ", ver detalle");
+        + (day.Stay is { } s ? $", {s.Guest}, {s.People} personas" : "") + (_selected == unit.Id ? ", seleccionada" : ", ver detalle");
 }

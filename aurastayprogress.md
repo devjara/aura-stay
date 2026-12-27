@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 27 de diciembre de 2026 · apartado 182, diseño de correos listo para integrar.
-**Base integrada:** `develop` en `9092b7b`, desplegado en DEV como `0.2.0-dev.184`. Nada a UAT ni a producción.
-**Trabajo en curso:** rama `feature/guest-email-design`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2465 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** apartado 182, bloque **«Para continuar»**; 181 para el diseño de los correos y 180 para el cierre del 26 de diciembre. Los pendientes de apartados anteriores son históricos.
+**Última actualización:** 27 de diciembre de 2026 · apartado 183, cabañas ilustradas en el panel de reservas.
+**Base integrada:** `develop` en `ac630dd` (PR #43), desplegado en DEV como `0.2.0-dev.187`. Nada a UAT ni a producción.
+**Trabajo en curso:** rama `feature/cabins-dashboard`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2469 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
+**Dónde empezar:** apartado 183 para las cabañas y apartado 182, bloque **«Para continuar»**, para los pendientes. Los de apartados anteriores son históricos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11305,3 +11305,28 @@ Pedido: reducir la imagen de los correos, pasar la suite, abrir el PR y quitar d
 5. Caja con dos PIN en DEV; antes hay que crear cuentas.
 
 **En espera:** etiquetas e impresora, hasta que se compre el equipo.
+
+## 183. Cabañas del demo: propuesta aprobada aplicada a Reservas · Codex · 27 de diciembre de 2026
+
+El usuario pidió analizar los acuerdos previos antes de proponer cinco cabañas para `/?vista=reservas`. Se revisaron el relevo del 11 de diciembre, la guía de ilustraciones, las capturas anteriores y el componente existente. Se presentó una sola maqueta final y el usuario autorizó aplicarla. Referencia en `docs/design/cabins/approved-proposal.png`.
+
+- Cinco ilustraciones nuevas e independientes: madera, pérgola, piedra, porche con dos sillas y enredadera. WebP de 720 × 540 con alfa; 476.256 bytes en total. Originales conservados fuera de los assets publicados.
+- `DashboardDoors` y CSS: tarjetas arena, ilustración arriba, tres columnas en escritorio, dos en móvil/tableta estrecha y ficha desplegable bajo la pareja seleccionada. Herramientas compactas, categorías reales cuando hay varias y paginación 8/16/24 para más de ocho unidades.
+- `DashboardRoomDetail` y CSS: misma ilustración de la tarjeta, título y fecha claros; conserva estancia, saldo, portal, pulseras, permisos, enlaces exactos y bloqueo de nueva reserva en mantenimiento/bloqueo. No enlaza al detalle de hoy desde una fecha futura.
+- Las variantes se asignan por ID durante la vida del componente y no cambian al buscar/filtrar/paginar/cambiar de día. No se añade una configuración persistida de ilustración por unidad. El detalle completo de unidad conserva su diseño anterior.
+- No se crean, eliminan ni renombran datos para copiar la maqueta. La aplicación revisada tenía ocho alojamientos; los ejemplos de cinco y diecinueve solo están en memoria en el host de revisión.
+
+**Validación final:** compilación aislada y 59/59 pruebas `ReceptionViewTests`/`DashboardRenderingTests`. Doce combinaciones Chromium (320–1584 px, claro/oscuro), cinco imágenes cargadas y trece recorridos de interacción: búsqueda, vacío, limpiar, estados, días, estabilidad de ilustración, ficha/plegado móvil, permisos, páginas, tamaño, catálogo vacío y foco por teclado. Sin errores de página detectados ni desbordamientos. Comparaciones conjunta y enfocada con la referencia, más oscuro/móvil inspeccionados. Se conserva un refinamiento P3 de escala de imagen respecto a la maqueta; sin P0/P1/P2 pendientes en el alcance. Informe `docs/design/cabins/validation.md`.
+
+**Límites:** sin SQL, suite completa, datos de negocio guardados ni hardware. Avisos CS8604 existentes; auditoría NuGet inicialmente inaccesible, sin cambios de dependencias. Host real de componentes en memoria `http://localhost:5195`; compilación `%TEMP%/aurastay-cabins-build`, evidencias/scripts `%TEMP%/aurastay-cabins-qa`. La instancia de Visual Studio de 7201 no se detuvo ni sustituyó; al terminar esa dirección rechazó la conexión. Recompilar e iniciar desde Visual Studio para recoger el nuevo código.
+
+Documentación técnica, guía de ilustraciones y `frontendhandoff.md` actualizados. No se activan envíos ni se retoman los pendientes históricos.
+
+**Integración · Claude · 27 de diciembre de 2026:** rama `feature/cabins-dashboard` con PR a `develop`. Suite completa con estos cambios: 2465 pruebas correctas; los tres grep de `CLAUDE.md`, sin resultados. El bloque dice «cabañas» en todos los negocios, porque el texto es fijo.
+
+**Correcciones al integrar · Claude · 27 de diciembre de 2026:**
+
+- **Detalle de la unidad:** «Ver cabaña» abría una pantalla que aún enseñaba la puerta. Ahora sale la misma cabaña del directorio.
+- **Dibujo estable:** `CabinArt` lo reparte por identificador, no por el orden de la lista. Añadir una unidad no cambia los demás.
+- **Textos:** «Bloqueada» y «seleccionada», que estaban en masculino.
+- **Suite completa con las correcciones:** 2469 pruebas correctas.

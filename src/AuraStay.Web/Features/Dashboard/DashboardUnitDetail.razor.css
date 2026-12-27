@@ -10,8 +10,8 @@
 .unit-options small { color: var(--text-muted); font-size: .75rem; }
 .unit-columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 1.25rem; align-items: stretch; }
 .unit-overview, .unit-activity, .unit-orders, .unit-empty { min-width: 0; padding: 1.25rem; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); }
-.unit-room { display: grid; grid-template-columns: minmax(5rem, .75fr) minmax(0, 1fr); gap: 1.25rem; align-items: center; margin-bottom: 1.25rem; }
-.unit-room img { display: block; width: 100%; height: 15rem; object-fit: contain; }
+.unit-room { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: center; margin-bottom: 1.25rem; }
+.unit-room img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; }
 .unit-room h2 { margin-top: 1rem; overflow-wrap: anywhere; }
 .unit-room p { margin: .5rem 0 1rem; color: var(--text-muted); font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
 .unit-status { display: inline-block; max-width: 100%; padding: .35rem .625rem; border-radius: .625rem; font-size: .75rem; font-weight: 600; background: var(--default-background); color: var(--default-text-color); }
@@ -86,7 +86,6 @@
     .unit-columns { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 1rem; }
     .unit-overview, .unit-activity, .unit-orders { padding: 1rem; }
     .unit-room { gap: .75rem; }
-    .unit-room img { height: 12rem; }
     .unit-stay dl { padding: 0 1rem; gap: 0 .75rem; }
     .unit-stay dl > div { padding-left: 1.75rem; }
     .unit-stay dt .ti { font-size: 1.25rem; }
@@ -95,15 +94,12 @@
 }
 @container unit-detail (max-width: 740px) {
     .unit-columns { grid-template-columns: minmax(0, 1fr); }
-    .unit-room { grid-template-columns: minmax(5rem, .5fr) minmax(0, 1fr); }
-    .unit-room img { height: 11rem; }
     .unit-order-list { grid-template-columns: minmax(0, 1fr); }
 }
 @container unit-detail (max-width: 350px) {
     .unit-nav { gap: .5rem; }
     .unit-nav > a { white-space: normal; }
-    .unit-room { grid-template-columns: 5rem minmax(0, 1fr); }
-    .unit-room img { height: 9rem; }
+    .unit-room { grid-template-columns: minmax(0, 1fr); }
     .unit-room h2 { font-size: 1rem; }
     .unit-stay h3 { padding: .875rem; font-size: .9375rem; }
     .unit-stay dl { gap: 0 .5rem; padding: 0 .75rem; }

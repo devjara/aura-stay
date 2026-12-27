@@ -40,6 +40,12 @@ Para una variante de estado, adjuntar también la puerta de ese estado y conserv
 
 Ejemplo: «Una puerta de categoría Suite, conservando el arco y la vista frontal; añadir una moldura de madera más trabajada y dos pequeños detalles de latón, sin convertirla en una fachada completa».
 
+## Familia de cabañas · 27 de diciembre de 2026
+
+Para el directorio de Reservas se aprobó mostrar la cabaña completa en lugar de una puerta aislada. La referencia está en [cabins/approved-proposal.png](cabins/approved-proposal.png) y las cinco variantes en `wwwroot/assets/images/cabins/`. Conservar cámara frontal, tejado completo, madera clara, fachada crema, vegetación, iluminación cálida y alfa real. Los nombres y estados siguen siendo texto de la interfaz. La arquitectura no cambia al pasar de disponible a ocupada.
+
+Usar una de las cinco cabañas como referencia al ampliar esta familia; no sustituirla por una escena fotográfica, plano o dibujo CSS/SVG. El [README de cabañas](cabins/README.md) documenta la asignación, medidas, archivos y límites. Las puertas anteriores se conservan para los consumidores que todavía las usan.
+
 ## Familia de mesas
 
 Madera clara, sillas de ratán o tejido natural, vajilla marfil, cubiertos metálicos, textiles neutros y un pequeño florero central con hojas. No incluir comida ni personas. Cada puesto debe tener una silla y una disposición coherente de vajilla; evitar sillas duplicadas, flotantes, fusionadas o cortadas.
