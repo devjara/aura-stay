@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 26 de diciembre de 2026 · apartado 172, base solo con el Administrador.
-**Base integrada:** `develop` en `279c208`, squash del PR #33, desplegado en DEV como `0.2.0-dev.152`. Nada a UAT ni a producción.
-**Trabajo local:** rama `feature/admin-only-base`, con PR a `develop`. `frontendhandoff.md` resume lo vigente y esta bitácora lleva el detalle.
-**Última validación registrada:** 2339 pruebas correctas en local (26 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** apartado 172, bloque **«Para continuar»**; 166–171 para la entrega anterior; 159–165 para lo ya integrado; apartado 99 para la lista anterior de pendientes técnicos.
+**Última actualización:** 26 de diciembre de 2026 · apartado 181, diseño aprobado de correos al huésped aplicado.
+**Base local comprobada:** `develop` en `9092b7b`. El cierre del apartado 180 registra DEV en `0.2.0-dev.184`; esta actualización de documentación no comprueba ni realiza despliegues.
+**Trabajo local:** diseño de correos terminado en la copia de trabajo, sin commit, PR ni despliegue. `frontendhandoff.md` contiene el relevo de frontend.
+**Validación de esta entrega:** recompilación aislada correcta, 34/34 pruebas de plantillas y 73 comprobaciones de navegador con datos en memoria. No es la suite completa; la última completa registrada en el apartado 180 es de 2465 pruebas, anterior al PR #41.
+**Dónde empezar:** apartado 181 para el diseño local y sus límites; apartado 180 para el cierre integrado y los pendientes de activación. Los pendientes de apartados anteriores son históricos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11218,3 +11218,71 @@ Pedido: las plantillas de correo en español, inglés, francés y alemán. Maque
 
 1. Activar Resend y verificar el dominio. Antes, quitar de DEV las reservas de ejemplo: tienen fechas futuras y avisarían al llegar su día.
 2. Que alguien que hable francés y alemán revise los textos.
+
+## 180. Cierre del día: todo en develop · Claude · 26 de diciembre de 2026
+
+**Qué se entregó hoy** (PR #30 a #42, todos en `develop` y desplegados en DEV)
+
+| Entrega | PR | Apartado |
+|---|---|---|
+| «Mi actividad», ficha por actividad, menú homologado y paquetes de Identity | #30 | 166 y 167 |
+| Cinco correcciones del recorrido por perfiles | #31 | 168 |
+| Categorías por negocio y un solo aviso cuando algo no carga | #32 | 169 y 170 |
+| Excepciones con motivo claro, y base solo con el Administrador | #33 y #34 | 171 y 172 |
+| Sin dobles cobros ni dobles reservas | #35 | 173 |
+| Nomenclatura de reservas por negocio | #36 | 174 |
+| Estado de las áreas del panel | #37 | 175 |
+| Clientes con su propia web, y «Hospedaje» | #38 | 176 |
+| Categorías: alta sencilla | #39 | 177 |
+| Apariencia: solo lo que se personaliza | #40 | 178 |
+| Correos al huésped en cuatro idiomas, con historial | #41 y #42 | 179 |
+
+**Cómo queda**
+
+- `develop` está en `9092b7b` y DEV en 0.2.0-dev.184, con la base en la migración `GuestEmails`. No hay PR abiertos. UAT y producción no se tocaron.
+- Última suite completa: 2465 pruebas correctas, antes del PR #41. El #42 solo cambió documentos.
+
+**Actualización de Codex al cerrar la sesión:** el diseño nuevo de los correos al huésped quedó aplicado y comprobado en la copia de trabajo, sobre `develop`, sin commit. Detalle en el apartado 181 y `frontendhandoff.md`. Antes de subirlo sigue faltando la suite completa; esta entrega ejecutó 34 pruebas de plantillas y 73 comprobaciones de navegador.
+
+**Para continuar**
+
+1. Subir el diseño de Codex: rama propia, suite completa y PR a `develop`.
+2. Activar Resend y verificar el dominio. Antes, quitar de DEV las reservas de ejemplo.
+3. Que alguien que hable francés y alemán revise los textos de los correos.
+4. Sitio público conectado al CMS.
+5. Caja con dos PIN en DEV; antes hay que crear cuentas.
+
+**En espera:** etiquetas e impresora, hasta que se compre el equipo.
+
+## 181. Correos al huésped: diseño aprobado y cierre de frontend · Codex · 26 de diciembre de 2026
+
+Pedido del usuario: revisar `frontendhandoff` como contexto, sin retomar sus pendientes históricos, y mejorar los correos y sus vistas previas de `/configuration/notifications`, conservando la distribución. Se pidió propuesta visible antes de tocar la aplicación.
+
+**Diseño acordado**
+
+- Se creó la maqueta HTML independiente `docs/design/email/guest-emails-proposal.html`, con los cinco correos, cuatro idiomas, mensaje editable y temas claro/oscuro.
+- La primera propuesta cambió las fuentes y el usuario la rechazó. La revisión conserva las fuentes actuales: la interfaz hereda la del panel y el correo usa `Inter, 'Segoe UI', Helvetica, Arial, sans-serif`. Esa revisión fue aprobada.
+- Después se generó con `imagegen` un placeholder horizontal neutro: paisaje abstracto en tonos suaves, sin texto ni marcas. Sustituyó las fotografías del demo y fue aprobado antes de aplicar el diseño.
+
+**Aplicado al producto**
+
+- `GuestEmailsPanel.razor` y su CSS: misma distribución y adaptación por ancho; marcos de computadora/teléfono más discretos, asunto y remitente, indicación de datos de ejemplo, contador del mensaje y ayudas de marca. Se conservan idiomas, opciones de llegada, permisos, guardar, descartar y prueba.
+- El marco de computadora muestra el correo completo. El teléfono mantiene altura fija y desplazamiento interno. El módulo JavaScript permite ambos modos y libera los observadores al cerrar el panel.
+- `GuestEmailTemplate.cs`: cabecera con logo o inicial del alojamiento, mejores espacios y contraste, fechas destacadas, mensaje propio en arena con borde lateral, botón y pie más claros. Conserva fuentes, traducciones, contenido condicional, HTML escapado, tablas de presentación y estilos inline; añade ajuste para hasta 360 px.
+- `GuestEmailStore.cs`: conserva la portada propia seleccionada en Apariencia y usa `wwwroot/assets/images/aurastay/email-placeholder.png` como respaldo. La ruta pasa por el resolutor existente: relativa para el panel y absoluta para el envío.
+- Sin cambios de migraciones, eventos, deduplicación, programación de envíos, contratos HTTP ni datos del alojamiento. Notas técnicas y README de correo actualizados; maqueta y placeholder conservados en `docs/design/email`.
+
+**Validación realizada durante la implementación**
+
+- Recompilación aislada correcta. Los dos avisos CS8604 de `SlotAgenda.razor` ya existían y no se modificaron en esta entrega.
+- **34/34 `GuestEmailTemplateTests`**, con textos, idiomas, importes, escape, contacto opcional y pasos del portal.
+- **73 comprobaciones Chromium** sobre el componente real, con datos en memoria: cinco correos, cuatro idiomas, claro/oscuro, anchos 320, 390, 768, 1024, 1440 y 1920 px; además mensaje largo escapado, cambios y descarte, antelación de llegada, pasos opcionales y desplazamiento del teléfono. Sin errores de página ni desbordamientos en la comprobación final. Capturas de escritorio, oscuro y móvil inspeccionadas.
+- Sin envíos reales, escrituras de datos del alojamiento, suite SQL ni comprobación en Outlook/Gmail reales. Las cifras de pruebas y navegador son verificaciones distintas, no una suite completa.
+
+**Estado y cómo retomar**
+
+- Rama local comprobada al registrar este cierre: `develop`, HEAD `9092b7b`. El diseño sigue sin commit, PR ni despliegue; se conserva el resto de la copia de trabajo.
+- Compilación: `%TEMP%/aurastay-guest-email-implementation`. Host temporal del componente: `%TEMP%/aurastay-guest-email-preview`, en `http://localhost:5194`. No se reinició ni sustituyó Visual Studio en 7201. Los hosts temporales solo sirven mientras sus procesos sigan activos.
+- Evidencias: `%TEMP%/aurastay-guest-email-implementation-qa/results.json` y capturas en esa carpeta. Script: `%TEMP%/aurastay-guest-email-implementation-qa.cjs`.
+- No queda trabajo de diseño solicitado en esta sesión. Para integrarlo siguen pendientes la rama propia, suite completa y PR indicados en el apartado 180. La activación de Resend/DNS, revisión nativa de francés/alemán y los demás pendientes de producto siguen separados de esta entrega.
+- Este cierre actualiza documentación a petición del usuario; no vuelve a ejecutar las pruebas ni implica un despliegue.

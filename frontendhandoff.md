@@ -2,7 +2,7 @@
 
 ## Estado vigente · Claude · 26 de diciembre de 2026
 
-Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 a 179. Si algo no coincide, vale lo que diga su apartado 179.
+Para continuar, leer este estado y el relevo de correos de Codex que sigue. Las secciones marcadas **«Histórico»** conservan pendientes que ya están resueltos. El cierre integrado del día está en [aurastayprogress.md](aurastayprogress.md), apartado 180; el diseño local de correos y el cierre de esta sesión están en el apartado 181. No confundir el diseño local sin commit con lo que ya está desplegado.
 
 ### Pendiente de desarrollo
 
@@ -29,6 +29,18 @@ No es trabajo por hacer ahora; se retoma cuando haya etiquetas e impresora.
 - **Una pantalla visible se acuerda con maqueta** antes de programarla.
 - **Una sola base de desarrollo, `AuraStay`**, que comparten la app local y DEV. Una migración nueva se aplica al desplegar `develop`; hasta entonces, su pantalla puede fallar en local.
 - **Cuentas:** solo el Administrador y Sistema (inactiva). Los demás roles existen sin nadie asignado, y Gerencia ya no se crea al instalar.
+
+## Correos al huésped · diseño aprobado aplicado · Codex · 26 de diciembre de 2026
+
+Pedido directo del usuario en `/configuration/notifications`: mejorar las previsualizaciones conservando la distribución y las fuentes. Se presentó primero `docs/design/email/guest-emails-proposal.html`; el usuario pidió retirar las fuentes decorativas, aprobó la revisión con las fuentes actuales y después el placeholder generado, y autorizó aplicarlo.
+
+`GuestEmailsPanel` conserva la distribución, el guardado/descarte, los permisos, los idiomas y las opciones de llegada. Recibe marcos discretos de computadora y teléfono, asunto/remitente, contador de caracteres, indicación de datos de ejemplo y ayudas de marca. La computadora ajusta su alto al correo completo; el teléfono tiene desplazamiento interno. `GuestEmailTemplate` conserva su pila tipográfica y los textos/condiciones existentes, con mejor espaciado, fechas, mensaje en arena y pie. Mantiene tablas y estilos inline, más ajustes para anchos de hasta 360 px. `GuestEmailStore` respeta la portada propia seleccionada en Apariencia y usa `/assets/images/aurastay/email-placeholder.jpg` como respaldo; las rutas absolutas de envío siguen pasando por el resolutor existente. No cambian eventos, deduplicación, calendario de envío, contratos HTTP ni datos persistidos.
+
+**Comprobado:** recompilación aislada correcta y 34/34 `GuestEmailTemplateTests`. Chromium con el componente real y datos en memoria: 73 comprobaciones entre cinco correos, cuatro idiomas, dos temas y seis anchos (320–1920 px), más mensaje largo escapado, cambios/descarte, plazo de llegada, pasos opcionales y desplazamiento del teléfono; sin errores de página ni desbordamientos. Capturas de claro/oscuro y móvil inspeccionadas. No se envió correo ni se guardaron cambios del alojamiento; no se ejecutó SQL ni se comprobaron Outlook/Gmail reales.
+
+Artefactos: `%TEMP%/aurastay-guest-email-implementation`, host temporal `%TEMP%/aurastay-guest-email-preview` en `http://localhost:5194`, evidencias/script `%TEMP%/aurastay-guest-email-implementation-qa`. Las comprobaciones no reinician ni sustituyen la instancia de Visual Studio en 7201. Notas técnicas y README del diseño actualizados. Cambios locales sin commit, PR ni despliegue; se conserva la maqueta aprobada.
+
+**Cierre de hoy solicitado por el usuario:** detalle consolidado en `aurastayprogress.md`, apartado 181. Rama y HEAD comprobados al documentar: `develop`, `9092b7b`. No queda trabajo de diseño solicitado por esta sesión; antes de integrar el cambio siguen pendientes rama propia, suite completa y PR, según el apartado 180. No se retoman los pendientes históricos ni se activan envíos. Esta actualización solo registra lo ya realizado y no vuelve a ejecutar las validaciones.
 
 ## Histórico · Cierre de sesión de frontend · Codex · 16 de diciembre de 2026
 

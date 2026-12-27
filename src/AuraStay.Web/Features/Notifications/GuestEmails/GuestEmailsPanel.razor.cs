@@ -102,7 +102,7 @@ public partial class GuestEmailsPanel
         {
             _module = await Js.InvokeAsync<IJSObjectReference>("import", ModulePath);
             await _module.InvokeVoidAsync("fit", _wide);
-            await _module.InvokeVoidAsync("fit", _narrow);
+            await _module.InvokeVoidAsync("fit", _narrow, false);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
         {
@@ -162,6 +162,8 @@ public partial class GuestEmailsPanel
 
         try
         {
+            await _module.InvokeVoidAsync("release", _wide);
+            await _module.InvokeVoidAsync("release", _narrow);
             await _module.DisposeAsync();
         }
         catch (JSDisconnectedException)

@@ -364,7 +364,8 @@ La fecha de un cobro la elige quien lo captura y puede ser de otro día. La hora
 - Las líneas que invitan a responder solo salen si el alojamiento tiene dirección de respuesta, y el botón de WhatsApp, si tiene número.
 - El paso del Wi-Fi solo sale si hay red. Ni el PIN ni la clave del Wi-Fi viajan por correo.
 - Los importes solo van en el correo de pago, porque en los demás podrían quedar viejos.
-- La foto por omisión es `webp`, que Outlook de escritorio no muestra. El correo se entiende sin ella.
+- Confirmación, llegada y agradecimiento usan la portada propia cuando está seleccionada en Apariencia. Sin portada propia se usa `GuestEmailTemplate.PlaceholderPath`, un JPEG neutro de 1120 × 336 y 19 KB, para que el correo no pese. `GuestEmailStore.PropertyAsync` pasa esa ruta por el mismo resolutor de enlaces que el logo: relativa en el panel y absoluta en los envíos. El correo se entiende aunque el cliente bloquee las imágenes.
+- El acabado visual aprobado el 26 de diciembre conserva `Inter, 'Segoe UI', Helvetica, Arial, sans-serif`, las tablas de presentación y los estilos inline. Incorpora cabecera con logo o inicial del alojamiento, fechas destacadas, mensaje propio en arena con borde lateral y pie separado. Los ajustes de hasta 360 px reducen márgenes y cifras sin ocultar contenido; los clientes que ignoren la media query conservan los estilos inline.
 
 #### `GuestEmailSettingsService`
 
@@ -385,6 +386,8 @@ Carpeta `Features/Notifications/History`, pestaña «Historial de correos». Lee
 #### `GuestEmailsPanel`
 
 La vista previa es el mismo HTML que se envía, dentro de un `iframe` con `sandbox`. El panel sigue montado al cambiar de pestaña para no perder lo que se está escribiendo.
+
+El diseño aprobado está en [guest-emails-proposal.html](../../design/email/guest-emails-proposal.html). Se conserva la distribución de las tres áreas y sus puntos de adaptación. El marco de computadora ajusta su alto al correo completo; el teléfono mantiene una pantalla de altura fija con desplazamiento interno y permite llegar al pie. Ambos muestran asunto y alojamiento. El editor mantiene los idiomas, permisos, guardado, descarte y prueba existentes, y añade contador del mensaje. El módulo JavaScript libera sus observadores al destruir el panel. En móvil pequeño se conserva una única previsualización adaptable. La interfaz hereda las fuentes y los colores de tema del panel; el correo mantiene su paleta clara dentro de los marcos.
 
 #### Pruebas
 

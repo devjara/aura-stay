@@ -74,7 +74,8 @@ public static class GuestEmailStore
             string.IsNullOrWhiteSpace(brand.PropertyName) ? "AuraStay" : brand.PropertyName,
             brand.Color ?? BrandRules.AuraStayColor,
             Url(brand.WideLogoUrl ?? brand.SquareLogoUrl),
-            Url(brand.LoginCoverUrl),
+            Url(brand.Settings.LoginCover == BrandDefaults.CustomCover && brand.CustomCoverUrl is { Length: > 0 } cover
+                ? cover : GuestEmailTemplate.PlaceholderPath),
             property.WhatsAppEnabled && property.WhatsAppNumber is { Length: >= 8 } number ? number : null,
             !string.IsNullOrWhiteSpace(replyTo),
             brand.Settings.WifiName.Length > 0,

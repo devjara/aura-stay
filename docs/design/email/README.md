@@ -1,5 +1,7 @@
 # Correo del alojamiento · propuesta visual
 
+> **Diseño vigente · Codex · 26 de diciembre de 2026:** [Correos al huésped, propuesta aprobada](guest-emails-proposal.html). Aprobada tras conservar las fuentes actuales y reemplazar las fotografías del demo por el [placeholder neutro generado](assets/email-placeholder.jpg). Aplicada a `GuestEmailsPanel` y `GuestEmailTemplate`: misma distribución, marcos de computadora/teléfono, tipografía existente, fechas y mensaje propio más claros. La aplicación respeta la portada propia de Apariencia; el placeholder es el respaldo. La maqueta es independiente, contiene datos de ejemplo y no envía mensajes.
+
 > **26 de diciembre de 2026:** los correos al huésped ya están programados con otra maqueta aprobada, [«Correos al huésped»](https://claude.ai/artifact/64Xs37prwjuMviR3SFPUUR). Lo que hacen está en [notifications.md](../../technical/modules/notifications.md). El **historial** también está hecho, a partir de esta propuesta.
 
 Abrir [email-preview.html](email-preview.html) para revisar confirmación, recordatorio e historial. Es una propuesta independiente, con datos de ejemplo, filtros locales, teclado y variantes clara/oscura. No envía correos ni consulta la base. No se publican estos datos de ejemplo en el panel.

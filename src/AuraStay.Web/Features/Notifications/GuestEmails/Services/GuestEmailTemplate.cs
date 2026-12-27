@@ -13,6 +13,7 @@ namespace AuraStay.Web.Features.Notifications.GuestEmails.Services;
 /// </summary>
 public static class GuestEmailTemplate
 {
+    public const string PlaceholderPath = "/assets/images/aurastay/email-placeholder.jpg";
     private const int SubjectMax = 200;
     private const string Muted = "#52627a";
     private const string Ink = "#14253d";
@@ -43,34 +44,39 @@ public static class GuestEmailTemplate
         var text = new StringBuilder();
         var cancelled = kind == GuestEmailKinds.Cancelled;
 
-        html.Append("<!DOCTYPE html><html lang=\"").Append(t.Code).Append("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"color-scheme\" content=\"light\"><title>").Append(E(subject)).Append("</title></head>");
-        html.Append("<body style=\"margin:0;padding:0;background:#f4f6f8;font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif;color:").Append(Ink).Append(";\">");
+        html.Append("<!DOCTYPE html><html lang=\"").Append(t.Code).Append("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"color-scheme\" content=\"light\"><title>").Append(E(subject)).Append("</title>");
+        html.Append("<style>@media(max-width:360px){.mail-outer{padding:10px 7px 14px!important}.mail-pad{padding:20px 16px!important}.mail-heading{font-size:23px!important}.mail-day{font-size:32px!important}.mail-date{padding:16px 4px!important;font-size:12px!important}.mail-row{font-size:13px!important}.mail-copy{font-size:14px!important}.mail-photo{height:140px!important}}</style></head>");
+        html.Append("<body style=\"margin:0;padding:0;background:#f3f5f7;font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif;color:").Append(Ink).Append(";\">");
         html.Append("<div style=\"display:none;max-height:0;overflow:hidden;\">").Append(E(body)).Append("</div>");
-        html.Append("<table id=\"mail\" role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f6f8;\"><tr><td align=\"center\" style=\"padding:16px 8px;\">");
-        html.Append("<table role=\"presentation\" width=\"560\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;\">");
+        html.Append("<table id=\"mail\" role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f3f5f7;\"><tr><td class=\"mail-outer\" align=\"center\" style=\"padding:18px 14px;\">");
+        html.Append("<table role=\"presentation\" width=\"560\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:560px;background:#ffffff;border:1px solid #e2e7ed;border-radius:12px;overflow:hidden;\">");
 
-        html.Append("<tr><td style=\"padding:18px 24px;\">");
+        html.Append("<tr><td class=\"mail-pad\" style=\"padding:20px 24px;\">");
         if (Image(property.LogoUrl) is { } logo)
             html.Append("<img src=\"").Append(E(logo)).Append("\" alt=\"").Append(E(property.Name)).Append("\" height=\"40\" style=\"display:block;height:40px;width:auto;max-width:220px;\">");
         else
-            html.Append("<strong style=\"font-size:18px;color:").Append(color).Append(";\">").Append(E(property.Name)).Append("</strong>");
+        {
+            var initial = property.Name.Length > 0 ? StringInfo.GetNextTextElement(property.Name) : "";
+            html.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tr><td width=\"38\" height=\"38\" align=\"center\" style=\"width:38px;height:38px;border-radius:10px;font-size:23px;font-weight:700;background:").Append(soft).Append(";color:").Append(color).Append(";\">").Append(E(initial)).Append("</td>");
+            html.Append("<td style=\"padding-left:12px;font-size:18px;font-weight:700;color:").Append(color).Append(";\">").Append(E(property.Name)).Append("</td></tr></table>");
+        }
         html.Append("</td></tr>");
 
         if (kind is GuestEmailKinds.Confirmed or GuestEmailKinds.Arrival or GuestEmailKinds.Thanks && Image(property.PhotoUrl) is { } photo)
         {
-            var height = kind == GuestEmailKinds.Thanks ? 250 : 180;
-            html.Append("<tr><td style=\"padding:0;\"><img src=\"").Append(E(photo)).Append("\" alt=\"\" width=\"560\" height=\"").Append(height)
+            const int height = 168;
+            html.Append("<tr><td style=\"padding:0;\"><img class=\"mail-photo\" src=\"").Append(E(photo)).Append("\" alt=\"\" width=\"560\" height=\"").Append(height)
                 .Append("\" style=\"display:block;width:100%;height:").Append(height).Append("px;object-fit:cover;\"></td></tr>");
         }
 
-        html.Append("<tr><td style=\"padding:24px 24px 26px;font-size:15px;line-height:1.55;\">");
+        html.Append("<tr><td class=\"mail-pad\" style=\"padding:24px;font-size:15px;line-height:1.55;\">");
         if (chip.Length > 0)
         {
             var (chipBack, chipInk) = ChipColors(kind);
-            html.Append("<span style=\"display:inline-block;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:600;background:").Append(chipBack).Append(";color:").Append(chipInk).Append(";\">").Append(E(chip)).Append("</span>");
+            html.Append("<span style=\"display:inline-block;padding:5px 11px;border-radius:6px;font-size:12px;font-weight:600;background:").Append(chipBack).Append(";color:").Append(chipInk).Append(";\">").Append(E(chip)).Append("</span>");
         }
-        html.Append("<h1 style=\"margin:10px 0 8px;font-size:26px;line-height:1.25;\">").Append(E(heading)).Append("</h1>");
-        html.Append("<p style=\"margin:0 0 20px;color:#33425a;\">").Append(E(body)).Append("</p>");
+        html.Append("<h1 class=\"mail-heading\" style=\"margin:16px 0 10px;font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.3px;\">").Append(E(heading)).Append("</h1>");
+        html.Append("<p class=\"mail-copy\" style=\"margin:0 0 22px;font-size:15px;line-height:1.6;color:#475569;\">").Append(E(body)).Append("</p>");
         text.AppendLine(heading).AppendLine().AppendLine(body).AppendLine();
 
         if (kind == GuestEmailKinds.Payment)
@@ -83,7 +89,7 @@ public static class GuestEmailTemplate
 
         if (message.Length > 0)
         {
-            html.Append("<p style=\"margin:0 0 20px;padding:16px 18px;border-radius:14px;background:#f6f1e7;overflow-wrap:anywhere;\">")
+            html.Append("<p style=\"margin:0 0 20px;padding:15px 16px;border-left:3px solid #bfa777;border-radius:0 8px 8px 0;background:#f8f3e9;font-size:14px;line-height:1.6;color:#62543b;overflow-wrap:anywhere;\">")
                 .Append(E(message.ReplaceLineEndings("\n")).Replace("&#xA;", "<br>").Replace("\n", "<br>")).Append("</p>");
             text.AppendLine(message).AppendLine();
         }
@@ -91,19 +97,19 @@ public static class GuestEmailTemplate
         if (property.WhatsAppNumber is { Length: > 0 } number)
         {
             var link = $"https://wa.me/{number}";
-            html.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 14px;\"><tr><td style=\"border-radius:10px;background:").Append(color).Append(";\">");
-            html.Append("<a href=\"").Append(E(link)).Append("\" style=\"display:inline-block;padding:13px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;\">").Append(E(t.WhatsApp)).Append("</a></td></tr></table>");
+            html.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:2px 0 12px;\"><tr><td style=\"border-radius:8px;background:").Append(color).Append(";\">");
+            html.Append("<a href=\"").Append(E(link)).Append("\" style=\"display:inline-block;padding:13px 18px;font-size:14px;line-height:1.4;font-weight:600;color:#ffffff;text-decoration:none;\">").Append(E(t.WhatsApp)).Append("</a></td></tr></table>");
             text.Append(t.WhatsApp).Append(": ").AppendLine(link).AppendLine();
         }
 
         if (reply is not null)
         {
-            html.Append("<p style=\"margin:0;font-size:14px;color:#46566d;\">").Append(E(reply)).Append("</p>");
+            html.Append("<p style=\"margin:0;font-size:13px;line-height:1.6;color:#637084;\">").Append(E(reply)).Append("</p>");
             text.AppendLine(reply).AppendLine();
         }
 
         var footer = t.Footer(property.Name);
-        html.Append("</td></tr><tr><td style=\"padding:15px 24px 18px;background:#f8fafb;font-size:13px;color:").Append(Muted).Append(";\">").Append(E(footer)).Append("</td></tr></table></td></tr></table></body></html>");
+        html.Append("</td></tr><tr><td class=\"mail-pad\" style=\"padding:16px 24px;border-top:1px solid #e6ebf1;background:#f8fafb;font-size:12px;line-height:1.7;color:#637084;\"><strong style=\"display:block;margin-bottom:4px;font-size:14px;font-weight:600;color:#334c58;\">").Append(E(property.Name)).Append("</strong>").Append(E(footer)).Append("</td></tr></table></td></tr></table></body></html>");
         text.Append(footer);
 
         return new(subject, html.ToString(), text.ToString());
@@ -111,9 +117,9 @@ public static class GuestEmailTemplate
 
     private static void AppendStay(StringBuilder html, StringBuilder text, GuestEmailTexts t, GuestEmailStay stay, string back, bool cancelled)
     {
-        html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 10px;background:").Append(back).Append(";border-radius:14px;\"><tr>");
+        html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 14px;background:").Append(back).Append(";border:1px solid #dfeae7;border-radius:10px;\"><tr>");
         AppendDay(html, t, t.Arrival, stay.CheckIn, t.From(stay.CheckInTime), cancelled);
-        html.Append("<td align=\"center\" style=\"padding:18px 0;\"><span style=\"display:inline-block;padding:5px 11px;border-radius:20px;background:#ffffff;font-size:13px;font-weight:600;white-space:nowrap;\">").Append(E(t.Nights(stay.Nights))).Append("</span></td>");
+        html.Append("<td align=\"center\" style=\"padding:18px 0;\"><span style=\"display:inline-block;padding:5px 8px;border:1px solid #dce6e0;border-radius:20px;background:#ffffff;color:#476359;font-size:11px;white-space:nowrap;\">").Append(E(t.Nights(stay.Nights))).Append("</span></td>");
         AppendDay(html, t, t.Departure, stay.CheckOut, t.Until(stay.CheckOutTime), cancelled);
         html.Append("</tr></table>");
 
@@ -131,12 +137,12 @@ public static class GuestEmailTemplate
 
     private static void AppendDay(StringBuilder html, GuestEmailTexts t, string label, DateOnly day, string hour, bool cancelled)
     {
-        html.Append("<td width=\"38%\" align=\"center\" style=\"padding:18px 6px;font-size:13px;line-height:1.4;color:#3f4e64;\">").Append(E(label));
-        html.Append("<br><strong style=\"font-size:38px;line-height:1.2;color:").Append(Ink).Append(cancelled ? ";text-decoration:line-through;\">" : ";\">").Append(day.Day.ToString(CultureInfo.InvariantCulture)).Append("</strong>");
-        html.Append("<br><strong style=\"font-size:15px;color:").Append(Ink).Append(";\">").Append(E(day.ToString("MMMM", t.Format))).Append("</strong>");
+        html.Append("<td class=\"mail-date\" width=\"38%\" align=\"center\" style=\"padding:18px 6px;font-size:12px;line-height:1.55;color:#526779;\">").Append(E(label));
+        html.Append("<br><strong class=\"mail-day\" style=\"font-size:38px;font-weight:700;line-height:1.3;color:").Append(Ink).Append(cancelled ? ";text-decoration:line-through;\">" : ";\">").Append(day.Day.ToString(CultureInfo.InvariantCulture)).Append("</strong>");
+        html.Append("<br><strong style=\"font-size:14px;font-weight:600;color:").Append(Ink).Append(";\">").Append(E(day.ToString("MMMM", t.Format))).Append("</strong>");
         html.Append("<br>").Append(E(day.ToString("dddd", t.Format)));
         if (!cancelled)
-            html.Append("<br>").Append(E(hour));
+            html.Append("<br><span style=\"display:inline-block;margin-top:8px;font-size:11px;\">").Append(E(hour)).Append("</span>");
         html.Append("</td>");
     }
 
@@ -148,7 +154,7 @@ public static class GuestEmailTemplate
         var paid = t.Money(stay.Paid, stay.Currency);
         var due = t.Money(pending, stay.Currency);
 
-        html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 10px;background:").Append(soft).Append(";border-radius:14px;\"><tr><td style=\"padding:18px 20px;\">");
+        html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 14px;background:").Append(soft).Append(";border:1px solid #dfe8f0;border-radius:10px;\"><tr><td style=\"padding:20px;\">");
         html.Append("<span style=\"font-size:13px;color:#3f4e64;\">").Append(E(t.Received)).Append("</span><br><strong style=\"font-size:32px;line-height:1.3;\">").Append(E(received)).Append("</strong>");
         html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:12px 0 10px;border-radius:5px;overflow:hidden;background:#ffffff;\"><tr>");
         if (percent > 0)
@@ -188,8 +194,8 @@ public static class GuestEmailTemplate
         html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 20px;\">");
         foreach (var (label, value) in rows)
         {
-            html.Append("<tr><td style=\"padding:12px 12px 12px 0;border-bottom:1px solid #e6ebf1;font-size:15px;color:").Append(Muted).Append(";\">").Append(E(label)).Append("</td>");
-            html.Append("<td align=\"right\" style=\"padding:12px 0;border-bottom:1px solid #e6ebf1;font-size:15px;font-weight:600;overflow-wrap:anywhere;\">").Append(E(value)).Append("</td></tr>");
+            html.Append("<tr><td class=\"mail-row\" style=\"padding:13px 14px 13px 0;border-bottom:1px solid #e6ebf1;font-size:14px;color:").Append(Muted).Append(";\">").Append(E(label)).Append("</td>");
+            html.Append("<td class=\"mail-row\" align=\"right\" style=\"padding:13px 0;border-bottom:1px solid #e6ebf1;font-size:14px;font-weight:600;color:#243c4c;overflow-wrap:anywhere;\">").Append(E(value)).Append("</td></tr>");
             text.Append(label).Append(": ").AppendLine(value);
         }
 

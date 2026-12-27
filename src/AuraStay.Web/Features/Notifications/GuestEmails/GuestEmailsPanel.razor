@@ -34,7 +34,7 @@
 
         <div class="ge-board">
             <section class="ge-card" aria-labelledby="ge-list">
-                <h3 id="ge-list">Qué se envía</h3>
+                <div class="ge-card-heading"><h3 id="ge-list">Qué se envía</h3><span class="ge-count">@GuestEmailKinds.All.Count correos</span></div>
                 @foreach (var item in GuestEmailKinds.All)
                 {
                     var on = _draft.Enabled.GetValueOrDefault(item.Kind);
@@ -46,31 +46,47 @@
                         <button type="button" class="ge-switch" role="switch" aria-checked="@(on ? "true" : "false")" aria-label="@($"Enviar {item.Name}")" disabled="@Locked" @onclick="() => _draft.Enabled[item.Kind] = !on"><span aria-hidden="true"></span></button>
                     </div>
                 }
+                <p class="ge-brand-hint">Cada correo toma el logo, el color y la imagen de tu alojamiento.</p>
             </section>
 
             <section class="ge-stage" aria-label="Vista previa">
-                <div class="ge-langs" role="group" aria-label="Idioma">
-                    @foreach (var (code, label) in PropertyLanguages.All)
-                    {
-                        <button type="button" @key="code" aria-pressed="@(code == _language ? "true" : "false")" @onclick="() => _language = code">
-                            @label
-                            @if (_draft.MessageOf(_kind, code).Length > 0) { <span class="ge-dot" role="img" aria-label="con tu mensaje"></span> }
-                        </button>
-                    }
+                <div class="ge-stage-heading">
+                    <div class="ge-langs" role="group" aria-label="Idioma">
+                        @foreach (var (code, label) in PropertyLanguages.All)
+                        {
+                            <button type="button" @key="code" aria-pressed="@(code == _language ? "true" : "false")" @onclick="() => _language = code">
+                                @label
+                                @if (_draft.MessageOf(_kind, code).Length > 0) { <span class="ge-dot" role="img" aria-label="con tu mensaje"></span> }
+                            </button>
+                        }
+                    </div>
+                    <span class="ge-sample"><i class="ri-information-line" aria-hidden="true"></i> Datos de ejemplo</span>
                 </div>
                 <div class="ge-previews">
                     <div class="ge-desktop">
-                        <p class="ge-subject"><strong>@_preview.Subject</strong><small>@_studio.Property.Name</small></p>
-                        <iframe @ref="_wide" title="El correo en computadora" sandbox="allow-same-origin" srcdoc="@_preview.Html"></iframe>
+                        <div class="ge-device-label"><span><i class="ri-computer-line" aria-hidden="true"></i> Computadora</span><small>Vista del correo</small></div>
+                        <div class="ge-window">
+                            <div class="ge-window-bar" aria-hidden="true"><span><i></i><i></i><i></i></span><small>Correo</small></div>
+                            <div class="ge-subject"><strong>@_preview.Subject</strong><small>@_studio.Property.Name</small></div>
+                            <iframe @ref="_wide" title="El correo en computadora" sandbox="allow-same-origin" srcdoc="@_preview.Html"></iframe>
+                        </div>
                     </div>
-                    <div class="ge-phone">
-                        <iframe @ref="_narrow" title="El correo en teléfono" sandbox="allow-same-origin" srcdoc="@_preview.Html"></iframe>
+                    <div class="ge-phone-preview">
+                        <div class="ge-device-label"><span><i class="ri-smartphone-line" aria-hidden="true"></i> Teléfono</span><small>Vista del correo</small></div>
+                        <div class="ge-phone">
+                            <div class="ge-phone-top" aria-hidden="true"><span></span></div>
+                            <div class="ge-phone-nav" aria-hidden="true"><i class="ri-arrow-left-s-line"></i><span>Correo</span><i class="ri-more-line"></i></div>
+                            <div class="ge-phone-subject"><strong>@_preview.Subject</strong><small>@_studio.Property.Name</small></div>
+                            <iframe @ref="_narrow" title="El correo en teléfono" sandbox="allow-same-origin" srcdoc="@_preview.Html"></iframe>
+                            <div class="ge-phone-bottom" aria-hidden="true"><span></span></div>
+                        </div>
+                        <p class="ge-phone-caption">Desliza dentro del teléfono para ver el correo completo.</p>
                     </div>
                 </div>
             </section>
 
             <section class="ge-card ge-edit" aria-labelledby="ge-edit">
-                <h3 id="ge-edit">@Current.Name</h3>
+                <div class="ge-edit-heading"><span>Personaliza este correo</span><h3 id="ge-edit">@Current.Name</h3><p>@When(Current).</p></div>
                 @if (_kind == GuestEmailKinds.Arrival)
                 {
                     <div class="ge-field" role="group" aria-labelledby="ge-days-label">
@@ -88,8 +104,10 @@
                     <label for="ge-message">Tu mensaje en @LanguageName</label>
                     <textarea id="ge-message" class="form-control" rows="5" maxlength="@GuestEmailDraft.MessageMax" placeholder="@Hint" aria-describedby="ge-message-state" disabled="@Locked"
                               value="@_draft.MessageOf(_kind, _language)" @oninput="e => _draft.SetMessage(_kind, _language, e.Value?.ToString())"></textarea>
+                    <span class="ge-message-count">@(_draft.MessageOf(_kind, _language).Length) / @GuestEmailDraft.MessageMax</span>
                     <span id="ge-message-state" class="ge-help">@MessageState</span>
                 </div>
+                <div class="ge-brand-note"><i class="ri-palette-line" aria-hidden="true"></i><p><strong>Con la marca de tu alojamiento</strong>Logo, imagen y color vienen de Apariencia. Sin foto propia, se muestra una imagen de ejemplo.</p></div>
                 <div class="ge-field">
                     <span class="ge-label">Idioma del huésped</span>
                     <span class="ge-help">Se elige al hacer la reserva. Si no se elige, el correo sale en @PropertyLanguages.LabelFor(_studio.Property.Language).ToLowerInvariant(), el idioma de tu alojamiento.</span>
