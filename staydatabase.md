@@ -967,6 +967,16 @@ tiene `PropertyId` y filtra por el de su endpoint.
 **Índice** (`PropertyId`, `CreatedAtUtc`): el historial se lee de lo más reciente
 hacia atrás, y los indicadores cuentan las últimas 24 horas.
 
+### `notify.PublishedEvents` *(Eventos ya emitidos)* — 27 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `EventType` | `string(60)` | **PK** compuesta | `booking.confirmed`…, o `start`: desde cuándo emite la propiedad |
+| `SourceId` | `Guid` | **PK** compuesta | El cambio de estado o el cobro que lo originó. En `start`, la propiedad |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `PublishedAtUtc` | `DateTime` | `DATETIME2(3)` | |
+
+La llave impide que dos pasadas emitan lo mismo. Las filas se borran a los 7 días, salvo `start`. Detalle en [automatización](docs/technical/modules/automation.md).
+
 ### `notify.EmailMessages`
 La bandeja de salida del correo (migración `EmailDelivery`, 14 de diciembre de 2026). Cada correo se guarda ya redactado y con su remitente; un worker lo entrega por Resend. Detalle en [`docs/technical/common/email.md`](docs/technical/common/email.md).
 

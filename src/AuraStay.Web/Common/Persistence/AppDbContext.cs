@@ -85,6 +85,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<WebhookEndpoint> WebhookEndpoints => Set<WebhookEndpoint>();
     public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+    public DbSet<PublishedEvent> PublishedEvents => Set<PublishedEvent>();
     public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
     public DbSet<GuestEmailRule> GuestEmailRules => Set<GuestEmailRule>();
     public DbSet<EmailSuppression> EmailSuppressions => Set<EmailSuppression>();
@@ -167,6 +168,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<EventRule>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<WebhookEndpoint>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<WebhookDelivery>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<PublishedEvent>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<EmailMessage>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<GuestEmailRule>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<PropertyEmailSettings>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

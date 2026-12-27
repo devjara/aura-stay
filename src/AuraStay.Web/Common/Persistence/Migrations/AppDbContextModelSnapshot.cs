@@ -2910,6 +2910,28 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("PropertyModules", "core");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PublishedEvent", b =>
+                {
+                    b.Property<string>("EventType")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("PublishedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.HasKey("EventType", "SourceId");
+
+                    b.HasIndex("PropertyId", "PublishedAtUtc");
+
+                    b.ToTable("PublishedEvents", "notify");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.RateRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5683,6 +5705,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PublishedEvent", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.RateRule", b =>

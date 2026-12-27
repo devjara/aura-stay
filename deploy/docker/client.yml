@@ -10,6 +10,7 @@ x-app: &app
     Email__PlatformDomain: ${EMAIL_DOMAIN:-}
     Email__ResendApiKey: ${RESEND_API_KEY:-}
     Email__WebhookSecret: ${RESEND_WEBHOOK_SECRET:-}
+    Automation__ApiKey: ${AUTOMATION_KEY:-}
     Cloudinary__Url: ${CLOUDINARY_URL:-}
     Cloudinary__Folder: aurastay/${CLIENT}
   networks:

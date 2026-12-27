@@ -1,0 +1,35 @@
+# Automatización con n8n · notas técnicas
+
+AuraStay decide y n8n entrega. Hacia fuera salen los eventos; hacia dentro, n8n solo consulta.
+
+## `Features/Automation/BookingEventPublisher.cs`
+
+- **Lee lo ya guardado en lugar de avisar desde cada pantalla.** Una reserva o un cobro se escriben desde varios servicios (reservas, pagos, pedidos del huésped). Enganchar cada uno dejaría huecos, y un n8n lento haría esperar a recepción.
+- **Qué emite:** `booking.created` (solo si nace pendiente), `booking.confirmed`, `booking.cancelled`, `payment.received` y `payment.refunded`. Una reserva que nace confirmada emite solo `booking.confirmed`.
+- **Solo cobros de una reserva.** Las cuentas y propinas del restaurante no emiten.
+- **La primera pasada no emite nada:** apunta la hora en la fila `start`. Instalar esto no avisa de reservas viejas.
+- **Recupera hasta 2 días** si la aplicación estuvo detenida.
+- **Se apunta antes de emitir.** Dos pasadas a la vez no repiten. Si la emisión falla por la base, el apunte se borra y se intenta en la siguiente; en ese caso raro la campana puede mostrar el aviso dos veces.
+- **`payment.received` usa la hora de registro** (`GuestEmailSender.RegisteredAt`), porque la fecha del cobro la elige quien lo captura.
+- **El cuerpo lleva el nombre del huésped, no su correo ni su teléfono.**
+
+El correo al equipo viene apagado para estos eventos: ocurren muchas veces al día y casi siempre los provoca el propio equipo.
+
+## `WebhookRetrier`
+
+Reintenta a los 1, 5, 30, 120 y 480 minutos, hasta 6 intentos en un día. El cuerpo y el id son los mismos: n8n descarta repetidos con `X-AuraStay-Delivery`. Está fuera de `NotificationCenterService` porque corre sin persona delante, y en ese servicio todo lo que escribe exige permiso. También reintenta una prueba hecha desde la pantalla, si falló.
+
+## `Features/Automation/AutomationEndpoints.cs`
+
+| Ruta | Qué devuelve |
+|---|---|
+| `GET /api/automation/{propiedad}/today` | Llegadas, salidas, saldos pendientes y unidades libres esta noche |
+| `GET /api/automation/{propiedad}/free-nights?days=14` | Huecos por unidad, hasta 90 días |
+
+- **Clave** en la cabecera `X-AuraStay-Key`, contra `Automation:ApiKey`. Con menos de 32 caracteres, la ruta responde 404. Vale para toda la instalación, que es un cliente.
+- **Los saldos** son de quien llega hoy, sale hoy o está hospedado; no de reservas futuras.
+- **Las noches libres no traen precio.** El precio depende de las reglas de tarifa y llegará con el flujo de noches vacías.
+
+## Pruebas
+
+`Notifications/AutomationTests.cs`: contra SQL Server, con un n8n simulado y con peticiones HTTP a la conexión. El reloj está en 2032 para que las reservas sembradas no participen.

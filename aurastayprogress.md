@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 27 de diciembre de 2026 · apartado 184, un contenedor por cliente.
+**Última actualización:** 27 de diciembre de 2026 · apartado 185, eventos y conexión con n8n.
 **Base integrada:** `develop` en `3d165c0` (PR #44), desplegado en DEV como `0.2.0-dev.192`. Nada a UAT ni a producción.
-**Trabajo en curso:** rama local `feature/docker-clients`, sin subir. `frontendhandoff.md` contiene el relevo de frontend.
+**Trabajo en curso:** PR #45 (Docker), abierto; y rama `feature/automation-events`, que sale de ella. `frontendhandoff.md` contiene el relevo de frontend.
 **Última validación registrada:** 2469 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** apartado 184, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Dónde empezar:** apartado 185, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11353,3 +11353,22 @@ Pedido: preparar Docker para que cada cliente tenga el suyo, con los recursos mu
 6. Pantalla principal de Reservas de mesa: la hace Codex.
 
 **En espera:** etiquetas e impresora, hasta que se compre el equipo.
+
+## 185. Eventos de reservas y cobros, y conexión con n8n · Claude · 27 de diciembre de 2026
+
+Pedido: preparar la base de los flujos de n8n, que irán antes que la página de reserva.
+
+- **Lo que estaba mal:** los eventos de reservas y cobros aparecían en Notificaciones, pero nada los emitía. Ahora salen, vengan de donde vengan, en menos de un minuto.
+- **Reintentos:** un webhook que falla vuelve a salir solo, hasta 6 intentos en un día.
+- **Consultas de n8n:** el resumen del día y las noches libres, solo lectura y con clave.
+- **Correo al equipo:** para estos eventos viene apagado. Quien ya lo había encendido lo conserva.
+- **Migración nueva:** `PublishedEvents`.
+
+**Sin emisor todavía:** evento privado solicitado y confirmado, equipaje, resguardo por vencer y unidad lista.
+
+**Para continuar**
+
+1. Instalar en Hetzner y crear el primer flujo: «Tu negocio en un mensaje».
+2. Noches vacías: precio mínimo, aprobación del dueño y consentimiento del huésped.
+3. Precio según el mercado: probar con 5 a 8 competidores de una zona.
+4. Lo demás sigue en el apartado 184.

@@ -535,3 +535,18 @@ public class WebhookDelivery
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? RetriedAtUtc { get; set; }
 }
+
+/// <summary>
+/// Un evento de reserva o de cobro que ya se emitió. Evita que dos pasadas lo repitan.
+/// </summary>
+public class PublishedEvent
+{
+    /// <summary><c>booking.confirmed</c>, o <c>start</c> en la fila que dice desde cuándo emite la propiedad.</summary>
+    public string EventType { get; set; } = "";
+
+    /// <summary>El cambio de estado o el cobro que lo originó.</summary>
+    public Guid SourceId { get; set; }
+
+    public Guid PropertyId { get; set; }
+    public DateTime PublishedAtUtc { get; set; }
+}

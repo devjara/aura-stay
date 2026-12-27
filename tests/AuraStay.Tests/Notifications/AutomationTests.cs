@@ -1,0 +1,362 @@
+using System.Net;
+using AuraStay.Tests.Support;
+using AuraStay.Tests.Support.Database;
+using AuraStay.Tests.Support.Fixtures;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Automation;
+using AuraStay.Web.Features.Notifications.Center.Services;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Xunit;
+using E = AuraStay.Web.Common.Persistence.Entities;
+
+namespace AuraStay.Tests.Notifications;
+
+/// <summary>Los huecos y la clave, sin base de datos.</summary>
+public sealed class AutomationRulesTests
+{
+    private static DateOnly Day(int day) => new(2031, 3, day);
+
+    /// <summary>Las estancias encimadas o que empezaron antes no inventan noches libres.</summary>
+    [Fact]
+    public void Gaps_survive_overlaps_and_edges()
+    {
+        var gaps = AutomationReader.Gaps(Day(10), Day(20), [(Day(8), Day(11)), (Day(13), Day(16)), (Day(14), Day(15)), (Day(19), Day(25))]);
+
+        Assert.Equal([(Day(11), Day(13)), (Day(16), Day(19))], gaps);
+    }
+
+    /// <summary>Sin nada vendido, todo es un hueco; lleno, ninguno.</summary>
+    [Fact]
+    public void Gaps_of_an_empty_and_a_full_unit()
+    {
+        Assert.Equal([(Day(10), Day(12))], AutomationReader.Gaps(Day(10), Day(12), []));
+        Assert.Empty(AutomationReader.Gaps(Day(10), Day(12), [(Day(1), Day(30))]));
+    }
+
+    /// <summary>Una clave corta deja la conexión apagada aunque coincida.</summary>
+    [Theory]
+    [InlineData("", "", false)]
+    [InlineData("corta", "corta", false)]
+    [InlineData("0123456789012345678901234567890123", "0123456789012345678901234567890123", true)]
+    [InlineData("0123456789012345678901234567890123", "0123456789012345678901234567890124", false)]
+    [InlineData("0123456789012345678901234567890123", null, false)]
+    public void Only_a_long_and_equal_key_opens(string configured, string? sent, bool expected) =>
+        Assert.Equal(expected, new AutomationOptions { ApiKey = configured }.Accepts(sent));
+}
+
+/// <summary>
+/// Los eventos de reservas y cobros y las consultas de n8n, contra SQL Server. El reloj está en 2032 para que las reservas sembradas no participen.
+/// </summary>
+[Collection(SqlCollection.Name)]
+public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetime
+{
+    private const string Key = "clave-de-prueba-con-mas-de-32-caracteres";
+    private static readonly DateOnly Today = new(2032, 5, 10);
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2032, 5, 10, 18, 0, 0, TimeSpan.Zero));
+    private readonly FakeN8n _n8n = new();
+    private readonly List<Guid> _bookings = [];
+    private readonly Guid _endpoint = Guid.CreateVersion7();
+    private readonly EphemeralDataProtectionProvider _protection = new();
+
+    private DateTime Now => _time.GetUtcNow().UtcDateTime;
+
+    public async Task InitializeAsync()
+    {
+        await using var db = database.CreateContext();
+        await db.PublishedEvents.IgnoreQueryFilters().ExecuteDeleteAsync();
+        db.WebhookEndpoints.Add(new E.WebhookEndpoint
+        {
+            Id = _endpoint,
+            PropertyId = SeedIds.Property,
+            Name = "n8n de prueba",
+            Url = "https://n8n.example/webhook",
+            ProtectedSecret = _protection.CreateProtector(NotificationCenterService.SecretPurpose).Protect("secreto-de-prueba-largo"),
+            CreatedAtUtc = DateTime.UtcNow,
+            Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received" }
+                .Select(e => new E.WebhookSubscription { WebhookEndpointId = _endpoint, EventType = e })]
+        });
+        await db.SaveChangesAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await using var db = database.CreateContext();
+        await db.WebhookDeliveries.IgnoreQueryFilters().Where(d => d.WebhookEndpointId == _endpoint).ExecuteDeleteAsync();
+        await db.WebhookEndpoints.IgnoreQueryFilters().Where(e => e.Id == _endpoint).ExecuteDeleteAsync();
+        await db.PublishedEvents.IgnoreQueryFilters().ExecuteDeleteAsync();
+        await db.Notifications.IgnoreQueryFilters().Where(n => n.RelatedEntityId != null && _bookings.Contains(n.RelatedEntityId.Value)).ExecuteDeleteAsync();
+        await db.EmailMessages.IgnoreQueryFilters().Where(n => n.RelatedEntityId != null && _bookings.Contains(n.RelatedEntityId.Value)).ExecuteDeleteAsync();
+        await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId != null && _bookings.Contains(p.BookingId.Value)).ExecuteDeleteAsync();
+        await db.BookingStatusHistory.IgnoreQueryFilters().Where(h => _bookings.Contains(h.BookingId)).ExecuteDeleteAsync();
+        await db.Bookings.IgnoreQueryFilters().Where(b => _bookings.Contains(b.Id)).ExecuteDeleteAsync();
+        await db.Guests.IgnoreQueryFilters().Where(g => g.Email.EndsWith("@automation.test")).ExecuteDeleteAsync();
+    }
+
+    /// <summary>La primera pasada solo apunta la hora: instalar esto no avisa de reservas viejas.</summary>
+    [Fact]
+    public async Task The_first_pass_does_not_look_back()
+    {
+        await BookingAsync(BookingStatus.Confirmed, Today.AddDays(5), Now.AddHours(-1));
+
+        await PassAsync();
+        await PassAsync();
+
+        Assert.Empty(_n8n.Events);
+    }
+
+    /// <summary>Crear, confirmar, cobrar y cancelar salen una sola vez cada uno, aunque dos pasadas corran juntas.</summary>
+    [Fact]
+    public async Task Each_change_reaches_n8n_once()
+    {
+        await PassAsync();
+        _time.Advance(TimeSpan.FromMinutes(5));
+        var id = await BookingAsync(BookingStatus.Pending, Today.AddDays(5), Now.AddMinutes(-3));
+        await ChangeAsync(id, BookingStatus.Pending, BookingStatus.Confirmed, Now.AddMinutes(-2));
+        await PaymentAsync(id, 1200m, Now.AddMinutes(-1));
+        await ChangeAsync(id, BookingStatus.Confirmed, BookingStatus.Cancelled, Now);
+
+        await Task.WhenAll(PassAsync(), PassAsync());
+        await PassAsync();
+
+        Assert.Equal(["booking.cancelled", "booking.confirmed", "booking.created", "payment.received"], _n8n.Events.Order());
+        Assert.Contains("\"amount\": 1200", Assert.Single(_n8n.Bodies, b => b.Contains("payment.received")));
+        Assert.All(_n8n.Bodies, b => Assert.DoesNotContain("@automation.test", b));
+    }
+
+    /// <summary>Lo que se registró con fecha futura espera a su hora.</summary>
+    [Fact]
+    public async Task Nothing_dated_in_the_future_is_published()
+    {
+        await PassAsync();
+        await BookingAsync(BookingStatus.Confirmed, Today.AddDays(5), Now.AddDays(1));
+
+        await PassAsync();
+
+        Assert.Empty(_n8n.Events);
+    }
+
+    /// <summary>Si n8n no responde, el mismo envío sale después con el mismo contenido.</summary>
+    [Fact]
+    public async Task A_failed_delivery_is_retried_after_its_wait()
+    {
+        await PassAsync();
+        _time.Advance(TimeSpan.FromMinutes(5));
+        await BookingAsync(BookingStatus.Confirmed, Today.AddDays(5), Now);
+        _n8n.Status = HttpStatusCode.BadGateway;
+        await PassAsync();
+        _n8n.Status = HttpStatusCode.OK;
+
+        await Retrier().RunAsync();
+        Assert.Single(_n8n.Bodies);
+
+        await using (var db = database.CreateContext())
+            await db.WebhookDeliveries.IgnoreQueryFilters().Where(d => d.WebhookEndpointId == _endpoint)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.CreatedAtUtc, DateTime.UtcNow.AddMinutes(-3)));
+
+        await Retrier().RunAsync();
+        await Retrier().RunAsync();
+        Assert.Equal(2, _n8n.Bodies.Count);
+        Assert.Equal(_n8n.Bodies[0], _n8n.Bodies[1]);
+        Assert.Single(_n8n.Deliveries.Distinct());
+    }
+
+    /// <summary>El resumen del día cuenta llegadas, saldo y cabañas libres, y deja fuera el correo del huésped.</summary>
+    [Fact]
+    public async Task The_day_summary_counts_arrivals_balance_and_free_units()
+    {
+        var before = await Reader().TodayAsync(SeedIds.Property);
+        var id = await BookingAsync(BookingStatus.Confirmed, Today, Now);
+
+        var after = await Reader().TodayAsync(SeedIds.Property);
+
+        Assert.NotNull(before);
+        Assert.NotNull(after);
+        var arrival = Assert.Single(after.Arrivals);
+        Assert.Equal("Ana", arrival.GuestName);
+        Assert.Equal(2500m, arrival.Balance);
+        Assert.Equal(before.PendingAmount + 2500m, after.PendingAmount);
+        Assert.Equal(before.FreeTonight.Count - 1, after.FreeTonight.Count);
+        Assert.DoesNotContain(arrival.Unit, after.FreeTonight);
+        Assert.Contains(id, _bookings);
+    }
+
+    /// <summary>Una reserva parte el hueco en dos; una cancelada no.</summary>
+    [Fact]
+    public async Task Free_nights_leave_out_what_is_sold()
+    {
+        await BookingAsync(BookingStatus.Confirmed, Today.AddDays(3), Now);
+        await BookingAsync(BookingStatus.Cancelled, Today.AddDays(8), Now);
+        await using var db = database.CreateContext();
+        var unit = (await UnitAsync(db)).Name;
+
+        var free = await Reader().FreeNightsAsync(SeedIds.Property, 14);
+
+        Assert.NotNull(free);
+        Assert.Equal([(0, 3), (5, 14)], free.Gaps.Where(g => g.Unit == unit)
+            .Select(g => (g.From.DayNumber - Today.DayNumber, g.To.DayNumber - Today.DayNumber)));
+    }
+
+    /// <summary>Por HTTP: sin clave no entra, con clave lee, y sin configurar no existe.</summary>
+    [Fact]
+    public async Task The_connection_needs_the_key()
+    {
+        await using var app = await ServerAsync(Key);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        var url = $"/api/automation/{SeedIds.Property}/today";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(url)).StatusCode);
+
+        client.DefaultRequestHeaders.Add(AutomationEndpoints.KeyHeader, Key);
+        var response = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("\"freeTonight\"", await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/automation/{SeedIds.Property}/free-nights?days=7")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/automation/{Guid.NewGuid()}/today")).StatusCode);
+
+        await using var off = await ServerAsync("");
+        using var other = new HttpClient { BaseAddress = new Uri(off.Urls.First()) };
+        other.DefaultRequestHeaders.Add(AutomationEndpoints.KeyHeader, Key);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(url)).StatusCode);
+    }
+
+    private async Task<WebApplication> ServerAsync(string key)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        builder.Services.Configure<AutomationOptions>(o => o.ApiKey = key);
+        builder.Services.AddScoped(_ => Reader());
+        var app = builder.Build();
+        app.MapAutomation();
+        await app.StartAsync();
+        return app;
+    }
+
+    private Task<int> PassAsync() =>
+        new BookingEventPublisher(new Factory(database), Center(), _time, NullLogger<BookingEventPublisher>.Instance).RunAsync(SeedIds.Property);
+
+    private AutomationReader Reader()
+    {
+        _time.SetLocalTimeZone(TimeZoneInfo.Utc);
+        return new(new Factory(database), _time);
+    }
+
+    private NotificationCenterService Center() => new(new Factory(database), new FixedProperty(), _protection,
+        new WebhookSender(new Clients(_n8n), NullLogger<WebhookSender>.Instance), TestGuard.Allow,
+        NullLogger<NotificationCenterService>.Instance, StaffMailFixture.Mailer(database), StaffMailFixture.Session());
+
+    private WebhookRetrier Retrier() => new(new Factory(database), _protection,
+        new WebhookSender(new Clients(_n8n), NullLogger<WebhookSender>.Instance), NullLogger<WebhookRetrier>.Instance);
+
+    private static Task<E.Unit> UnitAsync(AppDbContext db) =>
+        db.Units.IgnoreQueryFilters().Where(u => u.PropertyId == SeedIds.Property && !u.IsDeleted && u.Status == UnitStatus.Active).OrderBy(u => u.Name).FirstAsync();
+
+    private async Task<Guid> BookingAsync(BookingStatus status, DateOnly checkIn, DateTime changedAt)
+    {
+        await using var db = database.CreateContext();
+        var id = Guid.CreateVersion7();
+        var guest = new E.Guest { Id = Guid.CreateVersion7(), PropertyId = SeedIds.Property, FirstName = "Ana", LastName = "—", Email = $"{id:N}@automation.test", CreatedAtUtc = changedAt };
+        db.Guests.Add(guest);
+        db.Bookings.Add(new E.Booking
+        {
+            Id = id,
+            PropertyId = SeedIds.Property,
+            UnitId = (await UnitAsync(db)).Id,
+            GuestId = guest.Id,
+            BookingCode = $"AUT-{id.ToString("N")[^14..]}",
+            Source = BookingSource.Manual,
+            CheckIn = checkIn,
+            CheckOut = checkIn.AddDays(2),
+            Adults = 2,
+            Status = status,
+            Currency = "MXN",
+            SubtotalAmount = 4000m,
+            TotalAmount = 4000m,
+            PaidAmount = 1500m,
+            CreatedAtUtc = changedAt,
+            UpdatedAtUtc = changedAt
+        });
+        db.BookingStatusHistory.Add(new E.BookingStatusHistory { Id = Guid.CreateVersion7(), BookingId = id, ToStatus = status, ChangedAtUtc = changedAt });
+        _bookings.Add(id);
+        await db.SaveChangesAsync();
+        return id;
+    }
+
+    private async Task ChangeAsync(Guid booking, BookingStatus from, BookingStatus to, DateTime at)
+    {
+        await using var db = database.CreateContext();
+        db.BookingStatusHistory.Add(new E.BookingStatusHistory { Id = Guid.CreateVersion7(), BookingId = booking, FromStatus = from, ToStatus = to, ChangedAtUtc = at });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task PaymentAsync(Guid booking, decimal amount, DateTime at)
+    {
+        await using var db = database.CreateContext();
+        db.Payments.Add(new E.Payment
+        {
+            Id = Guid.CreateVersion7(new DateTimeOffset(at)),
+            PropertyId = SeedIds.Property,
+            BookingId = booking,
+            Provider = PaymentProvider.Transfer,
+            PaymentType = PaymentType.Deposit,
+            Amount = amount,
+            Currency = "MXN",
+            Status = PaymentStatus.Succeeded,
+            PaidAtUtc = at.Date
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private sealed class Factory(SqlTestDatabase database) : IDbContextFactory<AppDbContext>
+    {
+        public AppDbContext CreateDbContext() => database.CreateContext();
+    }
+
+    private sealed class FixedProperty : ITenantContext
+    {
+        public Guid? PropertyId => SeedIds.Property;
+        public bool IsSuperAdmin => false;
+    }
+
+    private sealed class Clients(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
+    /// <summary>Un n8n que apunta lo que recibe. Los webhooks sembrados van a otros destinos y no cuentan.</summary>
+    private sealed class FakeN8n : HttpMessageHandler
+    {
+        private readonly Lock _gate = new();
+
+        public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+        public List<string> Events { get; } = [];
+        public List<string> Bodies { get; } = [];
+        public List<string> Deliveries { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.Host != "n8n.example")
+                return new HttpResponseMessage(HttpStatusCode.OK);
+
+            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            lock (_gate)
+            {
+                Events.Add(request.Headers.GetValues(NotificationRules.EventHeader).Single());
+                Deliveries.Add(request.Headers.GetValues(NotificationRules.DeliveryHeader).Single());
+                Bodies.Add(body);
+            }
+
+            return new HttpResponseMessage(Status);
+        }
+    }
+}

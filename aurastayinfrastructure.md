@@ -62,21 +62,12 @@ Falta para que «personalizado» sea completo: sacar a configuración los textos
 
 ## 5. Si un cliente no paga
 
-**Plazos decididos. Falta la maqueta y programarlo.**
+**Decidido en su versión sencilla. Falta el aviso en el panel.**
 
-| Momento | Qué pasa |
-|---|---|
-| 5 días antes de vencer | Aviso al dueño |
-| Vencido, días 1 a 10 | Aviso en el panel; todo funciona |
-| Días 11 a 20 | Sin reservas nuevas ni web; se atiende a quien ya está hospedado |
-| Desde el día 21 | Solo consulta y descarga de sus datos |
-| Paga | Se reactiva en minutos, sin perder nada |
-
+- Un aviso con los días que quedan para pagar.
+- Un interruptor nuestro, a mano: `aurastay.sh stop <cliente>` y `start`. Sin etapas automáticas.
 - Nunca se borran ni se retienen los datos.
-- Si no se puede comprobar el pago, el sistema sigue funcionando y el aviso nos llega a nosotros.
-- Prórroga manual, para acuerdos en temporada baja.
-- La suspensión va escrita en el contrato; conviene que lo revise un abogado.
-- El cliente paga por el servicio y no recibe el código.
+- Va escrito en el contrato; conviene que lo revise un abogado.
 
 ## 6. Reserva directa y automatizaciones
 
@@ -87,12 +78,21 @@ Falta para que «personalizado» sea completo: sacar a configuración los textos
 3. Cupón para volver, aviso de reserva sin terminar y ofertas para noches vacías. Antes, revisar las reglas de cada plataforma sobre contactar a sus huéspedes.
 4. Reporte de lo ahorrado en comisiones.
 
-## 7. Pendientes, en orden
+## 7. n8n
+
+**Conexión escrita y probada contra un n8n simulado. Falta probarla con uno real.**
+
+- **AuraStay decide y n8n entrega.** Precios, permisos y límites viven en AuraStay. Si n8n se cae, el hotel sigue trabajando.
+- **Un solo n8n nuestro, sin acceso para los clientes.** Su licencia prohíbe revenderlo o cobrar por entrar en él. Falta confirmar nuestro caso con ellos.
+- **Flujos propuestos:** tu negocio en un mensaje, rescate de noches vacías, precio según el mercado y vuelve directo.
+- **Hace falta para ofrecer algo a un huésped:** guardar si aceptó recibir ofertas. Hoy no existe ese dato.
+
+## 8. Pendientes, en orden
 
 1. Subir la rama `feature/docker-clients` y abrir el PR a `develop`.
 2. Instalar Ubuntu Server en la computadora vieja y confirmar su procesador.
 3. Primera prueba completa: levantar, entrar, reservar, respaldar, restaurar y actualizar. Medir el consumo.
-4. Maqueta de la suspensión por impago.
+4. Aviso de días para pagar y página de «servicio en pausa».
 5. Datos de ejemplo para el demo de cabañas.
 6. Confirmar el modelo de Hetzner y llevar ahí el demo, con dominio.
 7. Copia de los respaldos fuera del servidor.

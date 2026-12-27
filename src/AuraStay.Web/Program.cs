@@ -271,6 +271,7 @@ builder.Services.AddScoped<IcalSyncService>();
                     ConnectCallback = WebhookSender.ConnectPublicOnlyAsync
                 });
             builder.Services.AddScoped<WebhookSender>();
+            builder.Services.AddScoped<WebhookRetrier>();
             builder.Services.AddScoped<NotificationCenterService>();
             builder.Services.AddScoped<StaffAlertMailer>();
             builder.Services.AddScoped<AuraStay.Web.Features.Notifications.Center.Services.IStaffAlerts, AuraStay.Web.Features.Notifications.Center.Services.StaffAlerts>();
@@ -317,6 +318,12 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Notifications.GuestEmails.Services.GuestEmailSender>();
             builder.Services.AddScoped<AuraStay.Web.Features.Notifications.History.Services.EmailHistoryService>();
             builder.Services.AddHostedService<AuraStay.Web.Features.Notifications.GuestEmails.Services.GuestEmailWorker>();
+
+            builder.Services.Configure<AuraStay.Web.Features.Automation.AutomationOptions>(
+                builder.Configuration.GetSection(AuraStay.Web.Features.Automation.AutomationOptions.Section));
+            builder.Services.AddScoped<AuraStay.Web.Features.Automation.AutomationReader>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Automation.BookingEventPublisher>();
+            builder.Services.AddHostedService<AuraStay.Web.Features.Automation.AutomationWorker>();
 
             builder.Services.AddScoped<SupplyService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Supplies.Services.SupplyAlertService>();
@@ -572,6 +579,8 @@ builder.Services.AddScoped<IcalSyncService>();
                     return Results.Text(calendar, "text/calendar; charset=utf-8");
                 })
                 .AllowAnonymous();
+
+            AuraStay.Web.Features.Automation.AutomationEndpoints.MapAutomation(app);
 
             app.MapPost("/api/webhooks/resend", async (HttpContext http,
                     Microsoft.Extensions.Options.IOptions<AuraStay.Web.Common.Email.EmailOptions> options,

@@ -510,6 +510,23 @@ public sealed class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<
     }
 }
 
+public sealed class PublishedEventConfiguration : IEntityTypeConfiguration<PublishedEvent>
+{
+    public void Configure(EntityTypeBuilder<PublishedEvent> b)
+    {
+        b.HasKey(x => new { x.EventType, x.SourceId });
+        b.Property(x => x.EventType).HasMaxLength(60);
+        b.Property(x => x.PublishedAtUtc).HasColumnType("datetime2(3)");
+        b.HasIndex(x => new { x.PropertyId, x.PublishedAtUtc });
+        b.ToTable("PublishedEvents", "notify");
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<WebhookDelivery>
 {
     public void Configure(EntityTypeBuilder<WebhookDelivery> b)

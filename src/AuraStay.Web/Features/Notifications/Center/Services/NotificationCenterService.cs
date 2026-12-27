@@ -483,19 +483,7 @@ public sealed class NotificationCenterService(
         if (!endpoint.IsActive)
             throw new InvalidOperationException("Activa el webhook antes de reintentar.");
 
-        var response = await sender.SendAsync(endpoint.Url, ReadSecret(endpoint), delivery.EventType, delivery.Id, delivery.Payload, ct);
-
-        delivery.PreviousHttpStatus = delivery.HttpStatus;
-        delivery.HttpStatus = response.HttpStatus;
-        delivery.LatencyMs = response.LatencyMs;
-        delivery.ErrorMessage = response.Error;
-        delivery.Attempts++;
-        delivery.RetriedAtUtc = DateTime.UtcNow;
-
-        endpoint.LastHttpStatus = response.HttpStatus;
-        endpoint.LastTriggeredAtUtc = DateTime.UtcNow;
-
-        await db.SaveChangesAsync(ct);
+        var response = await WebhookRetrier.SendAgainAsync(db, sender, ReadSecret(endpoint), delivery, endpoint, ct);
 
         if (!response.Successful)
             throw new InvalidOperationException($"El reintento también falló: {response.Error ?? $"HTTP {response.HttpStatus}"}. Queda en el historial con un intento más.");
