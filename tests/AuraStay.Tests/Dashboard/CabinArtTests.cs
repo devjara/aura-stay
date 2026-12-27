@@ -1,4 +1,5 @@
 using AuraStay.Web.Features.Dashboard;
+using Xunit;
 
 namespace AuraStay.Tests.Dashboard;
 
