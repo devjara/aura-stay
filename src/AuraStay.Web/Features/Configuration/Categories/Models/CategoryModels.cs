@@ -4,7 +4,7 @@ using AuraStay.Web.Common.Security;
 namespace AuraStay.Web.Features.Configuration.Categories.Models;
 
 /// <summary>Cómo se presenta un catálogo y qué permisos pide.</summary>
-public sealed record CatalogInfo(CategoryCatalog Catalog, string Key, string Name, string UsedIn, string Icon,
+public sealed record CatalogInfo(CategoryCatalog Catalog, string Key, string Name, string Section, string Meaning, string Hint,
     string Singular, string Plural, string ViewModule, string EditModule, string EditLabel, string Example)
 {
     /// <summary>«4 platillos», «1 platillo» o «Sin usar».</summary>
@@ -18,15 +18,20 @@ public static class CategoryCatalogs
 {
     public static readonly IReadOnlyList<CatalogInfo> All =
     [
-        new(CategoryCatalog.Units, "units", "Unidades", "Unidades, disponibilidad, precios y reportes", "ti ti-home",
+        new(CategoryCatalog.Units, "units", "Unidades", "Hospedaje",
+            "Los tipos de alojamiento que rentas. Se ven en Disponibilidad, Precios y Reportes.", "Será un tipo de alojamiento.",
             "unidad", "unidades", ModuleAccess.Units, ModuleAccess.Units, "Unidades", "cabaña, suite, habitación…"),
-        new(CategoryCatalog.Dishes, "dishes", "Platillos", "Menús, comandas y carta pública", "ti ti-tools-kitchen-2",
-            "platillo", "platillos", ModuleAccess.Restaurant, ModuleAccess.Restaurant, "Restaurante", "entradas, postres, bebidas…"),
-        new(CategoryCatalog.Services, "services", "Servicios", "Catálogo de servicios y portal del huésped", "ti ti-heart-handshake",
-            "servicio", "servicios", ModuleAccess.Bookings, ModuleAccess.Pricing, "Tarifas", "spa, asistencia, mantenimiento…"),
-        new(CategoryCatalog.Supplies, "supplies", "Insumos", "Existencias, conteos y compras", "ti ti-package",
+        new(CategoryCatalog.Supplies, "supplies", "Insumos", "Hospedaje",
+            "Lo que compras y guardas. Se ven en Existencias, Conteos y Compras.", "Será un grupo de insumos del almacén.",
             "insumo", "insumos", ModuleAccess.Supplies, ModuleAccess.Supplies, "Insumos", "limpieza, blancos, cocina…"),
-        new(CategoryCatalog.LostItems, "lost-items", "Objetos perdidos", "Registro y búsqueda de hallazgos", "ti ti-search",
+        new(CategoryCatalog.Dishes, "dishes", "Platillos", "Restaurante",
+            "Las secciones de tu carta. Se ven en Menús, Comandas y la carta pública.", "Será una sección de la carta que ve el comensal.",
+            "platillo", "platillos", ModuleAccess.Restaurant, ModuleAccess.Restaurant, "Restaurante", "entradas, postres, bebidas…"),
+        new(CategoryCatalog.Services, "services", "Servicios", "Módulos",
+            "Lo que el huésped puede pedir. Se ven en el catálogo y en su portal.", "Será un grupo de servicios en el portal del huésped.",
+            "servicio", "servicios", ModuleAccess.Bookings, ModuleAccess.Pricing, "Tarifas", "spa, asistencia, mantenimiento…"),
+        new(CategoryCatalog.LostItems, "lost-items", "Objetos perdidos", "Módulos",
+            "Lo que se encuentra y se guarda. Se ven al registrar y buscar hallazgos.", "Servirá para clasificar y buscar hallazgos.",
             "objeto", "objetos", ModuleAccess.LostProperty, ModuleAccess.LostProperty, "Objetos perdidos", "ropa, electrónica, documentos…")
     ];
 
@@ -59,6 +64,9 @@ public static class CategoryRules
         (CategoryTone.Blue, "Azul"), (CategoryTone.Peach, "Durazno"), (CategoryTone.Green, "Verde"),
         (CategoryTone.Lilac, "Lila"), (CategoryTone.Sand, "Arena"), (CategoryTone.Pink, "Rosa")
     ];
+
+    /// <summary>El color que toca a la siguiente categoría de un catálogo que ya tiene <paramref name="count"/>.</summary>
+    public static CategoryTone NextTone(int count) => Tones[count % Tones.Count].Tone;
 
     /// <summary>El primer motivo por el que no se puede guardar, o <c>null</c>.</summary>
     public static string? Validate(CategoryDraft draft)

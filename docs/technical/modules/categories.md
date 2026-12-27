@@ -21,6 +21,16 @@ Está en `Common` porque lo usan cinco módulos. `ResolveAsync` quita los filtro
 - `RemoveAsync`: pasa los artículos y borra en la misma transacción. La clave ajena es `Restrict`: si alguien guarda un artículo en ese momento, el borrado falla y no queda nada a medias.
 - `SaveAsync`: quitar una subcategoría deja sus artículos en la categoría (`SET NULL`).
 
+### [Categories.razor](../../../src/AuraStay.Web/Features/Configuration/Categories/Categories.razor) y [CategoryColumn.razor](../../../src/AuraStay.Web/Features/Configuration/Categories/CategoryColumn.razor)
+
+Alta sencilla, elegida el 26 de diciembre de 2026: https://claude.ai/artifact/Es1JxQnKnE6NuSdJqdiTv5. Se probó una versión con ilustraciones y se descartó: es un alta, no una vista de consulta.
+
+- **Los cinco catálogos a la vez.** La página pone una columna por catálogo y cada `CategoryColumn` guarda su propio estado: editar en una no estorba a las demás, y si una falla al cargar, las otras siguen. Las cabeceras se alinean con `subgrid`. En el teléfono se ve una y se elige en una lista.
+- **El alta solo pide el nombre.** El color lo pone `CategoryRules.NextTone`. El campo se vacía antes de guardar para no perder lo que se escriba mientras tanto; si falla, el nombre vuelve.
+- **Se edita en la misma fila.** La fila abierta no la oculta el buscador, que sale con más de ocho categorías.
+- **«Nueva subcategoría» tiene su propio formulario** (`cat-sub-form`, por el atributo `form`). Con `preventDefault` en la tecla, Blazor Server llega tarde y Enter guardaba y cerraba la fila.
+- **`?catalog=`** marca la columna pedida; en el teléfono la abre. `CatalogInfo.Section` usa los nombres del menú principal y los de una sección van seguidos en `CategoryCatalogs.All`.
+
 ### [ModuleAccess.cs](../../../src/AuraStay.Web/Common/Security/ModuleAccess.cs)
 
 `categories` no es una fila de la matriz de permisos. `Openers` dice qué módulos abren la pantalla: basta con uno. Dentro, cada catálogo pide el suyo, y editar los servicios pide *Tarifas · editar*, igual que el catálogo de servicios.

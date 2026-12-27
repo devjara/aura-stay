@@ -50,6 +50,25 @@ public sealed class CategoryRulesTests
         Assert.Equal(order, CategoryRules.Moved(order, Guid.NewGuid(), 1));
     }
 
+    /// <summary>El alta rápida solo pide el nombre, así que el color lo pone la lista y vuelve a empezar al acabarse.</summary>
+    [Fact]
+    public void A_new_category_takes_the_next_tone_and_starts_over()
+    {
+        Assert.Equal(CategoryRules.Tones[0].Tone, CategoryRules.NextTone(0));
+        Assert.Equal(CategoryRules.Tones[^1].Tone, CategoryRules.NextTone(CategoryRules.Tones.Count - 1));
+        Assert.Equal(CategoryRules.Tones[0].Tone, CategoryRules.NextTone(CategoryRules.Tones.Count));
+    }
+
+    /// <summary>Las columnas salen en este orden: las de una misma sección van juntas.</summary>
+    [Fact]
+    public void Catalogs_of_the_same_section_go_together()
+    {
+        var sections = CategoryCatalogs.All.Select(c => c.Section).ToList();
+
+        Assert.Equal(sections.Distinct().Count(), 1 + sections.Zip(sections.Skip(1)).Count(p => p.First != p.Second));
+        Assert.All(CategoryCatalogs.All, c => Assert.False(string.IsNullOrWhiteSpace(c.Meaning) || string.IsNullOrWhiteSpace(c.Hint)));
+    }
+
     /// <summary>Sus permisos son los de los catálogos: la pantalla no añade una casilla a la matriz.</summary>
     [Fact]
     public void The_screen_opens_with_any_of_its_catalogs_and_is_not_in_the_matrix()

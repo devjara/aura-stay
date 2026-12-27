@@ -1611,3 +1611,5 @@ sesión mal construida. No se elige una.
 
 
 No usa la base compartida de las demás pruebas: esa ya viene sembrada, y lo que se prueba aquí es justo arrancar sin nada.
+
+Aun así va en la colección `SqlCollection`, para no correr a la vez que las demás. Al borrar su base se llama a `SqlConnection.ClearAllPools()`, que vacía las conexiones de todo el proceso, no solo las suyas. Si otra prueba está a mitad de un `SqlTestDatabase.Rollback()`, pierde su conexión y la siguiente falla con «Implicit distributed transactions have not been enabled». Una clase de pruebas que cree o borre una base tiene que ir en esa colección.
