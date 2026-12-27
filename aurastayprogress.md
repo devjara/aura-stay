@@ -11210,7 +11210,7 @@ Pedido: las plantillas de correo en español, inglés, francés y alemán. Maque
 - **Historial de correos**, en otra pestaña: qué se envió, a quién y si llegó, con buscador y filtros. Sin Resend activado, los correos dicen «Sin enviar».
 - **Cambiar el idioma** de una reserva ya creada, desde su detalle.
 - **Cómo salen:** un trabajo revisa la base cada minuto. Reservas y Pagos no cambian, y un correo no puede salir dos veces.
-- **Migración** `GuestEmails`: dos columnas y una tabla. **No está aplicada en `AuraStay`**: se aplica al desplegar. Hasta entonces, la app local de esta rama no puede leer reservas en esa base.
+- **Migración** `GuestEmails`: dos columnas y una tabla. Ya aplicada en `AuraStay` con el despliegue del PR #41 (0.2.0-dev.182).
 
 **Comprobado en el navegador** con una base temporal: 2560, 1366 y ancho de teléfono; claro y oscuro en 2560; cambiar de idioma, escribir un mensaje, guardar, pedir la prueba y ver el idioma en Nueva reserva; en el historial, filtrar, pasar de página y abrir la reserva; y cambiar el idioma de una reserva. No se envió ningún correo de verdad.
 
