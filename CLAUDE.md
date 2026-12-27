@@ -163,5 +163,7 @@ módulo sino una pantalla que escribiera una columna que ya existía.
 
 - [`aurastayprogress.md`](aurastayprogress.md) — bitácora por sesiones: qué se
   hizo, qué se decidió y por qué, y qué quedó pendiente.
+- [`aurastayinfrastructure.md`](aurastayinfrastructure.md) — servidores, contenedores,
+  capacidad y decisiones técnicas, con su estado.
 - [`README.md`](README.md) — referencia técnica de cada pieza.
 - [`staydatabase.md`](staydatabase.md) — el modelo relacional.
