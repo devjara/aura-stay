@@ -1,0 +1,78 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+
+<AppDialog Id="competitors" Title="Competidores" OnClose="CloseAsync">
+    <EditForm Model="this" OnSubmit="SubmitAsync">
+        <div class="modal-body d-flex flex-column gap-3">
+            @if (_error is { } error)
+            {
+                <div class="alert alert-danger py-2 mb-0" role="alert">@error</div>
+            }
+            <p class="mb-0">Elige alojamientos parecidos al tuyo y anota lo que cobran por una noche de fin de semana. Con @MarketView.Needed o más ya se compara. Un precio cuenta @OpportunityService.FreshDays días.</p>
+            @for (var i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                var number = i + 1;
+                <div class="row g-2 align-items-end" @key="row">
+                    <div class="col">
+                        <label class="form-label fs-12" for="@($"rival-{number}")">Alojamiento @number</label>
+                        <input id="@($"rival-{number}")" type="text" class="form-control" maxlength="80" @bind="row.Name" />
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label fs-12" for="@($"rival-price-{number}")">Por noche</label>
+                        <CurrencyInput id="@($"rival-price-{number}")" class="form-control" @bind-Value="row.Price" />
+                    </div>
+                    <div class="col-auto">
+                        <button type="button" class="btn btn-light btn-icon" aria-label="@($"Quitar el alojamiento {number}")" @onclick="() => _rows.Remove(row)"><i class="ti ti-x" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+            }
+            @if (_rows.Count < OpportunityService.MaxCompetitors)
+            {
+                <button type="button" class="btn btn-light align-self-start" @onclick="() => _rows.Add(new Row())"><i class="ti ti-plus me-1" aria-hidden="true"></i>Otro competidor</button>
+            }
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar competidores")</button>
+        </div>
+    </EditForm>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CompetitorPrice> Competitors { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el motivo si no se guardó, o <c>null</c>.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyList<CompetitorDraft>, Task<string?>> OnSubmit { get; set; } = null!;
+
+    private List<Row> _rows = [];
+    private bool _saving;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _rows = [.. Competitors.Select(c => new Row { Name = c.Name, Price = c.Price })];
+
+        while (_rows.Count < MarketView.Needed)
+            _rows.Add(new Row());
+    }
+
+    private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (_saving)
+            return;
+
+        _saving = true;
+        _error = null;
+        _error = await OnSubmit([.. _rows.Select(r => new CompetitorDraft(r.Name ?? "", r.Price))]);
+        _saving = false;
+    }
+
+    private sealed class Row
+    {
+        public string? Name { get; set; }
+        public decimal Price { get; set; }
+    }
+}

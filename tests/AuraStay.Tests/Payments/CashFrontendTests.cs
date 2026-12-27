@@ -188,7 +188,7 @@ public sealed class CashFrontendTests
         };
         await host.Render<RefundModal>(new()
         {
-            ["IsOpen"] = true, ["Movement"] = movement, ["Refundable"] = 100m, ["Approvers"] = new[] { Supervisor },
+            ["IsOpen"] = true, ["Target"] = RefundTarget.Of(movement), ["Refundable"] = 100m, ["Approvers"] = new[] { Supervisor },
             ["OnSubmit"] = new Func<RefundDraft, Task<string?>>(draft => { received = draft; return Task.FromResult<string?>("Quedan 2 intentos antes de bloquearlo"); })
         });
         var fields = host.Get<CashApprovalFields>();

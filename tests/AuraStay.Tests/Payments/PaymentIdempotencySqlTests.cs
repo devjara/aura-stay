@@ -5,6 +5,7 @@ using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Events.Leads.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.Payments.Services;
 using Microsoft.AspNetCore.Http;
@@ -31,6 +32,7 @@ public sealed class PaymentIdempotencySqlTests(SqlTestDatabase database) : IAsyn
     private static readonly PasswordHasher<E.User> Hasher = new();
     private readonly Guid _cashier = Guid.CreateVersion7();
     private readonly Guid _approver = Guid.CreateVersion7();
+    private readonly Guid _event = Guid.CreateVersion7();
     private Guid _booking;
 
     public async Task InitializeAsync()
@@ -47,6 +49,10 @@ public sealed class PaymentIdempotencySqlTests(SqlTestDatabase database) : IAsyn
     public async Task DisposeAsync()
     {
         await using var db = database.CreateContext();
+        await db.Payments.IgnoreQueryFilters().Where(p => p.InquiryId == _event && p.RefundsPaymentId != null).ExecuteDeleteAsync();
+        await db.Payments.IgnoreQueryFilters().Where(p => p.InquiryId == _event).ExecuteDeleteAsync();
+        await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == _event).ExecuteDeleteAsync();
+        await db.AuditEntries.IgnoreQueryFilters().Where(a => a.ActorUserId == _cashier).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking && p.RefundsPaymentId != null).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking).ExecuteDeleteAsync();
         await db.CashShifts.IgnoreQueryFilters().Where(s => s.OpenedByUserId == _cashier).ExecuteDeleteAsync();
@@ -218,6 +224,52 @@ public sealed class PaymentIdempotencySqlTests(SqlTestDatabase database) : IAsyn
         Assert.Equal(rows, await db.Payments.IgnoreQueryFilters().CountAsync(p => p.BookingId == _booking));
         Assert.Equal(paid, await db.Bookings.IgnoreQueryFilters().Where(b => b.Id == _booking).Select(b => b.PaidAmount).SingleAsync());
     }
+
+    /// <summary>
+    /// Ocho devoluciones a la vez del mismo pago de un evento: sale una. Lo devuelto se vuelve a deber.
+    /// </summary>
+    [Fact]
+    public async Task Event_money_goes_back_once_and_is_owed_again()
+    {
+        var full = Guid.CreateVersion7();
+        var part = Guid.CreateVersion7();
+        await using (var db = database.CreateContext())
+        {
+            db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
+            {
+                Id = _event, PropertyId = SeedIds.Property, EventType = PrivateEventType.Birthday, Title = "Cumpleaños con devolución",
+                DesiredDate = new DateOnly(2033, 3, 5), EstimatedGuests = 10, ClientName = "Jorge Luna", ClientEmail = "jorge@events.test",
+                Status = InquiryStatus.Confirmed, VenueFee = 10000m, CreatedAtUtc = DateTime.UtcNow
+            });
+            db.Payments.AddRange(Deposit(full, 4000m), Deposit(part, 1000m));
+            await db.SaveChangesAsync();
+        }
+
+        var payments = Payments();
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => payments.RefundEventAsync(Refund(full, 4000m)))));
+        Assert.Single(results, r => r is null);
+
+        var repeated = Refund(part, 400m);
+        Assert.Null(await payments.RefundEventAsync(repeated));
+        Assert.Null(await payments.RefundEventAsync(repeated));
+        Assert.Contains("600", await payments.RefundEventAsync(Refund(part, 700m)));
+        Assert.NotNull(await payments.RefundEventAsync(Refund(part, 100m) with { ApproverPin = "0000" }));
+
+        var row = (await new LeadService(new SqlContextFactory(database), new Tenant(), TestGuard.Allow, NullLogger<LeadService>.Instance).AllAsync())
+            .Single(r => r.Id == _event);
+        Assert.Equal((600m, 9400m), (row.Paid, row.Owed));
+
+        var plan = (await new EventPlanService(new SqlContextFactory(database), TestGuard.Allow, new SessionUser(Principal()),
+            NullLogger<EventPlanService>.Instance).LoadAsync(_event))!;
+        Assert.Equal(4, plan.Payments.Count);
+        Assert.Equal((0m, 600m), (plan.Payments.Single(p => p.Id == full).Refundable, plan.Payments.Single(p => p.Id == part).Refundable));
+    }
+
+    private E.Payment Deposit(Guid id, decimal amount) => new()
+    {
+        Id = id, PropertyId = SeedIds.Property, InquiryId = _event, Provider = PaymentProvider.Transfer, PaymentType = PaymentType.Deposit,
+        Amount = amount, Currency = "MXN", Status = PaymentStatus.Succeeded, RecordedByUserId = _cashier, PaidAtUtc = DateTime.UtcNow
+    };
 
     private PaymentService Payments(params IInterceptor[] interceptors)
     {

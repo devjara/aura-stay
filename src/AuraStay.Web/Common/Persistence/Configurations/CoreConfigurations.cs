@@ -177,6 +177,8 @@ public sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
         b.Property(x => x.Slug).HasMaxLength(150).IsRequired();
         b.Property(x => x.Description).HasMaxLength(1500);
         b.Property(x => x.BasePrice).HasPrecision(12, 2);
+        b.Property(x => x.MinPrice).HasPrecision(12, 2);
+        b.Property(x => x.MaxPrice).HasPrecision(12, 2);
         b.Property(x => x.Status).HasConversion(EnumMaps.UnitStatus).HasMaxLength(20).IsRequired();
         b.Property(x => x.IcalExportToken).HasMaxLength(64);
         b.Property(x => x.RowVersion).IsRowVersion();
@@ -191,6 +193,7 @@ public sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
         {
             t.HasCheckConstraint("CK_Units_Capacity", "[MaxAdults] >= 1 AND [MaxChildren] >= 0");
             t.HasCheckConstraint("CK_Units_BasePrice", "[BasePrice] >= 0");
+            t.HasCheckConstraint("CK_Units_PriceLimits", "([MinPrice] IS NULL OR [MinPrice] > 0) AND ([MaxPrice] IS NULL OR [MaxPrice] > 0) AND ([MinPrice] IS NULL OR [MaxPrice] IS NULL OR [MinPrice] <= [MaxPrice])");
         });
 
         b.HasOne<Property>()
@@ -265,6 +268,63 @@ public sealed class UnitAmenityConfiguration : IEntityTypeConfiguration<UnitAmen
             .WithMany()
             .HasForeignKey(x => x.AmenityId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class LocalEventConfiguration : IEntityTypeConfiguration<LocalEvent>
+{
+    public void Configure(EntityTypeBuilder<LocalEvent> b)
+    {
+        b.ToTable("LocalEvents", "core", t => t.HasCheckConstraint("CK_LocalEvents_Span", "[ThroughDate] >= [StartDate]"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Demand).HasConversion(EnumMaps.DemandLevel).HasMaxLength(10);
+        b.HasIndex(x => new { x.PropertyId, x.StartDate });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class CompetitorConfiguration : IEntityTypeConfiguration<Competitor>
+{
+    public void Configure(EntityTypeBuilder<Competitor> b)
+    {
+        b.ToTable("Competitors", "core", t => t.HasCheckConstraint("CK_Competitors_Price", "[WeekendPrice] > 0"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        b.Property(x => x.WeekendPrice).HasPrecision(12, 2);
+        b.Property(x => x.PriceSeenAtUtc).HasColumnType("datetime2(3)");
+        b.HasIndex(x => x.PropertyId);
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class PriceDecisionConfiguration : IEntityTypeConfiguration<PriceDecision>
+{
+    public void Configure(EntityTypeBuilder<PriceDecision> b)
+    {
+        b.ToTable("PriceDecisions", "core", t =>
+        {
+            t.HasCheckConstraint("CK_PriceDecisions_Span", "[EndDate] > [StartDate]");
+            t.HasCheckConstraint("CK_PriceDecisions_Price", "[PricePerNight] > 0 AND [PreviousAmount] >= 0");
+        });
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Kind).HasConversion(EnumMaps.PriceIdeaKind).HasMaxLength(10);
+        b.Property(x => x.PreviousAmount).HasPrecision(12, 2);
+        b.Property(x => x.PricePerNight).HasPrecision(12, 2);
+        b.Property(x => x.DecidedAtUtc).HasColumnType("datetime2(3)");
+        b.HasIndex(x => new { x.PropertyId, x.EndDate });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

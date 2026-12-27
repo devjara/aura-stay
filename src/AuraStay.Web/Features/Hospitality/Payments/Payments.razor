@@ -93,7 +93,7 @@ else
                     OnClose="() => _showDetail = false" />
 
 <RefundModal IsOpen="_showRefund"
-             Movement="_selected"
+             Target="@(_selected is { } refunding ? RefundTarget.Of(refunding) : null)"
              Refundable="_refundable"
              Approvers="_approvers"
              OnClose="() => _showRefund = false"

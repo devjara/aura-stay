@@ -64,6 +64,12 @@ public class MenuDataService
             {
                 new MainMenuItems(
                     type: "link",
+                    title: "Oportunidades",
+                    path: "/hospitality/opportunities",
+                    icon: "ti ti-bulb"
+                ) { Hint = "Dónde puedes ganar más" },
+                new MainMenuItems(
+                    type: "link",
                     title: "Reglas de tarifa",
                     path: "/hospitality/rate-rules",
                     icon: "ti ti-percentage"

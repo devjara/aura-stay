@@ -184,6 +184,12 @@ public class Unit
     /// <summary>Tarifa base por noche. La sustituye una <see cref="RateRule"/> que aplique.</summary>
     public decimal BasePrice { get; set; }
 
+    /// <summary>Lo menos que el dueño acepta por noche en una oferta. <c>null</c> = no se ofrecen rebajas.</summary>
+    public decimal? MinPrice { get; set; }
+
+    /// <summary>Lo más que el dueño cobra por noche en fechas fuertes. <c>null</c> = no se propone subir.</summary>
+    public decimal? MaxPrice { get; set; }
+
     /// <summary>Tope de venta en adultos, no la ocupación de una reserva concreta.</summary>
     public int MaxAdults { get; set; }
 
@@ -207,6 +213,60 @@ public class Unit
     public Subcategory? Subcategory { get; set; }
     public ICollection<UnitImage> Images { get; set; } = [];
     public ICollection<UnitAmenity> Amenities { get; set; } = [];
+}
+
+/// <summary>Una feria o fecha fuerte de la zona, anotada a mano. Los festivos se calculan.</summary>
+public class LocalEvent
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public string Name { get; set; } = "";
+    public DateOnly StartDate { get; set; }
+
+    /// <summary>El último día, <b>incluido</b>.</summary>
+    public DateOnly ThroughDate { get; set; }
+
+    public DemandLevel Demand { get; set; } = DemandLevel.Medium;
+}
+
+/// <summary>Un alojamiento de la zona con el que el dueño se compara.</summary>
+public class Competitor
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public string Name { get; set; } = "";
+
+    /// <summary>Lo que cobra por una noche de fin de semana.</summary>
+    public decimal WeekendPrice { get; set; }
+
+    public DateTime PriceSeenAtUtc { get; set; }
+}
+
+/// <summary>Lo que el dueño decidió sobre una idea de precio.</summary>
+public class PriceDecision
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid UnitId { get; set; }
+    public PriceIdeaKind Kind { get; set; }
+
+    /// <summary>Primera noche.</summary>
+    public DateOnly StartDate { get; set; }
+
+    /// <summary>El día de salida: su noche no cuenta.</summary>
+    public DateOnly EndDate { get; set; }
+
+    /// <summary>Lo que costaban todas esas noches antes de decidir.</summary>
+    public decimal PreviousAmount { get; set; }
+
+    public decimal PricePerNight { get; set; }
+    public bool IsApproved { get; set; }
+
+    /// <summary>La regla de tarifa que se creó al aprobar. Sin llave foránea: la regla se puede borrar desde su pantalla.</summary>
+    public Guid? RateRuleId { get; set; }
+
+    public Guid DecidedByUserId { get; set; }
+    public DateTime DecidedAtUtc { get; set; }
 }
 
 /// <summary>Foto de la galería de una unidad.</summary>

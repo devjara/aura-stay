@@ -87,6 +87,14 @@ public sealed record PaymentMovement
         $"{BookingCode} {GuestName} {UnitName} {Reference} {ProviderEventId}";
 }
 
+/// <summary>El cobro que se va a devolver y de quién es: una reserva o un evento privado.</summary>
+public sealed record RefundTarget(Guid PaymentId, decimal Amount, string Currency, PaymentProvider Provider, string OwnerKind, string Owner,
+    string OwnerPhrase)
+{
+    public static RefundTarget Of(PaymentMovement m) =>
+        new(m.Id, m.Amount, m.Currency, m.Provider, "Reserva", $"{m.BookingCode} · {m.GuestName}", "la reserva");
+}
+
 /// <summary>Una reserva con saldo, para el selector del alta de cobro.</summary>
 public sealed record PayableBooking
 {

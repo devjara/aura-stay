@@ -25,7 +25,8 @@ public sealed class AutomationReader(IDbContextFactory<AppDbContext> dbFactory, 
 
     private static readonly BookingStatus[] Holding = [BookingStatus.Pending, BookingStatus.Confirmed, BookingStatus.CheckedIn];
 
-    private sealed record Busy(Guid UnitId, DateOnly From, DateOnly To);
+    /// <summary>Un tramo ocupado de una unidad. <c>To</c> es el día de salida.</summary>
+    internal sealed record Busy(Guid UnitId, DateOnly From, DateOnly To);
 
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
@@ -117,7 +118,7 @@ public sealed class AutomationReader(IDbContextFactory<AppDbContext> dbFactory, 
             .Select(u => new { u.Id, u.Name })
             .ToListAsync(ct)).Select(u => new KeyValuePair<Guid, string>(u.Id, u.Name))];
 
-    private static async Task<List<Busy>> BusyAsync(AppDbContext db, Guid propertyId, DateOnly from, DateOnly to, CancellationToken ct)
+    internal static async Task<List<Busy>> BusyAsync(AppDbContext db, Guid propertyId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var stays = await db.Bookings.IgnoreQueryFilters().AsNoTracking()
             .Where(b => b.PropertyId == propertyId && Holding.Contains(b.Status) && b.CheckIn < to && b.CheckOut > from)

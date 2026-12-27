@@ -1,7 +1,7 @@
 @using System.ComponentModel.DataAnnotations
 @using AuraStay.Web.Common.Ui
 
-@if (_overlay.IsMounted && Movement is { } m)
+@if (_overlay.IsMounted && Target is { } m)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
@@ -33,11 +33,11 @@
                         <div class="border rounded p-2 mb-3 fs-12">
                             <div class="d-flex justify-content-between mb-1">
                                 <span class="text-muted">Cobro original</span>
-                                <span class="fw-semibold">@m.AmountLabel @m.Currency</span>
+                                <span class="fw-semibold">@Money.FormatExact(m.Amount) @m.Currency</span>
                             </div>
                             <div class="d-flex justify-content-between mb-1">
-                                <span class="text-muted">Reserva</span>
-                                <span>@m.BookingCode · @m.GuestName</span>
+                                <span class="text-muted">@m.OwnerKind</span>
+                                <span>@m.Owner</span>
                             </div>
                             <div class="d-flex justify-content-between">
                                 <span class="text-muted">Método</span>
@@ -92,7 +92,7 @@
 
                         <span class="d-block text-muted fs-11">
                             <i class="ti ti-info-circle me-1"></i>
-                            AuraStay registra el movimiento y descuenta el saldo de la reserva.
+                            AuraStay registra el movimiento y lo descuenta de lo pagado en @m.OwnerPhrase.
                             @if (m.Provider.IsGateway())
                             {
                                 <text>
@@ -125,7 +125,7 @@
     public bool IsOpen { get; set; }
 
     [Parameter]
-    public PaymentMovement? Movement { get; set; }
+    public RefundTarget? Target { get; set; }
 
     /// <summary>Lo que queda por devolver de este cobro. Lo calcula el servicio.</summary>
     [Parameter]
@@ -203,7 +203,7 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || _saving || Approvers.Count == 0 || Movement is not { } movement)
+        if (OnSubmit is null || _saving || Approvers.Count == 0 || Target is not { } target)
             return;
 
         if (_form.Amount is not { } amount)
@@ -218,7 +218,7 @@
             _error = await OnSubmit(new RefundDraft
             {
                 Command = _command,
-                PaymentId = movement.Id,
+                PaymentId = target.PaymentId,
                 Amount = amount,
                 Reason = _form.Reason ?? "",
                 RequesterPin = approval?.RequesterPin ?? "",

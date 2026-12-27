@@ -65,7 +65,8 @@ public sealed class LeadService
                 Nights = i.Nights,
                 VenueFee = i.VenueFee,
                 Lodging = i.Units.Sum(x => x.StayAmount),
-                Paid = db.Payments.Where(p => p.InquiryId == i.Id && p.Status == PaymentStatus.Succeeded).Sum(p => p.Amount),
+                Paid = db.Payments.Where(p => p.InquiryId == i.Id && (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.Refunded))
+                    .Sum(p => p.PaymentType == PaymentType.Refund ? -p.Amount : p.Amount),
                 PendingTasks = i.Tasks.Count(t => !t.IsDone)
             })
             .ToListAsync(ct);
