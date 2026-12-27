@@ -378,6 +378,16 @@ verifica nunca, asi que la primera credencial real la pone quien
 administra la instalacion y no llega a estar escrita en el
 codigo ni en el historial de Git.
 
+En `if (args.Contains("--migrate"))`:
+
+Aplica las migraciones y termina. Lo corre el contenedor `migrate` de cada
+cliente antes de levantar la aplicación; ver [Un contenedor por cliente](../../docker.md).
+
+En `app.MapHealthChecks("/health")`:
+
+Dice que la aplicación responde. No consulta la base: un corte de SQL no debe
+reiniciar los contenedores de todos los clientes a la vez.
+
 En `var setupSwitch = Array.IndexOf(args, "--setup");`:
 
 `dotnet run -- --setup "<negocio>" <correo> <contrasena>` deja

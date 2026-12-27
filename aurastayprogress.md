@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 27 de diciembre de 2026 · apartado 183, cabañas ilustradas en el panel de reservas.
-**Base integrada:** `develop` en `ac630dd` (PR #43), desplegado en DEV como `0.2.0-dev.187`. Nada a UAT ni a producción.
-**Trabajo en curso:** rama `feature/cabins-dashboard`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
+**Última actualización:** 27 de diciembre de 2026 · apartado 184, un contenedor por cliente.
+**Base integrada:** `develop` en `3d165c0` (PR #44), desplegado en DEV como `0.2.0-dev.192`. Nada a UAT ni a producción.
+**Trabajo en curso:** rama local `feature/docker-clients`, sin subir. `frontendhandoff.md` contiene el relevo de frontend.
 **Última validación registrada:** 2469 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** apartado 183 para las cabañas y apartado 182, bloque **«Para continuar»**, para los pendientes. Los de apartados anteriores son históricos.
+**Dónde empezar:** apartado 184, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11330,3 +11330,26 @@ Documentación técnica, guía de ilustraciones y `frontendhandoff.md` actualiza
 - **Dibujo estable:** `CabinArt` lo reparte por identificador, no por el orden de la lista. Añadir una unidad no cambia los demás.
 - **Textos:** «Bloqueada» y «seleccionada», que estaban en masculino.
 - **Suite completa con las correcciones:** 2469 pruebas correctas.
+
+## 184. Un contenedor por cliente: archivos listos · Claude · 27 de diciembre de 2026
+
+Pedido: preparar Docker para que cada cliente tenga el suyo, con los recursos muy ajustados. Se probará en otra máquina, no en el equipo de desarrollo.
+
+- **`deploy/docker/`:** la imagen, lo compartido (`platform.yml`), el cliente (`client.yml`, el mismo para todos) y `aurastay.sh`, que crea, actualiza, respalda, detiene y enciende.
+- **Aplicación:** comando `--migrate` y ruta `/health`. Nada más cambia.
+- **Documentos:** guía de uso en `docs/docker.md` y uno nuevo, `aurastayinfrastructure.md`, para las decisiones técnicas.
+
+**Comprobado:** la imagen se construye (165 MB); los `yml` y el proxy son válidos; un respaldo fallido no borra los anteriores, con SQL simulado; 2469 pruebas correctas y los tres grep sin resultados.
+
+**Sin comprobar:** el conjunto levantado, el alta de un cliente y el consumo real.
+
+**Para continuar**
+
+1. Lo de servidores y Docker, en `aurastayinfrastructure.md`, apartado 7.
+2. Activar Resend y verificar el dominio. Antes, quitar de DEV las reservas de ejemplo.
+3. Que alguien que hable francés y alemán revise los textos de los correos.
+4. Sitio público conectado al CMS, con reserva directa.
+5. Caja con dos PIN en DEV; antes hay que crear cuentas.
+6. Pantalla principal de Reservas de mesa: la hace Codex.
+
+**En espera:** etiquetas e impresora, hasta que se compre el equipo.

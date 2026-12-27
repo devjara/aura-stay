@@ -86,3 +86,7 @@ src/AuraStay.Web/wwwroot/assets/css/aurastay.css  -linguist-vendored
 *.min.js   linguist-generated
 *.min.css  linguist-generated
 *.map      linguist-generated -diff
+
+*.sh text eol=lf
+deploy/docker/Dockerfile text eol=lf
+deploy/docker/Caddyfile text eol=lf

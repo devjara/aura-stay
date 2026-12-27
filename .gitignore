@@ -86,3 +86,6 @@ src/AuraStay.Web/wwwroot/assets/video/
 
 # Registro de errores de Chrome que aparece en la raíz al automatizar el navegador.
 debug.log
+
+# Secretos de la instalación con Docker.
+deploy/docker/platform.env

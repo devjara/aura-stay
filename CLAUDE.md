@@ -129,8 +129,8 @@ La excepción se filtra con el `grep -v` del final y no con `--exclude`: en el
 grep de Git para Windows, `--exclude=<archivo>` hace que la búsqueda pase de
 2 segundos a más de un minuto.
 
-La única excepción es `Program.cs`: los comandos de consola `--setup` y
-`--set-password` esperan con `GetResult()` antes de levantar el servidor, fuera
+La única excepción es `Program.cs`: los comandos de consola `--setup`,
+`--set-password` y `--migrate` esperan con `GetResult()` antes de levantar el servidor, fuera
 de cualquier circuito. Para el trabajo de la interfaz que nadie espera (un
 evento suscrito con `+=`), el patrón es un manejador `void` que hace
 `_ = InvokeAsync(() => SafeAsync(...))`, con un `SafeAsync` que registra el
@@ -163,5 +163,7 @@ módulo sino una pantalla que escribiera una columna que ya existía.
 
 - [`aurastayprogress.md`](aurastayprogress.md) — bitácora por sesiones: qué se
   hizo, qué se decidió y por qué, y qué quedó pendiente.
+- [`aurastayinfrastructure.md`](aurastayinfrastructure.md) — servidores, contenedores,
+  capacidad y decisiones técnicas, con su estado.
 - [`README.md`](README.md) — referencia técnica de cada pieza.
 - [`staydatabase.md`](staydatabase.md) — el modelo relacional.

@@ -1,0 +1,6 @@
+(client) {
+	encode zstd gzip
+	reverse_proxy {args[0]}-app:8080
+}
+
+import sites/*.caddy
