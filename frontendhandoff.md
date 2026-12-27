@@ -7,6 +7,7 @@ Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es 
 ### Pendiente de desarrollo
 
 - **Activar el envío de correos:** los correos al huésped y su historial ya están hechos (apartado 179). Falta la clave de Resend y verificar el dominio; antes, quitar de DEV las reservas de ejemplo.
+- **Textos en francés y alemán:** que los revise alguien que hable esos idiomas. Están en `GuestEmailTexts.cs`.
 - **Sitio público conectado:** páginas del CMS, disponibilidad, precios y reserva, para el cliente que quiera su web hecha por AuraStay.
 - **Caja con dos PIN:** probarla en DEV. Antes hay que crear cuentas: hoy solo existe la del Administrador.
 
