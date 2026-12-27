@@ -11323,3 +11323,9 @@ El usuario pidió analizar los acuerdos previos antes de proponer cinco cabañas
 Documentación técnica, guía de ilustraciones y `frontendhandoff.md` actualizados. No se activan envíos ni se retoman los pendientes históricos.
 
 **Integración · Claude · 27 de diciembre de 2026:** rama `feature/cabins-dashboard` con PR a `develop`. Suite completa con estos cambios: 2465 pruebas correctas; los tres grep de `CLAUDE.md`, sin resultados. El bloque dice «cabañas» en todos los negocios, porque el texto es fijo.
+
+**Correcciones al integrar · Claude · 27 de diciembre de 2026:**
+
+- **Detalle de la unidad:** «Ver cabaña» abría una pantalla que aún enseñaba la puerta. Ahora sale la misma cabaña del directorio.
+- **Dibujo estable:** `CabinArt` lo reparte por identificador, no por el orden de la lista. Añadir una unidad no cambia los demás.
+- **Textos:** «Bloqueada» y «seleccionada», que estaban en masculino.

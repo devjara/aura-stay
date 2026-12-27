@@ -37,7 +37,7 @@
         <div class="room-detail-empty">
             <strong>@(Day.State == DoorState.Free ? "Sin reserva para este día" : "Cabaña fuera de venta")</strong>
             <span>@DashboardText.LongDay(Day.Date)</span>
-            <p>@(Day.State == DoorState.Free ? "Sin reserva este día. Consulta el calendario para elegir la estancia completa." : Day.State == DoorState.Maintenance ? "Fuera de venta por mantenimiento." : "Bloqueado para este día.")</p>
+            <p>@(Day.State == DoorState.Free ? "Sin reserva este día. Consulta el calendario para elegir la estancia completa." : Day.State == DoorState.Maintenance ? "Fuera de venta por mantenimiento." : "Bloqueada para este día.")</p>
         </div>
         @if (CanBook && Day.State == DoorState.Free)
         {

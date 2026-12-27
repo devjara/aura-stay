@@ -18,11 +18,11 @@ Generadas individualmente desde la referencia aprobada. Copias web de 720 × 540
 
 ## Integración
 
-`DashboardDoors` asigna las cinco variantes, en ciclo, al recorrido completo de unidades. Conserva la asignación por identificador durante la vida del componente: buscar, filtrar, paginar o cambiar de fecha no cambia su ilustración. No es una configuración persistida de arquitectura por unidad; al abrir de nuevo, el orden del catálogo determina la asignación inicial.
+`DashboardDoors` asigna las cinco variantes, en ciclo, al recorrido completo de unidades. Conserva la asignación por identificador durante la vida del componente: buscar, filtrar, paginar o cambiar de fecha no cambia su ilustración. No es una configuración persistida de arquitectura por unidad: `CabinArt` la calcula con los identificadores, así que se repite igual cada vez que se abre.
 
 Las tarjetas usan tres columnas en escritorio y dos cuando la ficha pasa al interior de la cuadrícula. La ficha muestra la misma ilustración de la tarjeta. Se conservan categoría, huésped, personas, portal, reserva exacta y saldos; el selector de categoría se omite si solo hay una categoría. La paginación 8/16/24 permanece para catálogos de más de ocho alojamientos.
 
-La maqueta representa cinco cabañas con ejemplos. La app sigue mostrando todos sus registros reales: en la revisión inicial había ocho alojamientos. No se borran, renombran ni crean unidades o reservas para copiar los datos de la maqueta. El detalle completo de unidad en `/inicio/unidad/{id}` conserva su diseño anterior; el cambio aprobado corresponde al directorio y su ficha de Reservas.
+La maqueta representa cinco cabañas con ejemplos. La app sigue mostrando todos sus registros reales: en la revisión inicial había ocho alojamientos. No se borran, renombran ni crean unidades o reservas para copiar los datos de la maqueta. El detalle de unidad en `/inicio/unidad/{id}` conserva su distribución y enseña la misma cabaña que el directorio.
 
 ## Revisión
 

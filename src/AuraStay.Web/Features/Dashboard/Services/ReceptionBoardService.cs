@@ -74,7 +74,8 @@ public sealed class ReceptionBoardService(
         }
 
         var usesWristbands = await db.LuggageTags.AsNoTracking().AnyAsync(t => t.PropertyId == propertyId && t.Kind == TagKind.Wristband, ct);
-        return new DashboardUnitToday(unit.Id, unit.Name, unit.Category, unit.Style, today, door.State, stay, others, usesWristbands);
+        return new DashboardUnitToday(unit.Id, unit.Name, unit.Category, unit.Style, today, door.State, stay, others, usesWristbands,
+            CabinArt.For(unit.Id, board.Units.Select(u => u.Id)));
     }
 
     private sealed record UnitRow(Guid Id, string Name, string Category, DoorStyle Style, bool Maintenance, int CategoryOrder);

@@ -151,8 +151,7 @@
     private int _pageSize = 8;
     private IReadOnlyList<DoorUnit> _scoped = [];
     private PageSlice<DoorUnit> _slice = PageSlice<DoorUnit>.Empty;
-    private readonly Dictionary<Guid, string> _illustrations = [];
-    private static readonly string[] CabinImages = ["timber", "pergola", "stone", "porch", "vine"];
+    private IReadOnlyDictionary<Guid, string> _illustrations = new Dictionary<Guid, string>();
     private static readonly DoorState[] States = [DoorState.Free, DoorState.Arriving, DoorState.Occupied, DoorState.Departing, DoorState.Turnover, DoorState.Maintenance, DoorState.Blocked];
     private DoorUnit? Selected => _slice.Items.FirstOrDefault(u => u.Id == _selected);
     private bool HasCategories => Doors.Units.Select(u => u.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().Skip(1).Any();
@@ -166,9 +165,7 @@
 
     protected override void OnParametersSet()
     {
-        foreach (var unit in Doors.Units)
-            if (!_illustrations.ContainsKey(unit.Id))
-                _illustrations[unit.Id] = $"/assets/images/cabins/cabin-{CabinImages[_illustrations.Count % CabinImages.Length]}.webp";
+        _illustrations = CabinArt.Assign(Doors.Units.Select(u => u.Id));
         _day = Math.Clamp(_day, 0, Math.Max(0, Doors.Days - 1));
         if (!Doors.Units.Any(u => u.Category == _category)) _category = "";
         Slice();
@@ -218,5 +215,5 @@
         DoorState.Free => "Sin reserva este día", DoorState.Maintenance => "En mantenimiento", _ => "No disponible este día"
     };
     private string DoorAria(DoorUnit unit, DoorDay day) => $"{unit.Name}, {DoorRules.Label(day.State)}"
-        + (day.Stay is { } s ? $", {s.Guest}, {s.People} personas" : "") + (_selected == unit.Id ? ", seleccionado" : ", ver detalle");
+        + (day.Stay is { } s ? $", {s.Guest}, {s.People} personas" : "") + (_selected == unit.Id ? ", seleccionada" : ", ver detalle");
 }
