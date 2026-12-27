@@ -3,7 +3,7 @@
 **Última actualización:** 27 de diciembre de 2026 · apartado 183, cabañas ilustradas en el panel de reservas.
 **Base integrada:** `develop` en `ac630dd` (PR #43), desplegado en DEV como `0.2.0-dev.187`. Nada a UAT ni a producción.
 **Trabajo en curso:** rama `feature/cabins-dashboard`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2465 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
+**Última validación registrada:** 2469 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
 **Dónde empezar:** apartado 183 para las cabañas y apartado 182, bloque **«Para continuar»**, para los pendientes. Los de apartados anteriores son históricos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
@@ -11329,3 +11329,4 @@ Documentación técnica, guía de ilustraciones y `frontendhandoff.md` actualiza
 - **Detalle de la unidad:** «Ver cabaña» abría una pantalla que aún enseñaba la puerta. Ahora sale la misma cabaña del directorio.
 - **Dibujo estable:** `CabinArt` lo reparte por identificador, no por el orden de la lista. Añadir una unidad no cambia los demás.
 - **Textos:** «Bloqueada» y «seleccionada», que estaban en masculino.
+- **Suite completa con las correcciones:** 2469 pruebas correctas.

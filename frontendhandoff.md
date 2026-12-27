@@ -8,7 +8,7 @@ El usuario pidió revisar primero los acuerdos anteriores, ver una propuesta con
 
 **Comprobado:** compilación aislada y 59/59 pruebas relacionadas; 12 combinaciones Chromium de tamaño/tema y 13 recorridos de interacción, sin errores de página detectados ni desbordamientos. Comparación conjunta y enfocada con la referencia, más inspección de oscuro/móvil. Sin SQL ni operaciones guardadas. La app real tenía ocho alojamientos: se conservan todos; las cinco cabañas de ejemplo solo viven en la vista temporal.
 
-**Revisión:** `http://localhost:5195`, host `%TEMP%/aurastay-cabins-preview`; evidencias `%TEMP%/aurastay-cabins-qa`. La instancia de Visual Studio en 7201 no se reinició ni se sustituyó; al final rechazó la conexión. Recompilar/iniciar en Visual Studio para recoger el cambio en esa dirección. Va en la rama `feature/cabins-dashboard`, con PR a `develop` y la suite completa en verde (2465). Los pendientes de producto que siguen permanecen separados de esta entrega.
+**Revisión:** `http://localhost:5195`, host `%TEMP%/aurastay-cabins-preview`; evidencias `%TEMP%/aurastay-cabins-qa`. La instancia de Visual Studio en 7201 no se reinició ni se sustituyó; al final rechazó la conexión. Recompilar/iniciar en Visual Studio para recoger el cambio en esa dirección. Va en la rama `feature/cabins-dashboard`, con PR a `develop` y la suite completa en verde (2469). Los pendientes de producto que siguen permanecen separados de esta entrega.
 
 ## Estado vigente · Claude · 26 de diciembre de 2026
 
