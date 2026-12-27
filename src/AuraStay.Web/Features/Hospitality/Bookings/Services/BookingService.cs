@@ -268,6 +268,40 @@ public sealed class BookingService : IBookingStore
     }
 
     /// <summary>
+    /// Cambia el idioma de los correos al huésped. <c>null</c> es el del alojamiento. Vale para los que aún no se han preparado.
+    /// </summary>
+    public async Task<Booking?> ChangeLanguageAsync(Guid id, string? language, CancellationToken ct = default)
+    {
+        await _guard.RequireAsync(ModuleAccess.Bookings);
+
+        if (language is not null && !Properties.Models.PropertyLanguages.IsKnown(language))
+            throw new InvalidOperationException("Elige un idioma de la lista.");
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await WithDetail(db.Bookings).FirstOrDefaultAsync(b => b.Id == id, ct);
+
+        if (row is null)
+            return null;
+
+        if (row.Status == D.BookingStatus.Cancelled)
+            throw new InvalidOperationException("La reserva está cancelada y ya no admite cambios.");
+
+        row.LanguageCode = language;
+        row.UpdatedAtUtc = DateTime.UtcNow;
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Otra persona cambió esta reserva. Vuelve a abrirla e inténtalo de nuevo.");
+        }
+
+        return await SingleAsync(db, row, ct);
+    }
+
+    /// <summary>
     /// Borra el acceso al portal de una reserva que deja de estar en casa.
     /// </summary>
     private async Task RevokePortalAccessAsync(AppDbContext db, E.Booking row, CancellationToken ct)
@@ -444,6 +478,7 @@ public sealed class BookingService : IBookingStore
             PaidAmount = 0m,
 
             SpecialRequests = draft.GuestNotes,
+            LanguageCode = Properties.Models.PropertyLanguages.IsKnown(draft.GuestLanguage) ? draft.GuestLanguage : null,
 
             CreatedByUserId = _user.Id,
 

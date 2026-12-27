@@ -409,6 +409,9 @@ public class Booking
 
     public string? SpecialRequests { get; set; }
 
+    /// <summary>El idioma de sus correos. <c>null</c> = el del alojamiento.</summary>
+    public string? LanguageCode { get; set; }
+
     /// <summary><c>null</c> si entró por web o iCal.</summary>
     public Guid? CreatedByUserId { get; set; }
 

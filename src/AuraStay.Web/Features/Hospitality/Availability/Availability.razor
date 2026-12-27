@@ -95,6 +95,7 @@ else
                     OnClose="CloseDetail"
                     OnTransition="ApplyTransitionAsync"
                     OnRegisterPayment="RegisterPaymentAsync"
+                    OnChangeLanguage="ChangeLanguageAsync"
                     WhatsAppEnabled="WhatsAppEnabled"
                     ShowWristbands="_usesWristbands" />
 
@@ -445,6 +446,29 @@ else
             return $"La reserva está en {updated.Status.Label()} y ya no se puede cancelar.";
         Toasts.Success($"Reserva {updated.Code} cancelada. Se registró el motivo.");
         return null;
+    }
+
+    private async Task ChangeLanguageAsync(Booking booking, string? language)
+    {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings)) return;
+
+        try
+        {
+            var updated = await BookingStore.ChangeLanguageAsync(booking.Id, language);
+            if (updated is null)
+            {
+                Toasts.Error("Esa reserva ya no existe.");
+                return;
+            }
+
+            if (_selected?.Id == updated.Id) _selected = updated;
+            Toasts.Success($"{updated.Code}: idioma de sus correos actualizado.");
+            await ReloadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Error(Log.ReportAction(ex));
+        }
     }
 
     private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)

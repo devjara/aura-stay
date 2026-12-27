@@ -176,6 +176,16 @@
                                     <ValidationMessage For="() => _draft.GuestPhone" class="text-danger fs-11" />
                                 </div>
                                     <div class="nb-guest-field">
+                                        <label class="form-label" for="nb-language">Idioma de sus correos</label>
+                                        <InputSelect id="nb-language" class="form-select" @bind-Value="_draft.GuestLanguage">
+                                            <option value="">El de tu alojamiento</option>
+                                            @foreach (var (language, label) in AuraStay.Web.Features.Hospitality.Properties.Models.PropertyLanguages.All)
+                                            {
+                                                <option value="@language" @key="language">@label</option>
+                                            }
+                                        </InputSelect>
+                                    </div>
+                                    <div class="nb-guest-field">
                                         <label class="form-label" for="nb-source">Origen de la reserva</label>
                                         <InputSelect id="nb-source" class="form-select" aria-label="Origen de la reserva"
                                                      @bind-Value="_draft.Source">
@@ -1123,6 +1133,7 @@
             GuestPhone = InputSanitizer.Phone(_draft.GuestPhone, PhoneCountries.Find(_draft.GuestPhoneCountry)),
             GuestPhoneCountry = PhoneCountries.Find(_draft.GuestPhoneCountry).Iso,
             GuestNotes = InputSanitizer.MultilineText(_draft.Notes, 500),
+            GuestLanguage = string.IsNullOrEmpty(_draft.GuestLanguage) ? null : _draft.GuestLanguage,
             Adults = _draft.Adults,
             Children = _draft.Children,
             Companions = _draft.NamedCompanions(),
@@ -1349,6 +1360,9 @@
 
         /// <summary>ISO alfa-2 del país del teléfono.</summary>
         public string? GuestPhoneCountry { get; set; } = PhoneCountries.DefaultIso;
+
+        /// <summary>El idioma de sus correos. Vacío = el del alojamiento.</summary>
+        public string? GuestLanguage { get; set; }
 
         [StringLength(500, ErrorMessage = "Las notas no pueden pasar de 500 caracteres.")]
         public string? Notes { get; set; }

@@ -1,6 +1,7 @@
 @using System.ComponentModel.DataAnnotations
 
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Features.Hospitality.Properties.Models
 
 @if (_rendered is { } booking)
 {
@@ -81,6 +82,25 @@
                         <div class="col-6">
                             <span class="text-muted d-block">Reservó el</span>
                             <span class="fw-medium">@booking.CreatedOn.ToString("dd MMM yyyy", Money.Culture)</span>
+                        </div>
+                        <div class="col-12">
+                            @if (CanEdit && booking.Status != BookingStatus.Cancelled && OnChangeLanguage is not null)
+                            {
+                                <label class="text-muted d-block mb-1" for="booking-language">Idioma de sus correos</label>
+                                <select id="booking-language" class="form-select form-select-sm" disabled="@_changingLanguage"
+                                        value="@(booking.GuestLanguage ?? "")" @onchange="ChangeLanguageAsync">
+                                    <option value="">El de tu alojamiento</option>
+                                    @foreach (var (language, label) in PropertyLanguages.All)
+                                    {
+                                        <option value="@language" @key="language">@label</option>
+                                    }
+                                </select>
+                            }
+                            else
+                            {
+                                <span class="text-muted d-block">Idioma de sus correos</span>
+                                <span class="fw-medium">@(booking.GuestLanguage is { } language ? PropertyLanguages.LabelFor(language) : "El de tu alojamiento")</span>
+                            }
                         </div>
                     </div>
 
@@ -405,12 +425,16 @@
     [Parameter]
     public Func<(Booking Booking, decimal Amount, PaymentMethod Method, string? Reference, Guid Command), Task<bool>>? OnRegisterPayment { get; set; }
 
+    /// <summary>Cambia el idioma de los correos. Vacío es el del alojamiento. Sin esto solo se consulta.</summary>
+    [Parameter]
+    public Func<Booking, string?, Task>? OnChangeLanguage { get; set; }
+
     /// <summary>Switch <c>whatsapp_enabled</c> de la propiedad (vendrá del CMS).</summary>
     [Parameter]
     public bool WhatsAppEnabled { get; set; } = true;
 
     private IReadOnlyList<BookingTransition> _transitions = [];
-    private bool _showPaymentForm, _paying;
+    private bool _showPaymentForm, _paying, _changingLanguage;
     private PaymentDraft _paymentDraft = new();
     private Guid _lastBookingId;
 
@@ -453,6 +477,16 @@
         _transitions = [];
         _lastBookingId = Guid.Empty;
         _showPaymentForm = false;
+    }
+
+    private async Task ChangeLanguageAsync(ChangeEventArgs args)
+    {
+        if (Booking is null || OnChangeLanguage is null || _changingLanguage)
+            return;
+
+        _changingLanguage = true;
+        try { await OnChangeLanguage(Booking, args.Value as string is { Length: > 0 } language ? language : null); }
+        finally { _changingLanguage = false; }
     }
 
     private void OpenPaymentForm()

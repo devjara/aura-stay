@@ -575,12 +575,36 @@ public sealed class EmailMessageConfiguration : IEntityTypeConfiguration<EmailMe
             .IsUnique()
             .HasFilter("[ProviderMessageId] IS NOT NULL");
 
+        b.Property(x => x.DedupKey).HasMaxLength(100);
+        b.HasIndex(x => x.DedupKey)
+            .IsUnique()
+            .HasFilter("[DedupKey] IS NOT NULL");
+
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
 
         b.HasOne<Property>()
             .WithMany()
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class GuestEmailRuleConfiguration : IEntityTypeConfiguration<GuestEmailRule>
+{
+    public void Configure(EntityTypeBuilder<GuestEmailRule> b)
+    {
+        b.ToTable("GuestEmailRules", "notify", t =>
+            t.HasCheckConstraint("CK_GuestEmailRules_DaysBefore", "[DaysBefore] IS NULL OR [DaysBefore] BETWEEN 1 AND 30"));
+
+        b.HasKey(x => new { x.PropertyId, x.Kind });
+        b.Property(x => x.Kind).HasMaxLength(60);
+        b.Property(x => x.EnabledSinceUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

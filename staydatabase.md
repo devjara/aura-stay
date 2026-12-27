@@ -377,6 +377,7 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `ServicesAmount` | `decimal(12,2)` | NOT NULL | Pedidos de `ops.ServiceOrders` entregados con cargo a la estancia. Columna propia y no sumada a extras: un extra se contrató al reservar, un desayuno se pidió el martes |
 | `TotalAmount` | `decimal(12,2)` | NOT NULL | Total final. **Incluye `ServicesAmount`**: el saldo que cobra recepción es `TotalAmount - PaidAmount`, y si los servicios no entraran se cobrarían de menos |
 | `PaidAmount` | `decimal(12,2)` | NOT NULL | Total cobrado (actualizado con `Payments`) |
+| `LanguageCode` | `char(2)?` | NULL | Idioma de los correos al huésped: `es`, `en`, `fr`, `de`. `NULL` = el del alojamiento |
 | `SpecialRequests` | `string(1000)?` | NULL | Notas de la estancia |
 | `CreatedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue web/iCal |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de creación |
@@ -865,11 +866,11 @@ Que las partes sumen `Total`, y que `Total` no pase de lo que queda por repartir
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | Identificador |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
-| `EventType` | `string(60)` | **UNIQUE (PropertyId, EventType, Channel, LanguageCode)** | `booking.confirmed`, `booking.cancelled`, etc. |
+| `EventType` | `string(60)` | **UNIQUE (PropertyId, EventType, Channel, LanguageCode)** | `guest.confirmed`, `guest.payment`, `guest.arrival`, `guest.cancelled`, `guest.thanks` |
 | `Channel` | `string(20)` | *(parte del UNIQUE)* | `email`, `whatsapp`, `in_app` |
-| `LanguageCode` | `char(2)` | *(parte del UNIQUE)* | `es`, `en` |
+| `LanguageCode` | `char(2)` | *(parte del UNIQUE)* | `es`, `en`, `fr`, `de` |
 | `Subject` | `string(200)?` | NULL | Asunto (para email) |
-| `BodyTemplate` | `string(max)` | NOT NULL | Texto con variables `{{GuestName}}`, `{{BookingCode}}` |
+| `BodyTemplate` | `string(max)` | NOT NULL | El mensaje propio del alojamiento que se añade a ese correo |
 | `IsActive` | `bool` | NOT NULL | Activo/inactivo |
 
 ### `notify.NotificationReads` *(Quién leyó cada aviso)* — 23 de diciembre de 2026
@@ -973,7 +974,7 @@ La bandeja de salida del correo (migración `EmailDelivery`, 14 de diciembre de 
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | También la clave de idempotencia en Resend |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
-| `Kind` | `string(60)` | NOT NULL | `staff.invitation`, `auth.password_reset` |
+| `Kind` | `string(60)` | NOT NULL | `staff.invitation`, `auth.password_reset`, `guest.confirmed`, etc. |
 | `ToAddress` / `ToName` | `string(254)` / `string(150)?` | | La dirección, en minúsculas |
 | `FromAddress` | `string(320)` | NOT NULL | El remitente con el que salió, tal cual |
 | `ReplyTo` | `string(254)?` | NULL | |
@@ -985,9 +986,23 @@ La bandeja de salida del correo (migración `EmailDelivery`, 14 de diciembre de 
 | `NextAttemptAtUtc` | `DateTime` | `DATETIME2(3)` | Cuándo le toca al worker |
 | `LastError` | `string(500)?` | NULL | |
 | `RelatedEntityId` | `Guid?` | NULL | Usuario, reserva o notificación que lo originó |
+| `DedupKey` | `string(100)?` | único filtrado (`IS NOT NULL`) | Impide encolar dos veces el mismo correo al huésped |
 | `CreatedAtUtc` / `SentAtUtc` / `DeliveredAtUtc` | `DateTime` / `DateTime?` | `DATETIME2(3)` | |
 
 **Índices:** `IX_EmailMessages_Due` sobre `NextAttemptAtUtc`, filtrado a `Status = 'queued'` (lo que lee el worker cada 15 s), y (`PropertyId`, `CreatedAtUtc`) para el historial.
+
+### `notify.GuestEmailRules`
+Qué correos al huésped envía cada propiedad (migración `GuestEmails`, 26 de diciembre de 2026). Las filas se crean solas en la primera pasada.
+
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `PropertyId` | `Guid` | **PK**, **FK** → `core.Properties` (`Cascade`) | |
+| `Kind` | `string(60)` | **PK** | `guest.confirmed`, `guest.payment`, `guest.arrival`, `guest.cancelled`, `guest.thanks` |
+| `IsEnabled` | `bool` | NOT NULL | Todos encendidos menos el agradecimiento |
+| `EnabledSinceUtc` | `DateTime` | `DATETIME2(3)` | Desde cuándo cuenta; lo anterior no se avisa |
+| `DaysBefore` | `int?` | `CHECK` 1–30 | Solo en la llegada; 3 por omisión |
+| `ShowSteps` | `bool` | NOT NULL | Solo en la llegada: explicar el portal |
+| `UpdatedAtUtc` / `UpdatedByUserId` | `DateTime` / `Guid?` | | |
 
 ### `notify.EmailSuppressions`
 Direcciones a las que ya no se escribe: rebotaron de forma definitiva o marcaron un correo como spam. **Sin `PropertyId`**: un buzón que no existe no existe para ninguna propiedad, y seguir escribiéndole le resta reputación a todas.

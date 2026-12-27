@@ -313,6 +313,10 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Notifications.Email.Services.PropertyEmailService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Auth.Services.PasswordLinkService>();
             builder.Services.AddHostedService<AuraStay.Web.Common.Email.EmailDispatchService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Notifications.GuestEmails.Services.GuestEmailSettingsService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Notifications.GuestEmails.Services.GuestEmailSender>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Notifications.History.Services.EmailHistoryService>();
+            builder.Services.AddHostedService<AuraStay.Web.Features.Notifications.GuestEmails.Services.GuestEmailWorker>();
 
             builder.Services.AddScoped<SupplyService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Supplies.Services.SupplyAlertService>();

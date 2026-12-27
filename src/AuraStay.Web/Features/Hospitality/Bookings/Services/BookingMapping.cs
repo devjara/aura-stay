@@ -117,6 +117,7 @@ public static class BookingMapping
             GuestPhoneCountry = row.Guest?.PhoneCountryCode ?? PhoneCountries.DefaultIso,
 
             GuestNotes = row.SpecialRequests,
+            GuestLanguage = row.LanguageCode?.Trim(),
 
             Adults = row.Adults,
             Children = row.Children,

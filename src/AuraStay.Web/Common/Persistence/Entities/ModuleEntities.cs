@@ -380,9 +380,35 @@ public class EmailMessage
     /// <summary>Usuario, reserva o notificación que lo originó.</summary>
     public Guid? RelatedEntityId { get; set; }
 
+    /// <summary>La clave que impide mandar dos veces el mismo aviso. <c>null</c> = se puede repetir.</summary>
+    public string? DedupKey { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? SentAtUtc { get; set; }
     public DateTime? DeliveredAtUtc { get; set; }
+}
+
+/// <summary>Si un correo al huésped sale en una propiedad y desde cuándo.</summary>
+public class GuestEmailRule
+{
+    public Guid PropertyId { get; set; }
+
+    /// <summary><c>guest.confirmed</c>, <c>guest.payment</c>, <c>guest.arrival</c>, <c>guest.cancelled</c> o <c>guest.thanks</c>.</summary>
+    public string Kind { get; set; } = "";
+
+    public bool IsEnabled { get; set; }
+
+    /// <summary>Lo que pasó antes de este momento no se avisa.</summary>
+    public DateTime EnabledSinceUtc { get; set; }
+
+    /// <summary>Con cuántos días de antelación sale. Solo en <c>guest.arrival</c>.</summary>
+    public int? DaysBefore { get; set; }
+
+    /// <summary>Si explica cómo usar el portal al llegar. Solo cuenta en <c>guest.arrival</c>.</summary>
+    public bool ShowSteps { get; set; } = true;
+
+    public DateTime UpdatedAtUtc { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
 }
 
 /// <summary>Una dirección a la que ya no se escribe: rebotó o marcó un correo como spam.</summary>

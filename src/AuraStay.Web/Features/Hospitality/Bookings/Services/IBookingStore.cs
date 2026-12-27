@@ -49,6 +49,9 @@ public interface IBookingStore
     /// </summary>
     Task<Booking?> TransitionAsync(Guid id, BookingStatus target, string? reason = null, CancellationToken ct = default);
 
+    /// <summary>Cambia el idioma de los correos al huésped. <c>null</c> es el del alojamiento.</summary>
+    Task<Booking?> ChangeLanguageAsync(Guid id, string? language, CancellationToken ct = default);
+
     /// <summary>
     /// Cobra una reserva. Con el mismo <c>command</c>, repetirlo no cobra dos veces.
     /// </summary>

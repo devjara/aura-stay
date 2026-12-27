@@ -19,10 +19,10 @@ bitácora. El proveedor queda detrás de `IEmailTransport` y
 
 La configuración visual está en Configuración › Avisos, pestaña «Correo del alojamiento» (`/configuration/notifications`). `PropertyEmailPanel` llama al contrato existente `PropertyEmailService`; `PropertyEmailEditor` presenta el remitente, respuesta, dirección local, dominio y registros DNS. Usa el permiso de consulta/edición de Notificaciones y comprueba edición/ocupación antes de invocar los comandos. La retirada requiere confirmación. Sin `SendsForReal`, no permite conectar ni comprobar dominios; guardar el remitente sigue disponible.
 
-Los registros DNS conservan el valor completo, seleccionable y con salto de línea para cadenas largas. Se distingue el dominio verificado del remitente efectivo mientras la verificación está pendiente. No se muestran claves del proveedor ni se añade un envío de prueba desde esta sección. Los diseños de correos de reserva e historial están en [la propuesta de correo](../../design/email/README.md), pendientes de contratos de backend; no se han activado envíos de reserva.
+Los registros DNS conservan el valor completo, seleccionable y con salto de línea para cadenas largas. Se distingue el dominio verificado del remitente efectivo mientras la verificación está pendiente. No se muestran claves del proveedor ni se añade un envío de prueba desde esta sección. Los correos al huésped tienen su propia pestaña desde el 26 de diciembre de 2026; ver «Correos al huésped» en [notifications.md](../modules/notifications.md).
 
-1. Quien lo origina (por ahora la invitación al personal y la recuperación de
-   contraseña) llama a `EmailOutbox.EnqueueAsync()`. El correo queda en
+1. Quien lo origina (la invitación al personal, la recuperación de contraseña,
+   los avisos al equipo y los correos al huésped) llama a `EmailOutbox.EnqueueAsync()`. El correo queda en
    `notify.EmailMessages` como `queued`, ya redactado y con su remitente.
 2. `EmailDispatchService` pasa cada 15 segundos y entrega lo que toca con
    `EmailDispatcher`.
@@ -130,6 +130,13 @@ de dominio después, lo que ya estaba en la bandeja sale como se redactó.
 Lee con `IgnoreQueryFilters()` y la propiedad explícita: se llama también sin
 sesión (la recuperación de contraseña es anónima), y ahí el filtro de
 propiedad lo vaciaría todo.
+
+#### `dedupKey` · 26 de diciembre de 2026
+
+Opcional. Va a `EmailMessages.DedupKey`, con índice único filtrado: el segundo
+intento de encolar el mismo correo falla en la base, aunque dos pasadas
+coincidan. Lo usan los correos al huésped. Está antes de `ct` en la firma, así
+que quien pasa el token sin clave escribe `ct: ct`.
 
 ### `EmailOutbox.BrandAsync()`
 

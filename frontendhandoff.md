@@ -2,11 +2,11 @@
 
 ## Estado vigente · Claude · 26 de diciembre de 2026
 
-Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 a 178. Si algo no coincide, vale lo que diga su apartado 178.
+Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 a 179. Si algo no coincide, vale lo que diga su apartado 179.
 
 ### Pendiente de desarrollo
 
-- **Correos de reserva:** confirmación, recordatorio (falta decidir con cuántos días de antelación) e historial de envíos. Contrato en [docs/design/email/README.md](docs/design/email/README.md).
+- **Activar el envío de correos:** los correos al huésped y su historial ya están hechos (apartado 179). Falta la clave de Resend y verificar el dominio; antes, quitar de DEV las reservas de ejemplo.
 - **Sitio público conectado:** páginas del CMS, disponibilidad, precios y reserva, para el cliente que quiera su web hecha por AuraStay.
 - **Caja con dos PIN:** probarla en DEV. Antes hay que crear cuentas: hoy solo existe la del Administrador.
 
@@ -64,7 +64,7 @@ Rama comprobada: `develop`, HEAD `9e45a4f`. Cambios locales sin commit, PR ni de
 
 No se guardaron operaciones de negocio durante las revisiones. Entrega, anulación, ticket y tablero con pedidos se comprobaron en memoria donde faltaban datos representativos. Los estados financieros reales, hardware e impresión física conservan los límites descritos en QA. Permanecen los avisos preexistentes de dependencias; los errores observados de sesión/AppState y servicios descartados no se investigaron en este alcance visual.
 
-Para continuar con los envíos de confirmación/recordatorio y el historial real de correo, el contrato pendiente sigue detallado en [docs/design/email/README.md](docs/design/email/README.md). La configuración real del remitente está conectada al servicio existente; las propuestas de correo usan ejemplos y no envían mensajes. La activación de proveedor/DNS corresponde a la lista de configuración. Los pedidos actuales de diseño de esta sesión quedan atendidos.
+Los envíos al huésped se programaron el 26 de diciembre (apartado 179 de la bitácora). El historial también está hecho; la propuesta original queda en [docs/design/email/README.md](docs/design/email/README.md). La configuración real del remitente está conectada al servicio existente; las propuestas de correo usan ejemplos y no envían mensajes. La activación de proveedor/DNS corresponde a la lista de configuración. Los pedidos actuales de diseño de esta sesión quedan atendidos.
 
 ## Registro de iteraciones anteriores
 

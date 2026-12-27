@@ -11198,3 +11198,23 @@ Pedido: que la pantalla tenga solo lo que de verdad es del negocio. Maqueta apro
 **Migración** `AppearanceEssentials`: quita nueve columnas y agrega cinco. Se probó subir y bajar en una base temporal. **No está aplicada en `AuraStay`**, porque DEV la usa: se aplica al desplegar. Hasta entonces, la app local de esta rama no puede leer la marca en esa base.
 
 **Comprobado en el navegador** con una base temporal, ya borrada: 2560, 1366 y ancho de teléfono, claro y oscuro; guardar, descartar, elegir imágenes, y el portal antes y después del PIN. No se subió ninguna imagen a Cloudinary ni se abrió la carta pública; eso lo cubren las pruebas o queda por ver en DEV.
+
+## 179. Correos al huésped en cuatro idiomas · Claude · 26 de diciembre de 2026
+
+Pedido: las plantillas de correo en español, inglés, francés y alemán. Maqueta aprobada en dos vueltas.
+
+- **Dónde:** Configuración › Avisos, pestaña «Correos al huésped», con vista previa de computadora y teléfono.
+- **Cinco correos:** reserva confirmada, pago recibido, llegada (3 días antes; se puede cambiar a 1, 2 o 7), cancelación y agradecimiento, que empieza apagado.
+- **Mensaje propio** opcional por correo y por idioma. El resto ya viene traducido.
+- **Idioma:** se elige en Nueva reserva; si no, manda el del alojamiento.
+- **Historial de correos**, en otra pestaña: qué se envió, a quién y si llegó, con buscador y filtros. Sin Resend activado, los correos dicen «Sin enviar».
+- **Cambiar el idioma** de una reserva ya creada, desde su detalle.
+- **Cómo salen:** un trabajo revisa la base cada minuto. Reservas y Pagos no cambian, y un correo no puede salir dos veces.
+- **Migración** `GuestEmails`: dos columnas y una tabla. **No está aplicada en `AuraStay`**: se aplica al desplegar. Hasta entonces, la app local de esta rama no puede leer reservas en esa base.
+
+**Comprobado en el navegador** con una base temporal: 2560, 1366 y ancho de teléfono; claro y oscuro en 2560; cambiar de idioma, escribir un mensaje, guardar, pedir la prueba y ver el idioma en Nueva reserva; en el historial, filtrar, pasar de página y abrir la reserva; y cambiar el idioma de una reserva. No se envió ningún correo de verdad.
+
+**Pendiente**
+
+1. Activar Resend y verificar el dominio. Antes, quitar de DEV las reservas de ejemplo: tienen fechas futuras y avisarían al llegar su día.
+2. Que alguien que hable francés y alemán revise los textos.

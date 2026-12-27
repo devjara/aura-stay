@@ -219,11 +219,11 @@ public class PropertySettingsTests
     [Fact]
     public void What_does_nothing_yet_is_not_advertised_as_in_use()
     {
-        Assert.Equal(AppliedFields.Stored, AppliedFields.LanguageState);
         Assert.Equal(AppliedFields.Stored, AppliedFields.ThemeState);
         Assert.Equal(AppliedFields.Stored, AppliedFields.IdentityState);
 
         Assert.Equal(AppliedFields.Partial, AppliedFields.CurrencyState);
+        Assert.Equal(AppliedFields.Partial, AppliedFields.LanguageState);
     }
 
     [Fact]

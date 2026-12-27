@@ -129,8 +129,8 @@ public static class AppliedFields
     /// </summary>
     public const string CurrencyState = Partial;
 
-    /// <summary>No hay localización: el selector ES|EN del login está apagado.</summary>
-    public const string LanguageState = Stored;
+    /// <summary>El idioma de los correos al huésped. El panel sigue solo en español.</summary>
+    public const string LanguageState = Partial;
 
     /// <summary>Las cuatro pieles públicas todavía no existen.</summary>
     public const string ThemeState = Stored;
@@ -183,14 +183,18 @@ public static class PropertyCurrencies
     public static bool IsKnown(string? code) => All.Any(c => c.Code == code);
 }
 
-/// <summary>Idiomas de las pieles públicas.</summary>
+/// <summary>Los idiomas en que AuraStay escribe al huésped.</summary>
 public static class PropertyLanguages
 {
     public static readonly IReadOnlyList<(string Code, string Label)> All =
     [
         ("es", "Español"),
-        ("en", "Inglés")
+        ("en", "Inglés"),
+        ("fr", "Francés"),
+        ("de", "Alemán")
     ];
+
+    public static string LabelFor(string? code) => All.FirstOrDefault(l => l.Code == code).Label ?? All[0].Label;
 
     public static bool IsKnown(string? code) => All.Any(l => l.Code == code);
 }

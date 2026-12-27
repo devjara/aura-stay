@@ -16,9 +16,11 @@
     <div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3 justify-content-md-end"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Notificaciones</li></ol></nav>
         @if (_tab == 0) { <button type="button" class="btn btn-sm btn-light" disabled="@(_kpis.Unread == 0)" @onclick="MarkAllReadAsync"><i aria-hidden="true" class="ri-mail-check-line me-1"></i>Marcar todo leído</button> }
         @if (_tab == 2) { <button type="button" class="btn btn-sm btn-light" disabled="@(!_endpoints.Any(x => x.Active))" @onclick="TestConnectionsAsync"><i aria-hidden="true" class="ri-pulse-line me-1"></i>Probar conexión n8n</button> }
-        <button type="button" class="btn btn-sm btn-primary" @onclick="NewWebhook"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo webhook</button>
+        @if (_tab < GuestEmailsTab) { <button type="button" class="btn btn-sm btn-primary" @onclick="NewWebhook"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo webhook</button> }
     </div>
 </div>
+@if (_tab < GuestEmailsTab)
+{
 <KpiGrid Label="Resumen de notificaciones" Loading="!_loaded">
     <KpiCard Label="Alertas sin leer" Icon="ri-notification-3-line"
              Tone="@(_kpis.Unread > 0 ? KpiTone.Warning : KpiTone.Neutral)"
@@ -42,7 +44,8 @@
              Segments="@DeliverySegments"
              Caption="@(_kpis.SuccessfulDeliveries + _kpis.FailedDeliveries == 0 ? "Sin envíos en las últimas 24 h" : $"{_kpis.SuccessRate:0}% de éxito")" />
 </KpiGrid>
-<div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap"><AppTabs TValue="int" Id="notification-tabs" Label="Secciones de notificaciones" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" /><span class="fs-11 text-muted"><i aria-hidden="true" class="ri-database-2-line me-1"></i>Guardado en la base de datos</span></div>
+}
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap"><AppTabs TValue="int" Id="notification-tabs" Label="Secciones de notificaciones" Items="UnifiedTabs" Value="_tab" ValueChanged="OpenTab" />@if (_tab < GuestEmailsTab) { <span class="fs-11 text-muted"><i aria-hidden="true" class="ri-database-2-line me-1"></i>Guardado en la base de datos</span> }</div>
 <div id="notification-panel" role="tabpanel" aria-labelledby="@($"notification-tab-{_tab}")">
 @if (!_loaded)
 {
@@ -50,6 +53,8 @@
 }
 else
 {
+    @if (_guestEmailsOpened) { <div hidden="@(_tab != GuestEmailsTab)"><AuraStay.Web.Features.Notifications.GuestEmails.GuestEmailsPanel /></div> }
+    @if (_tab == HistoryTab) { <AuraStay.Web.Features.Notifications.History.EmailHistoryPanel /> }
     @if (_tab == 3) { <AuraStay.Web.Features.Notifications.Email.PropertyEmailPanel CanEdit="_canEditEmail" /> }
     <div hidden="@(_tab != 0)"><AlertInbox Alerts="_alerts" OnRead="ToggleReadAsync" OnNavigate="ShowDestination" /></div>
     <div hidden="@(_tab != 1)"><EventRuleMatrix Rules="_rules" OnChange="ChangeChannelAsync" OnPayload="ShowRulePayload" OnTest="TestRuleAsync" /></div>
@@ -83,7 +88,11 @@ else
     private string? _probeResult, _copyFeedback;
     private bool _isNew;
     private int _tab;
-    private readonly (string Label, string Icon)[] _tabs = [("Centro de alertas", "ri-notification-3-line"), ("Reglas por evento", "ri-toggle-line"), ("Webhooks y conexión n8n", "ri-webhook-line"), ("Correo del alojamiento", "ri-mail-settings-line")];
+    private const int GuestEmailsTab = 4;
+    private const int HistoryTab = 5;
+    private bool _guestEmailsOpened;
+    private void OpenTab(int tab) { _tab = tab; _guestEmailsOpened |= tab == GuestEmailsTab; }
+    private readonly (string Label, string Icon)[] _tabs = [("Centro de alertas", "ri-notification-3-line"), ("Reglas por evento", "ri-toggle-line"), ("Webhooks y conexión n8n", "ri-webhook-line"), ("Correo del alojamiento", "ri-mail-settings-line"), ("Correos al huésped", "ri-mail-send-line"), ("Historial de correos", "ri-history-line")];
     private IReadOnlyList<KpiSegment>? DeliverySegments => _kpis.SuccessfulDeliveries + _kpis.FailedDeliveries == 0 ? null : [
         new("Entregadas", _kpis.SuccessfulDeliveries.ToString("N0"), _kpis.SuccessfulDeliveries, KpiTone.Success),
         new("Fallidas", _kpis.FailedDeliveries.ToString("N0"), _kpis.FailedDeliveries, KpiTone.Danger)];
