@@ -361,6 +361,7 @@ builder.Services.AddScoped<IcalSyncService>();
             });
 
             builder.Services.AddHealthChecks();
+            RequestLimits.AddRequestLimits(builder.Services);
 
             var app = builder.Build();
 
@@ -465,6 +466,8 @@ builder.Services.AddScoped<IcalSyncService>();
 
                 headers["X-Frame-Options"] = "DENY";
 
+                headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+
                 headers["Referrer-Policy"] = "no-referrer";
 
                 headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
@@ -478,6 +481,8 @@ builder.Services.AddScoped<IcalSyncService>();
 
                 await next();
             });
+
+            app.UseRateLimiter();
 
             app.UseSession();
 

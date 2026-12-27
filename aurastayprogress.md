@@ -3,7 +3,7 @@
 **Última actualización:** 27 de diciembre de 2026 · apartado 185, eventos y conexión con n8n.
 **Base integrada:** `develop` en `79a6532` (PR #45). Nada a UAT ni a producción.
 **Trabajo en curso:** rama `feature/automation-events`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2483 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
+**Última validación registrada:** 2489 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
 **Dónde empezar:** apartado 185, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
@@ -11372,3 +11372,11 @@ Pedido: preparar la base de los flujos de n8n, que irán antes que la página de
 2. Noches vacías: precio mínimo, aprobación del dueño y consentimiento del huésped.
 3. Precio según el mercado: probar con 5 a 8 competidores de una zona.
 4. Lo demás sigue en el apartado 184.
+
+### Seguridad y flujos creados · 27 de diciembre de 2026
+
+- **Límite de peticiones** por conexión: 600 por minuto en páginas y 120 en `/api`. No existía.
+- **Siete flujos creados en n8n, sin publicar y con el envío apagado:** Avisos, Tu negocio en un mensaje, Noches vacías, Precio según el mercado, Eventos y ferias, Vuelve directo, y Eventos privados y fiestas. Probados solo con datos inventados.
+- **Propuesto:** flujos comunes y una entrada pequeña por cliente, con su secreto. AuraStay enviaría también el resumen y las noches libres, sin que n8n lo consulte.
+- **Pendiente en n8n:** descartar repetidos por la firma y no por `X-AuraStay-Delivery`, que no va firmado.
+- **Pantallas en maqueta:** Oportunidades y mejora de Solicitudes de eventos.

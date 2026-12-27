@@ -196,3 +196,23 @@ En `if (claims.Length != 1)`:
 
 Dos ids en la misma sesión no es un caso de uso: es una sesión mal
 construida. No se elige uno, igual que con la claim de propiedad.
+
+## `RequestLimits.cs`
+
+Desde el 27 de diciembre de 2026 hay un límite de peticiones por minuto y por conexión. Antes solo se frenaban el inicio de sesión y el PIN del portal.
+
+| Qué | Tope por minuto |
+|---|---|
+| Páginas y portales | 600 |
+| Rutas `/api` (n8n, calendarios, avisos de Resend) | 120 |
+| Archivos estáticos y `/health` | Sin tope |
+
+- **El tope de páginas es alto** porque todo el hotel sale con una sola IP. Frenar contraseñas sigue siendo tarea de `LoginThrottle`, que cuenta fallos.
+- **Al pasarse**, responde 429 con `Retry-After`.
+- **En IPv6 cuenta la red /64:** un solo equipo dispone de toda ella y podría cambiar de dirección en cada petición.
+- **Depende de la IP real.** En Docker la escribe Caddy, que es el único que alcanza la aplicación. Con otro proxy delante hay que comprobar que la manda.
+- **No detiene un ataque desde miles de equipos.** Eso se para antes de llegar al servidor, en la red de Hetzner o en un servicio como Cloudflare.
+
+La cabecera `Content-Security-Policy` impide que otra página incruste el sistema. No limita los scripts: el tema usa scripts en línea y habría que prepararlo antes.
+
+Pruebas: `Common/RequestLimitsTests.cs`, con un servidor HTTP real.
