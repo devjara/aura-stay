@@ -1,0 +1,55 @@
+name: aurastay-${CLIENT:?Falta CLIENT}
+
+x-app: &app
+  image: ${IMAGE:?Falta IMAGE}
+  environment:
+    ASPNETCORE_ENVIRONMENT: Production
+    TZ: ${TIME_ZONE:-America/Mexico_City}
+    ConnectionStrings__AuraStay: "Server=sql;Database=${DB_NAME:?};User Id=${DB_USER:?};Password=${DB_PASSWORD:?};Encrypt=True;TrustServerCertificate=True;Max Pool Size=30;Application Name=aurastay-${CLIENT}"
+    Email__PublicBaseUrl: https://${DOMAIN:?Falta DOMAIN}
+    Email__PlatformDomain: ${EMAIL_DOMAIN:-}
+    Email__ResendApiKey: ${RESEND_API_KEY:-}
+    Email__WebhookSecret: ${RESEND_WEBHOOK_SECRET:-}
+    Cloudinary__Url: ${CLOUDINARY_URL:-}
+    Cloudinary__Folder: aurastay/${CLIENT}
+  networks:
+    data: {}
+    web: { aliases: ["${CLIENT}-app"] }
+  read_only: true
+  tmpfs: ["/tmp:size=64m"]
+  volumes: ["keys:/data/keys"]
+  mem_limit: ${APP_MEM_LIMIT:-512m}
+  cpus: ${APP_CPUS:-1}
+  pids_limit: 200
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  migrate:
+    <<: *app
+    command: ["--migrate"]
+    restart: "no"
+    networks: [data]
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 3s
+
+networks:
+  web: { name: aurastay-web, external: true }
+  data: { name: aurastay-data, external: true }
+
+volumes:
+  keys: {}

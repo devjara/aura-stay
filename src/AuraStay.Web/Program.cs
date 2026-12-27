@@ -81,7 +81,7 @@ namespace AuraStay.Web
             builder.Services.AddScoped<ScriptLoaderService>();
             builder.Services.AddScoped<AuraStay.Web.Common.Ui.Toasts.ToastService>();
             var consoleTool =
-                args.Contains("--set-password") || args.Contains("--setup");
+                args.Contains("--set-password") || args.Contains("--setup") || args.Contains("--migrate");
 
             if (consoleTool)
             {
@@ -353,7 +353,16 @@ builder.Services.AddScoped<IcalSyncService>();
                 options.Cookie.IsEssential = true;
             });
 
+            builder.Services.AddHealthChecks();
+
             var app = builder.Build();
+
+            if (args.Contains("--migrate"))
+            {
+                using var scope = app.Services.CreateScope();
+                scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync().GetAwaiter().GetResult();
+                return;
+            }
 
             var passwordSwitch = Array.IndexOf(args, "--set-password");
 
@@ -469,6 +478,8 @@ builder.Services.AddScoped<IcalSyncService>();
             app.UseAuthorization();
 
             app.UseAntiforgery();
+
+            app.MapHealthChecks("/health").AllowAnonymous();
 
             app.MapStaticAssets();
 
