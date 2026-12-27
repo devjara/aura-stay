@@ -703,3 +703,11 @@ final result: passed
 **Validación:** compilación final correcta en `%TEMP%/aurastay-unit-detail-final`, con NU1902 preexistente de Identity 10.0.15. 53/53 pruebas existentes entre ReceptionViewTests y DashboardRenderingTests, sin base de datos. El proyecto de pruebas también reportó avisos existentes NU1902/NU1903 de Microsoft.Extensions.Identity.Core; no se modificaron dependencias. No se ejecutó la suite SQL completa. Documentación técnica, desvíos y frontendhandoff actualizados. Sin commit, PR ni despliegue; Visual Studio conserva 7201 y recoge el cambio al recompilar.
 
 final result: passed
+
+## Cabañas del demo · Reservas · Codex · 27 de diciembre de 2026
+
+Referencia aprobada `docs/design/cabins/approved-proposal.png`. Implementación real de `DashboardDoors` y `DashboardRoomDetail` en el host temporal de memoria `http://localhost:5195`. Informe completo, superficies de fidelidad, correcciones, diferencias y límites en [la revisión de cabañas](docs/design/cabins/validation.md).
+
+Compilación aislada, 59/59 pruebas relacionadas y 12 combinaciones Chromium de tamaño/tema con 13 recorridos de interacción, sin errores de página detectados ni desbordamientos. Comparación conjunta y enfocada `%TEMP%/aurastay-cabins-qa/comparison.png` y `comparison-cards.png`; oscuro/móvil inspeccionados. Sin SQL ni datos guardados. El catálogo real conserva ocho alojamientos; la vista de cinco usa solo memoria. Visual Studio no se reinició ni sustituyó; 7201 rechazaba la conexión al cierre.
+
+final result: passed

@@ -1,5 +1,15 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+## Cabañas del demo · diseño aprobado aplicado · Codex · 27 de diciembre de 2026
+
+El usuario pidió revisar primero los acuerdos anteriores, ver una propuesta con cinco cabañas completas para `/?vista=reservas` y después aprobó aplicarla. Referencia conservada en `docs/design/cabins/approved-proposal.png`; detalles en el README y `validation.md` de esa carpeta, y en `aurastayprogress.md`, apartado 183.
+
+`DashboardDoors` muestra las cinco variantes WebP con alfa, arquitectura cálida y tarjetas arena, tres columnas en escritorio y dos con ficha intercalada en móvil. La ficha lateral usa la misma imagen. Los estados se muestran como texto/etiqueta y no cambian la arquitectura. La asignación por ID se conserva durante la vida del componente; no es una configuración persistida por unidad. Se mantienen filtros, siete días, permisos, categoría real, reserva exacta, huéspedes, portal y saldos. Paginación 8/16/24 si el catálogo supera ocho; se omite el filtro de categoría si solo hay una. No cambia el detalle completo de unidad ni se eliminan las puertas que usa.
+
+**Comprobado:** compilación aislada y 59/59 pruebas relacionadas; 12 combinaciones Chromium de tamaño/tema y 13 recorridos de interacción, sin errores de página detectados ni desbordamientos. Comparación conjunta y enfocada con la referencia, más inspección de oscuro/móvil. Sin SQL ni operaciones guardadas. La app real tenía ocho alojamientos: se conservan todos; las cinco cabañas de ejemplo solo viven en la vista temporal.
+
+**Revisión:** `http://localhost:5195`, host `%TEMP%/aurastay-cabins-preview`; evidencias `%TEMP%/aurastay-cabins-qa`. La instancia de Visual Studio en 7201 no se reinició ni se sustituyó; al final rechazó la conexión. Recompilar/iniciar en Visual Studio para recoger el cambio en esa dirección. Rama `develop`, cambios locales sin commit, PR ni despliegue. Los pendientes de producto que siguen permanecen separados de esta entrega.
+
 ## Estado vigente · Claude · 26 de diciembre de 2026
 
 Para continuar, leer este estado y el relevo de correos de Codex que sigue. Las secciones marcadas **«Histórico»** conservan pendientes que ya están resueltos. El cierre integrado del día está en [aurastayprogress.md](aurastayprogress.md), apartado 180; el diseño local de correos y el cierre de esta sesión están en el apartado 181. El diseño de correos va en la rama `feature/guest-email-design`, con PR a `develop` (apartado 182).

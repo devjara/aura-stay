@@ -203,7 +203,7 @@ public sealed class ReceptionViewTests
             await component.ActAsync("ChangeSearch", "aur-test-010");
             Assert.Contains("1–1 de 1", html());
             await component.ActAsync("ChangeState", DoorState.Free);
-            Assert.Contains("No encontramos cuartos", html());
+            Assert.Contains("No encontramos cabañas", html());
             Assert.DoesNotContain("Folio: AUR-TEST-010", html());
             await component.ActAsync("ClearFilters");
             await component.ActAsync("ChangeCategory", new ChangeEventArgs { Value = "Jardín" });
