@@ -1,12 +1,13 @@
 @page "/guest/{UnitSlug}"
 @page "/guest/{PropertySlug}/{UnitSlug}"
+@using AuraStay.Web.Features.Configuration.Appearance.Services
 @layout GuestLayout
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 @rendermode InteractiveServer
 @implements IAsyncDisposable
 @using AuraStay.Web.Common.Domain
 
-<PageTitle>@(_unit?.UnitName ?? "Portal del huésped") · AuraStay</PageTitle>
+<PageTitle>@(_unit?.UnitName ?? "Portal del huésped") · @(_brand.PropertyName is { Length: > 0 } property ? property : "AuraStay")</PageTitle>
 <main id="guest-portal" class="guest-portal @(_session is null ? "is-gate" : "is-authenticated")" style="@BrandStyle">
 @if (!_ready)
 {
@@ -14,7 +15,8 @@
 }
 else if (_session is null)
 {
-    <section class="guest-gate" aria-label="Acceso a tu unidad">
+    <section class="guest-gate has-cover" aria-label="Acceso a tu unidad">
+        <img class="guest-cover" src="@_brand.LoginCoverUrl" alt="" />
         <div class="guest-brand">@if ((_brand.WideLogoUrl ?? _brand.SquareLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i><span>AuraStay</span> }</div>
         @if (_unit is not null) { <p class="guest-property">@_unit.PropertyName</p> }
         <span class="guest-unit-pill"><i class="@(_active ? "ri-door-open-line" : "ri-door-closed-line")" aria-hidden="true"></i>@(_unit?.UnitName ?? UnitSlug)</span>
@@ -35,15 +37,16 @@ else if (_session is null)
                 @if (_error is not null) { <div class="guest-alert is-error" role="alert">@_error</div> }
                 <button type="submit" class="guest-primary" disabled="@_busy">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> } else { <i class="ri-lock-unlock-line" aria-hidden="true"></i> }Acceder a mi unidad</button>
             </form>
-            <p id="guest-pin-help" class="guest-help">¿Olvidaste tu PIN? Marca la <strong>Ext. 0</strong> desde el teléfono de tu unidad o acude a recepción.</p>
+            <p id="guest-pin-help" class="guest-help">¿Olvidaste tu PIN? @if (PortalPhones.Reception(Phones) is { } reception) { <text>Llama a recepción al <strong>@reception.Number</strong> o acude directamente.</text> } else { <text>Acude a recepción.</text> }</p>
         }
-        @if (_brand.Settings.PortalShowDirectory && (!_active || _unit is null)) { <button type="button" class="guest-text-button" @onclick="OpenExtensions"><i class="ri-phone-line" aria-hidden="true"></i>Directorio de extensiones</button> }
+        @if (Phones.Count > 0) { <button type="button" class="guest-text-button" @onclick="OpenPhones"><i class="ri-phone-line" aria-hidden="true"></i>Teléfonos útiles</button> }
         <div class="guest-gate-footer"><i class="ri-shield-check-line" aria-hidden="true"></i>Un espacio privado durante tu estancia</div>
     </section>
 }
 else
 {
-    <header class="guest-header"><div class="guest-header-unit"><span class="guest-mini-brand">@if ((_brand.SquareLogoUrl ?? _brand.WideLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i> }</span><div><h1>@_session.UnitName</h1><span class="guest-connection" role="status"><span class="guest-led" aria-hidden="true"></span><span class="guest-connected-label">Recepción en línea</span><span class="guest-reconnecting-label">Reconectando…</span></span></div></div><div class="guest-header-actions">@if (_brand.Settings.PortalShowDirectory) { <button type="button" class="guest-icon-button" @onclick="OpenExtensions" aria-label="Extensiones" title="Extensiones"><i class="ri-phone-line" aria-hidden="true"></i></button> }<button type="button" class="guest-icon-button" @onclick="SignOutAsync" aria-label="Cerrar sesión" title="Cerrar sesión"><i class="ri-logout-box-r-line" aria-hidden="true"></i></button></div></header>
+    <header class="guest-header"><div class="guest-header-unit"><span class="guest-mini-brand">@if ((_brand.SquareLogoUrl ?? _brand.WideLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i> }</span><div><h1>@_session.UnitName</h1><span class="guest-connection" role="status"><span class="guest-led" aria-hidden="true"></span><span class="guest-connected-label">Recepción en línea</span><span class="guest-reconnecting-label">Reconectando…</span></span></div></div><div class="guest-header-actions">@if (Phones.Count > 0) { <button type="button" class="guest-icon-button" @onclick="OpenPhones" aria-label="Teléfonos útiles"><i class="ri-phone-line" aria-hidden="true"></i></button> }<button type="button" class="guest-icon-button" @onclick="SignOutAsync" aria-label="Cerrar sesión" title="Cerrar sesión"><i class="ri-logout-box-r-line" aria-hidden="true"></i></button></div></header>
+    @if (_brand.Settings.WifiName is { Length: > 0 } wifi) { <div class="guest-wifi"><i class="ri-wifi-line" aria-hidden="true"></i><span>Wi-Fi <strong>@wifi</strong></span>@if (_brand.Settings.WifiPassword is { Length: > 0 } key) { <span>Clave <strong>@key</strong></span> }</div> }
     <nav class="guest-tabs" role="tablist" aria-label="Portal del huésped"><button id="guest-chat-tab" type="button" role="tab" aria-selected="@(_tab == 0 ? "true" : "false")" aria-controls="guest-chat-panel" class="@(_tab == 0 ? "active" : "")" @onclick="OpenChat"><i class="ri-chat-1-line" aria-hidden="true"></i>Chat con recepción @if (_unread) { <span class="guest-unread" aria-label="Hay mensajes nuevos"></span> }</button><button id="guest-services-tab" type="button" role="tab" aria-selected="@(_tab == 1 ? "true" : "false")" aria-controls="guest-services-panel" class="@(_tab == 1 ? "active" : "")" @onclick="() => _tab = 1"><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Pedir servicios @if (ItemCount > 0) { <span class="guest-count">@ItemCount</span> }</button></nav>
     @if (_tab == 0)
     {
@@ -60,7 +63,7 @@ else
                         else
                         {
                             var mine = message.Author == ChatAuthor.Guest;
-                            <div @key="message.Id" class="guest-message-row @(mine ? "mine" : "theirs")">@if (!mine) { <span class="guest-avatar" aria-hidden="true">AS</span> }<div class="guest-bubble"><span class="guest-message-author">@(mine ? "Tú" : "Recepción")</span><p>@message.Body</p><time datetime="@message.SentAtUtc.ToString("O")">@LocalTime(message.SentAtUtc).ToString("HH:mm")</time></div></div>
+                            <div @key="message.Id" class="guest-message-row @(mine ? "mine" : "theirs")">@if (!mine) { <span class="guest-avatar" aria-hidden="true">@if (_brand.SquareLogoUrl is { } mark) { <img src="@mark" alt="" /> } else { <i class="ri-customer-service-2-line"></i> }</span> }<div class="guest-bubble"><span class="guest-message-author">@(mine ? "Tú" : "Recepción")</span><p>@message.Body</p><time datetime="@message.SentAtUtc.ToString("O")">@LocalTime(message.SentAtUtc).ToString("HH:mm")</time></div></div>
                         }
                     }
                     else if (entry.Order is { } order)
@@ -69,7 +72,7 @@ else
                     }
                 }
             </div>
-            <footer class="guest-composer"><div class="guest-quick-actions" aria-label="Solicitudes rápidas">@foreach (var text in QuickRequests) { <button type="button" disabled="@_busy" @onclick="() => QuickSendAsync(text)">@text</button> }</div><p class="guest-privacy"><i class="ri-shield-check-line" aria-hidden="true"></i>No compartas tarjetas, contraseñas ni documentos.</p>
+            <footer class="guest-composer">@if (_brand.Settings.QuickMessages.Count > 0) { <div class="guest-quick-actions" role="group" aria-label="Mensajes rápidos">@foreach (var text in _brand.Settings.QuickMessages) { <button type="button" @key="text" disabled="@_busy" @onclick="() => QuickSendAsync(text)">@text</button> }</div> }<p class="guest-privacy"><i class="ri-shield-check-line" aria-hidden="true"></i>No compartas tarjetas, contraseñas ni documentos.</p>
                 @if (_error is not null) { <div class="guest-alert" role="alert">@_error</div> }
                 <form @onsubmit="SendAsync" @onsubmit:preventDefault><label for="guest-message" class="visually-hidden">Mensaje a recepción</label><input id="guest-message" maxlength="@ChatRules.MaxBody" autocomplete="off" placeholder="Escribe un mensaje a recepción…" @bind="_text" @bind:event="oninput" /><button type="submit" class="guest-send" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))" aria-label="Enviar mensaje">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> } else { <i class="ri-send-plane-2-fill" aria-hidden="true"></i> }</button></form><span class="guest-reconnect-hint" role="status">Reconectando con recepción. Tu texto se conserva.</span>
             </footer>
@@ -87,12 +90,12 @@ else
         @if (ItemCount > 0) { <div class="guest-cart-bar"><button type="button" class="guest-primary" @onclick="OpenOrderSheet"><span><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Revisar pedido (@ItemCount ítems)</span><strong>@Money(CartTotal)</strong><i class="ri-arrow-right-line" aria-hidden="true"></i></button></div> }
     }
 }
-@if (_extensionsOpen || _orderOpen)
+@if (_phonesOpen || _orderOpen)
 {
-    <dialog id="guest-sheet" class="guest-sheet" aria-labelledby="guest-sheet-title"><div class="guest-sheet-handle" aria-hidden="true"></div><header><div><span class="guest-eyebrow">@(_extensionsOpen ? "DIRECTORIO INTERNO" : _session?.UnitName)</span><h2 id="guest-sheet-title">@(_extensionsOpen ? "Extensiones" : "Confirmar pedido a tu unidad")</h2></div><button type="button" class="guest-icon-button" aria-label="Cerrar" @onclick="CloseSheet"><i class="ri-close-line" aria-hidden="true"></i></button></header>
-    @if (_extensionsOpen)
+    <dialog id="guest-sheet" class="guest-sheet" aria-labelledby="guest-sheet-title"><div class="guest-sheet-handle" aria-hidden="true"></div><header><div><span class="guest-eyebrow">@(_phonesOpen ? _brand.PropertyName : _session?.UnitName)</span><h2 id="guest-sheet-title">@(_phonesOpen ? "Teléfonos útiles" : "Confirmar pedido a tu unidad")</h2></div><button type="button" class="guest-icon-button" aria-label="Cerrar" @onclick="CloseSheet"><i class="ri-close-line" aria-hidden="true"></i></button></header>
+    @if (_phonesOpen)
     {
-        <p>Marca directamente desde el teléfono de tu unidad.</p><ul class="guest-directory">@foreach (var line in Extensions) { <li><span><i class="@line.Icon" aria-hidden="true"></i>@line.Name</span><strong>Ext. @line.Number</strong></li> }</ul><p class="guest-sheet-footnote">Este directorio es informativo. Si necesitas apoyo, acude a recepción.</p>
+        <ul class="guest-directory">@foreach (var line in Phones) { <li @key="line"><span><i class="ri-phone-line" aria-hidden="true"></i>@line.Area</span>@if (PortalPhones.Dial(line.Number) is { } dial) { <a href="@dial">@line.Number</a> } else { <strong>@line.Number</strong> }</li> }</ul><p class="guest-sheet-footnote">Si necesitas apoyo, también puedes acudir a recepción.</p>
     }
     else
     {

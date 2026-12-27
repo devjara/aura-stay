@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Configuration.Appearance.Services;
 
@@ -6,49 +7,48 @@ namespace AuraStay.Web.Features.Configuration.Appearance.Models;
 /// <summary>Un logo subido: dónde se sirve y qué es.</summary>
 public sealed record LogoInfo(LogoVariant Variant, string Url, string ContentType, int SizeBytes, DateTime UploadedAtUtc);
 
-/// <summary>La marca del negocio, para la pantalla de Apariencia.</summary>
-public sealed record Branding(string? Color, LogoInfo? Wide, LogoInfo? Square, bool CanEdit)
+/// <summary>Un teléfono útil del portal del huésped.</summary>
+public sealed record PortalPhone(string Area, string Number);
+
+/// <summary>Lo que el negocio personaliza, aparte del color y las imágenes.</summary>
+public sealed record BrandStudioSettings(
+    string LoginCover,
+    string LoginTitle,
+    string LoginSubtitle,
+    string PortalWelcome,
+    string WifiName,
+    string WifiPassword,
+    IReadOnlyList<string> QuickMessages,
+    IReadOnlyList<PortalPhone> Phones,
+    string TicketBusinessName,
+    string TicketContact,
+    string TicketFooter,
+    int TicketWidthMm,
+    string QrFrameText,
+    string MenuPhrase)
+{
+    private string Content => JsonSerializer.Serialize(this);
+
+    /// <summary>Compara también lo que hay dentro de las listas.</summary>
+    public bool Equals(BrandStudioSettings? other) => other is not null && Content == other.Content;
+
+    public override int GetHashCode() => Content.GetHashCode();
+}
+
+/// <summary>La marca del negocio completa, para la pantalla de Apariencia.</summary>
+public sealed record BrandStudio(
+    BrandStudioSettings Settings,
+    string PropertyName,
+    string? Color,
+    LogoInfo? Wide,
+    LogoInfo? Square,
+    LogoInfo? Cover,
+    DateTime? UpdatedAtUtc,
+    bool CanEdit)
 {
     /// <summary>El color que se ve: el del negocio o el de AuraStay.</summary>
     public string EffectiveColor => Color ?? BrandRules.AuraStayColor;
 }
-
-/// <summary>
-/// Los ajustes del Centro de Marca que no son el color ni los logos: lo que
-/// se lee y se guarda de una vez con
-/// <see cref="BrandingService.SaveStudioAsync"/>.
-/// </summary>
-public sealed record BrandStudioSettings(
-    int Radius,
-    string Typography,
-    string LoginCover,
-    string LoginTitle,
-    string LoginSubtitle,
-    bool LoginShowSignature,
-    string PortalWelcome,
-    bool PortalNeutralBubbles,
-    bool PortalShowDirectory,
-    string TicketBusinessName,
-    string TicketContact,
-    string TicketFooter,
-    bool TicketPrintLogo,
-    int TicketWidthMm,
-    bool AutoMonochrome,
-    bool QrUseBrandColor,
-    bool QrShowLogo,
-    string QrFrameText);
-
-/// <summary>
-/// El Centro de Marca completo para la pantalla: los ajustes, las dos imágenes
-/// que no son logos y si quien mira puede cambiarlos.
-/// </summary>
-public sealed record BrandStudio(
-    BrandStudioSettings Settings,
-    string PropertyName,
-    LogoInfo? Monochrome,
-    LogoInfo? Cover,
-    DateTime? UpdatedAtUtc,
-    bool CanEdit);
 
 /// <summary>
 /// Lo que necesita cada página para pintarse con la marca. Lo da
@@ -63,9 +63,6 @@ public sealed record BrandSnapshot(string? PrimaryRgb, string? WideLogoUrl, stri
 
     /// <summary>El nombre de la propiedad. Vacío sin propiedad.</summary>
     public string PropertyName { get; init; } = "";
-
-    /// <summary>El PNG monocromático propio, si se subió.</summary>
-    public string? MonochromeLogoUrl { get; init; }
 
     /// <summary>La portada propia, si se subió.</summary>
     public string? CustomCoverUrl { get; init; }
@@ -84,25 +81,4 @@ public sealed record BrandSnapshot(string? PrimaryRgb, string? WideLogoUrl, stri
     /// AuraStay.
     /// </summary>
     public string? FaviconUrl => SquareLogoUrl;
-
-    /// <summary>
-    /// El logo a una tinta para la térmica: el PNG propio si el negocio lo
-    /// eligió; si no, el cuadrado, que se pasa a una tinta al pintarlo.
-    /// </summary>
-    public string? ThermalLogoUrl => !Settings.AutoMonochrome && MonochromeLogoUrl is not null
-        ? MonochromeLogoUrl
-        : SquareLogoUrl;
-
-    /// <summary>¿Hay que pasar <see cref="ThermalLogoUrl"/> a una tinta al pintarlo?</summary>
-    public bool ThermalLogoNeedsFilter => Settings.AutoMonochrome || MonochromeLogoUrl is null;
-
-    /// <summary>
-    /// Las variables CSS de la marca, para el <c>style</c> del
-    /// <c>&lt;html&gt;</c>: radio y las dos fuentes. El color va aparte, en
-    /// <c>--primary-rgb</c>.
-    /// </summary>
-    public string CssVariables =>
-        $"--brand-radius: {Settings.Radius}px; " +
-        $"--brand-font-heading: {BrandDefaults.HeadingFont(Settings.Typography)}; " +
-        $"--brand-font-body: {BrandDefaults.BodyFont(Settings.Typography)};";
 }

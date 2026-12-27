@@ -1,7 +1,7 @@
 using System.Net;
 using System.Reflection;
 using AuraStay.Web.Common.Domain;
-using AuraStay.Web.Features.Configuration.Appearance;
+using AuraStay.Web.Features.Notifications.Email;
 using AuraStay.Web.Features.Dashboard.Models;
 using AuraStay.Web.Features.Hospitality.Units;
 using AuraStay.Web.Features.Hospitality.Units.Services;

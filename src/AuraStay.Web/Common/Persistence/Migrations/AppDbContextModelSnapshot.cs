@@ -2635,16 +2635,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<bool>("AutoMonochrome")
-                        .HasColumnType("bit");
-
                     b.Property<string>("LoginCover")
                         .IsRequired()
                         .HasMaxLength(12)
                         .HasColumnType("nvarchar(12)");
-
-                    b.Property<bool>("LoginShowSignature")
-                        .HasColumnType("bit");
 
                     b.Property<string>("LoginSubtitle")
                         .IsRequired()
@@ -2656,11 +2650,14 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
-                    b.Property<bool>("PortalNeutralBubbles")
-                        .HasColumnType("bit");
+                    b.Property<string>("MenuPhrase")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
 
-                    b.Property<bool>("PortalShowDirectory")
-                        .HasColumnType("bit");
+                    b.PrimitiveCollection<string>("PortalQuickMessages")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PortalWelcome")
                         .IsRequired()
@@ -2671,15 +2668,6 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
-
-                    b.Property<bool>("QrShowLogo")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("QrUseBrandColor")
-                        .HasColumnType("bit");
-
-                    b.Property<byte>("Radius")
-                        .HasColumnType("tinyint");
 
                     b.Property<string>("TicketBusinessName")
                         .IsRequired()
@@ -2696,22 +2684,24 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(240)
                         .HasColumnType("nvarchar(240)");
 
-                    b.Property<bool>("TicketPrintLogo")
-                        .HasColumnType("bit");
-
                     b.Property<byte>("TicketWidthMm")
                         .HasColumnType("tinyint");
-
-                    b.Property<string>("Typography")
-                        .IsRequired()
-                        .HasMaxLength(12)
-                        .HasColumnType("nvarchar(12)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime2(3)");
 
                     b.Property<Guid?>("UpdatedByUserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WifiName")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("WifiPassword")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("nvarchar(63)");
 
                     b.HasKey("PropertyId");
 
@@ -2721,11 +2711,7 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_PropertyBrandSettings_LoginCover", "[LoginCover] IN ('resort', 'forest', 'boutique', 'custom')");
 
-                            t.HasCheckConstraint("CK_PropertyBrandSettings_Radius", "[Radius] IN (2, 8, 14)");
-
                             t.HasCheckConstraint("CK_PropertyBrandSettings_TicketWidth", "[TicketWidthMm] IN (58, 80)");
-
-                            t.HasCheckConstraint("CK_PropertyBrandSettings_Typography", "[Typography] IN ('modern', 'editorial', 'geometric')");
                         });
                 });
 
@@ -2849,7 +2835,7 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.ToTable("PropertyLogos", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_PropertyLogos_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp') AND ([Variant] <> 'monochrome' OR [ContentType] = 'image/png')");
+                            t.HasCheckConstraint("CK_PropertyLogos_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp')");
 
                             t.HasCheckConstraint("CK_PropertyLogos_Size", "[SizeBytes] > 0 AND ([SizeBytes] <= 1048576 OR ([Variant] = 'cover' AND [SizeBytes] <= 4194304))");
 
@@ -5568,6 +5554,33 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UpdatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("AuraStay.Web.Common.Persistence.Entities.PortalPhoneLine", "PortalPhones", b1 =>
+                        {
+                            b1.Property<Guid>("PropertyBrandSettingsPropertyId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Area")
+                                .IsRequired();
+
+                            b1.Property<string>("Number")
+                                .IsRequired();
+
+                            b1.HasKey("PropertyBrandSettingsPropertyId", "__synthesizedOrdinal");
+
+                            b1.ToTable("PropertyBrandSettings", "core");
+
+                            b1
+                                .ToJson("PortalPhones")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PropertyBrandSettingsPropertyId");
+                        });
+
+                    b.Navigation("PortalPhones");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyCashSettings", b =>

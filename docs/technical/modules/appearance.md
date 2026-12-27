@@ -8,11 +8,21 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ### [`Features/Configuration/Appearance/Appearance.razor.cs`](../../../src/AuraStay.Web/Features/Configuration/Appearance/Appearance.razor.cs)
 
-#### `Appearance.RefreshAssetAsync()`
+Todo se escribe en un borrador (`AppearanceDraft`) y hay un solo «Guardar cambios». Las cuatro vistas previas leen ese borrador, así que cambian al escribir. Entrar en un campo pone la vista donde ese dato se ve.
 
-En `_studio = await Store.GetStudioAsync();`:
+#### `Appearance.SaveAsync()`
 
-La subida cambia solo su selección; conserva los demás cambios del borrador.
+Primero las imágenes y al final color y textos. La portada tiene que existir antes de elegirla. Cada imagen guardada sale del borrador: si la siguiente falla, reintentar no la sube dos veces.
+
+El menú y la pestaña los pinta `App.razor` al cargar la página; por eso, al cambiar un logo, el aviso pide recargar. El color sí se aplica al momento.
+
+#### `Appearance.PickAsync()`
+
+La vista previa usa una versión reducida por el navegador; a Cloudinary va el archivo original.
+
+### [`Features/Configuration/Appearance/AppearanceColumn.razor`](../../../src/AuraStay.Web/Features/Configuration/Appearance/AppearanceColumn.razor)
+
+La vista previa lleva `aria-hidden`: repite con dibujos lo que ya dicen los campos. Los dos renglones de cada columna son una subcuadrícula, para que los campos empiecen a la misma altura aunque un título ocupe dos líneas.
 
 ### [`Features/Configuration/Appearance/BrandQrCode.razor`](../../../src/AuraStay.Web/Features/Configuration/Appearance/BrandQrCode.razor)
 
@@ -38,38 +48,23 @@ cambia nada y el SVG con logo pesa.
 
 **Parámetro `Url`:** Ruta con la hora de subida en `?v=`: al cambiar el logo, cambia la dirección y ningún navegador enseña el viejo de su caché.
 
-#### `Branding`
-
-
-**Parámetro `Color`:** `#RRGGBB`, o `null` si usa el de AuraStay.
-
-**Parámetro `CanEdit`:** Si quien mira puede cambiarla.
-
 #### `BrandStudioSettings`
-
 
 Los textos van tal cual se escriben. Vacío es «sin texto», salvo `TicketBusinessName`, que vacío toma el nombre de la propiedad: un ticket sin nombre no sirve.
 
-**Parámetro `Radius`:** 2, 8 o 14 px.
+La igualdad compara el contenido: un `record` con listas compararía las referencias, y la pantalla diría siempre «Tienes cambios sin guardar».
 
-**Parámetro `Typography`:** `modern`, `editorial` o `geometric`.
+**Parámetro `LoginCover`:** `resort`, `forest`, `boutique` o `custom`. `custom` pide que antes se haya subido la foto propia. También sale en la entrada del portal.
 
-**Parámetro `LoginCover`:** `resort`, `forest`, `boutique` o `custom`. `custom` pide que antes se haya subido la portada propia.
+**Parámetro `WifiPassword`:** El portal la pinta solo con la sesión del PIN abierta. No se escribe en la bitácora, que solo dice «Wi-Fi». Se guarda sin cifrar: el huésped tiene que poder leerla.
 
 **Parámetro `TicketWidthMm`:** 58 u 80.
 
-**Parámetro `AutoMonochrome`:** `false` pide que antes se haya subido el PNG monocromático.
-
 #### `BrandStudio`
 
+**Parámetro `Color`:** `#RRGGBB`, o `null` si usa el de AuraStay.
 
-**Parámetro `PropertyName`:** Lo que sale en el ticket si el nombre comercial va vacío.
-
-**Parámetro `Monochrome`:** El PNG a una tinta propio, si se subió.
-
-**Parámetro `Cover`:** La portada propia del login, si se subió.
-
-**Parámetro `UpdatedAtUtc`:** `null` si nunca se ha guardado: son los de AuraStay.
+**Parámetro `UpdatedAtUtc`:** `null` si nunca se han guardado los ajustes: son los de AuraStay.
 
 #### `BrandSnapshot`
 
@@ -87,8 +82,6 @@ Las listas están también en los CHECK de `core.PropertyBrandSettings`. Si se a
 
 
 **Parámetro `hasCover`:** Si la propiedad ya tiene portada propia subida.
-
-**Parámetro `hasMonochrome`:** Si ya tiene PNG monocromático subido.
 
 **Devuelve:** El error en castellano, o `null` y los ajustes limpios.
 
@@ -147,9 +140,9 @@ Que quede centrado sobre la rejilla: lo que sobra a cada lado, entero.
 #### `BrandQrService`
 
 
-Lee la marca de `BrandingCache`, así que no consulta la base por cada QR. Los ajustes son los del bloque «Códigos QR» de Apariencia: color sí o no y logo sí o no.
+Lee la marca de `BrandingCache`, así que no consulta la base por cada QR. El QR lleva siempre el color del negocio, si contrasta, y su logo cuadrado, si lo hay: dejó de ser una opción el 26 de diciembre de 2026.
 
-**Qué logo va en el centro:** en pantalla, el cuadrado. En térmica y grabado, el monocromático propio si el negocio lo eligió; si no, el cuadrado pasado a una tinta. **Nunca el horizontal**: deformado en un cuadrado deja de leerse. Sin logo cuadrado, el QR sale sin logo.
+**Qué logo va en el centro:** en pantalla, el cuadrado. En térmica y grabado, el cuadrado pasado a una tinta. **Nunca el horizontal**: deformado en un cuadrado deja de leerse. Sin logo cuadrado, el QR sale sin logo.
 
 Sin propiedad, o si la marca no se puede leer, el QR sale igual, negro y sin logo: un comprobante no se queda sin código por la marca.
 
@@ -199,7 +192,7 @@ Singleton, como `AccessGrantCache`. Lee con un contexto propio y sin filtros, po
 
 Si la base falla, `null`: el login no se cae por una marca.
 
-#### `BrandingCache.ImageAsync()`
+#### `BrandingCache.SquareLogoAsync()`
 
 
 Va dentro del SVG y no como enlace: así el QR que se descarga o se imprime lleva su logo sin depender de que haya red ni sesión.
@@ -211,44 +204,53 @@ Va dentro del SVG y no como enlace: así el QR que se descarga o se imprime llev
 
 **Es de la propiedad, no del navegador.** La configura quien administra y la ven todos los que entran a esa propiedad. El modo claro u oscuro sigue siendo de cada equipo, en `StateService`.
 
-**Cambiarla pide el mismo permiso que la ficha de Propiedad** (Unidades · editar). Verla, solo la sesión: la marca se ve en todas las páginas de todos modos.
+**Cambiarla pide Apariencia · editar.** Verla, solo la sesión: la marca se ve en todas las páginas de todos modos.
 
 Los métodos que escriben devuelven el error en castellano, o `null` si salió bien, como `MenuService`.
 
-#### `BrandingService.GetStudioAsync()`
+#### `BrandingService.GetAsync()`
 
 
 Sin nada guardado devuelve `BrandDefaults.Settings` y `UpdatedAtUtc` nulo.
 
-#### `BrandingService.SaveStudioAsync()`
+#### `BrandingService.SaveAsync()`
 
 
-**Todo o nada, y solo lo suyo.** Si un valor no pasa `BrandDefaults.Validate` no se guarda ninguno. El color y las imágenes no se tocan aquí: tienen sus propias operaciones.
-
-La portada propia y el monocromático propio se suben antes con `UploadLogoAsync`; aquí solo se eligen.
-
-#### `BrandingService.SaveColorAsync()`
-
+**Todo o nada:** el color y los ajustes van en el mismo guardado. Si un valor no pasa `BrandDefaults.Validate`, no se guarda ninguno. Las imágenes se suben antes con `UploadLogoAsync`.
 
 Un color poco legible **se guarda igual**: es la marca del negocio. La pantalla avisa con `BrandRules.IsReadable` y ofrece `BrandRules.ReadableShade`.
 
 #### `BrandingService.UploadLogoAsync()`
 
 
-Los logos, hasta 1 MB; la portada, hasta 4 MB. El monocromático, solo PNG.
+Los logos, hasta 1 MB; la portada, hasta 4 MB.
 
-**Subir la portada la elige**, y subir el monocromático apaga el automático: quien sube una imagen propia es para usarla. Quitarlas vuelve a la portada de AuraStay y al monocromático automático.
+**Subir la portada la elige:** quien sube una foto propia es para usarla. Quitarla vuelve a la de AuraStay.
 
 En `using var buffer = new MemoryStream();`:
 
 Se lee con tope en vez de fiarse del tamaño que declara el
 navegador: un byte de más ya basta para rechazarlo.
 
-#### `BrandingService.UseOwnImageAsync()`
+#### `BrandingService.UseOwnCoverAsync()`
 
 En `if (!own)`:
 
 Quitar algo que nunca se eligió no necesita fila.
+
+### [`Features/Configuration/Appearance/Services/PortalPhones.cs`](../../../src/AuraStay.Web/Features/Configuration/Appearance/Services/PortalPhones.cs)
+
+Una extensión («0», «105») se enseña como texto: desde el celular del huésped no se puede marcar. Solo es enlace el 911 o un número de siete dígitos o más.
+
+La ayuda del PIN busca un área que contenga «recep». Sin ella, dice que acuda a recepción.
+
+### Migración `AppearanceEssentials`
+
+- Quita nueve columnas que ya no se personalizan: `Radius`, `Typography`, `LoginShowSignature`, `PortalNeutralBubbles`, `PortalShowDirectory`, `TicketPrintLogo`, `AutoMonochrome`, `QrUseBrandColor` y `QrShowLogo`. En DEV todas tenían el valor de fábrica.
+- Borra los logos `monochrome` de `core.PropertyLogos`; en DEV no había ninguno. La imagen en Cloudinary, si la hubiera, queda sin usar.
+- A las filas que ya existen les pone los mensajes rápidos y la frase de la carta que antes estaban en el código. Si el directorio estaba apagado, quedan sin teléfonos.
+- Las extensiones 0, 102 y 105 que enseñaba el portal **no se pasan**: eran inventadas.
+- El `UPDATE` va dentro de `EXEC` porque en un script idempotente SQL Server rechaza el lote si la columna todavía no existe.
 
 ## Pruebas
 

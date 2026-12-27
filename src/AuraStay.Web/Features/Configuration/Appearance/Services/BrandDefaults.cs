@@ -15,14 +15,20 @@ public static class BrandDefaults
     public const int ContactMax = 140;
     public const int FooterMax = 240;
     public const int QrFrameTextMax = 40;
+    public const int MenuPhraseMax = 120;
+    public const int WifiNameMax = 32;
+    public const int WifiPasswordMax = 63;
+    public const int QuickMessageMax = 30;
+    public const int MaxQuickMessages = 8;
+    public const int PhoneAreaMax = 30;
+    public const int PhoneNumberMax = 20;
+    public const int MaxPhones = 5;
 
     /// <summary>4 MB: la portada es una foto a pantalla completa.</summary>
     public const int MaxCoverBytes = 4 * 1_048_576;
 
     public const string CustomCover = "custom";
 
-    public static readonly IReadOnlyList<int> Radii = [2, 8, 14];
-    public static readonly IReadOnlyList<string> Typographies = ["modern", "editorial", "geometric"];
     public static readonly IReadOnlyList<int> TicketWidths = [58, 80];
 
     /// <summary>Las portadas preinstaladas, por clave. Nunca una ruta que mande el navegador.</summary>
@@ -39,24 +45,20 @@ public static class BrandDefaults
     /// teléfono de ceros), porque saldrían impresos.
     /// </summary>
     public static readonly BrandStudioSettings Settings = new(
-        Radius: 8,
-        Typography: "modern",
         LoginCover: "resort",
         LoginTitle: "Operación hotelera clara, directa y en tiempo real.",
         LoginSubtitle: "Cada estancia, cada detalle, en un solo lugar.",
-        LoginShowSignature: true,
         PortalWelcome: "Ingresa el PIN entregado en recepción para solicitar servicios y chatear con nosotros.",
-        PortalNeutralBubbles: false,
-        PortalShowDirectory: true,
+        WifiName: "",
+        WifiPassword: "",
+        QuickMessages: ["Toallas extra", "Limpieza", "Hielo / Agua", "Reportar falla", "Extender estancia", "Pedir cuenta"],
+        Phones: [new("Emergencias", "911")],
         TicketBusinessName: "",
         TicketContact: "",
         TicketFooter: "¡Gracias por su estancia!",
-        TicketPrintLogo: true,
         TicketWidthMm: 80,
-        AutoMonochrome: true,
-        QrUseBrandColor: true,
-        QrShowLogo: true,
-        QrFrameText: "");
+        QrFrameText: "",
+        MenuPhrase: "Una buena mesa. Un momento para disfrutar.");
 
     /// <summary>La portada que toca; <c>custom</c> sin imagen subida cae en la de AuraStay.</summary>
     public static string CoverUrl(string key, string? customUrl) =>
@@ -64,24 +66,10 @@ public static class BrandDefaults
             ? customUrl ?? Covers["resort"]
             : Covers.TryGetValue(key, out var url) ? url : Covers["resort"];
 
-    /// <summary>Fuentes del sistema: ninguna se descarga de fuera.</summary>
-    public static string HeadingFont(string typography) => typography switch
-    {
-        "editorial" => "Georgia, 'Times New Roman', serif",
-        "geometric" => "'Trebuchet MS', Arial, sans-serif",
-        _ => "system-ui, sans-serif"
-    };
-
-    public static string BodyFont(string typography) => typography switch
-    {
-        "geometric" => "'Trebuchet MS', Arial, sans-serif",
-        _ => "system-ui, sans-serif"
-    };
-
     /// <summary>
     /// Revisa los ajustes antes de guardarlos y los devuelve recortados.
     /// </summary>
-    public static string? Validate(BrandStudioSettings input, bool hasCover, bool hasMonochrome, out BrandStudioSettings clean)
+    public static string? Validate(BrandStudioSettings input, bool hasCover, out BrandStudioSettings clean)
     {
         clean = input with
         {
@@ -91,14 +79,13 @@ public static class BrandDefaults
             TicketBusinessName = Text(input.TicketBusinessName),
             TicketContact = Text(input.TicketContact),
             TicketFooter = Text(input.TicketFooter),
-            QrFrameText = Text(input.QrFrameText)
+            QrFrameText = Text(input.QrFrameText),
+            MenuPhrase = Text(input.MenuPhrase),
+            WifiName = Text(input.WifiName),
+            WifiPassword = Text(input.WifiPassword),
+            QuickMessages = [.. input.QuickMessages.Select(Text).Where(m => m.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase)],
+            Phones = [.. input.Phones.Select(p => new PortalPhone(Text(p.Area), Text(p.Number))).Where(p => p.Area.Length + p.Number.Length > 0)]
         };
-
-        if (!Radii.Contains(clean.Radius))
-            return "El radio de las esquinas tiene que ser 2, 8 o 14 px.";
-
-        if (!Typographies.Contains(clean.Typography))
-            return "Elige una de las tres tipografías.";
 
         if (clean.LoginCover != CustomCover && !Covers.ContainsKey(clean.LoginCover))
             return "Elige una de las portadas o sube una propia.";
@@ -109,8 +96,17 @@ public static class BrandDefaults
         if (!TicketWidths.Contains(clean.TicketWidthMm))
             return "El ancho del ticket tiene que ser 58 u 80 mm.";
 
-        if (!clean.AutoMonochrome && !hasMonochrome)
-            return "Sube primero la versión monocromática en PNG, o deja la automática.";
+        if (clean.WifiName.Length == 0 && clean.WifiPassword.Length > 0)
+            return "Escribe el nombre de la red Wi-Fi, o borra la clave.";
+
+        if (clean.Phones.Any(p => p.Area.Length == 0 || p.Number.Length == 0))
+            return "Cada teléfono útil necesita su área y su número.";
+
+        if (clean.QuickMessages.Count > MaxQuickMessages)
+            return $"Caben hasta {MaxQuickMessages} mensajes rápidos.";
+
+        if (clean.Phones.Count > MaxPhones)
+            return $"Caben hasta {MaxPhones} teléfonos útiles.";
 
         return TooLong(clean.LoginTitle, TitleMax, "El titular del login")
             ?? TooLong(clean.LoginSubtitle, SubtitleMax, "El subtítulo del login")
@@ -119,6 +115,11 @@ public static class BrandDefaults
             ?? TooLong(clean.TicketContact, ContactMax, "El contacto del ticket")
             ?? TooLong(clean.TicketFooter, FooterMax, "El pie del ticket")
             ?? TooLong(clean.QrFrameText, QrFrameTextMax, "El texto del marco del QR")
+            ?? TooLong(clean.MenuPhrase, MenuPhraseMax, "La frase de la carta")
+            ?? TooLong(clean.WifiName, WifiNameMax, "El nombre de la red Wi-Fi")
+            ?? TooLong(clean.WifiPassword, WifiPasswordMax, "La clave del Wi-Fi")
+            ?? clean.QuickMessages.Select(m => TooLong(m, QuickMessageMax, "Cada mensaje rápido")).FirstOrDefault(e => e is not null)
+            ?? clean.Phones.Select(p => TooLong(p.Area, PhoneAreaMax, "El área de un teléfono") ?? TooLong(p.Number, PhoneNumberMax, "Un número de teléfono")).FirstOrDefault(e => e is not null)
             ?? Unprintable(clean);
     }
 
@@ -137,7 +138,8 @@ public static class BrandDefaults
     /// </summary>
     private static string? Unprintable(BrandStudioSettings s)
     {
-        string[] singleLine = [s.LoginTitle, s.LoginSubtitle, s.TicketBusinessName, s.QrFrameText];
+        string[] singleLine = [s.LoginTitle, s.LoginSubtitle, s.TicketBusinessName, s.QrFrameText, s.MenuPhrase, s.WifiName, s.WifiPassword,
+            .. s.QuickMessages, .. s.Phones.SelectMany(p => new[] { p.Area, p.Number })];
         string[] multiLine = [s.PortalWelcome, s.TicketContact, s.TicketFooter];
 
         if (singleLine.Any(t => t.Any(char.IsControl)) || multiLine.Any(t => t.Any(c => char.IsControl(c) && c != '\n')))

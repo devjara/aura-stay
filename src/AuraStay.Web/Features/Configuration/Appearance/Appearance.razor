@@ -2,95 +2,142 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewAppearance)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject BrandingService Store
+@inject BrandingCache BrandCache
+@inject AuraStay.Web.Common.Persistence.ITenantContext Tenant
 @inject IJSRuntime Js
-@inject StateService State
 @inject ILogger<Appearance> Log
 
-<PageTitle>Centro de Marca · AuraStay</PageTitle>
-<div class="brand-studio" data-interactive="@(RendererInfo.IsInteractive ? "true" : "false")">
-    <div class="brand-page-heading">
-        <div><div class="brand-breadcrumb">CONFIGURACIÓN <i class="ri-arrow-right-s-line" aria-hidden="true"></i> APARIENCIA</div><h1>Centro de Marca <span class="badge bg-primary-transparent">Tu identidad, en cada estancia</span></h1><p>Una marca reconocible. Una experiencia que se siente tuya.</p></div>
-        <div class="d-flex align-items-center gap-3 flex-wrap"><a href="#property-email" class="btn btn-light"><i class="ri-mail-settings-line me-1" aria-hidden="true"></i>Correo del alojamiento</a><span class="brand-heading-icon"><i class="ri-palette-line" aria-hidden="true"></i></span></div>
-    </div>
-    @if (_failure is not null) { <LoadError Size="@(_brand is null ? EmptySize.Page : EmptySize.Line)" What="la apariencia" Failure="_failure" Home="@(_brand is null)" OnRetry="LoadAsync" /> }
-    @if (_error is not null) { <div class="alert alert-danger d-flex align-items-center gap-2 flex-wrap" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>@_error <button class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="LoadAsync"><i class="ri-refresh-line" aria-hidden="true"></i> Reintentar lectura</button></div> }
-    @if (_brand is null) { @if (_failure is null) { <Skeleton Shape="SkeletonShape.Form" Label="Cargando la marca del negocio…" /> } }
+<PageTitle>Apariencia · AuraStay</PageTitle>
+
+<div class="ap-page">
+    <header>
+        <div>
+            <ol class="breadcrumb mb-1"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Apariencia</li></ol>
+            <h1>Apariencia</h1>
+        </div>
+        @if (_studio is { CanEdit: true })
+        {
+            <div class="ap-actions">
+                <span role="status">@(_busy ? "Guardando…" : Dirty ? "Tienes cambios sin guardar" : "Todo guardado")</span>
+                @if (Dirty) { <button type="button" class="btn btn-light" disabled="@_busy" @onclick="Discard">Descartar</button> }
+                <button type="button" class="btn btn-primary" disabled="@(_busy || !Dirty || _draft.ValidColor is null)" @onclick="SaveAsync">Guardar cambios</button>
+            </div>
+        }
+    </header>
+
+    @if (_studio is null)
+    {
+        @if (_failure is null) { <Skeleton Shape="SkeletonShape.Cards" Label="Cargando la apariencia…" /> }
+        else { <LoadError Size="EmptySize.Page" What="la apariencia" Failure="_failure" Home="true" OnRetry="LoadAsync" /> }
+    }
     else
     {
-        @if (!_brand.CanEdit) { <div class="alert alert-info" role="status">Tu perfil permite consultar la apariencia. Los cambios requieren permiso de editar Apariencia.</div> }
-        <section class="card custom-card brand-identity-card">
-            <div class="card-header"><div><h2 class="card-title"><span class="brand-section-number">01</span> Color y estilo</h2><p class="brand-section-description">El punto de partida de una identidad consistente.</p></div><span class="badge bg-success-transparent"><i class="ri-shield-check-line" aria-hidden="true"></i> Contraste WCAG</span></div>
-            <div class="card-body"><div class="row g-4">
-                <div class="col-lg-6 brand-identity-controls">
-                    <fieldset disabled="@(_busy || !_brand.CanEdit)">
-                        <div class="d-flex justify-content-between align-items-center mb-2"><label class="form-label mb-0">Una paleta para tu alojamiento</label><span class="brand-micro-label">6 PRESETS</span></div>
-                        <div class="brand-presets" role="group" aria-label="Paletas de hospitalidad">
-                            @foreach (var preset in Presets) { <button type="button" class="brand-preset @(PreviewColor == preset.Color ? "is-selected" : "")" title="@($"{preset.Name} ({preset.Color})")" aria-label="@preset.Name" aria-pressed="@((PreviewColor == preset.Color) ? "true" : "false")" @onclick="() => _color = preset.Color"><span style="background:@preset.Color">@if (PreviewColor == preset.Color) { <i class="ri-check-line" aria-hidden="true"></i> }</span><small>@preset.ShortName</small></button> }
-                        </div>
-                        <label class="form-label mt-4" for="brand-color">Color principal</label>
-                        <div class="brand-color-inputs"><label class="brand-native-picker" title="Elegir color"><input type="color" aria-label="Elegir color principal" value="@PreviewColor" @oninput="OnNativeColor" /></label><input id="brand-color" class="form-control appearance-hex" placeholder="#RRGGBB" maxlength="7" @bind="_color" @bind:event="oninput" aria-describedby="brand-color-help" /><span class="brand-color-format">HEX</span></div>
-                        <p id="brand-color-help" class="brand-field-help">Tu color se prueba aquí antes de aplicarlo al negocio.</p>
-                        @if (!ColorValid) { <p class="text-danger" role="status">Escribe un color hexadecimal válido, por ejemplo #0F766E.</p> }
-                        @if (ColorValid && !BrandRules.IsReadable(PreviewColor))
+        @if (!_studio.CanEdit) { <p class="ap-notice" role="status">Tu perfil permite consultar la apariencia. Para cambiarla necesitas el permiso de editar Apariencia.</p> }
+        @if (_error is not null) { <p class="ap-notice is-error" role="alert">@_error</p> }
+
+        <div class="ap-board">
+            <AppearanceColumn Id="ap-brand" Title="Tu marca" Where="Se ve en todo el sistema." Views="BrandViews" @bind-View="_brandView" Disabled="Locked">
+                <Preview><AppearancePreview View="@_brandView" Draft="_draft" PropertyName="@_studio.PropertyName" Color="@PreviewColor" Logo="@LogoUrl" HasLogo="@HasImage(LogoVariant.Wide)" Square="@SquareUrl" Cover="@CoverUrl" Qr="@_qr" /></Preview>
+                <ChildContent>
+                <ImagePicker Label="Logo" Where="Menú, correos y portal" Url="@LogoUrl" Removable="@(!Locked && HasImage(LogoVariant.Wide))" Disabled="Locked" OnPick="file => PickAsync(LogoVariant.Wide, file)" OnRemove="() => RemoveImage(LogoVariant.Wide)" />
+                <ImagePicker Label="Logo cuadrado" Where="Pestaña, tickets y QR" Url="@SquareUrl" Removable="@(!Locked && HasImage(LogoVariant.Square))" Disabled="Locked" OnPick="file => PickAsync(LogoVariant.Square, file)" OnRemove="() => RemoveImage(LogoVariant.Square)" />
+                <div class="ap-field" role="group" aria-labelledby="ap-color-label">
+                    <span id="ap-color-label" class="ap-label">Color</span>
+                    <div class="ap-colors">
+                        @foreach (var (name, hex) in Colors)
                         {
-                            <div class="alert alert-warning brand-contrast-alert" role="status"><i class="ri-contrast-2-line" aria-hidden="true"></i><div><strong>El texto blanco puede ser difícil de leer.</strong><p>Contraste @BrandRules.ContrastWithWhite(PreviewColor).ToString("F2"):1 · Recomendado: 4.5:1. Puedes conservar tu color o probar @BrandRules.ReadableShade(PreviewColor).</p><button type="button" class="btn btn-warning btn-sm" @onclick="UseReadableColor"><i class="ri-magic-line" aria-hidden="true"></i> Usar el tono sugerido</button></div></div>
+                            <button type="button" @key="hex" aria-label="@name" aria-pressed="@(PreviewColor == hex ? "true" : "false")" @onclick="() => _draft.Color = hex"><span style="@($"background: {hex}")"></span></button>
                         }
-                        else if (ColorValid) { <div class="brand-contrast-pass"><i class="ri-checkbox-circle-line" aria-hidden="true"></i> Texto blanco legible <span>@BrandRules.ContrastWithWhite(PreviewColor).ToString("F2"):1 · WCAG AA</span></div> }
-                        <div class="d-flex gap-2 flex-wrap mt-3"><button type="button" class="btn btn-primary" disabled="@(!ColorValid)" @onclick="() => SaveColorAsync(false)"><i class="ri-save-line" aria-hidden="true"></i> Guardar color</button><button type="button" class="btn btn-outline-secondary" @onclick="() => SaveColorAsync(true)"><i class="ri-restart-line" aria-hidden="true"></i> Restaurar el de AuraStay</button></div>
-                        <div class="brand-style-controls"><div class="d-flex align-items-center justify-content-between gap-2 mb-2"><label class="form-label mb-0">Estilo de bordes</label><span class="badge bg-light text-muted">Por negocio</span></div><div class="brand-radius-options" role="group" aria-label="Estilo de bordes">
-                            @foreach (var radius in Radii) { <button type="button" aria-pressed="@((_draft.Radius == radius.Value) ? "true" : "false")" class="@(_draft.Radius == radius.Value ? "active" : "")" @onclick="() => _draft.Radius = radius.Value"><span style="border-radius:@($"{radius.Value}px")"></span><strong>@radius.Label</strong><small>@radius.Value px</small></button> }
-                        </div><label class="form-label mt-3" for="brand-typography">Par tipográfico para portal y web</label><select id="brand-typography" class="form-select" @bind="_draft.Typography"><option value="modern">Moderna limpia</option><option value="editorial">Editorial Serifa + Sans</option><option value="geometric">Geométrica cálida</option></select><button type="button" class="btn btn-primary mt-3" @onclick="SaveTouchpoints"><i class="ri-save-line" aria-hidden="true"></i> Guardar ajustes de marca</button><p class="brand-field-help mb-0">Combinaciones preaprobadas. Guarda los ajustes para aplicar el estilo al negocio.</p></div>
-                    </fieldset>
+                    </div>
+                    <div class="ap-hex">
+                        <input type="color" aria-label="Elegir otro color" value="@PreviewColor.ToLowerInvariant()" @oninput="e => _draft.Color = (e.Value?.ToString() ?? string.Empty).ToUpperInvariant()" />
+                        <input class="form-control" aria-label="Código del color" maxlength="7" autocomplete="off" aria-describedby="ap-color-note" @bind="_draft.Color" @bind:event="oninput" />
+                    </div>
+                    <span id="ap-color-note" class="ap-help" role="status" data-warn="@(ColorReadable ? "false" : "true")">@ColorNote</span>
+                    @if (_draft.ValidColor is not null && !ColorReadable) { <button type="button" class="btn btn-light" @onclick="() => _draft.Color = BrandRules.ReadableShade(PreviewColor)">Usar uno parecido más oscuro</button> }
                 </div>
-                <div class="col-lg-6 brand-preview-column" @ref="_previewElement" tabindex="-1"><BrandChannelPreview Draft="_draft" Color="@PreviewColor" Logo="@LiveLogo" Monochrome="@MonochromeLogo" Channel="@_previewChannel" OnChannelChange="SetPreviewChannel" OnTicketWidth="SetTicketWidth" OnSampleAction="SampleAction" /></div>
-            </div></div>
-        </section>
-        <div class="brand-section-heading"><div><h2><span class="brand-section-number">02</span> Kit de logotipos</h2><p>Tu marca, legible en cualquier formato y sobre cualquier fondo.</p></div><span class="brand-micro-label">PNG · JPG · WEBP / HASTA 1 MB</span></div>
-        <div class="row g-4 mb-4 brand-logo-kit">
-            <div class="col-xl-4 col-md-6"><BrandLogoCard Variant="LogoVariant.Wide" Logo="_brand.Wide" PreviewUrl="@PreviewUrl(LogoVariant.Wide)" CanEdit="_brand.CanEdit" Busy="_busy" OnUpload="UploadAsync" OnSave="SaveLogoAsync" OnCancel="CancelLogo" OnRemove="RemoveAsync" /></div>
-            <div class="col-xl-4 col-md-6"><BrandLogoCard Variant="LogoVariant.Square" Logo="_brand.Square" PreviewUrl="@PreviewUrl(LogoVariant.Square)" CanEdit="_brand.CanEdit" Busy="_busy" OnUpload="UploadAsync" OnSave="SaveLogoAsync" OnCancel="CancelLogo" OnRemove="RemoveAsync" /></div>
-            <div class="col-xl-4 col-md-12"><section class="card custom-card h-100 brand-mono-card"><div class="card-header"><h3 class="card-title"><i class="ri-contrast-drop-2-line" aria-hidden="true"></i> Logo monocromático</h3><span class="badge bg-light text-muted">Por negocio</span></div><div class="card-body"><p class="brand-field-help mt-0">Tickets térmicos y placas QR/NFC.</p><fieldset disabled="@(_busy || !_brand.CanEdit)"><div class="form-check form-switch brand-switch"><input id="brand-auto-mono" type="checkbox" class="form-check-input" @bind="_draft.AutoMonochrome" /><label class="form-check-label" for="brand-auto-mono">Generar automáticamente en blanco y negro desde el logo cuadrado</label></div><div class="brand-mono-samples"><div><span>Papel térmico</span><div class="brand-mono-paper"><img class="brand-monochrome" src="@MonochromeLogo" alt="Logo en papel térmico" /></div></div><div><span>Placa grabada</span><div class="brand-mono-plate"><img class="brand-monochrome" src="@MonochromeLogo" alt="Logo en placa grabada" /><small>SUITE AURA</small></div></div></div>
-                @if (!_draft.AutoMonochrome) { <label class="brand-dropzone" for="brand-mono-file"><InputFile id="brand-mono-file" accept="image/png" OnChange="SelectMonochromeAsync" disabled="@(_busy || !_brand.CanEdit)" /><i class="ri-upload-cloud-2-line" aria-hidden="true"></i><strong>Subir versión monocromática</strong><span>Arrastra o selecciona un PNG · Hasta 1 MB</span></label>@if (_draft.MonochromeLogo is not null) { <button type="button" class="btn btn-sm btn-outline-secondary mt-2" @onclick="() => RemoveAssetAsync(LogoVariant.Monochrome)"><i class="ri-restart-line" aria-hidden="true"></i> Restaurar</button> } }
-                <p class="brand-field-help mb-0">Vista de alto contraste. La imagen se guarda al subirla. La selección automática se aplica al guardar los ajustes.</p></fieldset></div></section></div>
+                </ChildContent>
+            </AppearanceColumn>
+
+            <AppearanceColumn Id="ap-login" Title="Inicio de sesión" Where="Lo que ve tu equipo al entrar." Tone="is-login" Disabled="Locked">
+                <Preview><AppearancePreview View="@LoginView" Draft="_draft" PropertyName="@_studio.PropertyName" Color="@PreviewColor" Logo="@LogoUrl" HasLogo="@HasImage(LogoVariant.Wide)" Square="@SquareUrl" Cover="@CoverUrl" Qr="@_qr" /></Preview>
+                <ChildContent>
+                <div class="ap-field" role="group" aria-labelledby="ap-photo-label">
+                    <span id="ap-photo-label" class="ap-label">Foto</span>
+                    <div class="ap-covers">
+                        @foreach (var (key, name, url) in Covers)
+                        {
+                            <button type="button" @key="key" aria-label="@name" aria-pressed="@(_draft.Cover == key ? "true" : "false")" @onclick="() => _draft.Cover = key"><img src="@url" alt="" /></button>
+                        }
+                        <label><InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp" aria-label="Subir mi foto" disabled="@Locked" OnChange="args => PickAsync(LogoVariant.Cover, args.File)" />Subir la mía</label>
+                    </div>
+                    <span class="ap-help">También sale en el portal del huésped.</span>
+                </div>
+                <div class="ap-field"><label for="ap-title">Frase principal</label><textarea id="ap-title" class="form-control" rows="2" maxlength="@BrandDefaults.TitleMax" @bind="_draft.Title" @bind:event="oninput"></textarea></div>
+                <div class="ap-field"><label for="ap-subtitle">Frase secundaria</label><input id="ap-subtitle" class="form-control" maxlength="@BrandDefaults.SubtitleMax" autocomplete="off" @bind="_draft.Subtitle" @bind:event="oninput" /></div>
+                </ChildContent>
+            </AppearanceColumn>
+
+            <AppearanceColumn Id="ap-guest" Title="Portal del huésped" Where="Lo que ve en su teléfono." Tone="is-guest" Views="GuestViews" @bind-View="_guestView" Disabled="Locked">
+                <Preview><AppearancePreview View="@_guestView" Draft="_draft" PropertyName="@_studio.PropertyName" Color="@PreviewColor" Logo="@LogoUrl" HasLogo="@HasImage(LogoVariant.Wide)" Square="@SquareUrl" Cover="@CoverUrl" Qr="@_qr" /></Preview>
+                <ChildContent>
+                <div class="ap-field"><label for="ap-welcome">Bienvenida</label><textarea id="ap-welcome" class="form-control" rows="3" maxlength="@BrandDefaults.PortalWelcomeMax" @bind="_draft.Welcome" @bind:event="oninput" @onfocus='() => _guestView = "gate"'></textarea></div>
+                <div class="ap-field" role="group" aria-labelledby="ap-wifi-label" @onfocusin='() => _guestView = "inside"'>
+                    <span id="ap-wifi-label" class="ap-label">Wi-Fi</span>
+                    <div class="ap-pair">
+                        <input class="form-control" aria-label="Nombre de la red" placeholder="Nombre de la red" maxlength="@BrandDefaults.WifiNameMax" autocomplete="off" @bind="_draft.WifiName" @bind:event="oninput" />
+                        <input class="form-control" aria-label="Clave del Wi-Fi" placeholder="Clave" maxlength="@BrandDefaults.WifiPasswordMax" autocomplete="off" @bind="_draft.WifiPassword" @bind:event="oninput" />
+                    </div>
+                    <span class="ap-help">Solo se ve después de entrar con el PIN.</span>
+                </div>
+                <div class="ap-field" @onfocusin='() => _guestView = "inside"'>
+                    <label for="ap-quick">Mensajes rápidos</label>
+                    @if (_draft.QuickMessages.Count > 0)
+                    {
+                        <div class="ap-chips">
+                            @foreach (var text in _draft.QuickMessages)
+                            {
+                                <span @key="text">@text<button type="button" aria-label="@($"Quitar {text}")" @onclick="() => _draft.QuickMessages.Remove(text)"><i class="ri-close-line" aria-hidden="true"></i></button></span>
+                            }
+                        </div>
+                    }
+                    @if (_draft.QuickMessages.Count < BrandDefaults.MaxQuickMessages)
+                    {
+                        <form class="ap-add" @onsubmit="AddQuickMessage" @onsubmit:preventDefault>
+                            <input id="ap-quick" class="form-control" placeholder="Otro mensaje" maxlength="@BrandDefaults.QuickMessageMax" autocomplete="off" @bind="_newMessage" @bind:event="oninput" />
+                            <button type="submit" class="btn btn-light">Agregar</button>
+                        </form>
+                    }
+                </div>
+                <div class="ap-field" role="group" aria-labelledby="ap-phones-label" @onfocusin='() => _guestView = "inside"'>
+                    <span id="ap-phones-label" class="ap-label">Teléfonos útiles</span>
+                    @foreach (var phone in _draft.Phones)
+                    {
+                        <div class="ap-phone" @key="phone">
+                            <input class="form-control" aria-label="Área" placeholder="Área" maxlength="@BrandDefaults.PhoneAreaMax" autocomplete="off" @bind="phone.Area" @bind:event="oninput" />
+                            <input class="form-control" aria-label="Número" placeholder="Número" maxlength="@BrandDefaults.PhoneNumberMax" autocomplete="off" @bind="phone.Number" @bind:event="oninput" />
+                            <button type="button" aria-label="@($"Quitar {(phone.Area.Length > 0 ? phone.Area : "teléfono")}")" @onclick="() => _draft.Phones.Remove(phone)"><i class="ri-close-line" aria-hidden="true"></i></button>
+                        </div>
+                    }
+                    @if (_draft.Phones.Count < BrandDefaults.MaxPhones) { <button type="button" class="btn btn-light" @onclick="() => _draft.Phones.Add(new())">Agregar teléfono</button> }
+                </div>
+                </ChildContent>
+            </AppearanceColumn>
+
+            <AppearanceColumn Id="ap-print" Title="Tickets, QR y carta" Where="Lo que se imprime o se escanea." Tone="is-print" Views="PrintViews" @bind-View="_printView" Disabled="Locked">
+                <Preview><AppearancePreview View="@_printView" Draft="_draft" PropertyName="@_studio.PropertyName" Color="@PreviewColor" Logo="@LogoUrl" HasLogo="@HasImage(LogoVariant.Wide)" Square="@SquareUrl" Cover="@CoverUrl" Qr="@_qr" /></Preview>
+                <ChildContent>
+                <div class="ap-field"><label for="ap-ticket-name">Nombre en el ticket</label><input id="ap-ticket-name" class="form-control" maxlength="@BrandDefaults.BusinessNameMax" autocomplete="off" placeholder="@_studio.PropertyName" @bind="_draft.TicketName" @bind:event="oninput" @onfocus='() => _printView = "ticket"' /></div>
+                <div class="ap-field"><label for="ap-ticket-contact">Dirección o teléfono</label><textarea id="ap-ticket-contact" class="form-control" rows="2" maxlength="@BrandDefaults.ContactMax" @bind="_draft.TicketContact" @bind:event="oninput" @onfocus='() => _printView = "ticket"'></textarea></div>
+                <div class="ap-field"><label for="ap-ticket-footer">Mensaje final</label><textarea id="ap-ticket-footer" class="form-control" rows="2" maxlength="@BrandDefaults.FooterMax" @bind="_draft.TicketFooter" @bind:event="oninput" @onfocus='() => _printView = "ticket"'></textarea></div>
+                <div class="ap-field"><label for="ap-qr-text">Texto junto al QR</label><input id="ap-qr-text" class="form-control" maxlength="@BrandDefaults.QrFrameTextMax" autocomplete="off" @bind="_draft.QrText" @bind:event="oninput" @onfocus='() => _printView = "ticket"' /></div>
+                <div class="ap-field" role="group" aria-labelledby="ap-paper-label">
+                    <span id="ap-paper-label" class="ap-label">Ancho del papel</span>
+                    <div class="ap-papers">@foreach (var width in BrandDefaults.TicketWidths) { <button type="button" @key="width" aria-pressed="@(_draft.TicketWidth == width ? "true" : "false")" @onclick='() => { _draft.TicketWidth = width; _printView = "ticket"; }'>@width mm</button> }</div>
+                </div>
+                <div class="ap-field"><label for="ap-menu">Frase de tu carta</label><input id="ap-menu" class="form-control" maxlength="@BrandDefaults.MenuPhraseMax" autocomplete="off" @bind="_draft.MenuPhrase" @bind:event="oninput" @onfocus='() => _printView = "menu"' /></div>
+                </ChildContent>
+            </AppearanceColumn>
         </div>
-        <section class="card custom-card brand-touchpoints">
-            <div class="card-header"><div><h2 class="card-title"><span class="brand-section-number">03</span> Puntos de contacto operativos</h2><p class="brand-section-description">Pequeños detalles que hacen reconocible tu alojamiento.</p></div><span class="badge bg-primary-transparent">Por negocio</span></div>
-            <div class="brand-contact-tabs nav nav-tabs" role="tablist" aria-label="Puntos de contacto">
-                @foreach (var tab in ContactTabs) { <button type="button" id="@($"brand-contact-tab-{tab.Key}")" class="nav-link @(_contactTab == tab.Key ? "active" : "")" role="tab" aria-selected="@((_contactTab == tab.Key) ? "true" : "false")" aria-controls="brand-contact-content" @onclick="() => SetContactTab(tab.Key)"><i class="@tab.Icon" aria-hidden="true"></i>@tab.Label</button> }
-            </div>
-            <div class="card-body" id="brand-contact-content" role="tabpanel" aria-labelledby="@($"brand-contact-tab-{_contactTab}")" tabindex="0">
-                <fieldset disabled="@(_busy || !_brand.CanEdit)">
-                @switch (_contactTab)
-                {
-                    case "login":
-                        <label class="form-label">Imagen de portada</label><div class="brand-cover-options" role="group" aria-label="Portadas preinstaladas">
-                            @foreach (var cover in Covers) { <button type="button" class="brand-cover-option @(_draft.Cover == cover.Url ? "active" : "")" aria-pressed="@((_draft.Cover == cover.Url) ? "true" : "false")" @onclick="() => SelectCover(cover.Url)"><img src="@cover.Url" alt="" /><span>@cover.Label</span>@if (_draft.Cover == cover.Url) { <i class="ri-checkbox-circle-fill" aria-hidden="true"></i> }</button> }
-                            <label class="brand-dropzone brand-cover-upload" for="brand-cover-file"><InputFile id="brand-cover-file" accept="image/png,image/jpeg,image/webp" OnChange="SelectCoverAsync" disabled="@(_busy || !_brand.CanEdit)" /><i class="ri-image-add-line" aria-hidden="true"></i><strong>Subir portada propia</strong><span>PNG, JPG o WebP · Hasta 4 MB</span></label>
-                        </div>@if (_studio?.Cover is not null) { <div class="d-flex gap-2 flex-wrap mt-2"><button type="button" class="btn btn-sm btn-outline-secondary" @onclick="SelectCustomCover"><i class="ri-image-line" aria-hidden="true"></i> Usar portada guardada</button><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveAssetAsync(LogoVariant.Cover)"><i class="ri-delete-bin-line" aria-hidden="true"></i> Quitar portada propia</button></div> }<div class="row g-3 mt-1"><div class="col-md-6"><label class="form-label" for="brand-welcome-title">Titular de bienvenida</label><input id="brand-welcome-title" class="form-control" maxlength="120" @bind="_draft.WelcomeTitle" @bind:event="oninput" /></div><div class="col-md-6"><label class="form-label" for="brand-welcome-subtitle">Subtítulo breve</label><input id="brand-welcome-subtitle" class="form-control" maxlength="180" @bind="_draft.WelcomeSubtitle" @bind:event="oninput" /></div></div><div class="form-check form-switch mt-3"><input id="brand-signature" type="checkbox" class="form-check-input" @bind="_draft.ShowSignature" /><label class="form-check-label" for="brand-signature">Mostrar firma discreta de AuraStay en el pie</label></div>
-                        break;
-                    case "guest":
-                        <div class="row g-3"><div class="col-lg-7"><label class="form-label" for="brand-portal-welcome">Mensaje de bienvenida en acceso por PIN</label><input id="brand-portal-welcome" class="form-control" maxlength="220" @bind="_draft.PortalWelcome" @bind:event="oninput" /></div><div class="col-lg-5"><label class="form-label" for="brand-bubbles">Color de burbujas del huésped</label><select id="brand-bubbles" class="form-select" @bind="BubbleColor"><option value="primary">Color principal del negocio</option><option value="neutral">Oscuro neutro</option></select></div></div><div class="form-check form-switch mt-3"><input id="brand-extensions" type="checkbox" class="form-check-input" @bind="_draft.ShowExtensions" /><label class="form-check-label" for="brand-extensions">Mostrar directorio de extensiones internas en cabecera</label></div>
-                        break;
-                    case "ticket":
-                        <div class="row g-3"><div class="col-lg-6"><label class="form-label" for="brand-business-name">Encabezado comercial · Nombre visible</label><input id="brand-business-name" class="form-control" maxlength="80" @bind="_draft.BusinessName" @bind:event="oninput" /><label class="form-label mt-3" for="brand-business-contact">Dirección / teléfono corto</label><input id="brand-business-contact" class="form-control" maxlength="140" @bind="_draft.BusinessContact" @bind:event="oninput" /></div><div class="col-lg-6"><label class="form-label" for="brand-ticket-footer">Pie de ticket personalizable</label><textarea id="brand-ticket-footer" class="form-control" rows="2" maxlength="240" @bind="_draft.TicketFooter" @bind:event="oninput"></textarea><p class="brand-field-help">Información útil para tus huéspedes, hasta 240 caracteres.</p><div class="form-check form-switch mt-3"><input id="brand-print-logo" type="checkbox" class="form-check-input" @bind="_draft.PrintLogo" /><label class="form-check-label" for="brand-print-logo">Imprimir logo monocromático en cabecera del ticket</label></div></div></div>
-                        break;
-                }
-                <div class="brand-contact-footer"><p><i class="ri-information-line" aria-hidden="true"></i> Guarda para aplicar estilo, login, portal, tickets y QR al negocio. Las imágenes se guardan al subirlas.</p><div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-outline-secondary" @onclick="ShowContactPreviewAsync"><i class="ri-eye-line" aria-hidden="true"></i> Ver en vista previa</button><button type="button" class="btn btn-primary" @onclick="SaveTouchpoints"><i class="ri-save-line" aria-hidden="true"></i> Guardar puntos de contacto</button></div></div>
-                </fieldset>
-            </div>
-        </section>
-        <section class="card custom-card brand-qr-settings">
-            <div class="card-header"><div><h2 class="card-title"><span class="brand-section-number">04</span> Códigos QR</h2><p class="brand-section-description">La misma marca en cartas, placas y comprobantes.</p></div></div>
-            <div class="card-body"><div class="row g-4 align-items-center"><div class="col-md-7"><fieldset disabled="@(_busy || !_brand.CanEdit)">
-                <div class="form-check form-switch mb-3"><input id="brand-qr-color" type="checkbox" class="form-check-input" @bind="_draft.QrUseBrandColor" /><label for="brand-qr-color" class="form-check-label">Usar color del negocio</label></div>
-                <div class="form-check form-switch mb-3"><input id="brand-qr-logo" type="checkbox" class="form-check-input" @bind="_draft.QrShowLogo" /><label for="brand-qr-logo" class="form-check-label">Mostrar logo cuadrado al centro</label></div>
-                <label for="brand-qr-frame" class="form-label">Texto del marco</label><input id="brand-qr-frame" class="form-control" maxlength="@BrandDefaults.QrFrameTextMax" @bind="_draft.QrFrameText" @bind:event="oninput" placeholder="Escanea para más información" />
-                <p class="brand-field-help">La impresión térmica y el grabado siempre usan negro. Sin logo cuadrado, el código se muestra sin logo.</p>
-                <button type="button" class="btn btn-primary" @onclick="SaveTouchpoints"><i class="ri-save-line" aria-hidden="true"></i> Guardar ajustes de marca</button>
-            </fieldset></div><div class="col-md-5 text-center"><div class="brand-qr-frame"><div class="brand-qr-sample">@((MarkupString)QrPreview)</div>@if (!string.IsNullOrWhiteSpace(_draft.QrFrameText)) { <p class="brand-qr-caption">@_draft.QrFrameText</p> }</div><p class="brand-field-help">Muestra escaneable: AURASTAY-QR · Sin publicar</p></div></div></div>
-        </section>
-        <section class="card custom-card brand-local-card"><div class="card-body d-flex align-items-center justify-content-between gap-3 flex-wrap"><div class="d-flex gap-3 align-items-center"><span class="brand-local-icon"><i class="ri-computer-line" aria-hidden="true"></i></span><div><h2>En este equipo</h2><p>El modo claro u oscuro solo cambia este navegador.</p></div></div><div class="brand-local-modes" role="group" aria-label="Modo de este navegador"><button type="button" class="@(State.GetAppState().ColorTheme == "light" ? "active" : "")" aria-pressed="@(State.GetAppState().ColorTheme == "light")" @onclick='() => State.colorthemeFn("light", true)'><i class="ri-sun-line" aria-hidden="true"></i> Claro</button><button type="button" class="@(State.GetAppState().ColorTheme == "dark" ? "active" : "")" aria-pressed="@(State.GetAppState().ColorTheme == "dark")" @onclick='() => State.colorthemeFn("dark", true)'><i class="ri-moon-line" aria-hidden="true"></i> Oscuro</button></div></div></section>
-        <PropertyEmailPanel CanEdit="_brand.CanEdit" />
-        <p class="brand-property-link"><i class="ri-building-4-line" aria-hidden="true"></i> La plantilla del sitio público (theme_key) y el vocabulario de tus unidades se eligen en <a href="/hospitality/properties">Propiedad <i class="ri-arrow-right-line" aria-hidden="true"></i></a>.</p>
     }
 </div>

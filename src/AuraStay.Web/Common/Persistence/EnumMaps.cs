@@ -106,7 +106,6 @@ public static class EnumMaps
     public static readonly ValueConverter<LogoVariant, string> LogoVariant = For(
         (Domain.LogoVariant.Wide, "wide"),
         (Domain.LogoVariant.Square, "square"),
-        (Domain.LogoVariant.Monochrome, "monochrome"),
         (Domain.LogoVariant.Cover, "cover"));
 
     public static readonly ValueConverter<SyncStatus, string> SyncStatus = For(

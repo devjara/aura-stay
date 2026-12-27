@@ -405,11 +405,6 @@ En `t.HasCheckConstraint("CK_PropertyLogos_Size",`:
 1 MB: un logo pesa decenas de KB, y se sirve en cada página. La
 portada es una foto a pantalla completa: 4 MB.
 
-En `t.HasCheckConstraint("CK_PropertyLogos_ContentType",`:
-
-El monocromático va a una impresora térmica: solo PNG, que
-conserva el fondo transparente.
-
 #### `PropertyBrandSettingsConfiguration.Configure()`
 
 En `b.ToTable("PropertyBrandSettings", "core", t =>`:

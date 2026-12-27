@@ -2,7 +2,7 @@
 
 Abrir [email-preview.html](email-preview.html) para revisar confirmación, recordatorio e historial. Es una propuesta independiente, con datos de ejemplo, filtros locales, teclado y variantes clara/oscura. No envía correos ni consulta la base. No se publican estos datos de ejemplo en el panel.
 
-La configuración real de remitente y dominio vive en Centro de Marca (`/configuration/appearance#property-email`), conectada al contrato existente `PropertyEmailService`. Permite nombre del remitente, respuesta, dirección con dominio propio, alta/comprobación del dominio y retirada con confirmación. El estado de envío procede de `SendsForReal`; sin proveedor configurado se puede preparar el remitente, pero no conectar ni comprobar dominios. Hereda consulta/edición de Unidades del Centro de Marca.
+La configuración real de remitente y dominio vive en Configuración › Avisos, pestaña «Correo del alojamiento» (`/configuration/notifications`), conectada al contrato existente `PropertyEmailService`. Permite nombre del remitente, respuesta, dirección con dominio propio, alta/comprobación del dominio y retirada con confirmación. El estado de envío procede de `SendsForReal`; sin proveedor configurado se puede preparar el remitente, pero no conectar ni comprobar dominios. Usa consulta/edición de Notificaciones.
 
 ## Datos que debe entregar el backend para continuar
 

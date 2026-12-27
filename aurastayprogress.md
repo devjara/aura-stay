@@ -11179,3 +11179,22 @@ Pedido: mejorar la vista de Categorías. Se propusieron tarjetas y una versión 
 **Comprobado en el navegador** con datos de `AuraStay`: agregar, nombre repetido, editar, salir con cambios, quitar, claro, oscuro y ancho de teléfono. La categoría de prueba se quitó. No se probó mover una categoría ni pasar artículos a otra desde la pantalla; eso lo cubren las pruebas.
 
 Los dibujos quedaron guardados en la maqueta, por si se usan en una vista de consulta.
+
+## 178. Apariencia: solo lo que se personaliza · Claude · 26 de diciembre de 2026
+
+Pedido: que la pantalla tenga solo lo que de verdad es del negocio. Maqueta aprobada en dos vueltas.
+
+- **Cuatro columnas** a todo el ancho, cada una con su vista previa en vivo: Tu marca, Inicio de sesión, Portal del huésped, y Tickets, QR y carta. **Un solo «Guardar cambios».**
+- **Nuevo:** Wi-Fi, mensajes rápidos y teléfonos útiles del portal, la foto también en el portal y la frase de la carta.
+- **Sale de la pantalla y queda igual para todos:** bordes, tipografía, logo a una tinta, opciones del QR, logo en el ticket, burbuja del chat y firma.
+- **Correo del alojamiento** pasa a Configuración › Avisos. Editarlo pide ahora el permiso de Notificaciones, no el de Apariencia.
+- **La clave del Wi-Fi** se ve solo después del PIN y no queda en la bitácora.
+
+**Corregido de paso:**
+
+- El portal enseñaba extensiones inventadas (0, 102, 105) y mandaba marcar «Ext. 0». Ahora salen de lo que ponga el negocio; sin teléfonos, no aparece nada.
+- Dentro del portal, el encabezado era verde fijo; ahora usa el color del negocio.
+
+**Migración** `AppearanceEssentials`: quita nueve columnas y agrega cinco. Se probó subir y bajar en una base temporal. **No está aplicada en `AuraStay`**, porque DEV la usa: se aplica al desplegar. Hasta entonces, la app local de esta rama no puede leer la marca en esa base.
+
+**Comprobado en el navegador** con una base temporal, ya borrada: 2560, 1366 y ancho de teléfono, claro y oscuro; guardar, descartar, elegir imágenes, y el portal antes y después del PIN. No se subió ninguna imagen a Cloudinary ni se abrió la carta pública; eso lo cubren las pruebas o queda por ver en DEV.

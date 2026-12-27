@@ -60,7 +60,7 @@ public sealed class PropertyLogoConfiguration : IEntityTypeConfiguration<Propert
                 "[SizeBytes] > 0 AND ([SizeBytes] <= 1048576 OR ([Variant] = 'cover' AND [SizeBytes] <= 4194304))");
 
             t.HasCheckConstraint("CK_PropertyLogos_ContentType",
-                "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp') AND ([Variant] <> 'monochrome' OR [ContentType] = 'image/png')");
+                "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp')");
 
             t.HasCheckConstraint("CK_PropertyLogos_Stored", "[Content] IS NOT NULL OR [PublicId] IS NOT NULL");
         });
@@ -76,7 +76,6 @@ public sealed class PropertyBrandSettingsConfiguration : IEntityTypeConfiguratio
     {
         b.HasKey(x => x.PropertyId);
 
-        b.Property(x => x.Typography).HasMaxLength(12).IsRequired();
         b.Property(x => x.LoginCover).HasMaxLength(12).IsRequired();
         b.Property(x => x.LoginTitle).HasMaxLength(120).IsRequired();
         b.Property(x => x.LoginSubtitle).HasMaxLength(180).IsRequired();
@@ -85,12 +84,15 @@ public sealed class PropertyBrandSettingsConfiguration : IEntityTypeConfiguratio
         b.Property(x => x.TicketContact).HasMaxLength(140).IsRequired();
         b.Property(x => x.TicketFooter).HasMaxLength(240).IsRequired();
         b.Property(x => x.QrFrameText).HasMaxLength(40).IsRequired();
+        b.Property(x => x.MenuPhrase).HasMaxLength(120).IsRequired();
+        b.Property(x => x.WifiName).HasMaxLength(32).IsRequired();
+        b.Property(x => x.WifiPassword).HasMaxLength(63).IsRequired();
+        b.PrimitiveCollection(x => x.PortalQuickMessages).IsRequired();
+        b.OwnsMany(x => x.PortalPhones, phones => phones.ToJson());
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
 
         b.ToTable("PropertyBrandSettings", "core", t =>
         {
-            t.HasCheckConstraint("CK_PropertyBrandSettings_Radius", "[Radius] IN (2, 8, 14)");
-            t.HasCheckConstraint("CK_PropertyBrandSettings_Typography", "[Typography] IN ('modern', 'editorial', 'geometric')");
             t.HasCheckConstraint("CK_PropertyBrandSettings_LoginCover", "[LoginCover] IN ('resort', 'forest', 'boutique', 'custom')");
             t.HasCheckConstraint("CK_PropertyBrandSettings_TicketWidth", "[TicketWidthMm] IN (58, 80)");
         });

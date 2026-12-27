@@ -183,8 +183,8 @@ a todos. Ver [Common/Modules](docs/technical/common/modules.md).
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
 | `PropertyId` | `Guid` | **PK, FK** → `core.Properties` (`Cascade`) | Propiedad |
-| `Variant` | `string(10)` | **PK** | `wide` (horizontal: menú abierto y cabecera), `square` (menú contraído, favicon y centro de los QR), `monochrome` (a una tinta, para térmica) o `cover` (portada del login) |
-| `ContentType` | `string(20)` | NOT NULL, `image/png` · `image/jpeg` · `image/webp`; `monochrome` solo PNG | Tipo detectado por la firma del archivo, no por la extensión |
+| `Variant` | `string(10)` | **PK** | `wide` (horizontal: menú abierto y cabecera), `square` (menú contraído, favicon, tickets y centro de los QR) o `cover` (foto del login y del portal) |
+| `ContentType` | `string(20)` | NOT NULL, `image/png` · `image/jpeg` · `image/webp` | Tipo detectado por la firma del archivo, no por la extensión |
 | `Content` | `varbinary(max)?` | | Solo logos de antes de Cloudinary, hasta que el arranque los sube; lo nuevo no lo escribe |
 | `PublicId` | `string(255)?` | `CK_PropertyLogos_Stored`: hay `Content` o `PublicId` | `public_id` de la imagen en Cloudinary |
 | `Version` | `long` | NOT NULL | Versión de Cloudinary, que va en la URL |
@@ -194,36 +194,32 @@ a todos. Ver [Common/Modules](docs/technical/common/modules.md).
 
 En Cloudinary, como todas las imágenes, desde el 8 de diciembre de 2026; en la
 base queda la referencia. **SVG no** (es texto y puede llevar código). La ruta
-sin sesión `/branding/{propiedad}/logo/{wide|square|monochrome|cover}` redirige a
+sin sesión `/branding/{propiedad}/logo/{wide|square|cover}` redirige a
 Cloudinary (o sirve los bytes si el logo aún no se subió), con
 caché pública de un día, solo si la propiedad está activa. El nombre de la tabla
 se quedó de cuando solo había logos.
 
-### `core.PropertyBrandSettings` *(El resto del Centro de Marca; migración `AddBrandStudio`)*
+### `core.PropertyBrandSettings` *(El resto de la marca; migraciones `AddBrandStudio` y `AppearanceEssentials`)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
 | `PropertyId` | `Guid` | **PK, FK** → `core.Properties` (`Cascade`) | Una fila por propiedad; sin fila, la marca de AuraStay |
-| `Radius` | `byte` | `2`, `8`, `14` | Radio de las esquinas en px |
-| `Typography` | `string(12)` | `modern` · `editorial` · `geometric` | Fuentes del sistema, nunca externas |
 | `LoginCover` | `string(12)` | `resort` · `forest` · `boutique` · `custom` | `custom` = la imagen `cover` de `PropertyLogos` |
 | `LoginTitle` / `LoginSubtitle` | `string(120)` / `string(180)` | NOT NULL | Textos del login; vacío = sin texto |
-| `LoginShowSignature` | `bool` | NOT NULL | Firma visible en el login (la del Centro de Marca V1) |
 | `PortalWelcome` | `string(220)` | NOT NULL | Bienvenida del portal del huésped |
-| `PortalNeutralBubbles` / `PortalShowDirectory` | `bool` | NOT NULL | Burbuja neutra en lugar del primario · directorio visible |
+| `WifiName` / `WifiPassword` | `string(32)` / `string(63)` | NOT NULL | Red de los huéspedes; el portal la enseña solo después del PIN. Vacía = no aparece |
+| `PortalQuickMessages` | `List<string>` / `nvarchar(max)` | NOT NULL, JSON | Botones de mensaje rápido, hasta 8 |
+| `PortalPhones` | `List<PortalPhoneLine>` / `nvarchar(max)` | JSON `[{Area, Number}]` | Teléfonos útiles, hasta 5 |
 | `TicketBusinessName` | `string(80)` | NOT NULL | Vacío = el nombre de la propiedad |
 | `TicketContact` / `TicketFooter` | `string(140)` / `string(240)` | NOT NULL | Dirección y teléfono · pie del ticket (admite saltos de línea) |
-| `TicketPrintLogo` | `bool` | NOT NULL | Logo en el ticket |
 | `TicketWidthMm` | `byte` | `58`, `80` | Ancho del papel. Es del negocio; una impresora distinta se resolvería en Dispositivos |
-| `AutoMonochrome` | `bool` | NOT NULL | `true`: el logo cuadrado pasado a una tinta; `false`: el PNG `monochrome` |
-| `QrUseBrandColor` / `QrShowLogo` | `bool` | NOT NULL | Módulos con el color del negocio (si contrasta 7:1) · logo cuadrado al centro |
 | `QrFrameText` | `string(40)` | NOT NULL | Texto del marco, fuera del patrón |
+| `MenuPhrase` | `string(120)` | NOT NULL | Frase de la carta pública; vacía = sin frase |
 | `UpdatedAtUtc` | `datetime2(3)` | NOT NULL | Último guardado |
 | `UpdatedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién guardó |
 
-La escribe Configuración › Apariencia con *Unidades · editar* (`BrandingService.SaveStudioAsync`),
-todo de una vez: si un valor no pasa `BrandDefaults.Validate`, no se guarda ninguno, y nunca
-toca el color ni los logos. Subir la portada pone `LoginCover = 'custom'`; subir el
-monocromático pone `AutoMonochrome = 0`. Quitarlas los devuelve.
+La escribe Configuración › Apariencia con *Apariencia · editar* (`BrandingService.SaveAsync`),
+junto con `Properties.BrandColor`: si un valor no pasa `BrandDefaults.Validate`, no se guarda
+ninguno. Subir la portada pone `LoginCover = 'custom'`; quitarla la devuelve.
 
 ### `core.Categories` *(Categorías de los cinco catálogos; migración `CatalogCategories`, antes `core.UnitCategories`)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

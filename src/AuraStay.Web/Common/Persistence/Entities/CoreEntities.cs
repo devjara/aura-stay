@@ -76,6 +76,13 @@ public class PropertyLogo
     public Guid? UploadedByUserId { get; set; }
 }
 
+/// <summary>Un teléfono útil del portal: el área y su número o extensión.</summary>
+public class PortalPhoneLine
+{
+    public string Area { get; set; } = "";
+    public string Number { get; set; } = "";
+}
+
 /// <summary>
 /// El resto de la marca del negocio: estilo, textos del login, del portal y de
 /// los tickets, y cómo salen sus códigos QR. Una fila por propiedad.
@@ -84,47 +91,39 @@ public class PropertyBrandSettings
 {
     public Guid PropertyId { get; set; }
 
-    /// <summary>Radio de las esquinas en px: 2, 8 o 14.</summary>
-    public byte Radius { get; set; }
-
-    /// <summary><c>modern</c>, <c>editorial</c> o <c>geometric</c>. Fuentes del sistema, nunca externas.</summary>
-    public string Typography { get; set; } = "";
-
     /// <summary><c>resort</c>, <c>forest</c>, <c>boutique</c> o <c>custom</c> (la imagen propia, en <see cref="PropertyLogo"/>).</summary>
     public string LoginCover { get; set; } = "";
 
     public string LoginTitle { get; set; } = "";
     public string LoginSubtitle { get; set; } = "";
-    public bool LoginShowSignature { get; set; }
 
     public string PortalWelcome { get; set; } = "";
-    public bool PortalNeutralBubbles { get; set; }
-    public bool PortalShowDirectory { get; set; }
+
+    /// <summary>La red de los huéspedes. Vacía = el portal no la enseña.</summary>
+    public string WifiName { get; set; } = "";
+
+    /// <summary>La clave de la red. El portal la enseña solo después del PIN.</summary>
+    public string WifiPassword { get; set; } = "";
+
+    /// <summary>Los botones que mandan un mensaje a recepción de un toque.</summary>
+    public List<string> PortalQuickMessages { get; set; } = [];
+
+    /// <summary>Los teléfonos que ve el huésped, en orden.</summary>
+    public List<PortalPhoneLine> PortalPhones { get; set; } = [];
 
     /// <summary>Vacío = el nombre de la propiedad.</summary>
     public string TicketBusinessName { get; set; } = "";
 
     public string TicketContact { get; set; } = "";
     public string TicketFooter { get; set; } = "";
-    public bool TicketPrintLogo { get; set; }
-
     /// <summary>58 u 80. Es del negocio; una impresora distinta se resolvería en Dispositivos.</summary>
     public byte TicketWidthMm { get; set; }
 
-    /// <summary>
-    /// <c>true</c>: la versión a una tinta se saca sola del logo cuadrado.
-    /// <c>false</c>: se usa el PNG propio (<see cref="LogoVariant.Monochrome"/>).
-    /// </summary>
-    public bool AutoMonochrome { get; set; }
-
-    /// <summary>Los módulos del QR con el color del negocio, si contrasta lo suficiente.</summary>
-    public bool QrUseBrandColor { get; set; }
-
-    /// <summary>El logo cuadrado en el centro del QR.</summary>
-    public bool QrShowLogo { get; set; }
-
     /// <summary>El texto del marco, fuera del patrón. Vacío = sin texto.</summary>
     public string QrFrameText { get; set; } = "";
+
+    /// <summary>La frase bajo el nombre del restaurante en la carta pública. Vacía = sin frase.</summary>
+    public string MenuPhrase { get; set; } = "";
 
     public DateTime UpdatedAtUtc { get; set; }
     public Guid? UpdatedByUserId { get; set; }

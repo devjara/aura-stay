@@ -17,7 +17,7 @@ Atender conversaciones por estancia, notas internas y pedidos; ofrecer al huésp
 
 ops.GuestConversations, ops.GuestMessages, ops.GuestConversationArchives, ops.GuestPortalAccess, ops.ServiceOrders y ops.ServiceOrderLines; cargos y pagos se integran con el folio.
 
-El PIN no verifica identidad; el PIN usado como aclaración de entrega no se guarda. El portal aplica bienvenida, burbuja y visibilidad de directorio de la marca; los números del directorio siguen definidos en código, no son un catálogo editable. El broadcaster es en memoria de un proceso: escalar a varias instancias requiere resolver distribución.
+El PIN no verifica identidad; el PIN usado como aclaración de entrega no se guarda. La bienvenida, la foto, el Wi-Fi, los mensajes rápidos y los teléfonos los pone cada negocio en Configuración › Apariencia; el Wi-Fi se ve solo después del PIN. El broadcaster es en memoria de un proceso: escalar a varias instancias requiere resolver distribución.
 
 ## Casos de uso
 

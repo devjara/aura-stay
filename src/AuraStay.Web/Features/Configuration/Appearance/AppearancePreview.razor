@@ -1,0 +1,72 @@
+@switch (View)
+{
+    case "system":
+        <div class="pv-card pv-system" style="@Style">
+            <div class="pv-bar"><img src="@Logo" alt="" /></div>
+            <div class="pv-tabs"><span class="is-on">Reservas</span><span>Unidades</span><span>Pagos</span></div>
+            <div class="pv-stay"><img src="@Cover" alt="" /><div><span><strong>Cabaña frente al mar</strong>2 noches</span><span class="pv-button">Confirmar</span></div></div>
+        </div>
+        break;
+    case "email":
+        <div class="pv-card pv-email" style="@Style">
+            @if (HasLogo) { <img src="@Logo" alt="" /> } else { <strong class="pv-name">@PropertyName</strong> }
+            <strong class="pv-hello">Hola, Ana</strong>
+            <span>Te dieron de alta en el panel de @PropertyName. Para entrar, fija tu contraseña.</span>
+            <span class="pv-button">Fijar mi contraseña</span>
+        </div>
+        break;
+    case "login":
+        <div class="pv-card pv-login" style="@Style">
+            <div class="pv-form"><img src="@Logo" alt="" /><strong>Iniciar sesión</strong><i></i><i></i><span class="pv-button">Ingresar</span></div>
+            <div class="pv-photo"><img src="@Cover" alt="" />
+                @if (Draft.Title.Length + Draft.Subtitle.Length > 0) { <div><strong>@Draft.Title</strong><span>@Draft.Subtitle</span></div> }
+            </div>
+        </div>
+        break;
+    case "gate":
+        <div class="pv-phone" style="@Style">
+            <img class="pv-cover" src="@Cover" alt="" />
+            <div class="pv-gate"><img src="@Logo" alt="" /><strong>Ingresa el PIN de tu estancia</strong><span>@Draft.Welcome</span><div class="pv-pin"></div><span class="pv-button">Acceder a mi unidad</span></div>
+        </div>
+        break;
+    case "inside":
+        <div class="pv-phone" style="@Style">
+            <div class="pv-bar is-brand" style="@($"background: {BrandRules.ReadableShade(Color)}")"><img src="@Square" alt="" /><strong>Cabaña frente al mar</strong></div>
+            <div class="pv-inside">
+                @if (Draft.WifiName.Trim().Length > 0) { <div class="pv-wifi"><i class="ri-wifi-line"></i><span><strong>@Draft.WifiName</strong>@if (Draft.WifiPassword.Trim().Length > 0) { <text>Clave: @Draft.WifiPassword</text> }</span></div> }
+                @if (Draft.QuickMessages.Count > 0) { <strong>Mensajes rápidos</strong><div class="pv-chips">@foreach (var text in Draft.QuickMessages.Take(4)) { <span>@text</span> }</div> }
+                @if (Phones.Any()) { <strong>Teléfonos útiles</strong> @foreach (var phone in Phones) { <div class="pv-line"><span>@phone.Area</span><strong>@phone.Number</strong></div> } }
+            </div>
+        </div>
+        break;
+    case "menu":
+        <div class="pv-phone" style="@Style">
+            <div class="pv-menu"><span>@PropertyName</span><strong>Restaurante</strong>@if (Draft.MenuPhrase.Trim().Length > 0) { <span>@Draft.MenuPhrase</span> }</div>
+            <div class="pv-inside"><strong>Entradas</strong><div class="pv-line"><span>Tostadas de atún</span><span>$145</span></div><div class="pv-line"><span>Guacamole</span><span>$95</span></div></div>
+        </div>
+        break;
+    default:
+        <div class="pv-ticket @(Draft.TicketWidth == 58 ? "is-narrow" : "")">
+            <img src="@Square" alt="" /><strong>@(string.IsNullOrWhiteSpace(Draft.TicketName) ? PropertyName : Draft.TicketName)</strong>
+            @if (Draft.TicketContact.Length > 0) { <span class="pv-lines">@Draft.TicketContact</span> }
+            <hr /><div class="pv-line"><span>Anticipo</span><span>$1,500.00</span></div><hr />
+            <div class="pv-qr">@((MarkupString)Qr)</div>
+            @if (Draft.QrText.Length > 0) { <span>@Draft.QrText</span> }
+            @if (Draft.TicketFooter.Length > 0) { <strong class="pv-lines">@Draft.TicketFooter</strong> }
+        </div>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public string View { get; set; } = "";
+    [Parameter, EditorRequired] public AppearanceDraft Draft { get; set; } = default!;
+    [Parameter] public string PropertyName { get; set; } = "";
+    [Parameter] public string Color { get; set; } = BrandRules.AuraStayColor;
+    [Parameter] public string Logo { get; set; } = "";
+    [Parameter] public bool HasLogo { get; set; }
+    [Parameter] public string Square { get; set; } = "";
+    [Parameter] public string Cover { get; set; } = "";
+    [Parameter] public string Qr { get; set; } = "";
+    private string Style => $"--pv-rgb: {BrandRules.RgbTriplet(Color)}";
+    private IEnumerable<PhoneDraft> Phones => Draft.Phones.Where(p => p.Area.Trim().Length > 0 && p.Number.Trim().Length > 0).Take(3);
+}

@@ -1,5 +1,4 @@
 using System.Net;
-using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Configuration.Appearance;
 using AuraStay.Web.Features.Configuration.Appearance.Models;
 using AuraStay.Web.Features.Configuration.Appearance.Services;
@@ -14,56 +13,81 @@ namespace AuraStay.Tests.Configuration;
 
 public sealed class AppearanceFrontendTests
 {
-    /// <summary>La edición conserva todos los valores del contrato y separa la clave de portada de su dirección.</summary>
+    private static BrandStudio Studio(BrandStudioSettings settings, string? color = null) =>
+        new(settings, "Casa Mar", color, null, null, null, DateTime.UtcNow, true);
+
+    /// <summary>Abrir y guardar sin tocar nada devuelve lo mismo, listas incluidas.</summary>
     [Fact]
-    public void Studio_draft_round_trips_persisted_settings_without_example_data()
+    public void The_draft_round_trips_every_setting()
     {
         var settings = BrandDefaults.Settings with
         {
-            Radius = 14, Typography = "editorial", LoginCover = "custom",
-            LoginTitle = "Bienvenidos", LoginSubtitle = "Descansa aquí", LoginShowSignature = false,
-            PortalWelcome = "Pide tu PIN", PortalNeutralBubbles = true, PortalShowDirectory = false,
+            LoginCover = "custom", LoginTitle = "Bienvenidos", LoginSubtitle = "Descansa aquí", PortalWelcome = "Pide tu PIN",
+            WifiName = "Casa", WifiPassword = "clave", QuickMessages = ["Leña"], Phones = [new("Spa", "105")],
             TicketBusinessName = "", TicketContact = "Recepción", TicketFooter = "Gracias\nVuelve pronto",
-            TicketPrintLogo = false, TicketWidthMm = 58, AutoMonochrome = false,
-            QrUseBrandColor = false, QrShowLogo = false, QrFrameText = "Escanea aquí"
+            TicketWidthMm = 58, QrFrameText = "Escanea aquí", MenuPhrase = "Del mar a tu mesa"
         };
-        var draft = BrandStudioDraft.FromStudio(new(settings, "Casa Mar",
-            new(LogoVariant.Monochrome, "/mono.png", "image/png", 20, DateTime.UtcNow),
-            new(LogoVariant.Cover, "/cover.webp", "image/webp", 20, DateTime.UtcNow), DateTime.UtcNow, true));
-        Assert.Equal(settings, draft.ToSettings());
-        Assert.Equal("/cover.webp", draft.Cover);
-        Assert.Equal("/mono.png", draft.MonochromeLogo);
-        Assert.Equal("Casa Mar", draft.EffectiveBusinessName);
-        Assert.Equal("", draft.BusinessName);
+
+        Assert.Equal(settings, AppearanceDraft.From(Studio(settings)).ToSettings());
     }
 
-    /// <summary>Sin nombre comercial se imprime la propiedad y se respeta la opción de no imprimir logo.</summary>
+    /// <summary>El color de AuraStay se guarda vacío; uno mal escrito llega tal cual para que se rechace.</summary>
+    [Theory]
+    [InlineData("#0f766e", "")]
+    [InlineData("#2e5a44", "#2E5A44")]
+    [InlineData("verde", "verde")]
+    public void The_aurastay_color_is_saved_as_empty(string typed, string saved) =>
+        Assert.Equal(saved, new AppearanceDraft { Color = typed }.ColorToSave);
+
+    /// <summary>Un mensaje repetido o vacío no se agrega, y caben ocho.</summary>
     [Fact]
-    public async Task Thermal_header_uses_property_fallback_and_print_logo_preference()
+    public void Quick_messages_refuse_repeats_and_stop_at_the_limit()
+    {
+        var draft = new AppearanceDraft();
+
+        Assert.True(draft.AddQuickMessage(" Leña "));
+        Assert.False(draft.AddQuickMessage("leña"));
+        Assert.False(draft.AddQuickMessage("  "));
+
+        for (var i = draft.QuickMessages.Count; i < BrandDefaults.MaxQuickMessages; i++)
+            Assert.True(draft.AddQuickMessage($"Mensaje {i}"));
+
+        Assert.False(draft.AddQuickMessage("Uno más"));
+    }
+
+    /// <summary>Un número completo se puede marcar; una extensión solo sirve dentro del alojamiento.</summary>
+    [Theory]
+    [InlineData("911", "tel:911")]
+    [InlineData("55 1234 5678", "tel:5512345678")]
+    [InlineData("+52 55 1234 5678", "tel:+525512345678")]
+    [InlineData("0", null)]
+    [InlineData("105", null)]
+    [InlineData("55 1234 5678 ext. 9", null)]
+    public void Only_full_numbers_can_be_dialed(string number, string? link) =>
+        Assert.Equal(link, PortalPhones.Dial(number));
+
+    /// <summary>La ayuda del PIN usa el teléfono de recepción solo si el negocio lo puso.</summary>
+    [Fact]
+    public void Reception_is_found_only_when_the_business_added_it()
+    {
+        Assert.Equal("0", PortalPhones.Reception([new("Spa", "105"), new("Recepción", "0")])?.Number);
+        Assert.Null(PortalPhones.Reception([new("Emergencias", "911")]));
+    }
+
+    /// <summary>Sin nombre comercial el ticket lleva el de la propiedad, y el logo cuadrado a una tinta.</summary>
+    [Fact]
+    public async Task The_ticket_header_uses_the_property_name_and_a_one_ink_logo()
     {
         var brand = new BrandSnapshot(null, "/wide.png", "/square.png")
         {
-            PropertyName = "Casa Mar", Settings = BrandDefaults.Settings with { TicketPrintLogo = false, TicketContact = "Recepción 24 h" }
+            PropertyName = "Casa Mar", Settings = BrandDefaults.Settings with { TicketContact = "Recepción 24 h" }
         };
         var html = await Render<BrandTicketHeader>(new() { ["Brand"] = brand });
         Assert.Contains("Casa Mar", html);
         Assert.Contains("Recepción 24 h", html);
-        Assert.DoesNotContain("<img", html);
+        Assert.Contains("/square.png", html);
+        Assert.Contains("brand-monochrome", html);
         Assert.DoesNotContain("AuraStay", html);
-    }
-
-    /// <summary>La versión monocromática elegida se usa como archivo, sin modificar sus tonos otra vez.</summary>
-    [Fact]
-    public async Task Thermal_header_uses_custom_monochrome_without_filter()
-    {
-        var brand = new BrandSnapshot(null, null, "/square.png")
-        {
-            PropertyName = "Casa Mar", MonochromeLogoUrl = "/mono.png",
-            Settings = BrandDefaults.Settings with { AutoMonochrome = false }
-        };
-        var html = await Render<BrandTicketHeader>(new() { ["Brand"] = brand });
-        Assert.Contains("/mono.png", html);
-        Assert.DoesNotContain("brand-monochrome", html);
     }
 
     /// <summary>El texto del marco queda fuera del contenido del QR.</summary>
@@ -76,108 +100,48 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("brand-qr-caption", html);
     }
 
+    private static Task<string> Preview(string view, AppearanceDraft draft) => Render<AppearancePreview>(new()
+    {
+        ["View"] = view, ["Draft"] = draft, ["PropertyName"] = "Casa Mar", ["Color"] = "#2E5A44",
+        ["Logo"] = "/logo.png", ["Square"] = "/square.png", ["Cover"] = "/cover.webp", ["Qr"] = "<svg></svg>"
+    });
+
+    /// <summary>Cada vista enseña lo que se está escribiendo, con el color elegido.</summary>
     [Theory]
-    [InlineData(LogoVariant.Wide)]
-    [InlineData(LogoVariant.Square)]
-    public async Task Read_only_logo_has_both_backgrounds_without_mutation_controls(LogoVariant variant)
+    [InlineData("system", "/logo.png")]
+    [InlineData("email", "Casa Mar")]
+    [InlineData("login", "Frase del equipo")]
+    [InlineData("gate", "Pide tu PIN")]
+    [InlineData("inside", "Red_Huespedes")]
+    [InlineData("menu", "Del mar a tu mesa")]
+    public async Task Every_preview_shows_the_draft_in_the_chosen_color(string view, string expected)
     {
-        var html = await Render(new()
+        var html = await Preview(view, new()
         {
-            ["Variant"] = variant,
-            ["Logo"] = new LogoInfo(variant, "/branding/sample.png", "image/png", 1200, DateTime.UtcNow),
-            ["CanEdit"] = false
+            Title = "Frase del equipo", Welcome = "Pide tu PIN", WifiName = "Red_Huespedes", MenuPhrase = "Del mar a tu mesa"
         });
-        Assert.Contains("Fondo claro", html);
-        Assert.Contains("Fondo oscuro", html);
-        Assert.Contains("/branding/sample.png", html);
-        Assert.DoesNotContain("type=\"file\"", html);
-        Assert.DoesNotContain("Quitar logo", html);
-        Assert.DoesNotContain("Guardar logo", html);
+        Assert.Contains(expected, html);
+        Assert.Contains("--pv-rgb: 46, 90, 68", html);
     }
 
+    /// <summary>La clave del Wi-Fi no sale en la vista de antes del PIN.</summary>
     [Fact]
-    public async Task Selected_logo_is_previewed_on_both_backgrounds_before_explicit_save()
+    public async Task The_wifi_is_only_shown_inside_the_portal()
     {
-        var html = await Render(new()
-        {
-            ["CanEdit"] = true, ["PreviewUrl"] = "data:image/png;base64,aGVsbG8="
-        });
-        Assert.Equal(2, html.Split("data:image/png;base64,aGVsbG8=").Length - 1);
-        Assert.Contains("todavía no se ha guardado", html);
-        Assert.Contains("Guardar logo", html);
-        Assert.Contains("Cancelar", html);
+        var draft = new AppearanceDraft { WifiName = "Red_Huespedes", WifiPassword = "clave-de-prueba" };
+        Assert.DoesNotContain("clave-de-prueba", await Preview("gate", draft));
+        Assert.Contains("clave-de-prueba", await Preview("inside", draft));
     }
 
+    /// <summary>El ticket cambia de ancho y, sin nombre propio, usa el de la propiedad.</summary>
     [Fact]
-    public async Task Busy_logo_disables_upload_and_save_controls()
+    public async Task The_ticket_preview_follows_width_and_name()
     {
-        var html = await Render(new()
-        {
-            ["CanEdit"] = true, ["Busy"] = true, ["PreviewUrl"] = "data:image/png;base64,aGVsbG8="
-        });
-        Assert.Contains("<fieldset disabled", html);
-        Assert.Contains("accept=\"image/png,image/jpeg,image/webp\"", html);
-        Assert.Contains("disabled", html);
-    }
-
-    [Fact]
-    public async Task Ticket_preview_uses_the_draft_and_hides_the_logo_when_printing_is_disabled()
-    {
-        var html = await Render<BrandChannelPreview>(new()
-        {
-            ["Channel"] = "ticket", ["Logo"] = "/custom-logo.png", ["Monochrome"] = "/mono.png",
-            ["Draft"] = new BrandStudioDraft { BusinessName = "Alojamiento del Bosque", BusinessContact = "Recepción · 123", TicketFooter = "Red: Bosque\nGracias por visitarnos", TicketWidth = 58, PrintLogo = false }
-        });
-        Assert.Contains("Alojamiento del Bosque", html);
-        Assert.Contains("Red: Bosque", html);
-        Assert.Contains("Gracias por visitarnos", html);
+        var html = await Preview("ticket", new() { TicketWidth = 58, TicketFooter = "Vuelve pronto" });
         Assert.Contains("is-narrow", html);
-        Assert.DoesNotContain("src=\"/mono.png\"", html);
-        Assert.Contains("Sin valor fiscal", html);
+        Assert.Contains("Casa Mar", html);
+        Assert.Contains("Vuelve pronto", html);
     }
-
-    [Fact]
-    public async Task Guest_preview_honors_neutral_bubbles_and_hidden_extensions()
-    {
-        var html = await Render<BrandChannelPreview>(new()
-        {
-            ["Channel"] = "guest", ["Draft"] = new BrandStudioDraft { PortalWelcome = "Solicita tu PIN en recepción.", NeutralBubbles = true, ShowExtensions = false }
-        });
-        Assert.Contains("Solicita tu PIN en recepción.", html);
-        Assert.Contains("background:#263238", html);
-        Assert.DoesNotContain("Directorio de extensiones", html);
-    }
-
-    [Fact]
-    public async Task Login_preview_uses_custom_cover_copy_and_signature_preference()
-    {
-        var html = await Render<BrandChannelPreview>(new()
-        {
-            ["Channel"] = "login", ["Draft"] = new BrandStudioDraft { Cover = "/cover.webp", WelcomeTitle = "Bienvenidos a la propiedad", WelcomeSubtitle = "Cada detalle cuenta", ShowSignature = false }
-        });
-        Assert.Contains("/cover.webp", html);
-        Assert.Contains("Bienvenidos a la propiedad", html);
-        Assert.Contains("Cada detalle cuenta", html);
-        Assert.DoesNotContain("Con el respaldo de AuraStay", html);
-    }
-
-    [Fact]
-    public async Task Preview_style_scopes_the_color_radius_and_approved_typography()
-    {
-        var html = await Render<BrandChannelPreview>(new()
-        {
-            ["Color"] = "#2E5A44", ["Draft"] = new BrandStudioDraft { Radius = 14, Typography = "editorial" }
-        });
-        Assert.Contains("--primary-rgb:46, 90, 68", html);
-        Assert.Contains("--studio-radius:14px", html);
-        Assert.Contains("Georgia", html);
-        Assert.Contains("Reserva confirmada", html);
-        Assert.Contains("aria-selected=\"true\"", html);
-        Assert.DoesNotContain("aria-selected=\"\"", html);
-    }
-
-    private static async Task<string> Render(Dictionary<string, object?> parameters)
-        => await Render<BrandLogoCard>(parameters);
 
     private static async Task<string> Render<T>(Dictionary<string, object?> parameters) where T : IComponent
     {
