@@ -208,7 +208,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         if (tenant.PropertyId is not { } propertyId)
             return NoPropertyMessage;
 
-        var clean = drafts.Select(d => new CompetitorDraft(InputSanitizer.Text(d.Name ?? "", 80) ?? "", Math.Round(d.WeekendPrice, 2)))
+        var clean = drafts.Select(d => new CompetitorDraft(InputSanitizer.Text(d.Name ?? "", 80) ?? "", Math.Round(d.WeekendPrice, 2), d.SourceToken))
             .Where(d => d.Name.Length > 0 || d.WeekendPrice > 0m).ToList();
 
         if (clean.Count > MaxCompetitors)
@@ -217,7 +217,8 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         if (clean.Any(d => d.Name.Length == 0 || d.WeekendPrice is <= 0m or > MaxAmount))
             return "Cada competidor lleva nombre y precio.";
 
-        if (clean.DistinctBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).Count() != clean.Count)
+        if (clean.DistinctBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).Count() != clean.Count
+            || clean.Where(d => d.SourceToken is not null).GroupBy(d => d.SourceToken).Any(g => g.Count() > 1))
             return "Hay un competidor repetido.";
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -230,6 +231,8 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
             PropertyId = propertyId,
             Name = d.Name,
             WeekendPrice = d.WeekendPrice,
+            SourceToken = d.SourceToken,
+            CheckedAtUtc = d.SourceToken is null ? null : before.FirstOrDefault(b => b.SourceToken == d.SourceToken)?.CheckedAtUtc ?? now,
             PriceSeenAtUtc = before.FirstOrDefault(b => b.Name == d.Name && b.WeekendPrice == d.WeekendPrice && IsFresh(b.PriceSeenAtUtc, now))
                 ?.PriceSeenAtUtc ?? now
         }));
@@ -317,7 +320,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         var competitors = await db.Competitors.AsNoTracking()
             .Where(c => c.PropertyId == propertyId)
             .OrderByDescending(c => c.WeekendPrice)
-            .Select(c => new CompetitorPrice(c.Name, c.WeekendPrice, c.PriceSeenAtUtc))
+            .Select(c => new CompetitorPrice(c.Name, c.WeekendPrice, c.PriceSeenAtUtc, c.SourceToken))
             .ToListAsync(ct);
 
         var decided = await (

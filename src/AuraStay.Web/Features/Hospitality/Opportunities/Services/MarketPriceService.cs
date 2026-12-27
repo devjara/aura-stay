@@ -1,0 +1,125 @@
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace AuraStay.Web.Features.Hospitality.Opportunities.Services;
+
+/// <summary>Busca competidores y mantiene al día el precio de los que se leen solos.</summary>
+public sealed class MarketPriceService(IDbContextFactory<AppDbContext> dbFactory, IMarketPriceSource source, ITenantContext tenant, IEditGuard guard,
+    TimeProvider clock, ILogger<MarketPriceService> log)
+{
+    /// <summary>Cada cuántos días se vuelve a leer cada competidor.</summary>
+    public const int RefreshDays = 3;
+
+    /// <summary>Con menos letras no se busca.</summary>
+    public const int MinSearchLength = 3;
+
+    private const int BatchSize = 20;
+    private const decimal MaxAmount = 9_999_999m;
+
+    public bool IsEnabled => source.IsEnabled;
+
+    /// <summary>Los alojamientos que se llaman así, o el motivo por el que no se pudo buscar.</summary>
+    public async Task<(IReadOnlyList<MarketMatch> Matches, string? Error)> SearchAsync(string text, CancellationToken ct = default)
+    {
+        await guard.RequireAsync(ModuleAccess.Pricing);
+        text = text.Trim();
+
+        if (text.Length is < MinSearchLength or > 120)
+            return ([], $"Escribe al menos {MinSearchLength} letras.");
+
+        try
+        {
+            var matches = await source.SearchAsync(text, await CurrencyAsync(ct), ct);
+            return (matches, matches.Count == 0 ? "No encontramos ese alojamiento. Prueba con el nombre y el pueblo, o escríbelo a mano." : null);
+        }
+        catch (MarketPriceException ex)
+        {
+            return ([], ex.Message);
+        }
+    }
+
+    /// <summary>Lo que cobra un alojamiento por una noche de fin de semana. Sin precio publicado, <c>null</c>.</summary>
+    public async Task<(decimal? Price, string? Error)> PriceAsync(string token, CancellationToken ct = default)
+    {
+        await guard.RequireAsync(ModuleAccess.Pricing);
+
+        try
+        {
+            return (await WeekendPriceAsync(token, await CurrencyAsync(ct), ct), null);
+        }
+        catch (MarketPriceException ex)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    /// <summary>Vuelve a leer los que ya tocan. Devuelve cuántos precios encontró.</summary>
+    public async Task<int> RefreshDueAsync(CancellationToken ct = default)
+    {
+        if (!source.IsEnabled)
+            return 0;
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var limit = now.AddDays(-RefreshDays);
+        var due = await (
+            from c in db.Competitors.IgnoreQueryFilters().AsNoTracking()
+            join p in db.Properties.IgnoreQueryFilters().AsNoTracking() on c.PropertyId equals p.Id
+            where p.IsActive && c.SourceToken != null && (c.CheckedAtUtc == null || c.CheckedAtUtc <= limit)
+            orderby c.CheckedAtUtc
+            select new { c.Id, Token = c.SourceToken!, Currency = p.DefaultCurrency }).Take(BatchSize).ToListAsync(ct);
+        var found = 0;
+
+        foreach (var row in due)
+        {
+            decimal? price;
+
+            try
+            {
+                price = await WeekendPriceAsync(row.Token, row.Currency.Trim(), ct);
+            }
+            catch (MarketPriceException ex)
+            {
+                log.LogWarning("Se detuvo la lectura de precios de la zona: {Reason}", ex.Message);
+                break;
+            }
+
+            var target = db.Competitors.IgnoreQueryFilters().Where(c => c.Id == row.Id);
+
+            if (price is { } amount)
+            {
+                found += await target.ExecuteUpdateAsync(s => s.SetProperty(c => c.WeekendPrice, amount)
+                    .SetProperty(c => c.PriceSeenAtUtc, now).SetProperty(c => c.CheckedAtUtc, now), ct);
+            }
+            else
+            {
+                await target.ExecuteUpdateAsync(s => s.SetProperty(c => c.CheckedAtUtc, now), ct);
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>El precio de en medio de los viernes y sábados que vienen.</summary>
+    private async Task<decimal?> WeekendPriceAsync(string token, string currency, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var until = today.AddDays(OpportunityRules.MarketDays);
+        var prices = (await source.PricesAsync(token, today, until, currency, ct))
+            .Where(n => n.Night >= today && n.Night <= until && n.Night.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday)
+            .Select(n => n.Price).Order().ToArray();
+
+        if (prices.Length == 0)
+            return null;
+
+        var price = Math.Round((prices[(prices.Length - 1) / 2] + prices[prices.Length / 2]) / 2m, 2);
+        return price is > 0m and <= MaxAmount ? price : null;
+    }
+
+    private async Task<string> CurrencyAsync(CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return (await db.Properties.Where(p => p.Id == tenant.PropertyId).Select(p => p.DefaultCurrency).FirstOrDefaultAsync(ct))?.Trim() ?? "MXN";
+    }
+}

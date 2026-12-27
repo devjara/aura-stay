@@ -28,7 +28,14 @@ public sealed record InquiryRow(
     public decimal Paid { get; init; }
     public int PendingTasks { get; init; }
 
-    public decimal Total => VenueFee + Lodging;
+    public decimal TaxRatePercent { get; init; }
+
+    public decimal Taxes => TaxesOn(VenueFee + Lodging, TaxRatePercent);
+
+    public decimal Total => VenueFee + Lodging + Taxes;
+
+    /// <summary>Los impuestos que se suman a un importe, al centavo.</summary>
+    public static decimal TaxesOn(decimal net, decimal percent) => Math.Round(net * percent / 100m, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>Lo que falta por pagar. Negativo si pagó de más.</summary>
     public decimal Owed => Total - Paid;
@@ -419,7 +426,8 @@ public sealed record InquiryDraft(
     bool BlocksWeddingDate,
     Guid? AssignedToUserId,
     int Nights,
-    decimal VenueFee);
+    decimal VenueFee,
+    decimal TaxRatePercent = 0m);
 
 /// <summary>
 /// La boda que ya tiene tomada una fecha.

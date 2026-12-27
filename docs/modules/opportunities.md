@@ -22,7 +22,9 @@ Dice al dueño dónde puede ganar más y con qué precio. Nada cambia hasta que 
 - Una fecha fuerte no se rebaja, salvo que falten 2 días o menos.
 - Aprobar crea una regla de tarifa con prioridad 10. Deshacer la quita. Las reservas ya hechas conservan su precio.
 - Los festivos son los de México y salen si la propiedad cobra en pesos. Las ferias se anotan a mano.
-- El precio típico pide tres competidores con precio de los últimos 30 días. Se anotan a mano.
+- El precio típico pide tres competidores con precio de los últimos 30 días.
+- Con la clave del proveedor, los competidores se buscan por nombre y su precio se lee solo cada 3 días. Sin ella, o si un alojamiento no publica precio, se escribe a mano.
+- El precio que se lee es el de en medio de los viernes y sábados de los próximos 30 días, sin impuestos.
 - «Ganado» suma las reservas que entraron este mes sobre noches aprobadas antes.
 
 ## Casos de uso
@@ -34,3 +36,4 @@ Dice al dueño dónde puede ganar más y con qué precio. Nada cambia hasta que 
 | 3 | Deshacer | Vuelve el precio de antes y la idea reaparece |
 | 4 | Aprobar una noche que se acaba de vender | No se aprueba y se avisa |
 | 5 | Anotar una feria | Salen ideas de subir precio en esas fechas |
+| 6 | Buscar un competidor y elegirlo | Se agrega con su precio y desde ahí se actualiza solo |

@@ -174,6 +174,7 @@ public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<
 
         b.Property(x => x.Nights).HasDefaultValue(1).ValueGeneratedNever();
         b.Property(x => x.VenueFee).HasPrecision(12, 2);
+        b.Property(x => x.TaxRatePercent).HasPrecision(5, 2);
         b.Property(x => x.ConfirmedAtUtc).HasColumnType("datetime2(3)");
 
         b.HasIndex(x => new { x.PropertyId, x.DesiredDate }, "IX_PrivateEventInquiries_Agenda");
@@ -187,6 +188,7 @@ public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<
             t.HasCheckConstraint("CK_PrivateEventInquiries_Guests", "[EstimatedGuests] >= 1");
             t.HasCheckConstraint("CK_PrivateEventInquiries_Nights", "[Nights] BETWEEN 0 AND 30");
             t.HasCheckConstraint("CK_PrivateEventInquiries_Venue", "[VenueFee] >= 0");
+            t.HasCheckConstraint("CK_PrivateEventInquiries_Tax", "[TaxRatePercent] BETWEEN 0 AND 100");
         });
 
         b.HasOne<Property>()

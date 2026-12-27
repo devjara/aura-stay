@@ -187,6 +187,7 @@ jobs:
     secrets:
       connection: ${{ secrets.DEV_CONNECTION }}
       cloudinary: ${{ secrets.DEV_CLOUDINARY_URL }}
+      market-prices-key: ${{ secrets.DEV_MARKET_PRICES_KEY }}
       resend-key: ${{ secrets.DEV_RESEND_API_KEY }}
       resend-webhook-secret: ${{ secrets.DEV_RESEND_WEBHOOK_SECRET }}
 
@@ -210,6 +211,7 @@ jobs:
     secrets:
       connection: ${{ secrets.UAT_CONNECTION }}
       cloudinary: ${{ secrets.UAT_CLOUDINARY_URL }}
+      market-prices-key: ${{ secrets.UAT_MARKET_PRICES_KEY }}
       resend-key: ${{ secrets.UAT_RESEND_API_KEY }}
       resend-webhook-secret: ${{ secrets.UAT_RESEND_WEBHOOK_SECRET }}
 

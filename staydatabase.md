@@ -304,6 +304,8 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `Name` | `string(80)` | NOT NULL | Nombre |
 | `WeekendPrice` | `decimal(12,2)` | **CHECK** > 0 | Una noche de fin de semana |
 | `PriceSeenAtUtc` | `datetime2(3)` | NOT NULL | Cuándo se vio ese precio |
+| `SourceToken` | `varchar(300)` | NULL | Cómo lo identifica el proveedor de precios. NULL: a mano |
+| `CheckedAtUtc` | `datetime2(3)` | NULL | Última consulta, con o sin precio |
 
 ### `core.PriceDecisions` *(Ideas de Precio Decididas)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -712,6 +714,7 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de solicitud |
 | `Nights` | `int` | NOT NULL, **CHECK** 0 a 30 | Noches de hospedaje del grupo. `0` = nadie se queda |
 | `VenueFee` | `decimal(12,2)` | NOT NULL, **CHECK** ≥ 0 | Renta del lugar, aparte del hospedaje |
+| `TaxRatePercent` | `decimal(5,2)` | NOT NULL, **CHECK** 0 a 100 | Impuestos que se suman; 0 si ya van incluidos |
 | `ConfirmedAtUtc` | `DateTime?` | NULL | Última confirmación. La lee el emisor de eventos |
 
 ### `events.InquiryUnits` *(Unidades de un Evento Privado)*

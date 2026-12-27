@@ -75,6 +75,10 @@
             <dl class="event-card__money">
                 <div><dt>Renta del lugar</dt><dd>@Money.Format(Row.VenueFee)</dd></div>
                 <div><dt>Hospedaje</dt><dd>@Money.Format(Row.Lodging)</dd></div>
+                @if (Row.TaxRatePercent > 0m)
+                {
+                    <div><dt>Impuestos (@Row.TaxRatePercent.ToString("0.##", Money.Culture) %)</dt><dd>@Money.Format(Row.Taxes)</dd></div>
+                }
                 <div class="is-total"><dt>Total</dt><dd>@Money.Format(Row.Total)</dd></div>
                 <div class="is-paid"><dt>Ya pagó</dt><dd>@Money.Format(Row.Paid)</dd></div>
                 <div class="is-owed"><dt>@(Row.Owed < 0m ? "A favor del cliente" : "Falta")</dt><dd>@Money.Format(Math.Abs(Row.Owed))</dd></div>

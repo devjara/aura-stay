@@ -345,6 +345,19 @@ builder.Services.AddScoped<IcalSyncService>();
 
             builder.Services.AddScoped<RateRuleService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Opportunities.Services.OpportunityService>();
+            builder.Services.Configure<AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceOptions>(
+                builder.Configuration.GetSection(AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceOptions.Section));
+            builder.Services.AddHttpClient(AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceClient.ClientName, (services, c) =>
+                {
+                    c.BaseAddress = new Uri(services.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceOptions>>().Value.BaseUrl);
+                    c.Timeout = TimeSpan.FromSeconds(30);
+                    c.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+                })
+                .RemoveAllLoggers();
+            builder.Services.AddSingleton<AuraStay.Web.Features.Hospitality.Opportunities.Services.IMarketPriceSource,
+                AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceClient>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceService>();
+            builder.Services.AddHostedService<AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceWorker>();
 
             builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Pricing.Services.PricingCatalog>();
 

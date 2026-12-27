@@ -298,6 +298,8 @@ public sealed class CompetitorConfiguration : IEntityTypeConfiguration<Competito
         b.Property(x => x.Name).HasMaxLength(80).IsRequired();
         b.Property(x => x.WeekendPrice).HasPrecision(12, 2);
         b.Property(x => x.PriceSeenAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.SourceToken).HasMaxLength(300).IsUnicode(false);
+        b.Property(x => x.CheckedAtUtc).HasColumnType("datetime2(3)");
         b.HasIndex(x => x.PropertyId);
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
