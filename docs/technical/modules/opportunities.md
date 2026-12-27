@@ -17,10 +17,20 @@ Cálculo puro, sin base de datos. El orden importa: primero ferias, luego mercad
 - `PriceDecision.RateRuleId` no lleva llave foránea. La regla se borra desde su pantalla, y además habría dos caminos de borrado en cascada desde `Units`. Una decisión aprobada cuya regla no existe o está apagada deja de contar.
 - Lo ganado usa el precio aprobado, no el importe de la reserva: no descuenta cupones ni estancia larga.
 
+## Precios de la zona automáticos
+
+- **Proveedor:** SerpApi (`MarketPriceClient`), que lee Google Hoteles. Se usan el buscador de nombres y el calendario de precios: un calendario trae todas las noches en una sola consulta.
+- **Gasto:** cada competidor cuesta 1 consulta cada 3 días, unas 80 al mes con 8. Elegir uno cuesta otras 2. El plan gratuito es de 250 al mes (consultado el 27 de diciembre de 2026).
+- **Clave:** `MarketPrices__ApiKey`. En DEV, el secreto de GitHub `DEV_MARKET_PRICES_KEY`; en Docker, `MARKET_PRICES_KEY` en el archivo del cliente. Vacía, todo sigue a mano y `MarketPriceWorker` no arranca.
+- La clave viaja en la dirección porque el proveedor lo pide así. Por eso el cliente HTTP lleva `RemoveAllLoggers()`: no debe llegar al log.
+- Clave rechazada, cupo agotado o proveedor caído detienen la pasada y se reintenta en una hora. Un alojamiento sin precio conserva el último con su fecha y espera su turno.
+- Un precio en otra moneda se ignora.
+- **Sin comprobar con el proveedor real:** si el calendario trae precios de cabañas que Google clasifica como renta vacacional. Su documentación no lo dice.
+
 ## Pendiente
 
-- Leer los precios de la zona sin teclearlos y avisar por n8n (`nights.empty`, `market.prices`, `local.events`).
+- Avisar por n8n (`nights.empty`, `market.prices`, `local.events`).
 
 ## Pruebas
 
-`OpportunityRulesTests` (cálculo y festivos) y `OpportunitySqlTests` (aprobar a la vez, deshacer, límites). Esta última lee la sesión antes de abrir hilos: `PrincipalAccessor` no está hecho para que varios la resuelvan a la vez, y en un circuito no pasa.
+`MarketPriceTests` (proveedor falso y lectura periódica), `OpportunityRulesTests` (cálculo y festivos) y `OpportunitySqlTests` (aprobar a la vez, deshacer, límites). Esta última lee la sesión antes de abrir hilos: `PrincipalAccessor` no está hecho para que varios la resuelvan a la vez, y en un circuito no pasa.

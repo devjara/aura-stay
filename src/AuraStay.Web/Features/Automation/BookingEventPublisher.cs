@@ -147,7 +147,7 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
                 && (i.CreatedAtUtc > since && i.CreatedAtUtc <= now
                     || i.Status == InquiryStatus.Confirmed && i.ConfirmedAtUtc > since && i.ConfirmedAtUtc <= now))
             .Select(i => new { i.Id, i.Title, i.EventType, i.DesiredDate, i.EstimatedGuests, i.ClientName, i.Status, i.CreatedAtUtc, i.ConfirmedAtUtc,
-                Total = i.VenueFee + i.Units.Sum(u => u.StayAmount) })
+                Net = i.VenueFee + i.Units.Sum(u => u.StayAmount), i.TaxRatePercent })
             .ToListAsync(ct);
 
         var ids = rows.Select(r => r.Id).ToArray();
@@ -169,7 +169,7 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
                 clientName = row.ClientName,
                 eventDate = row.DesiredDate,
                 guests = row.EstimatedGuests,
-                total = row.Total
+                total = row.Net + InquiryRow.TaxesOn(row.Net, row.TaxRatePercent)
             };
 
             if (created && !done.Contains((InquiryCreated, row.Id))

@@ -11419,3 +11419,21 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 3. Leer los precios de la competencia sin teclearlos: faltan la zona y de 5 a 8 competidores.
 4. Decidir si el total de un evento lleva impuestos.
 5. Lo demás sigue en los apartados 184 y 185.
+
+## 188. Precios de la competencia automáticos e impuestos en eventos · Claude · 27 de diciembre de 2026
+
+- **Oportunidades y devoluciones de eventos** integradas en `develop` (PR #48).
+- **Precios de la zona:** el dueño busca al competidor por su nombre y el precio se lee solo cada 3 días, con SerpApi. Sin clave, todo sigue a mano.
+- **Impuestos en eventos:** cada evento lleva un porcentaje que se suma. Empieza en 0, que significa que los precios ya los incluyen. Queda abierto a propósito.
+- **Corregido:** al pedir una devolución mayor que lo que quedaba, la ventana la recortaba y devolvía otra cifra. Ahora avisa y no envía nada. Vale para reservas y eventos.
+- **Migración nueva:** `AutomaticMarketPricesAndEventTaxes`.
+
+**Probado en el navegador** con una base temporal: devolución completa con dos personas y sus PIN (PIN equivocado, parcial y resto), impuesto del evento y buscador de competidores contra un proveedor simulado. Suite completa: 2547 pruebas correctas.
+
+**Sin probar:** el proveedor real, que necesita una clave, y el celular.
+
+**Para continuar**
+
+1. Crear la cuenta de SerpApi, poner el secreto `DEV_MARKET_PRICES_KEY` y comprobar que da precios de cabañas.
+2. Emitir lo que esperan los flujos de n8n y conectar «Avisos».
+3. Lo demás sigue en los apartados 184 y 185.

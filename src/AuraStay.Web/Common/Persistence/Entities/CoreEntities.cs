@@ -240,6 +240,12 @@ public class Competitor
     public decimal WeekendPrice { get; set; }
 
     public DateTime PriceSeenAtUtc { get; set; }
+
+    /// <summary>Cómo lo identifica el proveedor de precios. Vacío, el precio se escribe a mano.</summary>
+    public string? SourceToken { get; set; }
+
+    /// <summary>La última vez que se consultó, con o sin precio.</summary>
+    public DateTime? CheckedAtUtc { get; set; }
 }
 
 /// <summary>Lo que el dueño decidió sobre una idea de precio.</summary>

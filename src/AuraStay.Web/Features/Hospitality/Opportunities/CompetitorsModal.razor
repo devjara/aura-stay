@@ -1,21 +1,54 @@
 @using AuraStay.Web.Common.Ui.Dialogs
 
+@inject MarketPriceService Market
+
 <AppDialog Id="competitors" Title="Competidores" OnClose="CloseAsync">
+    <form id="rival-search-form" @onsubmit="SearchAsync" @onsubmit:preventDefault></form>
     <EditForm Model="this" OnSubmit="SubmitAsync">
         <div class="modal-body d-flex flex-column gap-3">
             @if (_error is { } error)
             {
                 <div class="alert alert-danger py-2 mb-0" role="alert">@error</div>
             }
-            <p class="mb-0">Elige alojamientos parecidos al tuyo y anota lo que cobran por una noche de fin de semana. Con @MarketView.Needed o más ya se compara. Un precio cuenta @OpportunityService.FreshDays días.</p>
+            @if (Market.IsEnabled)
+            {
+                <p class="mb-0">Busca alojamientos parecidos al tuyo y su precio se actualiza solo cada @MarketPriceService.RefreshDays días. Con @MarketView.Needed o más ya se compara.</p>
+                <div>
+                    <label class="form-label" for="rival-search">Buscar un alojamiento</label>
+                    <div class="d-flex gap-2">
+                        <input id="rival-search" form="rival-search-form" type="search" class="form-control" maxlength="120" placeholder="Nombre y pueblo" @bind="_search" @bind:event="oninput" />
+                        <button type="submit" form="rival-search-form" class="btn btn-light flex-shrink-0" disabled="@(_busy || IsFull)">@(_busy ? "Buscando…" : "Buscar")</button>
+                    </div>
+                    <p class="text-muted fs-12 mt-1 mb-0" role="status">@(IsFull ? $"Ya tienes {OpportunityService.MaxCompetitors}. Quita uno para buscar otro." : _note)</p>
+                </div>
+                @if (_matches.Count > 0)
+                {
+                    <div class="list-group">
+                        @foreach (var match in _matches)
+                        {
+                            <button type="button" class="list-group-item list-group-item-action" @key="match.Token" disabled="@_busy" @onclick="() => PickAsync(match)">
+                                <span class="d-block">@match.Name</span>
+                                @if (match.Location is { Length: > 0 } place)
+                                {
+                                    <span class="text-muted fs-12">@place</span>
+                                }
+                            </button>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <p class="mb-0">Elige alojamientos parecidos al tuyo y anota lo que cobran por una noche de fin de semana. Con @MarketView.Needed o más ya se compara. Un precio cuenta @OpportunityService.FreshDays días.</p>
+            }
             @for (var i = 0; i < _rows.Count; i++)
             {
                 var row = _rows[i];
                 var number = i + 1;
                 <div class="row g-2 align-items-end" @key="row">
                     <div class="col">
-                        <label class="form-label fs-12" for="@($"rival-{number}")">Alojamiento @number</label>
-                        <input id="@($"rival-{number}")" type="text" class="form-control" maxlength="80" @bind="row.Name" />
+                        <label class="form-label fs-12" for="@($"rival-{number}")">Alojamiento @number@(row.Token is null ? "" : " · se actualiza solo")</label>
+                        <input id="@($"rival-{number}")" type="text" class="form-control" maxlength="80" readonly="@(row.Token is not null)" @bind="row.Name" />
                     </div>
                     <div class="col-4">
                         <label class="form-label fs-12" for="@($"rival-price-{number}")">Por noche</label>
@@ -28,12 +61,12 @@
             }
             @if (_rows.Count < OpportunityService.MaxCompetitors)
             {
-                <button type="button" class="btn btn-light align-self-start" @onclick="() => _rows.Add(new Row())"><i class="ti ti-plus me-1" aria-hidden="true"></i>Otro competidor</button>
+                <button type="button" class="btn btn-light align-self-start" @onclick="() => _rows.Add(new Row())"><i class="ti ti-plus me-1" aria-hidden="true"></i>@(Market.IsEnabled ? "Escribir uno a mano" : "Otro competidor")</button>
             }
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar competidores")</button>
+            <button type="submit" class="btn btn-primary" disabled="@(_saving || _busy)">@(_saving ? "Guardando…" : "Guardar competidores")</button>
         </div>
     </EditForm>
 </AppDialog>
@@ -46,27 +79,65 @@
     [Parameter, EditorRequired] public Func<IReadOnlyList<CompetitorDraft>, Task<string?>> OnSubmit { get; set; } = null!;
 
     private List<Row> _rows = [];
+    private IReadOnlyList<MarketMatch> _matches = [];
+    private string? _search;
+    private string? _note;
+    private bool _busy;
     private bool _saving;
     private string? _error;
 
+    private bool IsFull => _rows.Count(r => !r.IsBlank) >= OpportunityService.MaxCompetitors;
+
     protected override void OnInitialized()
     {
-        _rows = [.. Competitors.Select(c => new Row { Name = c.Name, Price = c.Price })];
+        _rows = [.. Competitors.Select(c => new Row { Name = c.Name, Price = c.Price, Token = c.SourceToken })];
 
-        while (_rows.Count < MarketView.Needed)
+        while (!Market.IsEnabled && _rows.Count < MarketView.Needed)
             _rows.Add(new Row());
     }
 
     private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
 
+    private async Task SearchAsync()
+    {
+        if (_busy || IsFull)
+            return;
+
+        _busy = true;
+        _note = null;
+        (_matches, _note) = await Market.SearchAsync(_search ?? "");
+        _busy = false;
+    }
+
+    private async Task PickAsync(MarketMatch match)
+    {
+        if (_busy)
+            return;
+
+        if (_rows.Any(r => r.Token == match.Token))
+        {
+            _note = "Ese alojamiento ya está en tu lista.";
+            return;
+        }
+
+        _busy = true;
+        var (price, error) = await Market.PriceAsync(match.Token);
+        _rows.RemoveAll(r => r.IsBlank);
+        _rows.Add(new Row { Name = match.Name.Length > 80 ? match.Name[..80] : match.Name, Token = match.Token, Price = price ?? 0m });
+        _matches = [];
+        _search = "";
+        _note = error ?? (price is null ? $"{match.Name} no publica precio para los próximos fines de semana. Escríbelo por ahora." : $"{match.Name} agregado.");
+        _busy = false;
+    }
+
     private async Task SubmitAsync()
     {
-        if (_saving)
+        if (_saving || _busy)
             return;
 
         _saving = true;
         _error = null;
-        _error = await OnSubmit([.. _rows.Select(r => new CompetitorDraft(r.Name ?? "", r.Price))]);
+        _error = await OnSubmit([.. _rows.Select(r => new CompetitorDraft(r.Name ?? "", r.Price, r.Token))]);
         _saving = false;
     }
 
@@ -74,5 +145,7 @@
     {
         public string? Name { get; set; }
         public decimal Price { get; set; }
+        public string? Token { get; init; }
+        public bool IsBlank => string.IsNullOrWhiteSpace(Name) && Price == 0m;
     }
 }

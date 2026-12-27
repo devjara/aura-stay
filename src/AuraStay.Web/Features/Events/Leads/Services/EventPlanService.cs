@@ -297,7 +297,8 @@ public sealed class EventPlanService(IDbContextFactory<AppDbContext> dbFactory, 
         var paid = await db.Payments
             .Where(p => p.InquiryId == inquiry.Id && (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.Refunded))
             .SumAsync(p => p.PaymentType == PaymentType.Refund ? -p.Amount : p.Amount, ct);
-        var owed = inquiry.VenueFee + lodging - paid;
+        var net = inquiry.VenueFee + lodging;
+        var owed = net + InquiryRow.TaxesOn(net, inquiry.TaxRatePercent) - paid;
 
         if (owed <= 0m)
             return paid > 0m ? "Este evento ya está pagado." : "Primero pon la renta del lugar o elige las unidades del grupo.";

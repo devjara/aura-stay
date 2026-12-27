@@ -532,10 +532,12 @@ En `_form = new RefundForm { Amount = Refundable };`:
 Arranca con el total devolvible: devolver entero es el caso
 normal, y el parcial es quien tiene que teclear.
 
-En `_form.Amount = Math.Clamp(Math.Round(value, 2), 0.01m, Math.Max(0.01m, Refundable));`:
+En `private string? OverLimit(decimal amount)`:
 
 El tope es lo que queda por devolver, no el importe del cobro:
-devolver dos veces lo mismo sacaría dinero que nunca entró.
+devolver dos veces lo mismo sacaría dinero que nunca entró. Si se
+teclea de más, se avisa y no se envía. Antes se recortaba en silencio y
+se podía devolver una cifra distinta de la escrita.
 
 ### [`Features/Hospitality/Payments/RegisterPaymentModal.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/RegisterPaymentModal.razor)
 

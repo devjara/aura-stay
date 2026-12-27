@@ -47,6 +47,8 @@ on:
         required: false
       cloudinary:
         required: false
+      market-prices-key:
+        required: false
       resend-key:
         required: false
       resend-webhook-secret:
@@ -63,6 +65,7 @@ jobs:
     env:
       TARGET_CONNECTION: ${{ secrets.connection }}
       CLOUDINARY_URL: ${{ secrets.cloudinary }}
+      MARKET_PRICES_KEY: ${{ secrets.market-prices-key }}
       RESEND_KEY: ${{ secrets.resend-key }}
       RESEND_WEBHOOK_SECRET: ${{ secrets.resend-webhook-secret }}
       PUBLIC_URL: ${{ inputs.public-url }}
@@ -153,6 +156,7 @@ jobs:
             "DataProtection__KeysPath=$keys"
             "Cloudinary__Url=$env:CLOUDINARY_URL"
             "Cloudinary__Folder=aurastay/$($env:ENVIRONMENT_NAME.ToLowerInvariant())"
+            "MarketPrices__ApiKey=$env:MARKET_PRICES_KEY"
             "Email__ResendApiKey=$env:RESEND_KEY"
             "Email__WebhookSecret=$env:RESEND_WEBHOOK_SECRET"
             "Email__PlatformDomain=$env:EMAIL_DOMAIN"

@@ -156,7 +156,7 @@
         await OnClose.InvokeAsync();
     }
 
-    /// <summary>Repinta el campo numérico tras un recorte que no cambia el valor.</summary>
+    /// <summary>Repinta el campo numérico cuando el valor se redondea o se rellena solo.</summary>
     private int _numberGeneration;
 
     protected override void OnParametersSet()
@@ -191,8 +191,12 @@
             return;
         }
 
-        _form.Amount = Math.Clamp(Math.Round(value, 2), 0.01m, Math.Max(0.01m, Refundable));
+        _form.Amount = Math.Round(value, 2);
+        _error = OverLimit(_form.Amount.Value);
     }
+
+    private string? OverLimit(decimal amount) =>
+        amount > Refundable ? $"Solo quedan {Money.FormatExact(Refundable)} por devolver de este cobro." : null;
 
     private void RefundAll()
     {
@@ -208,6 +212,12 @@
 
         if (_form.Amount is not { } amount)
             return;
+
+        if (OverLimit(amount) is { } over)
+        {
+            _error = over;
+            return;
+        }
 
         _saving = true;
         _error = null;

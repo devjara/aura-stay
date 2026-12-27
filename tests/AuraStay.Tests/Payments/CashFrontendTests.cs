@@ -204,6 +204,29 @@ public sealed class CashFrontendTests
         Assert.Equal("", fields.Capture().ApproverPin);
     }
 
+    /// <summary>Si se teclea más de lo que queda, se avisa y no se devuelve otra cifra.</summary>
+    [Fact]
+    public async Task A_refund_over_the_limit_is_refused_instead_of_trimmed()
+    {
+        await using var host = new RenderHost();
+        var sent = new List<decimal>();
+        var target = new RefundTarget(Guid.NewGuid(), 100m, "MXN", AuraStay.Web.Common.Domain.PaymentProvider.Transfer, "Evento", "Boda", "el evento");
+        await host.Render<RefundModal>(new()
+        {
+            ["IsOpen"] = true, ["Target"] = target, ["Refundable"] = 60m, ["Approvers"] = new[] { Supervisor },
+            ["OnSubmit"] = new Func<RefundDraft, Task<string?>>(draft => { sent.Add(draft.Amount); return Task.FromResult<string?>(null); })
+        });
+        var modal = host.Get<RefundModal>();
+
+        await host.Change(modal, "OnAmountChanged", "70");
+        await host.Invoke(modal, "SubmitAsync");
+        Assert.Empty(sent);
+
+        await host.Change(modal, "OnAmountChanged", "60");
+        await host.Invoke(modal, "SubmitAsync");
+        Assert.Equal([60m], sent);
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
@@ -339,6 +362,9 @@ public sealed class CashFrontendTests
 
         public Task Invoke(object component, string method, params object[] args) => _renderer.Dispatcher.InvokeAsync(() =>
             (Task)component.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(component, args)!);
+
+        public Task Change(object component, string method, string value) => _renderer.Dispatcher.InvokeAsync(() =>
+            component.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(component, [new ChangeEventArgs { Value = value }]));
 
         public Task<string> Render<T>(Dictionary<string, object?> parameters) where T : IComponent => _renderer.Dispatcher.InvokeAsync(async () =>
         {

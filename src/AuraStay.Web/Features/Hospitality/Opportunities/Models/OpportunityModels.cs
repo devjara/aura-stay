@@ -18,7 +18,7 @@ public sealed record StrongDate(string Name, DateOnly From, DateOnly To, DemandL
 }
 
 /// <summary>Un competidor y lo que cobra una noche de fin de semana.</summary>
-public sealed record CompetitorPrice(string Name, decimal Price, DateTime SeenAtUtc);
+public sealed record CompetitorPrice(string Name, decimal Price, DateTime SeenAtUtc, string? SourceToken = null);
 
 /// <summary>Lo que identifica una idea mientras se decide.</summary>
 public sealed record IdeaKey(Guid UnitId, PriceIdeaKind Kind, DateOnly From, DateOnly To);
@@ -64,7 +64,7 @@ public sealed record OpportunityBoard(DateOnly Today, IReadOnlyList<UnitLimits> 
 public sealed record LocalEventDraft(string Name, DateOnly From, DateOnly Through, DemandLevel Demand);
 
 /// <summary>Un renglón de la lista de competidores tal como se teclea.</summary>
-public sealed record CompetitorDraft(string Name, decimal WeekendPrice);
+public sealed record CompetitorDraft(string Name, decimal WeekendPrice, string? SourceToken = null);
 
 /// <summary>Cómo se dicen las ideas y sus fechas.</summary>
 public static class OpportunityText

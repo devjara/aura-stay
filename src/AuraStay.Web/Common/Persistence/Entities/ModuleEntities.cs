@@ -151,6 +151,9 @@ public class PrivateEventInquiry
     /// <summary>Lo que se cobra por usar el lugar, aparte del hospedaje.</summary>
     public decimal VenueFee { get; set; }
 
+    /// <summary>El porcentaje de impuestos que se suma al total. Cero si los precios ya los incluyen.</summary>
+    public decimal TaxRatePercent { get; set; }
+
     /// <summary>Cuándo se confirmó por última vez.</summary>
     public DateTime? ConfirmedAtUtc { get; set; }
 

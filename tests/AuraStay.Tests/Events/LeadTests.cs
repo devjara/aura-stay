@@ -14,6 +14,17 @@ public class LeadTests
 {
     private static readonly DateOnly Today = new(2026, 11, 28);
 
+    /// <summary>Los impuestos se suman a la renta y al hospedaje; con cero, el total no cambia.</summary>
+    [Fact]
+    public void Taxes_are_added_only_when_a_rate_is_set()
+    {
+        var row = Row() with { VenueFee = 1000m, Lodging = 233.33m, Paid = 500m };
+        Assert.Equal((1233.33m, 733.33m), (row.Total, row.Owed));
+
+        var taxed = row with { TaxRatePercent = 16m };
+        Assert.Equal((197.33m, 1430.66m, 930.66m), (taxed.Taxes, taxed.Total, taxed.Owed));
+    }
+
     private static InquiryRow Row(
         int days = 10,
         PrivateEventType type = PrivateEventType.Wedding,

@@ -1103,6 +1103,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("CheckedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -1113,6 +1116,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceToken")
+                        .HasMaxLength(300)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(300)");
 
                     b.Property<decimal>("WeekendPrice")
                         .HasPrecision(12, 2)
@@ -2722,6 +2730,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<decimal>("TaxRatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(180)
@@ -2746,6 +2758,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                             t.HasCheckConstraint("CK_PrivateEventInquiries_Guests", "[EstimatedGuests] >= 1");
 
                             t.HasCheckConstraint("CK_PrivateEventInquiries_Nights", "[Nights] BETWEEN 0 AND 30");
+
+                            t.HasCheckConstraint("CK_PrivateEventInquiries_Tax", "[TaxRatePercent] BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_PrivateEventInquiries_Venue", "[VenueFee] >= 0");
                         });

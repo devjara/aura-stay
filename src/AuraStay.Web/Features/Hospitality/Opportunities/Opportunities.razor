@@ -131,7 +131,7 @@ else
                     }
                     <p class="ideas-muted mb-0">@MarketNote(board.Market)</p>
                 }
-                <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)">@(board.Market.Competitors.Count == 0 ? "Elegir competidores" : "Actualizar precios")</button>
+                <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)">@(board.Market.Competitors.Count == 0 ? "Elegir competidores" : "Cambiar competidores")</button>
             </section>
 
             <section class="ideas-panel" aria-labelledby="dates-title">

@@ -14,7 +14,8 @@ Archivos: `Leads.razor`, `LeadList.razor`, `EventCard.razor`, `EventPaymentModal
 - **Dejar de estar confirmada** suelta los bloqueos. Si el evento ya empezó, solo las noches que faltan.
 - **Cambiar fecha o noches** de un evento confirmado con unidades se rechaza: habría que volver a comprobar que estén libres.
 - **Si alguien borra el bloqueo** desde Bloqueos manuales, la unidad vuelve a «Elegida» (`SetNull`).
-- **Hospedaje:** usa `BookingQuoteEngine`, con las mismas reglas de tarifa que una reserva. Se guarda al elegir y se recalcula si cambian la fecha o las noches. No suma impuestos ni descuento por estancia larga.
+- **Hospedaje:** usa `BookingQuoteEngine`, con las mismas reglas de tarifa que una reserva. Se guarda al elegir y se recalcula si cambian la fecha o las noches. No aplica descuento por estancia larga.
+- **Impuestos:** `TaxRatePercent` por evento, sobre renta y hospedaje. Cero significa que los precios ya los incluyen; es el valor inicial. `InquiryRow.TaxesOn` es la única cuenta: la usan la ficha, el cobro y el aviso a n8n.
 - **Pagos:** van a `core.Payments` con `InquiryId` y el sello de caja, así que entran en el corte. Piden el permiso de editar Pagos. El identificador de la operación es el de la fila: repetirla no cobra dos veces.
 - **Devoluciones:** `PaymentService.RefundEventAsync`, con la misma ventana y las mismas comprobaciones que una reserva (`AddRefundAsync`): motivo, dos PIN, caja abierta si es efectivo y nunca más de lo cobrado. Usa el turno `DbLocks.Event`. Lo pagado es lo cobrado menos lo devuelto, y se vuelve a deber. Descartar un evento no devuelve nada por sí solo.
 - **Lista de Pagos:** estos cobros no salen ahí, porque solo une reservas. Se ven en la ficha y en el corte.

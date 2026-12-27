@@ -64,6 +64,7 @@ public sealed class LeadService
             {
                 Nights = i.Nights,
                 VenueFee = i.VenueFee,
+                TaxRatePercent = i.TaxRatePercent,
                 Lodging = i.Units.Sum(x => x.StayAmount),
                 Paid = db.Payments.Where(p => p.InquiryId == i.Id && (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.Refunded))
                     .Sum(p => p.PaymentType == PaymentType.Refund ? -p.Amount : p.Amount),
@@ -145,6 +146,7 @@ public sealed class LeadService
 
             entity.Nights = draft.Nights;
             entity.VenueFee = draft.VenueFee;
+            entity.TaxRatePercent = draft.TaxRatePercent;
             entity.Title = title;
             entity.EventType = draft.EventType;
             entity.DesiredDate = draft.DesiredDate;
@@ -175,6 +177,7 @@ public sealed class LeadService
                 AssignedToUserId = draft.AssignedToUserId,
                 Nights = draft.Nights,
                 VenueFee = draft.VenueFee,
+                TaxRatePercent = draft.TaxRatePercent,
                 Tasks = EventPlanService.NewTasks(),
                 CreatedAtUtc = DateTime.UtcNow
             });
@@ -406,6 +409,9 @@ public sealed class LeadService
 
         if (draft.VenueFee is < 0m or > 9_999_999m || decimal.Round(draft.VenueFee, 2) != draft.VenueFee)
             return "La renta del lugar no es un importe válido.";
+
+        if (draft.TaxRatePercent is < 0m or > 100m || decimal.Round(draft.TaxRatePercent, 2) != draft.TaxRatePercent)
+            return "Los impuestos van de 0 a 100 %, con hasta dos decimales.";
 
         return null;
     }
