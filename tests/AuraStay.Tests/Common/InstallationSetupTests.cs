@@ -17,6 +17,7 @@ namespace AuraStay.Tests.Common;
 /// <summary>
 /// <c>--setup</c> contra una base nueva y vacía, la suya propia.
 /// </summary>
+[Collection(SqlCollection.Name)]
 public sealed class InstallationSetupSqlTests : IAsyncLifetime
 {
     private readonly string _connectionString = new SqlConnectionStringBuilder(
