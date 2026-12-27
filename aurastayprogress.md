@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 27 de diciembre de 2026 · apartado 182, diseño de correos listo para integrar.
-**Base integrada:** `develop` en `9092b7b`, desplegado en DEV como `0.2.0-dev.184`. Nada a UAT ni a producción.
-**Trabajo en curso:** rama `feature/guest-email-design`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
+**Última actualización:** 27 de diciembre de 2026 · apartado 183, cabañas ilustradas en el panel de reservas.
+**Base integrada:** `develop` en `ac630dd` (PR #43), desplegado en DEV como `0.2.0-dev.187`. Nada a UAT ni a producción.
+**Trabajo en curso:** rama `feature/cabins-dashboard`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
 **Última validación registrada:** 2465 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** apartado 182, bloque **«Para continuar»**; 181 para el diseño de los correos y 180 para el cierre del 26 de diciembre. Los pendientes de apartados anteriores son históricos.
+**Dónde empezar:** apartado 183 para las cabañas y apartado 182, bloque **«Para continuar»**, para los pendientes. Los de apartados anteriores son históricos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11320,4 +11320,6 @@ El usuario pidió analizar los acuerdos previos antes de proponer cinco cabañas
 
 **Límites:** sin SQL, suite completa, datos de negocio guardados ni hardware. Avisos CS8604 existentes; auditoría NuGet inicialmente inaccesible, sin cambios de dependencias. Host real de componentes en memoria `http://localhost:5195`; compilación `%TEMP%/aurastay-cabins-build`, evidencias/scripts `%TEMP%/aurastay-cabins-qa`. La instancia de Visual Studio de 7201 no se detuvo ni sustituyó; al terminar esa dirección rechazó la conexión. Recompilar e iniciar desde Visual Studio para recoger el nuevo código.
 
-Documentación técnica, guía de ilustraciones y `frontendhandoff.md` actualizados. Rama `develop`; trabajo local sin commit, PR ni despliegue. No se activan envíos ni se retoman los pendientes históricos.
+Documentación técnica, guía de ilustraciones y `frontendhandoff.md` actualizados. No se activan envíos ni se retoman los pendientes históricos.
+
+**Integración · Claude · 27 de diciembre de 2026:** rama `feature/cabins-dashboard` con PR a `develop`. Suite completa con estos cambios: 2465 pruebas correctas; los tres grep de `CLAUDE.md`, sin resultados. El bloque dice «cabañas» en todos los negocios, porque el texto es fijo.
