@@ -61,6 +61,7 @@ RESEND_API_KEY=
 RESEND_WEBHOOK_SECRET=
 EMAIL_DOMAIN=
 CLOUDINARY_URL=
+AUTOMATION_KEY=$(secret)
 ENV
   )
   client "$slug" run --rm --no-deps app --setup "$name" "$email" "$admin"

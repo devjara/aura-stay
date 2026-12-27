@@ -93,3 +93,9 @@ Los límites son topes, no reservas. Las conexiones por cliente se limitan a 30 
 ## Zona horaria
 
 `TIME_ZONE` fija la del negocio. La aplicación usa la hora de su contenedor para saber qué día es hoy.
+
+## Conectar n8n
+
+`new` genera en `clients/<cliente>.env` una clave en `AUTOMATION_KEY`. Los clientes creados antes no la tienen: se añade a mano, con 32 caracteres o más, y se aplica con `start`. Vacía, la conexión queda apagada.
+
+n8n consulta `https://<dominio>/api/automation/<propiedad>/today` y `/free-nights?days=14` con la cabecera `X-AuraStay-Key`. El id de la propiedad viaja en `propertyId` de cada webhook. Detalle en [automatización](technical/modules/automation.md).

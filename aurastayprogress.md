@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 27 de diciembre de 2026 · apartado 184, un contenedor por cliente.
-**Base integrada:** `develop` en `3d165c0` (PR #44), desplegado en DEV como `0.2.0-dev.192`. Nada a UAT ni a producción.
-**Trabajo en curso:** rama local `feature/docker-clients`, sin subir. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2469 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** apartado 184, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 27 de diciembre de 2026 · apartado 185, eventos y conexión con n8n.
+**Base integrada:** `develop` en `79a6532` (PR #45). Nada a UAT ni a producción.
+**Trabajo en curso:** rama `feature/automation-events`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2489 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
+**Dónde empezar:** apartado 185, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11353,3 +11353,30 @@ Pedido: preparar Docker para que cada cliente tenga el suyo, con los recursos mu
 6. Pantalla principal de Reservas de mesa: la hace Codex.
 
 **En espera:** etiquetas e impresora, hasta que se compre el equipo.
+
+## 185. Eventos de reservas y cobros, y conexión con n8n · Claude · 27 de diciembre de 2026
+
+Pedido: preparar la base de los flujos de n8n, que irán antes que la página de reserva.
+
+- **Lo que estaba mal:** los eventos de reservas y cobros aparecían en Notificaciones, pero nada los emitía. Ahora salen, vengan de donde vengan, en menos de un minuto.
+- **Reintentos:** un webhook que falla vuelve a salir solo, hasta 6 intentos en un día.
+- **Consultas de n8n:** el resumen del día y las noches libres, solo lectura y con clave.
+- **Correo al equipo:** para estos eventos viene apagado. Quien ya lo había encendido lo conserva.
+- **Migración nueva:** `PublishedEvents`.
+
+**Sin emisor todavía:** evento privado solicitado y confirmado, equipaje, resguardo por vencer y unidad lista.
+
+**Para continuar**
+
+1. Instalar en Hetzner y crear el primer flujo: «Tu negocio en un mensaje».
+2. Noches vacías: precio mínimo, aprobación del dueño y consentimiento del huésped.
+3. Precio según el mercado: probar con 5 a 8 competidores de una zona.
+4. Lo demás sigue en el apartado 184.
+
+### Seguridad y flujos creados · 27 de diciembre de 2026
+
+- **Límite de peticiones** por conexión: 600 por minuto en páginas y 120 en `/api`. No existía.
+- **Siete flujos creados en n8n, sin publicar y con el envío apagado:** Avisos, Tu negocio en un mensaje, Noches vacías, Precio según el mercado, Eventos y ferias, Vuelve directo, y Eventos privados y fiestas. Probados solo con datos inventados.
+- **Propuesto:** flujos comunes y una entrada pequeña por cliente, con su secreto. AuraStay enviaría también el resumen y las noches libres, sin que n8n lo consulte.
+- **Pendiente en n8n:** descartar repetidos por la firma y no por `X-AuraStay-Delivery`, que no va firmado.
+- **Pantallas en maqueta:** Oportunidades y mejora de Solicitudes de eventos.

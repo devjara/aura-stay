@@ -52,6 +52,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 | Bloqueos manuales | [manual-blocks](modules/manual-blocks.md) | [→](../modules/manual-blocks.md) |
 | Pagos y caja | [payments](modules/payments.md) | [→](../modules/payments.md) |
 | Sincronización iCal | [ical-sync](modules/ical-sync.md) | [→](../modules/ical-sync.md) |
+| Automatización con n8n | [automation](modules/automation.md) | — |
 | KPI y reportes | [reporting](modules/reporting.md) | [→](../modules/reporting.md) |
 | Insumos | [supplies](modules/supplies.md) | [→](../modules/supplies.md) |
 | Objetos perdidos | [lost-property](modules/lost-property.md) | [→](../modules/lost-property.md) |
