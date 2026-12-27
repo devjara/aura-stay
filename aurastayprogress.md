@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 26 de diciembre de 2026 · apartado 181, diseño aprobado de correos al huésped aplicado.
-**Base local comprobada:** `develop` en `9092b7b`. El cierre del apartado 180 registra DEV en `0.2.0-dev.184`; esta actualización de documentación no comprueba ni realiza despliegues.
-**Trabajo local:** diseño de correos terminado en la copia de trabajo, sin commit, PR ni despliegue. `frontendhandoff.md` contiene el relevo de frontend.
-**Validación de esta entrega:** recompilación aislada correcta, 34/34 pruebas de plantillas y 73 comprobaciones de navegador con datos en memoria. No es la suite completa; la última completa registrada en el apartado 180 es de 2465 pruebas, anterior al PR #41.
-**Dónde empezar:** apartado 181 para el diseño local y sus límites; apartado 180 para el cierre integrado y los pendientes de activación. Los pendientes de apartados anteriores son históricos.
+**Última actualización:** 27 de diciembre de 2026 · apartado 182, diseño de correos listo para integrar.
+**Base integrada:** `develop` en `9092b7b`, desplegado en DEV como `0.2.0-dev.184`. Nada a UAT ni a producción.
+**Trabajo en curso:** rama `feature/guest-email-design`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2465 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
+**Dónde empezar:** apartado 182, bloque **«Para continuar»**; 181 para el diseño de los correos y 180 para el cierre del 26 de diciembre. Los pendientes de apartados anteriores son históricos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11286,3 +11286,22 @@ Pedido del usuario: revisar `frontendhandoff` como contexto, sin retomar sus pen
 - Evidencias: `%TEMP%/aurastay-guest-email-implementation-qa/results.json` y capturas en esa carpeta. Script: `%TEMP%/aurastay-guest-email-implementation-qa.cjs`.
 - No queda trabajo de diseño solicitado en esta sesión. Para integrarlo siguen pendientes la rama propia, suite completa y PR indicados en el apartado 180. La activación de Resend/DNS, revisión nativa de francés/alemán y los demás pendientes de producto siguen separados de esta entrega.
 - Este cierre actualiza documentación a petición del usuario; no vuelve a ejecutar las pruebas ni implica un despliegue.
+
+## 182. Correos listos para integrar y pie sin el tema · Claude · 27 de diciembre de 2026
+
+Pedido: reducir la imagen de los correos, pasar la suite, abrir el PR y quitar del pie la mención al tema.
+
+- **Imagen de respaldo:** pasa de PNG de 1,7 MB a `email-placeholder.jpg`, de 19 KB y 1120 × 336, el doble del tamaño al que se muestra. La maqueta aprobada lleva la misma y baja de 2,4 MB a 67 KB.
+- **Pie del panel:** queda «Copyright © (año) AuraStay.», sin «Tema Vyzor por Spruko».
+- **Suite completa:** 2465 pruebas correctas con el diseño del apartado 181. Los tres grep de `CLAUDE.md`, sin resultados.
+- **Sin comprobar en el navegador:** el pie y la imagen nueva.
+
+**Para continuar**
+
+1. Integrar el PR cuando el usuario lo diga.
+2. Activar Resend y verificar el dominio. Antes, quitar de DEV las reservas de ejemplo.
+3. Que alguien que hable francés y alemán revise los textos de los correos.
+4. Sitio público conectado al CMS.
+5. Caja con dos PIN en DEV; antes hay que crear cuentas.
+
+**En espera:** etiquetas e impresora, hasta que se compre el equipo.

@@ -2,7 +2,7 @@
 
 ## Estado vigente · Claude · 26 de diciembre de 2026
 
-Para continuar, leer este estado y el relevo de correos de Codex que sigue. Las secciones marcadas **«Histórico»** conservan pendientes que ya están resueltos. El cierre integrado del día está en [aurastayprogress.md](aurastayprogress.md), apartado 180; el diseño local de correos y el cierre de esta sesión están en el apartado 181. No confundir el diseño local sin commit con lo que ya está desplegado.
+Para continuar, leer este estado y el relevo de correos de Codex que sigue. Las secciones marcadas **«Histórico»** conservan pendientes que ya están resueltos. El cierre integrado del día está en [aurastayprogress.md](aurastayprogress.md), apartado 180; el diseño local de correos y el cierre de esta sesión están en el apartado 181. El diseño de correos va en la rama `feature/guest-email-design`, con PR a `develop` (apartado 182).
 
 ### Pendiente de desarrollo
 
@@ -38,9 +38,9 @@ Pedido directo del usuario en `/configuration/notifications`: mejorar las previs
 
 **Comprobado:** recompilación aislada correcta y 34/34 `GuestEmailTemplateTests`. Chromium con el componente real y datos en memoria: 73 comprobaciones entre cinco correos, cuatro idiomas, dos temas y seis anchos (320–1920 px), más mensaje largo escapado, cambios/descarte, plazo de llegada, pasos opcionales y desplazamiento del teléfono; sin errores de página ni desbordamientos. Capturas de claro/oscuro y móvil inspeccionadas. No se envió correo ni se guardaron cambios del alojamiento; no se ejecutó SQL ni se comprobaron Outlook/Gmail reales.
 
-Artefactos: `%TEMP%/aurastay-guest-email-implementation`, host temporal `%TEMP%/aurastay-guest-email-preview` en `http://localhost:5194`, evidencias/script `%TEMP%/aurastay-guest-email-implementation-qa`. Las comprobaciones no reinician ni sustituyen la instancia de Visual Studio en 7201. Notas técnicas y README del diseño actualizados. Cambios locales sin commit, PR ni despliegue; se conserva la maqueta aprobada.
+Artefactos: `%TEMP%/aurastay-guest-email-implementation`, host temporal `%TEMP%/aurastay-guest-email-preview` en `http://localhost:5194`, evidencias/script `%TEMP%/aurastay-guest-email-implementation-qa`. Las comprobaciones no reinician ni sustituyen la instancia de Visual Studio en 7201. Notas técnicas y README del diseño actualizados. Se conserva la maqueta aprobada.
 
-**Cierre de hoy solicitado por el usuario:** detalle consolidado en `aurastayprogress.md`, apartado 181. Rama y HEAD comprobados al documentar: `develop`, `9092b7b`. No queda trabajo de diseño solicitado por esta sesión; antes de integrar el cambio siguen pendientes rama propia, suite completa y PR, según el apartado 180. No se retoman los pendientes históricos ni se activan envíos. Esta actualización solo registra lo ya realizado y no vuelve a ejecutar las validaciones.
+**Cierre de hoy solicitado por el usuario:** detalle consolidado en `aurastayprogress.md`, apartado 181. Rama y HEAD comprobados al documentar: `develop`, `9092b7b`. No queda trabajo de diseño solicitado por esta sesión; la rama, la suite completa y el PR se hicieron el 27 de diciembre (apartado 182). No se retoman los pendientes históricos ni se activan envíos. Esta actualización solo registra lo ya realizado y no vuelve a ejecutar las validaciones.
 
 ## Histórico · Cierre de sesión de frontend · Codex · 16 de diciembre de 2026
 
