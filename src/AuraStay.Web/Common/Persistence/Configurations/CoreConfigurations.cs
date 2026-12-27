@@ -406,6 +406,7 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         b.Property(x => x.ExternalUid).HasMaxLength(255);
         b.Property(x => x.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
         b.Property(x => x.SpecialRequests).HasMaxLength(1000);
+        b.Property(x => x.LanguageCode).HasMaxLength(2).IsFixedLength();
 
         foreach (var money in new[] { "SubtotalAmount", "AddonsAmount", "DiscountAmount", "TaxAmount", "ServicesAmount", "TotalAmount", "PaidAmount" })
             b.Property(money).HasPrecision(12, 2);

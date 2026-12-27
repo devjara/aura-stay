@@ -91,6 +91,10 @@ La lista se mantiene a mano y **hay un test que la ata al código**: si alguien 
 
 `Money.Culture` sigue fijado a `es-MX`, así que poner EUR guarda el código y deja los importes pintados como pesos. Es el pendiente de multi-moneda del CMS.
 
+#### `AppliedFields.LanguageState` · 26 de diciembre de 2026
+
+Parcial: el idioma del alojamiento decide los correos al huésped cuando la reserva no tiene el suyo. El panel sigue en español. Se añadieron francés y alemán.
+
 #### `PropertyThemes`
 
 

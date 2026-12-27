@@ -58,7 +58,7 @@ public sealed class PasswordLinkService(
 
         var brand = await outbox.BrandAsync(propertyId.Value, ct);
         await outbox.EnqueueAsync(propertyId.Value, EmailTemplates.PasswordResetKind, user.Email!, user.FullName,
-            EmailTemplates.PasswordReset(brand, user.FullName, link), user.Id, ct);
+            EmailTemplates.PasswordReset(brand, user.FullName, link), user.Id, ct: ct);
     }
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed class PasswordLinkService(
 
         var brand = await outbox.BrandAsync(propertyId.Value, ct);
         await outbox.EnqueueAsync(propertyId.Value, EmailTemplates.StaffInvitationKind, user.Email!, user.FullName,
-            EmailTemplates.StaffInvitation(brand, user.FullName, roleName, link), user.Id, ct);
+            EmailTemplates.StaffInvitation(brand, user.FullName, roleName, link), user.Id, ct: ct);
         return true;
     }
 

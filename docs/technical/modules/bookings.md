@@ -6,6 +6,10 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `Booking.LanguageCode` · 26 de diciembre de 2026
+
+«Idioma de sus correos» en Nueva reserva. Se guarda en la reserva y no en el huésped. Vacío quiere decir «el del alojamiento» en el momento de enviar, no una copia. Las reservas de iCal quedan vacías. Se cambia desde el detalle (`BookingService.ChangeLanguageAsync`), salvo en reservas canceladas. Vale para los correos que aún no se han preparado; los que ya están en la bandeja salen como se redactaron.
+
 ### `NewBookingModal`: orden final y altura · 15 de diciembre de 2026
 
 La altura se moderó posteriormente en dos ajustes: escritorio usa `height: calc(100% - 5.5rem)`, margen de 2.75 rem y `min-height: 0` para neutralizar el mínimo del centrado de Bootstrap. Son 64 px menos que la entrega inicial de este apartado; el último paso reduce otros 24 px. Móvil conserva su regla de margen de .5 rem. El orden, el ancho y las secciones abiertas no cambian.

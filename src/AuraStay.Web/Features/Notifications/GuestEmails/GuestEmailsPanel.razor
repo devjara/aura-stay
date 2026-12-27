@@ -1,0 +1,114 @@
+@using AuraStay.Web.Features.Hospitality.Properties.Models
+@implements IAsyncDisposable
+@inject GuestEmailSettingsService Store
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject IJSRuntime Js
+@inject ILogger<GuestEmailsPanel> Log
+
+<section class="ge-page" aria-labelledby="ge-title">
+    <header>
+        <div>
+            <h2 id="ge-title">Correos al huésped</h2>
+            <p>Salen solos con el logo, el color y la foto de Apariencia.</p>
+        </div>
+        @if (_studio is { CanEdit: true })
+        {
+            <div class="ge-actions">
+                <span role="status">@(_busy ? "Un momento…" : Dirty ? "Tienes cambios sin guardar" : "Todo guardado")</span>
+                @if (Dirty) { <button type="button" class="btn btn-light" disabled="@_busy" @onclick="Discard">Descartar</button> }
+                <button type="button" class="btn btn-primary" disabled="@(_busy || !Dirty)" @onclick="SaveAsync">Guardar cambios</button>
+            </div>
+        }
+    </header>
+
+    @if (_studio is null)
+    {
+        @if (_failure is null) { <Skeleton Shape="SkeletonShape.Cards" Label="Cargando los correos al huésped…" /> }
+        else { <LoadError What="los correos al huésped" Failure="_failure" OnRetry="LoadAsync" /> }
+    }
+    else
+    {
+        @if (!_studio.CanEdit) { <p class="ge-notice" role="status">Tu perfil permite consultar estos correos. Para cambiarlos necesitas el permiso de editar Notificaciones.</p> }
+        @if (!_studio.SendsForReal) { <p class="ge-notice" role="status">El envío de correos todavía no está activado en esta instalación. Puedes dejarlos listos; no le llegará nada a nadie.</p> }
+        @if (_error is not null) { <p class="ge-notice is-error" role="alert">@_error</p> }
+
+        <div class="ge-board">
+            <section class="ge-card" aria-labelledby="ge-list">
+                <h3 id="ge-list">Qué se envía</h3>
+                @foreach (var item in GuestEmailKinds.All)
+                {
+                    var on = _draft.Enabled.GetValueOrDefault(item.Kind);
+                    <div class="ge-item @(item.Kind == _kind ? "is-picked" : null)" @key="item.Kind">
+                        <button type="button" class="ge-pick" aria-pressed="@(item.Kind == _kind ? "true" : "false")" @onclick="() => _kind = item.Kind">
+                            <span class="ge-icon @item.Tone" aria-hidden="true"><i class="@item.Icon"></i></span>
+                            <span><strong>@item.Name</strong><small>@When(item)</small></span>
+                        </button>
+                        <button type="button" class="ge-switch" role="switch" aria-checked="@(on ? "true" : "false")" aria-label="@($"Enviar {item.Name}")" disabled="@Locked" @onclick="() => _draft.Enabled[item.Kind] = !on"><span aria-hidden="true"></span></button>
+                    </div>
+                }
+            </section>
+
+            <section class="ge-stage" aria-label="Vista previa">
+                <div class="ge-langs" role="group" aria-label="Idioma">
+                    @foreach (var (code, label) in PropertyLanguages.All)
+                    {
+                        <button type="button" @key="code" aria-pressed="@(code == _language ? "true" : "false")" @onclick="() => _language = code">
+                            @label
+                            @if (_draft.MessageOf(_kind, code).Length > 0) { <span class="ge-dot" role="img" aria-label="con tu mensaje"></span> }
+                        </button>
+                    }
+                </div>
+                <div class="ge-previews">
+                    <div class="ge-desktop">
+                        <p class="ge-subject"><strong>@_preview.Subject</strong><small>@_studio.Property.Name</small></p>
+                        <iframe @ref="_wide" title="El correo en computadora" sandbox="allow-same-origin" srcdoc="@_preview.Html"></iframe>
+                    </div>
+                    <div class="ge-phone">
+                        <iframe @ref="_narrow" title="El correo en teléfono" sandbox="allow-same-origin" srcdoc="@_preview.Html"></iframe>
+                    </div>
+                </div>
+            </section>
+
+            <section class="ge-card ge-edit" aria-labelledby="ge-edit">
+                <h3 id="ge-edit">@Current.Name</h3>
+                @if (_kind == GuestEmailKinds.Arrival)
+                {
+                    <div class="ge-field" role="group" aria-labelledby="ge-days-label">
+                        <span id="ge-days-label" class="ge-label">Cuándo sale</span>
+                        <div class="ge-days">
+                            @foreach (var days in GuestEmailDraft.DayOptions)
+                            {
+                                <button type="button" @key="days" aria-pressed="@(_draft.DaysBefore == days ? "true" : "false")" disabled="@Locked" @onclick="() => _draft.DaysBefore = days">@DaysLabel(days)</button>
+                            }
+                        </div>
+                    </div>
+                    <label class="ge-check"><input type="checkbox" class="form-check-input" disabled="@Locked" @bind="_draft.ShowSteps" /><span>Explicar cómo entrar al portal del huésped con su PIN</span></label>
+                }
+                <div class="ge-field">
+                    <label for="ge-message">Tu mensaje en @LanguageName</label>
+                    <textarea id="ge-message" class="form-control" rows="5" maxlength="@GuestEmailDraft.MessageMax" placeholder="@Hint" aria-describedby="ge-message-state" disabled="@Locked"
+                              value="@_draft.MessageOf(_kind, _language)" @oninput="e => _draft.SetMessage(_kind, _language, e.Value?.ToString())"></textarea>
+                    <span id="ge-message-state" class="ge-help">@MessageState</span>
+                </div>
+                <div class="ge-field">
+                    <span class="ge-label">Idioma del huésped</span>
+                    <span class="ge-help">Se elige al hacer la reserva. Si no se elige, el correo sale en @PropertyLanguages.LabelFor(_studio.Property.Language).ToLowerInvariant(), el idioma de tu alojamiento.</span>
+                </div>
+                @if (!_studio.Property.CanReply)
+                {
+                    <div class="ge-field">
+                        <span class="ge-label">Respuestas</span>
+                        <span class="ge-help">Para que el huésped pueda responder, pon tu dirección de respuesta en «Correo del alojamiento».</span>
+                    </div>
+                }
+                @if (_studio.CanEdit)
+                {
+                    <div class="ge-test">
+                        <button type="button" class="btn btn-light" disabled="@(_busy || _studio.TesterEmail is null)" @onclick="SendTestAsync">Enviarme una prueba</button>
+                        <span class="ge-help">@(_studio.TesterEmail is null ? "Tu usuario no tiene un correo registrado." : $"Llega a {_studio.TesterEmail}, en {LanguageName}.")</span>
+                    </div>
+                }
+            </section>
+        </div>
+    }
+</section>

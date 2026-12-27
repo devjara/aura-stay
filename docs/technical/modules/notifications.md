@@ -336,3 +336,56 @@ el log: lo importante es que la propiedad vuelva a firmar con el de AuraStay.
 Resend tiene `not_started`, `pending`, `verified`, `failed` y
 `temporary_failure`. Todo lo que no es `verified` ni `failed` cuenta como
 pendiente.
+
+### Correos al huésped · 26 de diciembre de 2026
+
+Carpeta `Features/Notifications/GuestEmails`. Pestaña «Correos al huésped» de Configuración › Avisos. Cinco correos en español, inglés, francés y alemán: reserva confirmada, pago recibido, llegada, cancelación y agradecimiento. La maqueta aprobada está en [docs/design/email](../../design/email/README.md).
+
+#### `GuestEmailSender` y `GuestEmailWorker`
+
+Un trabajo revisa la base cada minuto y encola lo que toca. **No hay llamadas desde Reservas ni desde Pagos**, por dos razones: un fallo del correo no puede romper una reserva o un cobro, y da igual por dónde se confirmó la reserva (alta, detalle o iCal).
+
+- **Sin duplicados:** cada correo lleva `DedupKey` (`guest.confirmed:<reserva>`, `guest.payment:<pago>`…), única en la base.
+- **Nada hacia atrás:** cada regla guarda `EnabledSinceUtc`. Las reglas se crean en la primera pasada con esa hora, y al volver a encender un correo se renueva. Lo anterior no se avisa.
+- **Excepción, la llegada:** se decide por la fecha de entrada. En la primera pasada tras el despliegue sí la reciben las reservas ya confirmadas que entran en los próximos días.
+- **Nada con fecha futura:** un cambio o un cobro fechado después de ahora no avisa. Los datos de ejemplo de DEV los traen, y en la primera prueba salieron 14 confirmaciones y 8 pagos de más. **Antes de activar Resend en DEV hay que quitar esas reservas de ejemplo**, porque avisarán cuando llegue su fecha.
+- **Si la aplicación estuvo detenida**, avisa de lo ocurrido en los últimos dos días (`CatchUp`).
+- **Llegada y agradecimiento** salen solo entre las 9:00 y las 20:00, hora local del servidor. Los otros tres responden a algo que acaba de pasar y salen a cualquier hora.
+- **Quien reservó con menos antelación** que los días elegidos no recibe el de llegada: la confirmación, que acaba de recibir, ya trae los mismos datos.
+- **Una reserva confirmada dos veces** no recibe una segunda confirmación, porque la clave es por reserva.
+- **Sin correo válido** del huésped no se envía nada y no se registra error.
+
+#### `GuestEmailSender.RegisteredAt()`
+
+La fecha de un cobro la elige quien lo captura y puede ser de otro día. La hora real de registro se lee del id, que es versión 7. Si el id no lo es, vale la fecha del cobro.
+
+#### `GuestEmailTemplate`
+
+- Las líneas que invitan a responder solo salen si el alojamiento tiene dirección de respuesta, y el botón de WhatsApp, si tiene número.
+- El paso del Wi-Fi solo sale si hay red. Ni el PIN ni la clave del Wi-Fi viajan por correo.
+- Los importes solo van en el correo de pago, porque en los demás podrían quedar viejos.
+- La foto por omisión es `webp`, que Outlook de escritorio no muestra. El correo se entiende sin ella.
+
+#### `GuestEmailSettingsService`
+
+El mensaje propio se guarda en `notify.NotificationTemplates`, que ya existía sin uso: `Channel = email`, `EventType` = el correo, una fila por idioma. Vaciarlo borra la fila. Un mensaje no se traduce solo: en los idiomas donde falta, el correo sale sin él, y la pantalla lo avisa.
+
+La prueba va únicamente a quien la pide y usa datos de muestra, no los de un huésped.
+
+#### `EmailHistoryPanel` y `EmailHistoryService`
+
+Carpeta `Features/Notifications/History`, pestaña «Historial de correos». Lee `notify.EmailMessages`: huéspedes y equipo, por página y desde la base.
+
+- **«Sin enviar»:** sin clave de Resend, `LogEmailTransport` marca el correo como `sent` para no reintentarlo. El historial reconoce su id (`LogEmailTransport.IdPrefix`) y no lo da por enviado.
+- **No enseña el cuerpo:** los correos al equipo traen enlaces para fijar contraseñas.
+- **No enseña el error del proveedor:** viene en inglés. Se explica con un texto propio y el original queda en `LastError`.
+- **Los números de los filtros** respetan la búsqueda, el público y el periodo, pero no el resultado elegido.
+- No ofrece reenvíos.
+
+#### `GuestEmailsPanel`
+
+La vista previa es el mismo HTML que se envía, dentro de un `iframe` con `sandbox`. El panel sigue montado al cambiar de pestaña para no perder lo que se está escribiendo.
+
+#### Pruebas
+
+`GuestEmailTemplateTests` (textos y condiciones) y `GuestEmailSqlTests` (cuándo sale cada uno, con el reloj en 2031 para no mezclarse con las reservas sembradas).

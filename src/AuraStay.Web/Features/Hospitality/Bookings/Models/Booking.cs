@@ -77,6 +77,9 @@ public sealed record Booking
     /// <summary>País del teléfono (ISO alfa-2). Fija la lada y cuántos dígitos tiene.</summary>
     public string GuestPhoneCountry { get; init; } = PhoneCountries.DefaultIso;
     public string? GuestNotes { get; init; }
+
+    /// <summary>El idioma de sus correos. <c>null</c> = el del alojamiento.</summary>
+    public string? GuestLanguage { get; init; }
     public required int Adults { get; init; }
     public int Children { get; init; }
 

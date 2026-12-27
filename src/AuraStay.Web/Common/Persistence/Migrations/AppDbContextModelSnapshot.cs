@@ -263,6 +263,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<DateTime?>("IcalLastSeenAtUtc")
                         .HasColumnType("datetime2(3)");
 
+                    b.Property<string>("LanguageCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("nchar(2)")
+                        .IsFixedLength();
+
                     b.Property<decimal>("PaidAmount")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
@@ -1180,6 +1185,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("datetime2(3)")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<string>("DedupKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime?>("DeliveredAtUtc")
                         .HasColumnType("datetime2(3)");
 
@@ -1245,6 +1254,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("nvarchar(150)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DedupKey")
+                        .IsUnique()
+                        .HasFilter("[DedupKey] IS NOT NULL");
 
                     b.HasIndex("NextAttemptAtUtc")
                         .HasDatabaseName("IX_EmailMessages_Due")
@@ -1491,6 +1504,43 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("PropertyId");
 
                     b.ToTable("GuestConversationArchives", "ops");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.GuestEmailRule", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int?>("DaysBefore")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EnabledSinceUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShowSteps")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PropertyId", "Kind");
+
+                    b.ToTable("GuestEmailRules", "notify", t =>
+                        {
+                            t.HasCheckConstraint("CK_GuestEmailRules_DaysBefore", "[DaysBefore] IS NULL OR [DaysBefore] BETWEEN 1 AND 30");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.GuestMessage", b =>
@@ -5221,6 +5271,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Booking");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.GuestEmailRule", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.GuestMessage", b =>

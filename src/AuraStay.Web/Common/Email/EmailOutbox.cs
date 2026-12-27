@@ -43,10 +43,10 @@ public sealed class EmailOutbox(IDbContextFactory<AppDbContext> dbFactory, IOpti
 
     /// <summary>
     /// Deja el correo en la bandeja y guarda. Si la dirección rebotó o marcó
-    /// spam antes, queda como suprimido y no sale.
+    /// spam antes, queda como suprimido y no sale. Con <paramref name="dedupKey"/>, un segundo correo con la misma clave falla por repetido.
     /// </summary>
     public async Task<E.EmailMessage> EnqueueAsync(Guid propertyId, string kind, string to, string? toName,
-        EmailContent content, Guid? relatedId, CancellationToken ct = default)
+        EmailContent content, Guid? relatedId, string? dedupKey = null, CancellationToken ct = default)
     {
         var address = EmailSenderRules.NormalizeAddress(to);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -78,6 +78,7 @@ public sealed class EmailOutbox(IDbContextFactory<AppDbContext> dbFactory, IOpti
             Status = suppressed ? EmailStatus.Suppressed : EmailStatus.Queued,
             LastError = suppressed ? "La dirección rebotó o marcó un correo como spam: ya no se le escribe." : null,
             RelatedEntityId = relatedId,
+            DedupKey = dedupKey,
             NextAttemptAtUtc = now,
             CreatedAtUtc = now
         };

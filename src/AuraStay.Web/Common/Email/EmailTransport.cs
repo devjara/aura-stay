@@ -41,6 +41,9 @@ public interface IEmailTransport
 /// </summary>
 public sealed class LogEmailTransport(IOptions<EmailOptions> options, ILogger<LogEmailTransport> log) : IEmailTransport
 {
+    /// <summary>Cómo empieza el id de lo que solo se escribió en el log. El historial lo usa para no darlo por enviado.</summary>
+    public const string IdPrefix = "log-";
+
     public bool SendsForReal => false;
 
     /// <summary>Si la URL pública del panel es la de la propia máquina.</summary>
@@ -56,6 +59,6 @@ public sealed class LogEmailTransport(IOptions<EmailOptions> options, ILogger<Lo
             log.LogWarning("Correo {Kind} a {To} no enviado: falta la clave de Resend. Asunto: {Subject}.",
                 email.Kind, email.To, email.Subject);
 
-        return Task.FromResult(EmailSendResult.Sent($"log-{email.Id:N}"));
+        return Task.FromResult(EmailSendResult.Sent($"{IdPrefix}{email.Id:N}"));
     }
 }

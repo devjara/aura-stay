@@ -105,7 +105,7 @@ public sealed class StaffAlertMailer(IDbContextFactory<AppDbContext> dbFactory, 
         foreach (var person in recipients)
         {
             await outbox.EnqueueAsync(propertyId, Kind, person.Email, person.Name,
-                EmailTemplates.StaffAlert(brand, person.Name, title, message, code, link, module), relatedId, ct);
+                EmailTemplates.StaffAlert(brand, person.Name, title, message, code, link, module), relatedId, ct: ct);
         }
     }
 }

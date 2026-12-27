@@ -1,5 +1,7 @@
 # Correo del alojamiento · propuesta visual
 
+> **26 de diciembre de 2026:** los correos al huésped ya están programados con otra maqueta aprobada, [«Correos al huésped»](https://claude.ai/artifact/64Xs37prwjuMviR3SFPUUR). Lo que hacen está en [notifications.md](../../technical/modules/notifications.md). El **historial** también está hecho, a partir de esta propuesta.
+
 Abrir [email-preview.html](email-preview.html) para revisar confirmación, recordatorio e historial. Es una propuesta independiente, con datos de ejemplo, filtros locales, teclado y variantes clara/oscura. No envía correos ni consulta la base. No se publican estos datos de ejemplo en el panel.
 
 La configuración real de remitente y dominio vive en Configuración › Avisos, pestaña «Correo del alojamiento» (`/configuration/notifications`), conectada al contrato existente `PropertyEmailService`. Permite nombre del remitente, respuesta, dirección con dominio propio, alta/comprobación del dominio y retirada con confirmación. El estado de envío procede de `SendsForReal`; sin proveedor configurado se puede preparar el remitente, pero no conectar ni comprobar dominios. Usa consulta/edición de Notificaciones.
