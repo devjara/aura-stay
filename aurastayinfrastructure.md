@@ -22,6 +22,12 @@ Cada tema dice su estado: **Decidido**, **Hecho**, **Sin probar** o **Por decidi
 - **Un solo SQL Server** con una base y un usuario por cliente. SQL Server pide unos 2 GB; uno por cliente multiplicaría ese gasto.
 - **Un solo proceso por cliente.** El chat reparte los mensajes en memoria: dos contenedores del mismo cliente no se verían entre sí.
 
+**Aislamiento y dominios** (27 de diciembre de 2026):
+
+- **Un tenant es un contenedor, una base y un subdominio.** Varias propiedades en una instalación, solo si son del mismo dueño.
+- **Recomendado:** `<cliente>.stay.auralaps.com`, con un registro comodín `*.stay`. El demo, `demo.stay.auralaps.com`; n8n, `n8n.auralaps.com`. Un cliente puede usar después su propio dominio.
+- Los certificados se publican en registros abiertos: el subdominio no debe llevar nada que haya que ocultar.
+
 Falta para que «personalizado» sea completo: sacar a configuración los textos fijos, como «Tus cabañas» del panel.
 
 ## 2. Máquinas
@@ -89,7 +95,7 @@ Falta para que «personalizado» sea completo: sacar a configuración los textos
 
 ## 8. Pendientes, en orden
 
-1. Subir la rama `feature/docker-clients` y abrir el PR a `develop`.
+1. Crear los registros DNS e instalar el demo en Hetzner.
 2. Instalar Ubuntu Server en la computadora vieja y confirmar su procesador.
 3. Primera prueba completa: levantar, entrar, reservar, respaldar, restaurar y actualizar. Medir el consumo.
 4. Aviso de días para pagar y página de «servicio en pausa».

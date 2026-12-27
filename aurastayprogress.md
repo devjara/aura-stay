@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
 **Última actualización:** 27 de diciembre de 2026 · apartado 185, eventos y conexión con n8n.
-**Base integrada:** `develop` en `3d165c0` (PR #44), desplegado en DEV como `0.2.0-dev.192`. Nada a UAT ni a producción.
-**Trabajo en curso:** PR #45 (Docker), abierto; y rama `feature/automation-events`, que sale de ella. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2469 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
+**Base integrada:** `develop` en `79a6532` (PR #45). Nada a UAT ni a producción.
+**Trabajo en curso:** rama `feature/automation-events`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2483 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
 **Dónde empezar:** apartado 185, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
