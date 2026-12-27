@@ -29,6 +29,18 @@ public class LeadTests
         new(Guid.NewGuid(), title, type, Today.AddDays(days), guests, client, email, phone,
             null, blocks, status, assignedTo, assignedName, DateTime.UtcNow);
 
+    /// <summary>Lo descartado y lo que ya pasó y está pagado no estorban; lo que aún se debe, sí se ve.</summary>
+    [Fact]
+    public void Current_hides_only_what_is_closed()
+    {
+        var filter = new LeadFilter();
+
+        Assert.True(filter.Matches(Row(-3, status: InquiryStatus.Confirmed) with { VenueFee = 1000m, Paid = 400m }, Today));
+        Assert.False(filter.Matches(Row(-3, status: InquiryStatus.Confirmed) with { VenueFee = 1000m, Paid = 1000m }, Today));
+        Assert.True(filter.Matches(Row(-3), Today));
+        Assert.False(filter.Matches(Row(status: InquiryStatus.Discarded), Today));
+    }
+
     /// <summary>
     /// «Abiertas» es Nuevas más En revisión, y nada más.
     /// </summary>
@@ -51,11 +63,11 @@ public class LeadTests
     }
 
     [Fact]
-    public void The_filter_starts_on_open_and_does_not_count_as_a_filter()
+    public void The_filter_starts_on_current_and_does_not_count_as_a_filter()
     {
         var filter = new LeadFilter();
 
-        Assert.Equal(StatusFilter.Open, filter.Status);
+        Assert.Equal(StatusFilter.Current, filter.Status);
         Assert.False(filter.HasAny);
     }
 
@@ -127,20 +139,59 @@ public class LeadTests
     }
 
     /// <summary>
-    /// Las fechas bloqueadas se cuentan sin repetir.
+    /// Lo que se debe cuenta aunque el evento ya haya pasado, y quien pagó de más no resta.
     /// </summary>
     [Fact]
-    public void Blocked_dates_count_days_and_not_rows()
+    public void Money_separates_what_is_in_play_from_what_is_owed()
     {
         IReadOnlyList<InquiryRow> all =
         [
-            Row(10, status: InquiryStatus.Confirmed, blocks: true),
-            Row(10, status: InquiryStatus.InReview, blocks: true),
-            Row(20, status: InquiryStatus.Confirmed, blocks: true),
-            Row(30, status: InquiryStatus.Confirmed, blocks: false)
+            Row(status: InquiryStatus.New) with { VenueFee = 5000m },
+            Row(status: InquiryStatus.InReview) with { VenueFee = 1000m, Lodging = 2000m },
+            Row(status: InquiryStatus.Confirmed) with { VenueFee = 10000m, Paid = 4000m },
+            Row(-2, status: InquiryStatus.Confirmed) with { VenueFee = 3000m, Paid = 1000m },
+            Row(status: InquiryStatus.Confirmed) with { VenueFee = 100m, Paid = 900m },
+            Row(status: InquiryStatus.Discarded) with { VenueFee = 99999m }
         ];
 
-        Assert.Equal(2, LeadKpis.From(all, Today).WeddingDatesBlocked);
+        var kpis = LeadKpis.From(all, Today, DateTime.UtcNow);
+
+        Assert.Equal(8000m, kpis.InPlay);
+        Assert.Equal(10100m, kpis.ConfirmedTotal);
+        Assert.Equal(8000m, kpis.Owed);
+        Assert.Equal(2, kpis.OwingCount);
+    }
+
+    /// <summary>A las 24 horas exactas ya es tarde, y solo para lo que nadie ha tomado.</summary>
+    [Theory]
+    [InlineData(23, InquiryStatus.New, false)]
+    [InlineData(24, InquiryStatus.New, true)]
+    [InlineData(72, InquiryStatus.InReview, false)]
+    public void Late_starts_at_a_day_without_an_answer(int hours, InquiryStatus status, bool expected)
+    {
+        var row = Row(status: status);
+
+        Assert.Equal(expected, row.IsLate(row.CreatedAtUtc.AddHours(hours)));
+    }
+
+    /// <summary>Todos los tipos tienen nombre e icono propios: ninguno cae en el de otro.</summary>
+    [Fact]
+    public void Every_type_has_its_own_name_and_icon()
+    {
+        Assert.Equal(EventTypeText.All.Count, EventTypeText.All.Select(EventTypeText.Label).Distinct().Count());
+        Assert.Equal(EventTypeText.All.Count, EventTypeText.All.Select(EventTypeText.Icon).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(10, 8, "10 lugares: caben todos")]
+    [InlineData(10, 11, "10 lugares: 1 se va a dormir a otro lado")]
+    [InlineData(10, 15, "10 lugares: 5 se van a dormir a otro lado")]
+    public void The_places_say_who_does_not_fit(int places, int guests, string expected)
+    {
+        var plan = new EventPlan(Guid.NewGuid(), [new(Guid.NewGuid(), "Cabaña 1", places, 1000m, true, false, null), new(Guid.NewGuid(), "Cabaña 2", 4, 1000m, false, false, null)],
+            [], new EventRule(PrivateEventType.Birthday), []);
+
+        Assert.Equal(expected, plan.PlacesLabel(guests));
     }
 
     [Fact]
@@ -154,7 +205,7 @@ public class LeadTests
             Row(8, status: InquiryStatus.New, guests: 500)
         ];
 
-        var kpis = LeadKpis.From(all, Today);
+        var kpis = LeadKpis.From(all, Today, DateTime.UtcNow);
 
         Assert.Equal(2, kpis.UpcomingConfirmed);
         Assert.Equal(72, kpis.UpcomingGuests);
@@ -163,8 +214,8 @@ public class LeadTests
     [Fact]
     public void Needs_attention_only_when_something_is_unanswered()
     {
-        Assert.True(LeadKpis.From([Row(status: InquiryStatus.New)], Today).NeedsAttention);
-        Assert.False(LeadKpis.From([Row(status: InquiryStatus.Confirmed)], Today).NeedsAttention);
+        Assert.True(LeadKpis.From([Row(status: InquiryStatus.New)], Today, DateTime.UtcNow).NeedsAttention);
+        Assert.False(LeadKpis.From([Row(status: InquiryStatus.Confirmed)], Today, DateTime.UtcNow).NeedsAttention);
     }
 
     [Theory]

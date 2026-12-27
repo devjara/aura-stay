@@ -204,7 +204,8 @@ public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
         return true;
     }
 
-    private static async Task<IReadOnlyList<string>> ConflictsAsync(AppDbContext db, Guid propertyId, Guid unitId,
+    /// <summary>Qué ocupa una unidad en [from, to), leído en el contexto de quien va a guardar.</summary>
+    internal static async Task<IReadOnlyList<string>> ConflictsAsync(AppDbContext db, Guid propertyId, Guid unitId,
         DateOnly from, DateOnly to, Guid? ignoreBlockId, CancellationToken ct)
     {
         var reasons = new List<string>();

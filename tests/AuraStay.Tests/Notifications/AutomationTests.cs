@@ -82,7 +82,7 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             Url = "https://n8n.example/webhook",
             ProtectedSecret = _protection.CreateProtector(NotificationCenterService.SecretPurpose).Protect("secreto-de-prueba-largo"),
             CreatedAtUtc = DateTime.UtcNow,
-            Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received" }
+            Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received", "events.private_inquiry_created", "events.confirmed" }
                 .Select(e => new E.WebhookSubscription { WebhookEndpointId = _endpoint, EventType = e })]
         });
         await db.SaveChangesAsync();
@@ -131,6 +131,46 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
         Assert.Equal(["booking.cancelled", "booking.confirmed", "booking.created", "payment.received"], _n8n.Events.Order());
         Assert.Contains("\"amount\": 1200", Assert.Single(_n8n.Bodies, b => b.Contains("payment.received")));
         Assert.All(_n8n.Bodies, b => Assert.DoesNotContain("@automation.test", b));
+    }
+
+    /// <summary>Un evento privado avisa al entrar y al confirmarse, una vez cada cosa y sin el correo del cliente.</summary>
+    [Fact]
+    public async Task A_private_event_reaches_n8n_when_it_arrives_and_when_it_is_confirmed()
+    {
+        await PassAsync();
+        _time.Advance(TimeSpan.FromMinutes(5));
+        var id = Guid.CreateVersion7();
+        _bookings.Add(id);
+        await using (var db = database.CreateContext())
+        {
+            db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
+            {
+                Id = id, PropertyId = SeedIds.Property, EventType = PrivateEventType.Quinceanera, Title = new string('x', 180), DesiredDate = Today.AddDays(40),
+                EstimatedGuests = 80, ClientName = "Marta", ClientEmail = "marta@automation.test", Status = InquiryStatus.New, VenueFee = 35000m, CreatedAtUtc = Now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            await PassAsync();
+            await PassAsync();
+            Assert.Equal(["events.private_inquiry_created"], _n8n.Events);
+
+            await using (var db = database.CreateContext())
+                await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, InquiryStatus.Confirmed).SetProperty(i => i.ConfirmedAtUtc, Now));
+
+            await PassAsync();
+            await PassAsync();
+            Assert.Equal(["events.confirmed", "events.private_inquiry_created"], _n8n.Events.Order());
+            Assert.All(_n8n.Bodies, b => Assert.DoesNotContain("@automation.test", b));
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == id).ExecuteDeleteAsync();
+        }
     }
 
     /// <summary>Lo que se registró con fecha futura espera a su hora.</summary>

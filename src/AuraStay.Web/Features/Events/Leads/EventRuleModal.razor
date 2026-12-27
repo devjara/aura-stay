@@ -1,0 +1,63 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+
+<AppDialog Id="event-rule" Title="@($"Reglas para {EventTypeText.Label(Rule.Type)}")" OnClose="CloseAsync">
+    <EditForm Model="this" OnSubmit="SubmitAsync">
+        <div class="modal-body d-flex flex-column gap-3">
+            @if (_error is { } error)
+            {
+                <div class="alert alert-danger py-2 mb-0" role="alert">@error</div>
+            }
+            <p class="mb-0">Valen para todos los eventos de este tipo. Deja vacío lo que no apliques.</p>
+            <div>
+                <label class="form-label" for="er-guests">Máximo de personas</label>
+                <input id="er-guests" type="number" class="form-control" min="1" max="5000" @bind="_maxGuests" />
+            </div>
+            <div>
+                <label class="form-label" for="er-music">Música hasta las</label>
+                <input id="er-music" type="time" class="form-control" @bind="_musicUntil" />
+            </div>
+            <div>
+                <label class="form-label" for="er-deposit">Depósito por daños</label>
+                <CurrencyInput id="er-deposit" class="form-control" @bind-Value="_deposit" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar reglas")</button>
+        </div>
+    </EditForm>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public EventRule Rule { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el motivo si no se guardó, o <c>null</c>.</summary>
+    [Parameter, EditorRequired] public Func<EventRule, Task<string?>> OnSubmit { get; set; } = null!;
+
+    private int? _maxGuests;
+    private TimeOnly? _musicUntil;
+    private decimal _deposit;
+    private bool _saving;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _maxGuests = Rule.MaxGuests;
+        _musicUntil = Rule.MusicUntil;
+        _deposit = Rule.DamageDeposit ?? 0m;
+    }
+
+    private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (_saving)
+            return;
+
+        _saving = true;
+        _error = null;
+        _error = await OnSubmit(new EventRule(Rule.Type, _maxGuests, _musicUntil, _deposit > 0m ? _deposit : null));
+        _saving = false;
+    }
+}

@@ -1,0 +1,33 @@
+.lead-list { display: flex; flex-direction: column; gap: 1.125rem; }
+.lead-list__group { display: flex; flex-direction: column; gap: .625rem; }
+.lead-list__title { margin: 0; font-size: .9375rem; font-weight: 600; }
+.lead-list__title span { color: #64748b; font-weight: 500; }
+.lead-list__item {
+    display: flex; align-items: center; gap: .875rem; width: 100%; padding: .8125rem .9375rem; text-align: left; color: inherit;
+    border: 1.5px solid rgba(100, 116, 139, .18); border-radius: 1rem; background: var(--custom-white);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 20px -10px rgba(16, 24, 40, .12);
+}
+.lead-list__item:hover { border-color: rgba(72, 166, 155, .6); }
+.lead-list__item[aria-pressed="true"] { border-color: #0f766e; }
+.lead-list__item:focus-visible { outline: 3px solid #48a69b; outline-offset: 2px; }
+.lead-list__date {
+    flex: 0 0 3.25rem; padding: .4375rem 0; border-radius: .75rem; line-height: 1.15;
+    display: flex; flex-direction: column; align-items: center; background: var(--event-bg); color: var(--event-ink);
+}
+.lead-list__date strong { font-size: 1.0625rem; }
+.lead-list__date span { font-size: .75rem; }
+.lead-list__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .125rem; font-size: .8125rem; color: #475569; }
+.lead-list__text strong { font-size: .9375rem; color: var(--default-text-color); overflow-wrap: anywhere; }
+.lead-list__alert { font-weight: 600; }
+.lead-list__alert.is-late { color: #a3352f; }
+.lead-list__alert.is-owed { color: #7a4a00; }
+[data-theme-mode="dark"] .lead-list__text { color: #a9b4c4; }
+[data-tone="purple"] { --event-bg: #efe9fa; --event-ink: #5b3aa0; }
+[data-tone="pink"] { --event-bg: #f8e0ec; --event-ink: #8a3a63; }
+[data-tone="orange"] { --event-bg: #fdeee2; --event-ink: #8f4312; }
+[data-tone="blue"] { --event-bg: #e3f1fa; --event-ink: #005c80; }
+[data-tone="amber"] { --event-bg: #fdf0d5; --event-ink: #7a4a00; }
+[data-tone="teal"] { --event-bg: #d9eeeb; --event-ink: #0b5a54; }
+[data-tone="gray"] { --event-bg: #eef2f6; --event-ink: #475569; }
+[data-theme-mode="dark"] .lead-list__alert.is-late { color: #f2a19b; }
+[data-theme-mode="dark"] .lead-list__alert.is-owed { color: #f2be6e; }

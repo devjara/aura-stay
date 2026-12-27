@@ -68,6 +68,19 @@
                                                        Options="_dateOptions" OnChange="OnDateChanged" />
                                         </div>
                                     </div>
+                                    <div class="inquiry-editor-pair">
+                                        <div>
+                                            <label class="form-label" for="iq-nights">Noches de hospedaje</label>
+                                            <input id="iq-nights" type="number" class="form-control" min="0" max="30" aria-describedby="iq-nights-help"
+                                                   value="@_nights" @onchange="OnNightsChanged" />
+                                            <p id="iq-nights-help" class="inquiry-editor-help">Pon 0 si nadie se queda a dormir.</p>
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="iq-venue">Renta del lugar</label>
+                                            <CurrencyInput id="iq-venue" class="form-control" @bind-Value="_venueFee" aria-describedby="iq-venue-help" />
+                                            <p id="iq-venue-help" class="inquiry-editor-help">Aparte del hospedaje. Puede ser cero.</p>
+                                        </div>
+                                    </div>
                                     <div>
                                         <label class="form-label" for="iq-guests">Invitados estimados</label>
                                         <input id="iq-guests" type="number" class="form-control" min="1" max="5000"
@@ -142,15 +155,6 @@
                                         </select>
                                         <p id="iq-coordinator-help" class="inquiry-editor-help">La persona que dará seguimiento al cliente.</p>
                                     </div>
-                                    <div>
-                                        <label class="form-label" for="iq-status">Estado de la solicitud</label>
-                                        <select id="iq-status" class="form-select" value="@_status" @onchange="OnStatusChanged">
-                                            @foreach (var status in StatusText.All)
-                                            {
-                                                <option value="@status" @key="status">@StatusText.Label(status)</option>
-                                            }
-                                        </select>
-                                    </div>
                                 </div>
                             </section>
 
@@ -164,7 +168,7 @@
                                            checked="@_blocksDate" @onchange="OnBlocksChanged" aria-describedby="iq-blocks-help iq-blocks-status" />
                                     <label class="form-check-label" for="iq-blocks">Bloquea fecha de boda</label>
                                 </div>
-                                <p id="iq-blocks-help" class="inquiry-editor-help">Al confirmar, reserva la fecha para una sola boda. El bloqueo no incluye habitaciones.</p>
+                                <p id="iq-blocks-help" class="inquiry-editor-help">Al confirmar, reserva la fecha para una sola boda.</p>
                                 <p id="iq-blocks-status" class="inquiry-editor-date-status" role="status">
                                     @if (!_blocksDate)
                                     {
@@ -172,7 +176,7 @@
                                     }
                                     else if (_status == InquiryStatus.Confirmed)
                                     {
-                                        <span>La fecha se reservará al guardar, si está disponible.</span>
+                                        <span>La fecha está reservada para este evento.</span>
                                     }
                                     else
                                     {
@@ -185,7 +189,6 @@
                 </div>
 
                 <div class="modal-footer">
-                    <span class="inquiry-editor-footer-note">Estado al guardar: <strong>@StatusText.Label(_status)</strong></span>
                     <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
                     <button type="button" class="btn btn-primary"
                             disabled="@(_saving || _title.Trim().Length == 0)" @onclick="SubmitAsync">
@@ -245,6 +248,8 @@
     private InquiryStatus _status = InquiryStatus.New;
     private DateOnly _date;
     private int _guests = 2;
+    private int _nights = 1;
+    private decimal _venueFee;
     private Guid? _coordinatorId;
     private bool _blocksDate = true;
 
@@ -291,6 +296,8 @@
             _type = row.EventType;
             _date = row.DesiredDate;
             _guests = row.EstimatedGuests;
+            _nights = row.Nights;
+            _venueFee = row.VenueFee;
             _clientName = row.ClientName;
             _email = row.ClientEmail;
             _phone = row.ClientPhone ?? "";
@@ -305,6 +312,8 @@
             _type = PrivateEventType.Wedding;
             _date = DefaultDate;
             _guests = DefaultGuests;
+            _nights = 1;
+            _venueFee = 0m;
             _clientName = "";
             _email = "";
             _phone = "";
@@ -378,11 +387,8 @@
             ? Math.Min(n, 5000)
             : 1;
 
-    private void OnStatusChanged(ChangeEventArgs e)
-    {
-        if (Enum.TryParse<InquiryStatus>(e.Value?.ToString(), out var status))
-            _status = status;
-    }
+    private void OnNightsChanged(ChangeEventArgs e) =>
+        _nights = int.TryParse(e.Value?.ToString(), out var n) ? Math.Clamp(n, 0, 30) : 1;
 
     private void OnCoordinatorChanged(ChangeEventArgs e) =>
         _coordinatorId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
@@ -418,8 +424,9 @@
             _phone,
             _notes,
             _blocksDate,
-            _status,
-            _coordinatorId);
+            _coordinatorId,
+            _nights,
+            _venueFee);
 
         _error = await OnSubmit(draft);
         _saving = false;

@@ -3,149 +3,119 @@
 @rendermode InteractiveServer
 
 @using AuraStay.Web.Common.Domain
-@using Microsoft.AspNetCore.Components.Routing
+@using AuraStay.Web.Common.Security
+@using AuraStay.Web.Common.Ui
 
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject LeadService Store
+@inject EventPlanService Plans
 @inject NavigationManager Nav
 @inject IJSRuntime Js
+@inject ILogger<Leads> Log
 
-<PageTitle>Solicitudes privadas y bodas · AuraStay</PageTitle>
+<PageTitle>Solicitudes de eventos · AuraStay</PageTitle>
 
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
     <div>
-        <h1 class="page-title fw-medium fs-18 mb-0">Solicitudes privadas y bodas</h1>
-        <span class="text-muted fs-12">
-            Gestión de leads de bodas, cenas privadas, grupos (+@InquiryRow.GroupThreshold huéspedes)
-            y celebraciones a medida
-        </span>
+        <h1 class="page-title fw-medium fs-18 mb-0">Solicitudes de eventos</h1>
+        <span class="text-muted fs-12">Bodas, XV años, cumpleaños y reuniones, con su dinero y sus unidades.</span>
     </div>
-
-    <div class="d-flex align-items-center flex-wrap gap-2">
-        <nav aria-label="Ruta">
-            <ol class="breadcrumb mb-0 fs-12">
-                <li class="breadcrumb-item"><span class="text-muted">Módulos</span></li>
-                <li class="breadcrumb-item"><span class="text-muted">Eventos</span></li>
-                <li class="breadcrumb-item active" aria-current="page">Solicitudes privadas</li>
-            </ol>
-        </nav>
-
-        <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización">
-            <button type="button"
-                    class="btn @(_mode == ViewMode.Table ? "btn-primary" : "btn-light")"
-                    @onclick="() => _mode = ViewMode.Table">
-                <i class="ti ti-list me-1"></i>Tabla
-            </button>
-            <button type="button"
-                    class="btn @(_mode == ViewMode.Board ? "btn-primary" : "btn-light")"
-                    @onclick="() => _mode = ViewMode.Board">
-                <i class="ti ti-layout-kanban me-1"></i>Tablero
-            </button>
-        </div>
-
-        <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNew">
-            <i class="ti ti-plus me-1"></i>Nueva solicitud
-        </button>
-    </div>
+    <button type="button" class="btn btn-primary" @onclick="OpenNew"><i class="ti ti-plus me-1" aria-hidden="true"></i>Nueva solicitud</button>
 </div>
 
-<LeadKpiRow Kpis="_kpis" Inquiries="_all" Today="Store.Today" Loading="_loading" />
-
-<LeadFilterBar Filter="_filter"
-               FilterChanged="OnFilterChanged"
-               Coordinators="_coordinators" />
-
-@if (_loading)
+@if (_failure is { } failure)
 {
-    @if (_mode == ViewMode.Table)
-    {
-        <Skeleton Shape="SkeletonShape.Table" Label="Cargando las solicitudes…" Title="Solicitudes" Columns="@(["Evento / Tipo", "Cliente", "Fecha deseada", "Invitados", "Coordinador", "Estado", "Acciones"])" />
-    }
-    else
-    {
-        <Skeleton Shape="SkeletonShape.Board" Label="Cargando las solicitudes…" />
-    }
-}
-else if (_mode == ViewMode.Table)
-{
-    <LeadTable Empty="EmptyView" Rows="_visible"
-               TotalRows="_all.Count"
-               Today="Store.Today"
-               OnOpen="OpenDetail"
-               OnEdit="OpenEdit"
-               OnGuests="OpenGuestsAsync"
-               OnAdvance="OnAdvanceAsync" />
+    <LoadError What="las solicitudes de eventos" Failure="failure" Size="EmptySize.Page" OnRetry="ReloadAsync" />
 }
 else
 {
-    <LeadBoard Rows="_visible"
-               Today="Store.Today"
-               OnOpen="OpenDetail"
-               OnMove="OnAdvanceAsync" />
-}
+    <LeadKpiRow Kpis="_kpis" Loading="_loading" />
 
-<LeadDetailModal IsOpen="_showDetail"
-                 Row="_detail"
-                 Coordinators="_coordinators"
-                 Today="Store.Today"
-                 Clash="_detailClash"
-                 OnClose="CloseDetail"
-                 OnEdit="OpenEdit"
-                 OnBlockUnits="GoToManualBlocks"
-                 OnStatus="DetailStatusAsync"
-                 OnAssign="DetailAssignAsync"
-                 OnCopy="CopyAsync" />
+    <LeadFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" Coordinators="_coordinators" />
 
-<InquiryGuestsModal IsOpen="_showGuests"
-                    Row="_guestsOf"
-                    Roster="_roster"
-                    OnClose="CloseGuests"
-                    OnAdd="AddGuestAsync"
-                    OnUpdate="UpdateGuestAsync"
-                    OnRemove="RemoveGuestAsync" />
-
-<InquiryModal IsOpen="_showForm"
-              Editing="_editing"
-              Coordinators="_coordinators"
-              DefaultDate="_defaultDate"
-              DefaultGuests="_defaultGuests"
-              OnClose="CloseForm"
-              OnSubmit="SubmitAsync"
-              LookupClash="LookupClashAsync" />
-
-@code {
-    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
-    private RenderFragment EmptyView => @<text>
+    @if (_loading)
+    {
+        <Skeleton Shape="SkeletonShape.Board" Label="Cargando las solicitudes…" />
+    }
+    else if (_visible.Count == 0)
+    {
         @if (_all.Count == 0)
         {
-            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="Aún no hay solicitudes" Text="Las peticiones de bodas, cenas privadas y grupos aparecerán aquí." Action="Nueva solicitud" OnAction="OpenNew" Policy="module:events:edit" />
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="Aún no hay solicitudes" Text="Las peticiones de bodas, XV años, cumpleaños y grupos aparecerán aquí." Action="Nueva solicitud" OnAction="OpenNew" Policy="module:events:edit" />
         }
         else if (_filter.HasAny)
         {
-            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna solicitud coincide" Text="Prueba con otro estado, tipo o coordinador." OnAction="() => OnFilterChanged(new LeadFilter())" />
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna solicitud coincide" Text="Prueba con otro estado, tipo o coordinador." OnAction="() => OnFilterChangedAsync(new LeadFilter())" />
         }
         else
         {
-            <EmptyState Art="EmptyArt.Events" Kind="EmptyKind.AllDone" Title="Sin solicitudes abiertas" Text="Todas están cerradas. Las nuevas aparecerán aquí." Action="Ver todas" ActionIcon="ti ti-eye" OnAction="() => OnFilterChanged(new LeadFilter { Status = StatusFilter.All })" />
+            <EmptyState Art="EmptyArt.Events" Kind="EmptyKind.AllDone" Title="Sin solicitudes vigentes" Text="Todas están cerradas. Las nuevas aparecerán aquí." Action="Ver todas" ActionIcon="ti ti-eye" OnAction="() => OnFilterChangedAsync(new LeadFilter { Status = StatusFilter.All })" />
         }
-    </text>;
+    }
+    else
+    {
+        <div class="leads-layout @(_opened ? "is-open" : "")">
+            <div class="leads-layout__list">
+                <LeadList Rows="_visible" SelectedId="_selected?.Id" NowUtc="_now" OnSelect="OpenAsync" />
+            </div>
+            <div class="leads-layout__card">
+                @if (_planFailure is { } planFailure)
+                {
+                    <LoadError What="este evento" Failure="planFailure" OnRetry="LoadPlanAsync" />
+                }
+                else if (_selected is { } row && _plan is { } plan && plan.InquiryId == row.Id)
+                {
+                    <EventCard Row="row" Plan="plan" Coordinators="_coordinators" Clash="_clash" Busy="_busy"
+                               OnBack="() => _opened = false" OnStatus="SetStatusAsync" OnUnit="ToggleUnitAsync" OnPay="OpenPaymentAsync"
+                               OnTask="ToggleTaskAsync" OnRemoveTask="RemoveTaskAsync" OnAddTask="AddTaskAsync" OnRules="OpenRulesAsync"
+                               OnGuests="OpenGuestsAsync" OnCopy="CopyAsync" OnEdit="OpenEdit" OnAssign="AssignAsync" />
+                }
+                else
+                {
+                    <Skeleton Shape="SkeletonShape.Board" Label="Cargando el evento…" />
+                }
+            </div>
+        </div>
+    }
+}
 
-    private enum ViewMode { Table, Board }
+@if (_showPayment && _selected is { } paying)
+{
+    <EventPaymentModal @key="paying.Id" Row="paying" OnClose="() => _showPayment = false" OnSubmit="PayAsync" />
+}
+
+@if (_showRules && _plan is { } ruled)
+{
+    <EventRuleModal @key="ruled.InquiryId" Rule="ruled.Rule" OnClose="() => _showRules = false" OnSubmit="SaveRulesAsync" />
+}
+
+<InquiryGuestsModal IsOpen="_showGuests" Row="_guestsOf" Roster="_roster" OnClose="CloseGuests"
+                    OnAdd="AddGuestAsync" OnUpdate="UpdateGuestAsync" OnRemove="RemoveGuestAsync" />
+
+<InquiryModal IsOpen="_showForm" Editing="_editing" Coordinators="_coordinators" DefaultDate="_defaultDate" DefaultGuests="_defaultGuests"
+              OnClose="CloseForm" OnSubmit="SubmitAsync" LookupClash="LookupClashAsync" />
+
+@code {
+    private readonly LatestLoad _planLoad = new();
 
     private IReadOnlyList<InquiryRow> _all = [];
     private IReadOnlyList<InquiryRow> _visible = [];
     private IReadOnlyList<Coordinator> _coordinators = [];
     private LeadKpis _kpis = LeadKpis.Empty;
-
     private LeadFilter _filter = new();
-    private ViewMode _mode = ViewMode.Table;
-
+    private DateTime _now = DateTime.UtcNow;
+    private LoadFailure? _failure;
+    private LoadFailure? _planFailure;
     private bool _loading = true;
 
-    private bool _showDetail;
-    private InquiryRow? _detail;
-    private WeddingClash? _detailClash;
+    private InquiryRow? _selected;
+    private EventPlan? _plan;
+    private WeddingClash? _clash;
+    private bool _opened;
+    private bool _busy;
+    private bool _showPayment;
+    private bool _showRules;
 
     private bool _showGuests;
     private InquiryRow? _guestsOf;
@@ -173,17 +143,12 @@ else
     {
         await ReloadAsync();
 
-        _loading = false;
-
-        if (NewInquiry && await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events))
+        if (NewInquiry && await Gate.CheckAsync(ModuleAccess.Events))
             ApplyQueryPreload();
     }
 
     private void ApplyQueryPreload()
     {
-        if (!NewInquiry)
-            return;
-
         _editing = null;
         _defaultDate = DateOnly.TryParse(DateParam, out var date) ? date : Store.Today.AddDays(30);
         _defaultGuests = Guests is { } g && g > 0 ? g : 2;
@@ -205,59 +170,197 @@ else
     }
 
     /// <summary>
-    /// Relee la bandeja y recalcula todo lo que se pinta.
+    /// Relee la lista, los indicadores y la ficha abierta.
     /// </summary>
     private async Task ReloadAsync()
     {
-        _all = await Store.AllAsync();
-        _coordinators = await Store.CoordinatorsAsync();
-        _kpis = LeadKpis.From(_all, Store.Today);
-
-        ApplyFilter();
-
-        if (_detail is { } open)
+        try
         {
-            _detail = _all.FirstOrDefault(i => i.Id == open.Id);
+            _all = await Store.AllAsync();
+            _coordinators = await Store.CoordinatorsAsync();
+            _failure = null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _failure = Log.ReportLoad(ex, "las solicitudes de eventos");
+            return;
+        }
+        finally
+        {
+            _loading = false;
+        }
 
-            if (_detail is null)
-                _showDetail = false;
-            else
-                _detailClash = await Store.WeddingClashAsync(_detail.DesiredDate, _detail.Id);
+        _now = DateTime.UtcNow;
+        _kpis = LeadKpis.From(_all, Store.Today, _now);
+        ApplyFilter();
+        await LoadPlanAsync();
+    }
+
+    /// <summary>Filtra y conserva la ficha abierta; si ya no está a la vista, abre la primera.</summary>
+    private void ApplyFilter()
+    {
+        _visible = [.. _all.Where(i => _filter.Matches(i, Store.Today))];
+        var kept = _visible.FirstOrDefault(i => i.Id == _selected?.Id);
+
+        if (kept is null)
+            _opened = false;
+
+        _selected = kept ?? StatusText.Pipeline.SelectMany(s => _visible.Where(i => i.Status == s)).FirstOrDefault();
+    }
+
+    private async Task LoadPlanAsync()
+    {
+        var ticket = _planLoad.Begin();
+        _planFailure = null;
+
+        if (_selected is not { } row)
+        {
+            _plan = null;
+            return;
+        }
+
+        try
+        {
+            var plan = await Plans.LoadAsync(row.Id);
+            var clash = row.BlocksWeddingDate ? await Store.WeddingClashAsync(row.DesiredDate, row.Id) : null;
+
+            if (!ticket.IsCurrent)
+                return;
+
+            _plan = plan;
+            _clash = clash;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (ticket.IsCurrent)
+                _planFailure = Log.ReportLoad(ex, "este evento");
         }
     }
 
-    private void ApplyFilter() =>
-        _visible = [.. _all.Where(i => _filter.Matches(i, Store.Today))];
-
-    private void OnFilterChanged(LeadFilter filter)
+    private async Task OnFilterChangedAsync(LeadFilter filter)
     {
+        var before = _selected?.Id;
         _filter = filter;
-
         ApplyFilter();
+
+        if (_selected?.Id != before)
+            await LoadPlanAsync();
     }
 
-    private async Task OpenDetail(InquiryRow row)
+    private async Task OpenAsync(InquiryRow row)
     {
-        _detail = row;
-        _detailClash = row.BlocksWeddingDate
-            ? await Store.WeddingClashAsync(row.DesiredDate, row.Id)
-            : null;
-        _showDetail = true;
+        _opened = true;
+
+        if (_selected?.Id == row.Id && _plan is not null)
+            return;
+
+        _selected = row;
+        await LoadPlanAsync();
     }
 
-    private void CloseDetail()
+    /// <summary>Hace un cambio, dice por qué no se pudo o relee todo.</summary>
+    private async Task ChangeAsync(Func<Task<string?>> change, string? done = null)
     {
-        _showDetail = false;
-        _detail = null;
-        _detailClash = null;
+        if (_busy || !await Gate.CheckAsync(ModuleAccess.Events))
+            return;
+
+        _busy = true;
+
+        try
+        {
+            var error = await TryAsync(change);
+            await ReloadAsync();
+
+            if (error is not null)
+                Toasts.Error(error);
+            else if (done is not null)
+                Toasts.Success(done);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
-    private async Task OpenGuestsAsync(InquiryRow row)
+    private async Task<string?> TryAsync(Func<Task<string?>> change)
     {
-        _guestsOf = row;
-        _roster = await Store.GuestsAsync(row.Id);
+        try
+        {
+            return await change();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Log.ReportAction(ex);
+        }
+    }
 
-        _showGuests = true;
+    private Task SetStatusAsync(InquiryStatus status) => _selected is not { } row ? Task.CompletedTask
+        : ChangeAsync(() => Plans.SetStatusAsync(row.Id, status), status switch
+        {
+            InquiryStatus.Confirmed => $"«{row.Title}» está confirmado.",
+            InquiryStatus.Discarded => $"«{row.Title}» quedó descartado.",
+            _ => $"«{row.Title}» pasó a En revisión."
+        });
+
+    private Task ToggleUnitAsync(EventUnitOption unit) => _selected is not { } row ? Task.CompletedTask
+        : ChangeAsync(() => Plans.SetUnitAsync(row.Id, unit.UnitId, !unit.IsPicked));
+
+    private Task ToggleTaskAsync(EventTask task) => ChangeAsync(() => Plans.SetTaskAsync(task.Id, !task.IsDone));
+
+    private Task RemoveTaskAsync(EventTask task) => ChangeAsync(() => Plans.RemoveTaskAsync(task.Id));
+
+    private Task AddTaskAsync(string name) => _selected is not { } row ? Task.CompletedTask
+        : ChangeAsync(() => Plans.AddTaskAsync(row.Id, name));
+
+    private Task AssignAsync(Guid? person) => _selected is not { } row ? Task.CompletedTask
+        : ChangeAsync(() => Store.AssignAsync(row.Id, person), person is null ? "Sin responsable." : "Responsable actualizado.");
+
+    private async Task OpenPaymentAsync() => _showPayment = await Gate.CheckAsync(ModuleAccess.Payments);
+
+    private async Task<string?> PayAsync(EventPaymentDraft draft)
+    {
+        if (await TryAsync(() => Plans.RegisterPaymentAsync(draft)) is { } error)
+            return error;
+
+        _showPayment = false;
+        await ReloadAsync();
+        Toasts.Success("Pago registrado.");
+        StateHasChanged();
+        return null;
+    }
+
+    private async Task OpenRulesAsync() => _showRules = await Gate.CheckAsync(ModuleAccess.Events);
+
+    private async Task<string?> SaveRulesAsync(EventRule rule)
+    {
+        if (_selected is not { } row)
+            return EventPlanService.GoneMessage;
+
+        if (await TryAsync(() => Plans.SaveRuleAsync(row.Id, rule)) is { } error)
+            return error;
+
+        _showRules = false;
+        await LoadPlanAsync();
+        Toasts.Success("Reglas guardadas.");
+        StateHasChanged();
+        return null;
+    }
+
+    private async Task OpenGuestsAsync()
+    {
+        if (_selected is not { } row)
+            return;
+
+        try
+        {
+            _roster = await Store.GuestsAsync(row.Id);
+            _guestsOf = row;
+            _showGuests = true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Error(Log.ReportAction(ex, "No pudimos abrir la lista de invitados."));
+        }
     }
 
     /// <summary>
@@ -282,91 +385,48 @@ else
     private async Task<string?> AddGuestAsync(string name, EventGuestKind kind, string? notes) =>
         _guestsOf is not { } row
             ? "Esa solicitud ya no está abierta."
-            : await ReloadRosterAsync(await Store.AddGuestAsync(row.Id, name, kind, notes));
+            : await ReloadRosterAsync(await TryAsync(() => Store.AddGuestAsync(row.Id, name, kind, notes)));
 
-    private async Task<string?> UpdateGuestAsync(
-        Guid guestId, string name, EventGuestKind kind, string? notes) =>
-        await ReloadRosterAsync(await Store.UpdateGuestAsync(guestId, name, kind, notes));
+    private async Task<string?> UpdateGuestAsync(Guid guestId, string name, EventGuestKind kind, string? notes) =>
+        await ReloadRosterAsync(await TryAsync(() => Store.UpdateGuestAsync(guestId, name, kind, notes)));
 
     private async Task<string?> RemoveGuestAsync(Guid guestId) =>
-        await ReloadRosterAsync(await Store.RemoveGuestAsync(guestId));
+        await ReloadRosterAsync(await TryAsync(() => Store.RemoveGuestAsync(guestId)));
 
-    private async Task<string?> DetailStatusAsync(InquiryStatus status)
+    private async Task CopyAsync()
     {
-        if (_detail is not { } row)
-            return null;
+        if (_selected is not { } row)
+            return;
 
-        var error = await Store.SetStatusAsync(row.Id, status);
-
-        if (error is not null)
-            return error;
-
-        await ReloadAsync();
-
-        StateHasChanged();
-
-        return null;
-    }
-
-    private async Task<string?> DetailAssignAsync(Guid? coordinatorId)
-    {
-        if (_detail is not { } row)
-            return null;
-
-        var error = await Store.AssignAsync(row.Id, coordinatorId);
-
-        if (error is not null)
-            return error;
-
-        await ReloadAsync();
-        StateHasChanged();
-
-        return null;
-    }
-
-    private async Task<bool> CopyAsync(string text)
-    {
         try
         {
-            return await Js.InvokeAsync<bool>("auraStayCopyText", text);
+            if (await Js.InvokeAsync<bool>("auraStayCopyText", LeadService.Summary(row)))
+            {
+                Toasts.Success("Respuesta copiada.");
+                return;
+            }
         }
         catch (JSException)
         {
-            return false;
         }
-    }
 
-    /// <summary>
-    /// Salta a Bloqueos manuales con la fecha y el motivo por delante.
-    /// </summary>
-    private void GoToManualBlocks(InquiryRow row)
-    {
-        var url = Nav.GetUriWithQueryParameters("/hospitality/manual-blocks", new Dictionary<string, object?>
-        {
-            ["from"] = row.DesiredDate.ToString("yyyy-MM-dd"),
-            ["to"] = row.DesiredDate.ToString("yyyy-MM-dd"),
-            ["kind"] = nameof(BlockKind.PrivateEvent),
-            ["note"] = row.Title
-        });
-
-        Nav.NavigateTo(url);
+        Toasts.Error("El navegador no dejó copiar.");
     }
 
     private async Task OpenNew()
     {
-        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
+        if (!await Gate.CheckAsync(ModuleAccess.Events)) return;
         _editing = null;
         _defaultDate = Store.Today.AddDays(30);
         _defaultGuests = 2;
         _showForm = true;
     }
 
-    private async Task OpenEdit(InquiryRow row)
+    private async Task OpenEdit()
     {
-        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
-        _editing = row;
-        _showDetail = false;
-        _showForm = true;
+        if (!await Gate.CheckAsync(ModuleAccess.Events)) return;
+        _editing = _selected;
+        _showForm = _editing is not null;
     }
 
     private void CloseForm()
@@ -382,37 +442,13 @@ else
     {
         var isNew = draft.Id is null;
 
-        var error = await Store.SaveAsync(draft);
-
-        if (error is not null)
+        if (await TryAsync(() => Store.SaveAsync(draft)) is { } error)
             return error;
 
         CloseForm();
-
         await ReloadAsync();
-
-        Toasts.Success(
-            isNew ? "Solicitud registrada." : "Solicitud actualizada.");
-
+        Toasts.Success(isNew ? "Solicitud registrada." : "Solicitud actualizada.");
         StateHasChanged();
-
         return null;
-    }
-
-    private async Task OnAdvanceAsync((InquiryRow Row, InquiryStatus To) move)
-    {
-        var error = await Store.SetStatusAsync(move.Row.Id, move.To);
-
-        if (error is not null)
-        {
-            Toasts.Error(error);
-
-            return;
-        }
-
-        await ReloadAsync();
-
-        Toasts.Success(
-            $"«{move.Row.Title}» pasó a {StatusText.Label(move.To)}.");
     }
 }

@@ -1,0 +1,254 @@
+@using AuraStay.Web.Common.Domain
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+@using AuraStay.Web.Features.Hospitality.Payments.Models
+
+<section class="event-card" aria-labelledby="event-card-title" data-tone="@EventTypeText.Tone(Row.EventType)">
+    <button type="button" class="btn btn-light event-card__back" @onclick="OnBack"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>Volver a la lista</button>
+
+    <header class="event-card__head">
+        <div>
+            <span class="event-card__kind"><i class="@EventTypeText.Icon(Row.EventType) me-1" aria-hidden="true"></i>@EventTypeText.Label(Row.EventType) · @StatusText.Label(Row.Status).ToLower(InquiryRow.Culture)</span>
+            <h2 id="event-card-title">@Row.Title</h2>
+            <span class="event-card__muted">@Row.LongDateLabel · @Row.GuestsLabel · @Row.NightsLabel</span>
+        </div>
+        <div class="event-card__actions">
+            @if (Row.HasReachablePhone)
+            {
+                <a class="btn btn-light" href="@WhatsAppLink" target="_blank" rel="noopener noreferrer"><i class="ti ti-brand-whatsapp me-1" aria-hidden="true"></i>Contestar por WhatsApp</a>
+            }
+            else
+            {
+                <a class="btn btn-light" href="@MailLink"><i class="ti ti-mail me-1" aria-hidden="true"></i>Contestar por correo</a>
+            }
+            @if (Row.Status is InquiryStatus.New or InquiryStatus.InReview)
+            {
+                <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="() => OnStatus.InvokeAsync(InquiryStatus.Confirmed)">Confirmar evento</button>
+            }
+        </div>
+    </header>
+
+    @if (Clash is { } clash && Row.Status != InquiryStatus.Confirmed)
+    {
+        <p class="event-card__warning" role="status"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>@clash.Message</p>
+    }
+    @if (Plan.Rule.Exceeds(Row.EstimatedGuests))
+    {
+        <p class="event-card__warning" role="status"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>Son @Row.EstimatedGuests personas y tu máximo para este tipo de evento es @Plan.Rule.MaxGuests.</p>
+    }
+
+    <section aria-labelledby="event-card-units">
+        <div class="event-card__section-head">
+            <h3 id="event-card-units">Unidades del grupo</h3>
+            @if (Row.Nights > 0 && Plan.Units.Count > 0)
+            {
+                <span class="event-card__places @(Plan.PickedCount > 0 && Plan.Fits(Row.EstimatedGuests) ? "is-ok" : "is-short")">@Plan.PlacesLabel(Row.EstimatedGuests)</span>
+            }
+        </div>
+        @if (Row.Nights == 0)
+        {
+            <p class="event-card__muted mb-0">Nadie se queda a dormir. Para ofrecer hospedaje, edita la solicitud y pon las noches.</p>
+        }
+        else if (Plan.Units.Count == 0)
+        {
+            <p class="event-card__muted mb-0">Todavía no hay unidades a la venta.</p>
+        }
+        else
+        {
+            <div class="event-card__units">
+                @foreach (var unit in Plan.Units)
+                {
+                    <button type="button" class="event-card__unit" @key="unit.UnitId" aria-pressed="@(unit.IsPicked ? "true" : "false")"
+                            disabled="@(Busy || Row.Status == InquiryStatus.Discarded || unit.IsTaken && !unit.IsPicked)"
+                            @onclick="() => OnUnit.InvokeAsync(unit)">
+                        <strong>@unit.Name</strong>
+                        <span>@UnitNote(unit)</span>
+                    </button>
+                }
+            </div>
+            <p class="event-card__muted mb-0">@(Row.Status == InquiryStatus.Confirmed ? "Están apartadas: nadie más las puede reservar esas noches." : "Al confirmar se apartan todas juntas y dejan de venderse por separado.")</p>
+        }
+    </section>
+
+    <div class="event-card__pair">
+        <section aria-labelledby="event-card-money">
+            <h3 id="event-card-money">Dinero</h3>
+            <dl class="event-card__money">
+                <div><dt>Renta del lugar</dt><dd>@Money.Format(Row.VenueFee)</dd></div>
+                <div><dt>Hospedaje</dt><dd>@Money.Format(Row.Lodging)</dd></div>
+                <div class="is-total"><dt>Total</dt><dd>@Money.Format(Row.Total)</dd></div>
+                <div class="is-paid"><dt>Ya pagó</dt><dd>@Money.Format(Row.Paid)</dd></div>
+                <div class="is-owed"><dt>@(Row.Owed < 0m ? "A favor del cliente" : "Falta")</dt><dd>@Money.Format(Math.Abs(Row.Owed))</dd></div>
+            </dl>
+            @if (Row.Owed > 0m && Row.Status != InquiryStatus.Discarded)
+            {
+                <button type="button" class="btn btn-light w-100" disabled="@Busy" @onclick="OnPay">
+                    @(Row.Paid == 0m ? $"Registrar anticipo de {Money.Format(Row.SuggestedDeposit)}" : "Registrar otro pago")
+                </button>
+            }
+            @if (Plan.Payments.Count > 0)
+            {
+                <ul class="event-card__payments">
+                    @foreach (var payment in Plan.Payments)
+                    {
+                        <li @key="payment.Id"><span>@payment.PaidAt.ToString("d MMM", InquiryRow.Culture) · @payment.Provider.Label()</span><strong>@Money.Format(payment.Amount)</strong></li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section aria-labelledby="event-card-tasks">
+            <h3 id="event-card-tasks">Antes de la fecha</h3>
+            @foreach (var task in Plan.Tasks)
+            {
+                <div class="event-card__task @(task.IsDone ? "is-done" : "")" @key="task.Id">
+                    <label><input type="checkbox" checked="@task.IsDone" disabled="@Busy" @onchange="() => OnTask.InvokeAsync(task)" />@task.Name</label>
+                    <button type="button" class="btn btn-sm btn-icon btn-light" disabled="@Busy" aria-label="@($"Quitar {task.Name}")" @onclick="() => OnRemoveTask.InvokeAsync(task)"><i class="ti ti-x" aria-hidden="true"></i></button>
+                </div>
+            }
+            <form class="event-card__new-task" @onsubmit="AddTaskAsync" @onsubmit:preventDefault>
+                <input type="text" class="form-control" maxlength="120" placeholder="Agregar un pendiente" aria-label="Agregar un pendiente" @bind="_task" @bind:event="oninput" />
+                <button type="submit" class="btn btn-light" disabled="@(Busy || string.IsNullOrWhiteSpace(_task))">Agregar</button>
+            </form>
+        </section>
+    </div>
+
+    <section aria-labelledby="event-card-rules">
+        <div class="event-card__section-head">
+            <h3 id="event-card-rules">Reglas para @EventTypeText.Label(Row.EventType)</h3>
+            <button type="button" class="btn btn-sm btn-light" disabled="@Busy" @onclick="OnRules">@(Plan.Rule.IsEmpty ? "Poner reglas" : "Cambiar")</button>
+        </div>
+        @if (Plan.Rule.IsEmpty)
+        {
+            <p class="event-card__muted mb-0">Sin reglas. Puedes poner máximo de personas, hora de la música y depósito.</p>
+        }
+        else
+        {
+            <div class="event-card__rules">
+                @foreach (var line in Plan.Rule.Lines)
+                {
+                    <span @key="line">@line</span>
+                }
+            </div>
+        }
+    </section>
+
+    <section aria-labelledby="event-card-contact">
+        <h3 id="event-card-contact">Cliente</h3>
+        <p class="event-card__contact"><strong>@Row.ClientName</strong> <a href="@MailLink">@Row.ClientEmail</a> @Row.ClientPhone</p>
+        @if (Row.Notes is { Length: > 0 } notes)
+        {
+            <p class="event-card__notes">@notes</p>
+        }
+    </section>
+
+    <footer class="event-card__foot">
+        <label class="event-card__owner">Lo lleva
+            <select class="form-select" disabled="@Busy" value="@(Row.AssignedToUserId?.ToString() ?? "")" @onchange="AssignAsync">
+                <option value="">Sin asignar</option>
+                @foreach (var person in Coordinators)
+                {
+                    <option value="@person.Id" @key="person.Id">@person.Name</option>
+                }
+            </select>
+        </label>
+        <div class="event-card__actions">
+            <button type="button" class="btn btn-light" @onclick="OnGuests"><i class="ti ti-users me-1" aria-hidden="true"></i>Invitados</button>
+            <button type="button" class="btn btn-light" @onclick="OnCopy"><i class="ti ti-copy me-1" aria-hidden="true"></i>Copiar respuesta</button>
+            <button type="button" class="btn btn-light" @onclick="OnEdit"><i class="ti ti-pencil me-1" aria-hidden="true"></i>Editar</button>
+            @if (Row.Status is InquiryStatus.New or InquiryStatus.Discarded)
+            {
+                <button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => OnStatus.InvokeAsync(InquiryStatus.InReview)">Pasar a revisión</button>
+            }
+            @if (Row.Status != InquiryStatus.Discarded)
+            {
+                @if (_leaving is { } target)
+                {
+                    <span class="event-card__sure" role="alert">@LeavingText(target)
+                        <button type="button" class="btn btn-danger" disabled="@Busy" @onclick="LeaveAsync">Sí, hacerlo</button>
+                        <button type="button" class="btn btn-light" @onclick="() => _leaving = null">No</button>
+                    </span>
+                }
+                else
+                {
+                    @if (Row.Status == InquiryStatus.Confirmed)
+                    {
+                        <button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _leaving = InquiryStatus.InReview">Quitar confirmación</button>
+                    }
+                    <button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _leaving = InquiryStatus.Discarded">Descartar</button>
+                }
+            }
+        </div>
+    </footer>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public InquiryRow Row { get; set; } = null!;
+    [Parameter, EditorRequired] public EventPlan Plan { get; set; } = null!;
+    [Parameter] public IReadOnlyList<Coordinator> Coordinators { get; set; } = [];
+    [Parameter] public WeddingClash? Clash { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public EventCallback<InquiryStatus> OnStatus { get; set; }
+    [Parameter] public EventCallback<EventUnitOption> OnUnit { get; set; }
+    [Parameter] public EventCallback OnPay { get; set; }
+    [Parameter] public EventCallback<EventTask> OnTask { get; set; }
+    [Parameter] public EventCallback<EventTask> OnRemoveTask { get; set; }
+    [Parameter] public EventCallback<string> OnAddTask { get; set; }
+    [Parameter] public EventCallback OnRules { get; set; }
+    [Parameter] public EventCallback OnGuests { get; set; }
+    [Parameter] public EventCallback OnCopy { get; set; }
+    [Parameter] public EventCallback OnEdit { get; set; }
+    [Parameter] public EventCallback<Guid?> OnAssign { get; set; }
+
+    private string _task = "";
+    private InquiryStatus? _leaving;
+    private Guid _shown;
+
+    protected override void OnParametersSet()
+    {
+        if (_shown == Row.Id)
+            return;
+
+        _shown = Row.Id;
+        _task = "";
+        _leaving = null;
+    }
+
+    private static string UnitNote(EventUnitOption unit)
+    {
+        if (unit.IsTaken)
+            return unit.IsPicked ? $"{unit.TakenBy}: elige otra" : unit.TakenBy!;
+
+        var state = unit.IsHeld ? "Apartada" : unit.IsPicked ? "Elegida" : "Libre";
+        return $"{state} · {unit.Places} lugares · {Money.Format(unit.StayAmount)}";
+    }
+
+    private string LeavingText(InquiryStatus target)
+    {
+        var held = Plan.Units.Any(u => u.IsHeld) ? " Sus unidades vuelven a la venta." : "";
+        var paid = Row.Paid > 0m ? $" Ya pagó {Money.Format(Row.Paid)}: esto no devuelve el dinero." : "";
+        return (target == InquiryStatus.Discarded ? "¿Descartar el evento?" : "¿Quitar la confirmación?") + held + paid;
+    }
+
+    private async Task LeaveAsync()
+    {
+        if (_leaving is not { } target)
+            return;
+
+        _leaving = null;
+        await OnStatus.InvokeAsync(target);
+    }
+
+    private async Task AddTaskAsync()
+    {
+        var name = _task;
+        _task = "";
+        await OnAddTask.InvokeAsync(name);
+    }
+
+    private Task AssignAsync(ChangeEventArgs e) => OnAssign.InvokeAsync(Guid.TryParse(e.Value?.ToString(), out var id) ? id : null);
+
+    private string MailLink => $"mailto:{Row.ClientEmail}?subject={Uri.EscapeDataString(Row.Title)}";
+
+    private string WhatsAppLink => $"https://wa.me/{Row.WhatsAppDigits}?text={Uri.EscapeDataString(LeadService.Summary(Row))}";
+}

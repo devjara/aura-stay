@@ -145,7 +145,56 @@ public class PrivateEventInquiry
     public Guid? AssignedToUserId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 
+    /// <summary>Noches de hospedaje del grupo. Cero = nadie se queda a dormir.</summary>
+    public int Nights { get; set; } = 1;
+
+    /// <summary>Lo que se cobra por usar el lugar, aparte del hospedaje.</summary>
+    public decimal VenueFee { get; set; }
+
+    /// <summary>Cuándo se confirmó por última vez.</summary>
+    public DateTime? ConfirmedAtUtc { get; set; }
+
     public ICollection<InquiryGuest> Guests { get; set; } = [];
+    public ICollection<InquiryUnit> Units { get; set; } = [];
+    public ICollection<InquiryTask> Tasks { get; set; } = [];
+}
+
+/// <summary>Una unidad elegida para el grupo de un evento privado.</summary>
+public class InquiryUnit
+{
+    public Guid Id { get; set; }
+    public Guid InquiryId { get; set; }
+    public Guid UnitId { get; set; }
+
+    /// <summary>El hospedaje de todas las noches, con el precio del día en que se eligió.</summary>
+    public decimal StayAmount { get; set; }
+
+    /// <summary>El bloqueo que la aparta. <c>null</c> mientras solo está elegida.</summary>
+    public Guid? ManualBlockId { get; set; }
+
+    public PrivateEventInquiry? Inquiry { get; set; }
+}
+
+/// <summary>Algo que hay que tener listo antes de la fecha de un evento.</summary>
+public class InquiryTask
+{
+    public Guid Id { get; set; }
+    public Guid InquiryId { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsDone { get; set; }
+    public int SortOrder { get; set; }
+
+    public PrivateEventInquiry? Inquiry { get; set; }
+}
+
+/// <summary>Lo que la propiedad permite en cada tipo de evento.</summary>
+public class EventTypeRule
+{
+    public Guid PropertyId { get; set; }
+    public PrivateEventType EventType { get; set; }
+    public int? MaxGuests { get; set; }
+    public TimeOnly? MusicUntil { get; set; }
+    public decimal? DamageDeposit { get; set; }
 }
 
 /// <summary>Un invitado con nombre de un evento privado.</summary>

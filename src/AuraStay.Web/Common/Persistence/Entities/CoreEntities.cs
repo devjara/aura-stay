@@ -571,6 +571,9 @@ public class Payment
     /// <summary>La cuenta de mesa que paga, si el cobro es del restaurante.</summary>
     public Guid? TableCheckId { get; set; }
 
+    /// <summary>El evento privado que paga, si el cobro es de un evento.</summary>
+    public Guid? InquiryId { get; set; }
+
     public PaymentProvider Provider { get; set; }
 
     /// <summary>Id del evento del proveedor. Da idempotencia al webhook.</summary>

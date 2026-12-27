@@ -65,6 +65,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ResortActivity> ResortActivities => Set<ResortActivity>();
     public DbSet<PrivateEventInquiry> PrivateEventInquiries => Set<PrivateEventInquiry>();
     public DbSet<InquiryGuest> InquiryGuests => Set<InquiryGuest>();
+    public DbSet<InquiryUnit> InquiryUnits => Set<InquiryUnit>();
+    public DbSet<InquiryTask> InquiryTasks => Set<InquiryTask>();
+    public DbSet<EventTypeRule> EventTypeRules => Set<EventTypeRule>();
 
     public DbSet<Restaurant> Restaurants => Set<Restaurant>();
     public DbSet<RestaurantSchedule> RestaurantSchedules => Set<RestaurantSchedule>();
@@ -187,6 +190,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
         b.Entity<InquiryGuest>().HasQueryFilter(x =>
             _tenant.IsSuperAdmin || x.Inquiry!.PropertyId == _tenant.PropertyId);
+
+        b.Entity<InquiryUnit>().HasQueryFilter(x =>
+            _tenant.IsSuperAdmin || x.Inquiry!.PropertyId == _tenant.PropertyId);
+
+        b.Entity<InquiryTask>().HasQueryFilter(x =>
+            _tenant.IsSuperAdmin || x.Inquiry!.PropertyId == _tenant.PropertyId);
+
+        b.Entity<EventTypeRule>().HasQueryFilter(x =>
+            _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         b.Entity<LuggagePiece>().HasQueryFilter(x =>
             _tenant.IsSuperAdmin || x.Ticket!.PropertyId == _tenant.PropertyId);

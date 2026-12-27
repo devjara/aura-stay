@@ -21,6 +21,9 @@ public static class DbLocks
     /// <summary>La comanda y las cuentas de una mesa.</summary>
     public static string Table(Guid reservationId) => $"table:{reservationId:N}";
 
+    /// <summary>El dinero de un evento privado.</summary>
+    public static string Event(Guid inquiryId) => $"event:{inquiryId:N}";
+
     /// <summary>El reparto de propinas de una propiedad.</summary>
     public static string Tips(Guid propertyId) => $"tips:{propertyId:N}";
 

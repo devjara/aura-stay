@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Solicitudes de eventos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.btn:disabled{cursor:default}
+.row{font:inherit;cursor:pointer;text-align:left;width:100%;color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #64748b">Cabañas El Encino · datos de ejemplo</span>
+<h1 style="margin: 0; font-size: 28px; letter-spacing: -.01em">Solicitudes de eventos</h1>
+<span style="font-size: 14px; color: #475569">Bodas, XV años, cumpleaños y reuniones, con su dinero y sus cabañas.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px"><a href="Main.dc.html" style="font-size: 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center">Ver oportunidades</a><button type="button" class="btn main">Nueva solicitud</button></div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{tiles}}" as="k" hint-placeholder-count="4"><section class="card" style="flex: 1 1 220px; min-width: 0; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; background: {{k.bg}}">
+<span style="font-size: 13px; font-weight: 600; color: {{k.ink}}">{{k.label}}</span>
+<strong style="font-size: 28px; letter-spacing: -.01em; font-variant-numeric: tabular-nums">{{k.value}}</strong>
+<span style="font-size: 13px; color: #475569">{{k.note}}</span>
+</section></sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-label="Solicitudes" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px">{{g.name}} <span style="color: #64748b; font-weight: 500">{{g.count}}</span></h2>
+<sc-for list="{{g.rows}}" as="e" hint-placeholder-count="2"><button type="button" class="card row" onClick="{{e.pick}}" aria-pressed="{{e.on}}" style="padding: 14px 16px; display: flex; gap: 14px; align-items: center; border: 1.5px solid {{e.line}}">
+<span style="flex: 0 0 52px; padding: 7px 0; border-radius: 12px; background: {{e.bg}}; color: {{e.ink}}; display: flex; flex-direction: column; align-items: center; line-height: 1.15"><strong style="font-size: 17px">{{e.day}}</strong><span style="font-size: 12px">{{e.month}}</span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">{{e.type}} · {{e.client}}</strong><span style="font-size: 13px; color: #475569">{{e.guests}} personas · {{e.moneyLine}}</span><span style="font-size: 13px; font-weight: 600; color: {{e.alertInk}}">{{e.alert}}</span></span>
+</button></sc-for>
+</div></sc-for>
+</section>
+
+<section class="card" aria-labelledby="d-t" style="flex: 999 1 620px; min-width: 0; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 600; color: {{d.ink}}">{{d.type}} · {{d.stateName}}</span>
+<h2 id="d-t" style="margin: 0; font-size: 22px">{{d.client}}</h2>
+<span style="font-size: 14px; color: #475569">{{d.dateLong}} · {{d.guests}} personas · {{d.nightsText}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" class="btn">Contestar por WhatsApp</button>
+<sc-if value="{{d.canConfirm}}" hint-placeholder-val="{{true}}"><button type="button" class="btn main" onClick="{{d.confirm}}">Confirmar evento</button></sc-if>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px"><h3 style="margin: 0; font-size: 16px">Cabañas del grupo</h3><span style="font-size: 13px; font-weight: 600; color: {{d.bedInk}}">{{d.bedText}}</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px">
+<sc-for list="{{d.cabins}}" as="c" hint-placeholder-count="6"><button type="button" class="btn" onClick="{{c.toggle}}" disabled="{{c.taken}}" aria-pressed="{{c.on}}" style="padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 2px; background: {{c.bg}}; border-color: {{c.line}}; color: {{c.ink}}"><span>{{c.name}}</span><span style="font-size: 12px; font-weight: 500">{{c.note}}</span></button></sc-for>
+</div>
+<span style="font-size: 13px; color: #64748b">Al confirmar se apartan todas juntas y dejan de venderse por separado.</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 16px">Dinero</h3>
+<div style="padding: 14px 16px; border-radius: 12px; background: #f8fafc; display: flex; flex-direction: column; gap: 9px; font-size: 14px; font-variant-numeric: tabular-nums">
+<div style="display: flex; justify-content: space-between"><span>Renta del lugar</span><span>{{d.venueText}}</span></div>
+<div style="display: flex; justify-content: space-between"><span>Hospedaje</span><span>{{d.lodgingText}}</span></div>
+<div style="display: flex; justify-content: space-between; font-weight: 700; padding-top: 9px; border-top: 1px solid #dbe3ec"><span>Total</span><span>{{d.totalText}}</span></div>
+<div style="display: flex; justify-content: space-between; color: #1a6b47"><span>Ya pagó</span><span>{{d.paidText}}</span></div>
+<div style="display: flex; justify-content: space-between; font-weight: 700; color: {{d.oweInk}}"><span>Falta</span><span>{{d.oweText}}</span></div>
+</div>
+<sc-if value="{{d.canDeposit}}" hint-placeholder-val="{{true}}"><button type="button" class="btn" onClick="{{d.deposit}}">{{d.depositLabel}}</button></sc-if>
+</div>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 16px">Antes de la fecha</h3>
+<sc-for list="{{d.tasks}}" as="t" hint-placeholder-count="4"><label style="display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; color: {{t.ink}}"><input type="checkbox" checked="{{t.done}}" onChange="{{t.toggle}}" style="width: 20px; height: 20px; accent-color: #0f766e">{{t.name}}</label></sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 16px">Reglas para {{d.type}}</h3>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{d.rules}}" as="r" hint-placeholder-count="3"><span style="padding: 8px 14px; border-radius: 999px; background: #eef2f6; font-size: 13px; color: #334155">{{r}}</span></sc-for>
+</div>
+</div>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.cabins = [1800, 1800, 1800, 2200, 2200, 1500].map((price, i) => ({ id: i + 1, price, beds: 4 }));
+this.looks = {
+'Reunión de amigos': ['#e3f1fa', '#005c80'], 'XV años': ['#f8e0ec', '#8a3a63'], 'Cumpleaños': ['#fdeee2', '#8f4312'], 'Boda': ['#efe9fa', '#5b3aa0']
+};
+const tasks = (...done) => ['Lista de invitados', 'Menú definitivo', 'Horario de proveedores', 'Depósito por daños'].map((name, i) => ({ name, done: done.includes(i) }));
+this.state = { open: 'amigos', events: [
+{ id: 'xv', state: 'new', type: 'XV años', client: 'Marta Salas', day: '15', month: 'may', dateLong: 'Sábado 15 de mayo', guests: 80, nights: 1, venue: 35000, paid: 0, picks: [], taken: [], waited: 'Sin responder desde hace 26 horas', late: true, tasks: tasks(), rules: ['Máximo 100 personas', 'Música hasta las 12', 'Depósito de $5,000'] },
+{ id: 'amigos', state: 'new', type: 'Reunión de amigos', client: 'Luis Prado', day: '6', month: 'feb', dateLong: 'Sábado 6 de febrero', guests: 14, nights: 2, venue: 0, paid: 0, picks: [1, 3, 4, 6], taken: [2, 5], waited: 'Llegó hace 3 horas', late: false, tasks: tasks(), rules: ['Máximo 24 personas', 'Música hasta las 11', 'Depósito de $2,000'] },
+{ id: 'cumple', state: 'review', type: 'Cumpleaños', client: 'Jorge Luna', day: '20', month: 'mar', dateLong: 'Sábado 20 de marzo', guests: 30, nights: 1, venue: 12000, paid: 0, picks: [1, 2, 3], taken: [], waited: 'Espera el anticipo', late: false, tasks: tasks(0), rules: ['Máximo 60 personas', 'Música hasta las 11', 'Depósito de $3,000'] },
+{ id: 'boda', state: 'ok', type: 'Boda', client: 'Ana y Diego', day: '16', month: 'ene', dateLong: 'Sábado 16 de enero', guests: 60, nights: 2, venue: 48000, paid: 58600, picks: [1, 2, 3, 4, 5, 6], taken: [], waited: '', late: false, tasks: tasks(2, 3), rules: ['Máximo 100 personas', 'Música hasta la 1', 'Depósito de $5,000'] }
+] };
+}
+edit(id, fn) { this.setState(s => ({ events: s.events.map(e => e.id === id ? { ...e, ...fn(e) } : e) })); }
+renderVals() {
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const states = { new: 'Nuevas', review: 'En revisión', ok: 'Confirmadas' };
+const calc = e => {
+const lodging = this.cabins.filter(c => e.picks.includes(c.id)).reduce((t, c) => t + c.price, 0) * e.nights, total = e.venue + lodging;
+return { lodging, total, owe: total - e.paid, beds: e.picks.length * 4 };
+};
+const all = this.state.events.map(e => ({ ...e, ...calc(e) }));
+const of = st => all.filter(e => e.state === st);
+const add = (list, key) => list.reduce((t, e) => t + e[key], 0);
+const cur = all.find(e => e.id === this.state.open), id = cur.id, look = this.looks[cur.type];
+const spare = cur.beds - cur.guests, deposit = Math.round(cur.total / 2);
+const pending = e => e.tasks.filter(t => !t.done).length;
+const alert = e => e.state === 'ok' ? (e.owe > 0 ? 'Faltan ' + money(e.owe) : 'Pagado') + (pending(e) ? ' · ' + pending(e) + ' pendientes' : '') : e.paid > 0 ? 'Anticipo recibido' : e.waited;
+return {
+tiles: [
+{ label: 'Por contestar', value: String(of('new').length), note: of('new').some(e => e.late) ? 'Una pasó de 24 horas' : 'Todas a tiempo', bg: '#fdf0d5', ink: '#7a4a00' },
+{ label: 'En juego', value: money(add([...of('new'), ...of('review')], 'total')), note: 'solicitudes sin confirmar', bg: '#e3f1fa', ink: '#005c80' },
+{ label: 'Confirmado', value: money(add(of('ok'), 'total')), note: of('ok').length === 1 ? '1 evento' : of('ok').length + ' eventos', bg: '#e2f3ea', ink: '#1a6b47' },
+{ label: 'Por cobrar', value: money(add(of('ok'), 'owe')), note: 'de eventos confirmados', bg: '#ffffff', ink: '#475569' }
+],
+groups: Object.keys(states).filter(st => of(st).length).map(st => ({ name: states[st], count: of(st).length, rows: of(st).map(e => ({ ...e, on: e.id === id, line: e.id === id ? '#0f766e' : 'rgba(100,116,139,.18)', bg: this.looks[e.type][0], ink: this.looks[e.type][1], moneyLine: money(e.total), alert: alert(e), alertInk: e.late && e.state === 'new' ? '#a3352f' : e.state === 'ok' && e.owe > 0 ? '#7a4a00' : '#475569', pick: () => this.setState({ open: e.id }) })) })),
+d: { ...cur, ink: look[1], stateName: { new: 'nueva', review: 'en revisión', ok: 'confirmada' }[cur.state], nightsText: cur.nights === 1 ? '1 noche' : cur.nights + ' noches',
+bedText: !cur.picks.length ? 'Elige las cabañas del grupo' : spare >= 0 ? cur.beds + ' lugares: caben todos' : cur.beds + ' lugares: ' + (-spare) + ' se van a dormir a otro lado', bedInk: spare >= 0 ? '#1a6b47' : '#7a4a00',
+cabins: this.cabins.map(c => { const taken = cur.taken.includes(c.id), on = cur.picks.includes(c.id); return { name: 'Cabaña ' + c.id, on, taken, note: taken ? 'Ya reservada' : (on ? (cur.state === 'ok' ? 'Apartada · ' : 'Elegida · ') : 'Libre · ') + money(c.price), bg: taken ? '#f1f5f9' : on ? '#d9eeeb' : '#ffffff', line: taken ? '#e2e8f0' : on ? '#48a69b' : '#cbd5e1', ink: taken ? '#64748b' : on ? '#0b5a54' : '#334155', toggle: () => this.edit(id, e => ({ picks: on ? e.picks.filter(x => x !== c.id) : [...e.picks, c.id] })) }; }),
+venueText: money(cur.venue), lodgingText: money(cur.lodging), totalText: money(cur.total), paidText: money(cur.paid), oweText: cur.owe < 0 ? 'A favor ' + money(-cur.owe) : money(cur.owe), oweInk: cur.owe > 0 ? '#7a4a00' : '#1a6b47',
+canDeposit: cur.paid === 0 && cur.total > 0, depositLabel: 'Registrar anticipo de ' + money(deposit), deposit: () => this.edit(id, () => ({ paid: deposit, state: cur.state === 'new' ? 'review' : cur.state })),
+canConfirm: cur.state !== 'ok', confirm: () => this.edit(id, () => ({ state: 'ok' })),
+tasks: cur.tasks.map((t, i) => ({ ...t, ink: t.done ? '#64748b' : '#1e293b', toggle: () => this.edit(id, e => ({ tasks: e.tasks.map((x, j) => j === i ? { ...x, done: !x.done } : x) })) })) }
+};
+}
+}
+</script>
+</body>
+</html>

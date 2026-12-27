@@ -17,6 +17,9 @@ public sealed class LeadService
     /// <summary>Lo que SQL Server devuelve al chocar contra un índice único.</summary>
     private const int UniqueIndexViolation = 2601;
 
+    public const string HeldUnitsMessage =
+        "Este evento ya tiene unidades apartadas. Pásalo a En revisión, cambia la fecha o las noches y vuelve a confirmarlo.";
+
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly IEditGuard _guard;
@@ -57,7 +60,14 @@ public sealed class LeadService
                 i.Status,
                 i.AssignedToUserId,
                 u == null ? null : u.FullName,
-                i.CreatedAtUtc))
+                i.CreatedAtUtc)
+            {
+                Nights = i.Nights,
+                VenueFee = i.VenueFee,
+                Lodging = i.Units.Sum(x => x.StayAmount),
+                Paid = db.Payments.Where(p => p.InquiryId == i.Id && p.Status == PaymentStatus.Succeeded).Sum(p => p.Amount),
+                PendingTasks = i.Tasks.Count(t => !t.IsDone)
+            })
             .ToListAsync(ct);
     }
 
@@ -84,14 +94,18 @@ public sealed class LeadService
         CancellationToken ct = default)
     {
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        return await db.PrivateEventInquiries.AsNoTracking()
+        return await WeddingClashAsync(db, date, excludeId, ct);
+    }
+
+    /// <summary>Lo mismo, en el contexto de quien va a guardar.</summary>
+    internal static Task<WeddingClash?> WeddingClashAsync(AppDbContext db, DateOnly date, Guid? excludeId, CancellationToken ct) =>
+        db.PrivateEventInquiries.AsNoTracking()
             .Where(i => i.BlocksWeddingDate
                 && i.Status == InquiryStatus.Confirmed
                 && i.DesiredDate == date
                 && (excludeId == null || i.Id != excludeId))
             .Select(i => new WeddingClash(i.Id, i.Title, i.DesiredDate))
             .FirstOrDefaultAsync(ct);
-    }
 
     /// <summary>
     /// Guarda la solicitud. Devuelve el error, o <c>null</c> si fue bien.
@@ -103,9 +117,6 @@ public sealed class LeadService
         if (Validate(draft) is { } invalid)
             return invalid;
 
-        if (await ClashMessageAsync(draft, ct) is { } clash)
-            return clash;
-
         var title = draft.Title.Trim();
         var clientName = draft.ClientName.Trim();
         var email = draft.ClientEmail.Trim();
@@ -114,11 +125,25 @@ public sealed class LeadService
 
         if (draft.Id is { } id)
         {
-            var entity = await db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
+            var entity = await db.PrivateEventInquiries.Include(i => i.Units).FirstOrDefaultAsync(i => i.Id == id, ct);
 
             if (entity is null)
                 return "Esa solicitud ya no existe.";
 
+            if (draft.BlocksWeddingDate && entity.Status == InquiryStatus.Confirmed
+                && await WeddingClashAsync(db, draft.DesiredDate, id, ct) is { } clash)
+                return clash.Message;
+
+            if ((entity.DesiredDate != draft.DesiredDate || entity.Nights != draft.Nights) && entity.Units.Count > 0)
+            {
+                if (entity.Status == InquiryStatus.Confirmed)
+                    return HeldUnitsMessage;
+
+                await RequoteAsync(db, entity, draft, ct);
+            }
+
+            entity.Nights = draft.Nights;
+            entity.VenueFee = draft.VenueFee;
             entity.Title = title;
             entity.EventType = draft.EventType;
             entity.DesiredDate = draft.DesiredDate;
@@ -128,7 +153,6 @@ public sealed class LeadService
             entity.ClientPhone = phone;
             entity.Notes = notes;
             entity.BlocksWeddingDate = draft.BlocksWeddingDate;
-            entity.Status = draft.Status;
             entity.AssignedToUserId = draft.AssignedToUserId;
         }
         else
@@ -146,8 +170,11 @@ public sealed class LeadService
                 ClientPhone = phone,
                 Notes = notes,
                 BlocksWeddingDate = draft.BlocksWeddingDate,
-                Status = draft.Status,
+                Status = InquiryStatus.New,
                 AssignedToUserId = draft.AssignedToUserId,
+                Nights = draft.Nights,
+                VenueFee = draft.VenueFee,
+                Tasks = EventPlanService.NewTasks(),
                 CreatedAtUtc = DateTime.UtcNow
             });
         }
@@ -156,29 +183,23 @@ public sealed class LeadService
     }
 
     /// <summary>
-    /// Cambia el estado. Devuelve el error, o <c>null</c> si fue bien.
+    /// Vuelve a calcular el hospedaje de lo elegido con la fecha y las noches nuevas.
     /// </summary>
-    public async Task<string?> SetStatusAsync(
-        Guid id,
-        InquiryStatus status,
-        CancellationToken ct = default)
+    private static async Task RequoteAsync(AppDbContext db, E.PrivateEventInquiry entity, InquiryDraft draft, CancellationToken ct)
     {
-        await _guard.RequireAsync(ModuleAccess.Events);
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        var entity = await db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
-
-        if (entity is null)
-            return "Esa solicitud ya no existe.";
-
-        if (status == InquiryStatus.Confirmed && entity.BlocksWeddingDate
-            && await WeddingClashAsync(entity.DesiredDate, id, ct) is { } clash)
+        if (draft.Nights == 0)
         {
-            return clash.Message;
+            db.InquiryUnits.RemoveRange(entity.Units);
+            return;
         }
 
-        entity.Status = status;
+        var ids = entity.Units.Select(u => u.UnitId).ToArray();
+        var units = await db.Units.IgnoreQueryFilters().AsNoTracking().Where(u => ids.Contains(u.Id))
+            .Select(u => new { u.Id, u.Name, u.BasePrice }).ToDictionaryAsync(u => u.Id, ct);
+        var rules = await EventQuote.RulesAsync(db, entity.PropertyId, draft.DesiredDate, draft.Nights, ct);
 
-        return await CommitAsync(db, entity.DesiredDate, ct);
+        foreach (var row in entity.Units)
+            row.StayAmount = EventQuote.Stay(rules, units[row.UnitId].Name, units[row.UnitId].BasePrice, draft.DesiredDate, draft.Nights);
     }
 
     public async Task<string?> AssignAsync(
@@ -360,14 +381,6 @@ public sealed class LeadService
         }
     }
 
-    private async Task<string?> ClashMessageAsync(InquiryDraft draft, CancellationToken ct)
-    {
-        if (!draft.BlocksWeddingDate || draft.Status != InquiryStatus.Confirmed)
-            return null;
-
-        return (await WeddingClashAsync(draft.DesiredDate, draft.Id, ct))?.Message;
-    }
-
     private static string? Validate(InquiryDraft draft)
     {
         if (string.IsNullOrWhiteSpace(draft.Title))
@@ -386,6 +399,12 @@ public sealed class LeadService
 
         if (draft.EstimatedGuests < 1)
             return "Los invitados estimados tienen que ser al menos 1.";
+
+        if (draft.Nights is < 0 or > 30)
+            return "Las noches van de 0 a 30.";
+
+        if (draft.VenueFee is < 0m or > 9_999_999m || decimal.Round(draft.VenueFee, 2) != draft.VenueFee)
+            return "La renta del lugar no es un importe válido.";
 
         return null;
     }

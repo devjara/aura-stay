@@ -1337,6 +1337,35 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("EventRules", "notify");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.EventTypeRule", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EventType")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal?>("DamageDeposit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int?>("MaxGuests")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly?>("MusicUntil")
+                        .HasColumnType("time(0)");
+
+                    b.HasKey("PropertyId", "EventType");
+
+                    b.ToTable("EventTypeRules", "events", t =>
+                        {
+                            t.HasCheckConstraint("CK_EventTypeRules_Deposit", "[DamageDeposit] IS NULL OR [DamageDeposit] >= 0");
+
+                            t.HasCheckConstraint("CK_EventTypeRules_Guests", "[MaxGuests] IS NULL OR [MaxGuests] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.FixedPlate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1713,6 +1742,65 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("InquiryId", "SortOrder");
 
                     b.ToTable("InquiryGuests", "events");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InquiryTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InquiryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InquiryId", "SortOrder");
+
+                    b.ToTable("InquiryTasks", "events");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InquiryUnit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InquiryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ManualBlockId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("StayAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ManualBlockId");
+
+                    b.HasIndex("UnitId");
+
+                    b.HasIndex("InquiryId", "UnitId")
+                        .IsUnique();
+
+                    b.ToTable("InquiryUnits", "events", t =>
+                        {
+                            t.HasCheckConstraint("CK_InquiryUnits_Amount", "[StayAmount] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LostItem", b =>
@@ -2305,6 +2393,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("nchar(3)")
                         .IsFixedLength();
 
+                    b.Property<Guid?>("InquiryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("PaidAtUtc")
                         .HasColumnType("datetime2(3)");
 
@@ -2357,6 +2448,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("CashShiftId")
                         .HasFilter("[CashShiftId] IS NOT NULL");
 
+                    b.HasIndex("InquiryId")
+                        .HasFilter("[InquiryId] IS NOT NULL");
+
                     b.HasIndex("RecordedByUserId");
 
                     b.HasIndex("RefundsPaymentId")
@@ -2375,7 +2469,7 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Payments_Amount", "[Amount] > 0");
 
-                            t.HasCheckConstraint("CK_Payments_Owner", "([BookingId] IS NOT NULL AND [TableCheckId] IS NULL) OR ([BookingId] IS NULL AND [TableCheckId] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_Payments_Owner", "(CASE WHEN [BookingId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [TableCheckId] IS NULL THEN 0 ELSE 1 END + CASE WHEN [InquiryId] IS NULL THEN 0 ELSE 1 END) = 1");
                         });
                 });
 
@@ -2471,6 +2565,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
+                    b.Property<DateTime?>("ConfirmedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(3)")
@@ -2486,6 +2583,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("Nights")
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1500)
@@ -2504,6 +2605,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(180)
                         .HasColumnType("nvarchar(180)");
 
+                    b.Property<decimal>("VenueFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AssignedToUserId");
@@ -2517,6 +2622,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("PrivateEventInquiries", "events", t =>
                         {
                             t.HasCheckConstraint("CK_PrivateEventInquiries_Guests", "[EstimatedGuests] >= 1");
+
+                            t.HasCheckConstraint("CK_PrivateEventInquiries_Nights", "[Nights] BETWEEN 0 AND 30");
+
+                            t.HasCheckConstraint("CK_PrivateEventInquiries_Venue", "[VenueFee] >= 0");
                         });
                 });
 
@@ -5243,6 +5352,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.EventTypeRule", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.FixedPlate", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -5364,6 +5482,39 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .WithMany("Guests")
                         .HasForeignKey("InquiryId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Inquiry");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InquiryTask", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", "Inquiry")
+                        .WithMany("Tasks")
+                        .HasForeignKey("InquiryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Inquiry");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InquiryUnit", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", "Inquiry")
+                        .WithMany("Units")
+                        .HasForeignKey("InquiryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.ManualBlock", null)
+                        .WithMany()
+                        .HasForeignKey("ManualBlockId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Inquiry");
@@ -5567,6 +5718,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.CashShift", null)
                         .WithMany()
                         .HasForeignKey("CashShiftId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", null)
+                        .WithMany()
+                        .HasForeignKey("InquiryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -6457,6 +6613,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", b =>
                 {
                     b.Navigation("Guests");
+
+                    b.Navigation("Tasks");
+
+                    b.Navigation("Units");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Property", b =>

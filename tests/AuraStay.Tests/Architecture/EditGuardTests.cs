@@ -36,7 +36,7 @@ public sealed class EditGuardTests
     {
         Type[] services =
         [
-            typeof(HardwareService), typeof(AgendaService), typeof(LeadService), typeof(AddonService), typeof(BookingService), typeof(CouponService),
+            typeof(HardwareService), typeof(AgendaService), typeof(LeadService), typeof(EventPlanService), typeof(AddonService), typeof(BookingService), typeof(CouponService),
             typeof(IcalSyncService), typeof(RateRuleService), typeof(LostPropertyService), typeof(LuggageService), typeof(NotificationCenterService), typeof(PropertyEmailService)
         ];
 

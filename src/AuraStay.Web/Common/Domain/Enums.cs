@@ -122,7 +122,11 @@ public enum PrivateEventType
     Wedding,
     Honeymoon,
     PrivateDinner,
-    Corporate
+    Corporate,
+    Quinceanera,
+    Birthday,
+    Gathering,
+    Other
 }
 
 public enum InquiryStatus

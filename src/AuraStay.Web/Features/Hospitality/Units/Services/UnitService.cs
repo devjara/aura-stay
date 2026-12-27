@@ -370,9 +370,14 @@ public sealed class UnitService
         var rules = await db.RateRules.CountAsync(r => r.UnitId == id, ct);
         var blocks = await db.ManualBlocks.CountAsync(b => b.UnitId == id, ct);
 
-        if (rules + blocks > 0)
+        var events = await db.InquiryUnits.CountAsync(x => x.UnitId == id && x.Inquiry!.Status != D.InquiryStatus.Discarded, ct);
+
+        if (rules + blocks + events > 0)
         {
-            var parts = new List<string>(2);
+            var parts = new List<string>(3);
+
+            if (events > 0)
+                parts.Add($"{events} {(events == 1 ? "evento privado" : "eventos privados")}");
 
             if (rules > 0)
                 parts.Add($"{rules} {(rules == 1 ? "regla de tarifa" : "reglas de tarifa")}");

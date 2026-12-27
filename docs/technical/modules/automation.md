@@ -33,3 +33,7 @@ Reintenta a los 1, 5, 30, 120 y 480 minutos, hasta 6 intentos en un día. El cue
 ## Pruebas
 
 `Notifications/AutomationTests.cs`: contra SQL Server, con un n8n simulado y con peticiones HTTP a la conexión. El reloj está en 2032 para que las reservas sembradas no participen.
+
+## Eventos privados
+
+`events.private_inquiry_created` y `events.confirmed` salen de la misma pasada que las reservas. Se apuntan por evento y solicitud: volver a confirmar en menos de 7 días no avisa otra vez. Llevan el nombre del cliente, no su correo ni su teléfono.
