@@ -1,3 +1,4 @@
+using AuraStay.Web.Features.Automation;
 using AuraStay.Web.Features.Notifications.Center.Models;
 
 namespace AuraStay.Web.Features.Notifications.Center.Services;
@@ -17,7 +18,7 @@ public sealed record EventDefinition(
     string SampleJson);
 
 /// <summary>
-/// Los dieciocho eventos que puede emitir AuraStay.
+/// Los veinte eventos que puede emitir AuraStay.
 /// </summary>
 public static class NotificationCatalog
 {
@@ -41,7 +42,10 @@ public static class NotificationCatalog
         Define("guestcare.message_received", "Mensaje nuevo del huésped", "Atención al huésped", "Atención al huésped", "/services/guest-care", "AUR-2026-0010", true, false, false, new { bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" }),
         Define("guestcare.service_requested", "Servicio pedido desde el portal", "Atención al huésped", "Atención al huésped", "/services/guest-care", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" }),
         Define("ops.housekeeping_requested", "Pedido del huésped para Housekeeping", "Atención al huésped", "Housekeeping", "/hospitality/units", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", unit = "Cabaña Marea", items = "2× Toallas" }),
-        Define("ops.supply_low", "Insumo agotado o en mínimo", "Operación & iCal", "Insumos", "/hospitality/supplies", "INS-004", true, false, false, new { sku = "INS-004", name = "Shampoo amenidad", stock = 0, minimum = 12, unit = "pzas" })
+        Define("ops.supply_low", "Insumo agotado o en mínimo", "Operación & iCal", "Insumos", "/hospitality/supplies", "INS-004", true, false, false, new { sku = "INS-004", name = "Shampoo amenidad", stock = 0, minimum = 12, unit = "pzas" }),
+
+        Define(DailyEventPublisher.Summary, "Resumen del día", "Hospitality & Pagos", "Reservas", "/hospitality/bookings", "Hoy", false, false, true, new { date = "2026-12-04", property = "Aura Cabañas", currency = "MXN", arrivals = new[] { new { bookingCode = "AUR-2026-0087", guestName = "Camila Toledo", unit = "Suite Aura", guests = 2, balance = 4500 } }, departures = Array.Empty<object>(), pendingCount = 1, pendingAmount = 4500, freeTonight = new[] { "Villa Palma" }, unitsForSale = 8 }, AlertPriority.Informational),
+        Define(DailyEventPublisher.EmptyNights, "Noches vacías por ofrecer", "Hospitality & Pagos", "Oportunidades", "/hospitality/opportunities", "Hoy", false, false, true, new { date = "2026-12-04", currency = "MXN", totalNights = 2, totalAmount = 3000, offers = new[] { new { unit = "Villa Palma", from = "2026-12-05", to = "2026-12-07", nights = 2, currentPrice = 1800, offerPrice = 1500, minPrice = 1300, reason = "Es mañana y sigue libre." } } })
     ];
 
     public static EventDefinition? Find(string key) => Events.FirstOrDefault(x => x.Key == key);

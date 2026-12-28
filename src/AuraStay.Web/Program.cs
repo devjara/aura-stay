@@ -323,7 +323,9 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.Configure<AuraStay.Web.Features.Automation.AutomationOptions>(
                 builder.Configuration.GetSection(AuraStay.Web.Features.Automation.AutomationOptions.Section));
             builder.Services.AddScoped<AuraStay.Web.Features.Automation.AutomationReader>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Automation.EventEmitter>();
             builder.Services.AddScoped<AuraStay.Web.Features.Automation.BookingEventPublisher>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Automation.DailyEventPublisher>();
             builder.Services.AddHostedService<AuraStay.Web.Features.Automation.AutomationWorker>();
 
             builder.Services.AddScoped<SupplyService>();

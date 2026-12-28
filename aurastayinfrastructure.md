@@ -1,6 +1,6 @@
 # AuraStay — Infraestructura y decisiones técnicas
 
-**Última actualización:** 27 de diciembre de 2026.
+**Última actualización:** 28 de diciembre de 2026.
 
 Qué va aquí y qué no:
 
@@ -90,10 +90,12 @@ Falta para que «personalizado» sea completo: sacar a configuración los textos
 
 - **AuraStay decide y n8n entrega.** Precios, permisos y límites viven en AuraStay. Si n8n se cae, el hotel sigue trabajando.
 - **Un solo n8n nuestro, sin acceso para los clientes.** Su licencia prohíbe revenderlo o cobrar por entrar en él. Falta confirmar nuestro caso con ellos.
-- **Flujos propuestos:** tu negocio en un mensaje, rescate de noches vacías, precio según el mercado y vuelve directo.
+- **Flujos:** siete creados, sin publicar y con el envío apagado (apartado 185 de la bitácora).
 - **Hace falta para ofrecer algo a un huésped:** guardar si aceptó recibir ofertas. Hoy no existe ese dato.
 
 ## 8. Pendientes, en orden
+
+**Van al final, por decisión del usuario (28 de diciembre de 2026):** primero, los pendientes de producto del apartado 194 de la bitácora.
 
 1. Crear los registros DNS e instalar el demo en Hetzner.
 2. Instalar Ubuntu Server en la computadora vieja y confirmar su procesador.
