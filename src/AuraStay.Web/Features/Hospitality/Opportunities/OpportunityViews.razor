@@ -1,7 +1,16 @@
-@using Microsoft.AspNetCore.Components.Routing
+@using AuraStay.Web.Common.Ui.Tabs
 
-<nav class="idea-views" aria-label="Vistas de Oportunidades">
-    <NavLink href="/hospitality/opportunities" Match="NavLinkMatch.All"><i class="ti ti-bulb" aria-hidden="true"></i>Precios</NavLink>
-    <NavLink href="/hospitality/opportunities/zone"><i class="ti ti-map-search" aria-hidden="true"></i>Tu zona</NavLink>
-    <NavLink href="/hospitality/opportunities/upcoming"><i class="ti ti-calendar-event" aria-hidden="true"></i>Lo que viene</NavLink>
-</nav>
+@inject NavigationManager Navigation
+
+<AppTabs TValue="string" Id="opportunity-views" Label="Vistas de Oportunidades" Items="Views" Value="Current" ValueChanged="route => Navigation.NavigateTo(route)" />
+
+@code {
+    private const string Prices = "/hospitality/opportunities";
+    private const string Zone = Prices + "/zone";
+    private const string Upcoming = Prices + "/upcoming";
+
+    private static readonly IReadOnlyList<TabOption<string>> Views =
+        [new(Prices, "Precios", "ti ti-bulb"), new(Zone, "Tu zona", "ti ti-map-search"), new(Upcoming, "Lo que viene", "ti ti-calendar-event")];
+
+    private string Current => new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').ToLowerInvariant() is var path && Views.Any(v => v.Value == path) ? path : Prices;
+}

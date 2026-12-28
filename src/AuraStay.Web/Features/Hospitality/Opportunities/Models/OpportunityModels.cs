@@ -76,7 +76,7 @@ public static class OpportunityText
     {
         PriceIdeaKind.Gap => "Noche vacía",
         PriceIdeaKind.Market => "Precio del mercado",
-        _ => "Feria o festivo"
+        _ => "Fecha fuerte"
     };
 
     public static string Icon(PriceIdeaKind kind) => kind switch
@@ -97,6 +97,10 @@ public static class OpportunityText
     public static string Span(DateOnly from, DateOnly to) => from.Month == to.Month && from.Year == to.Year
         ? $"{from.Day} al {to.ToString("d 'de' MMMM", Culture)}"
         : $"{from.ToString("d 'de' MMMM", Culture)} al {to.ToString("d 'de' MMMM", Culture)}";
+
+    /// <summary>De dónde salió el precio de un competidor y cuándo se vio.</summary>
+    public static string Seen(CompetitorPrice competitor) =>
+        $"{(competitor.SourceToken is null ? "Escrito a mano" : "Se actualiza solo · visto")} el {competitor.SeenAtUtc.ToLocalTime().ToString("d MMM", Culture).TrimEnd('.')}";
 
     internal static decimal Gain(PriceIdeaKind kind, decimal price, int nights, decimal currentAmount) =>
         kind == PriceIdeaKind.Gap ? price * nights : price * nights - currentAmount;

@@ -298,7 +298,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         var name = InputSanitizer.Text(draft.Name ?? "", 80) ?? "";
 
         if (name.Length == 0)
-            return "Escribe el nombre de la feria.";
+            return "Escribe cómo se llama.";
 
         if (draft.Through < draft.From)
             return "El último día no puede ser antes del primero.";
@@ -307,7 +307,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
             return "Elige fechas de hoy a dos años.";
 
         if (draft.Through.DayNumber - draft.From.DayNumber > MaxFairDays)
-            return "Una feria dura hasta un mes. Para una temporada, usa Reglas de tarifa.";
+            return "Una fecha fuerte dura hasta un mes. Para una temporada, usa Reglas de tarifa.";
 
         var source = draft.SourceUrl?.Trim();
 
@@ -318,10 +318,10 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         var row = id is null ? null : await db.LocalEvents.FirstOrDefaultAsync(e => e.Id == id && e.PropertyId == propertyId, ct);
 
         if (id is not null && row is null)
-            return "Esa feria ya no está en tu lista.";
+            return "Esa fecha ya no está en tu lista.";
 
         if (await db.LocalEvents.AnyAsync(e => e.PropertyId == propertyId && e.Id != id && e.Name == name && e.StartDate == draft.From, ct))
-            return "Esa feria ya está anotada.";
+            return "Esa fecha ya está anotada.";
 
         if (row is null)
             db.LocalEvents.Add(row = new E.LocalEvent { Id = Guid.CreateVersion7(), PropertyId = propertyId });

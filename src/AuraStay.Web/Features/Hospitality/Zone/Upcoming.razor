@@ -31,7 +31,7 @@
     </div>
     @if (_board is { Units: > 0 })
     {
-        <button type="button" class="btn btn-primary" @onclick="() => OpenAsync(null)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Anotar una feria</button>
+        <button type="button" class="btn btn-primary" @onclick="() => OpenAsync(null)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Anotar una fecha</button>
     }
 </div>
 
@@ -49,7 +49,7 @@ else if (board.Units == 0)
 }
 else if (Current is not { } season)
 {
-    <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="Sin fechas fuertes cerca" Text="Anota la próxima feria de tu zona y armamos tu plan de publicaciones." Action="Anotar una feria" OnAction="() => OpenAsync(null)" />
+    <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="Sin fechas fuertes cerca" Text="Anota el próximo evento de tu zona y armamos tu plan de publicaciones." Action="Anotar una fecha" OnAction="() => OpenAsync(null)" />
 }
 else
 {
@@ -204,7 +204,7 @@ else
         _editing = false;
         await ReloadAsync();
         _picked = _board?.Seasons.Where(s => s.LocalEventId is not null && s.From == draft.From).Select(s => ((string, DateOnly)?)(s.Name, s.From)).FirstOrDefault();
-        Toasts.Success("Feria guardada. Tu plan está listo.");
+        Toasts.Success("Fecha guardada. Tu plan está listo.");
         StateHasChanged();
         return null;
     }

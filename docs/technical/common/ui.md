@@ -82,6 +82,11 @@ Por petición del usuario, los botones de Reglas de tarifa son la referencia par
 
 Las propiedades de tamaño usan `!important` porque las utilidades del tema y los estilos de CMS antes imponían tamaños distintos. No se alteran colores, estados, permisos ni manejadores. Los días de calendario, chips, pestañas y cierres mantienen su control específico. Las cabeceras con breadcrumb envuelven sus acciones en móvil; `RowActions` también permite varias líneas. El tamaño es mínimo para admitir etiquetas que requieran más de una línea.
 
+### `Carousel/CardSlider.razor`
+
+- Fila de tarjetas: caben cuatro y con más se desliza, con el dedo o con flechas. Las flechas solo salen si sobra contenido, así que en una pantalla angosta aparecen antes.
+- El script mira tamaño y número de tarjetas; la pantalla no le avisa de nada.
+
 ### `Forms/AppDatePicker.razor` y `AppDatePicker.razor.js`
 
 - Calendario compartido de AuraStay con Flatpickr en español, entrada visible de solo lectura y formato de presentación local. `Min` y `Max` se aplican al selector y a `SelectAsync`; `MonthOnly` conserva el selector mensual de Disponibilidad.

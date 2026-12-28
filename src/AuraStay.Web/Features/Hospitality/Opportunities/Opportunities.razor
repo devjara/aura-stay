@@ -4,6 +4,7 @@
 
 @using AuraStay.Web.Common.Security
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Common.Ui.Paging
 
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject AuraStay.Web.Common.Ui.EditGate Gate
@@ -74,15 +75,12 @@ else
                 </div>
             </div>
 
-            @foreach (var idea in ShownIdeas.Take(_take))
+            @foreach (var idea in IdeasPage.Items)
             {
                 <OpportunityCard @key="idea.Key" Idea="idea" Price="PriceOf(idea)" Busy="_busy" OnPrice="price => _prices[idea.Key] = price" OnDecide="approve => DecideAsync(idea, approve)" />
             }
 
-            @if (ShownIdeas.Count > _take)
-            {
-                <button type="button" class="btn btn-light ideas-more" @onclick="() => _take += Page">Ver @Math.Min(Page, ShownIdeas.Count - _take) más</button>
-            }
+            <div class="ideas-pager"><TablePager TItem="PriceIdea" Slice="IdeasPage" Label="Páginas de precios por decidir" PageChanged="page => _page = page" /></div>
 
             @if (ShownIdeas.Count == 0 && ShownDecided.Count == 0)
             {
@@ -96,11 +94,11 @@ else
                 }
                 else
                 {
-                    <EmptyState Kind="EmptyKind.AllDone" Art="EmptyArt.Goals" Title="Sin oportunidades por ahora" Text="@(board.UnitsWithoutLimits == board.Units.Count ? "Pon el precio mínimo y máximo de tus unidades y empezamos a buscar." : "Aquí saldrán noches vacías, ferias y precios de la zona que te convenga revisar.")" />
+                    <EmptyState Kind="EmptyKind.AllDone" Art="EmptyArt.Goals" Title="Sin oportunidades por ahora" Text="@(board.UnitsWithoutLimits == board.Units.Count ? "Pon el precio mínimo y máximo de tus unidades y empezamos a buscar." : "Aquí saldrán noches vacías, fechas fuertes y precios de la zona que te convenga revisar.")" />
                 }
             }
 
-            @foreach (var item in ShownDecided)
+            @foreach (var item in DecidedPage.Items)
             {
                 <article class="ideas-decided" @key="item.Id">
                     <div>
@@ -109,6 +107,11 @@ else
                     </div>
                     <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => UndoAsync(item)">Deshacer</button>
                 </article>
+            }
+
+            @if (DecidedPage.HasPages)
+            {
+                <div class="ideas-pager"><TablePager TItem="DecidedIdea" Slice="DecidedPage" Label="Páginas de precios ya decididos" PageChanged="page => _decidedPage = page" /></div>
             }
         </section>
 
@@ -133,13 +136,13 @@ else
                     }
                     <p class="ideas-muted mb-0">@MarketNote(board.Market)</p>
                 }
-                <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)">@(board.Market.Competitors.Count == 0 ? "Elegir competidores" : "Cambiar competidores")</button>
+                <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)"><i class="ti ti-search me-1" aria-hidden="true"></i>Buscar competidores</button>
             </section>
 
             <section class="ideas-panel" aria-labelledby="dates-title">
                 <div>
-                    <h2 id="dates-title">Ferias y fechas fuertes</h2>
-                    <span class="ideas-muted">Los festivos llegan solos. Las ferias las anotas tú.</span>
+                    <h2 id="dates-title">Fechas fuertes</h2>
+                    <span class="ideas-muted">Los festivos llegan solos. Ferias, conciertos y otros eventos los anotas tú.</span>
                 </div>
                 @foreach (var date in board.Dates.Where(d => !d.IsHoliday).Concat(board.Dates.Where(d => d.IsHoliday).Take(4)).OrderBy(d => d.From))
                 {
@@ -152,7 +155,7 @@ else
                         }
                     </div>
                 }
-                <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.LocalEvent)">Anotar una feria</button>
+                <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.LocalEvent)">Anotar una fecha</button>
             </section>
         </aside>
     </div>
@@ -167,7 +170,7 @@ else
     }
     else if (_dialog == Dialog.LocalEvent)
     {
-        <LocalEventModal Today="board.Today" OnClose="Close" OnSubmit="@(draft => SaveAsync(() => Store.AddLocalEventAsync(draft), "Feria anotada."))" />
+        <LocalEventModal Today="board.Today" OnClose="Close" OnSubmit="@(draft => SaveAsync(() => Store.AddLocalEventAsync(draft), "Fecha anotada."))" />
     }
 }
 
@@ -177,13 +180,14 @@ else
     private enum Dialog { None, Limits, Competitors, LocalEvent }
 
     private static readonly (Filter Value, string Label)[] Filters =
-        [(Filter.All, "Todas"), (Filter.Gap, "Noches vacías"), (Filter.Market, "Mercado"), (Filter.Fair, "Ferias"), (Filter.Approved, "Aprobadas")];
+        [(Filter.All, "Todas"), (Filter.Gap, "Noches vacías"), (Filter.Market, "Mercado"), (Filter.Fair, "Fechas fuertes"), (Filter.Approved, "Aprobadas")];
 
     private readonly Dictionary<IdeaKey, decimal> _prices = [];
     private OpportunityBoard? _board;
     private LoadFailure? _failure;
-    private const int Page = 10;
-    private int _take = Page;
+    private const int PageSize = 5;
+    private int _page = 1;
+    private int _decidedPage = 1;
     private Filter _filter;
     private Dialog _dialog;
     private bool _busy;
@@ -202,6 +206,10 @@ else
         _ => [.. board.Decided.Where(d => d.DecidedOn == board.Today && d.Key.Kind == KindOf(_filter))]
     };
 
+    private PageSlice<PriceIdea> IdeasPage => PageSlice<PriceIdea>.Of(ShownIdeas, _page, PageSize);
+
+    private PageSlice<DecidedIdea> DecidedPage => PageSlice<DecidedIdea>.Of(ShownDecided, _decidedPage, PageSize);
+
     private decimal GapGain => _board?.Ideas.Where(i => i.Key.Kind == PriceIdeaKind.Gap).Sum(i => i.GainAt(PriceOf(i))) ?? 0m;
 
     private decimal RaiseGain => _board?.Ideas.Where(i => i.Key.Kind != PriceIdeaKind.Gap).Sum(i => i.GainAt(PriceOf(i))) ?? 0m;
@@ -211,7 +219,7 @@ else
     private void Show(Filter filter)
     {
         _filter = filter;
-        _take = Page;
+        (_page, _decidedPage) = (1, 1);
     }
 
     private static PriceIdeaKind KindOf(Filter filter) => filter switch

@@ -33,4 +33,4 @@
 [data-theme-mode="dark"] .ideas-notice { background: rgba(240, 180, 80, .15); color: #f2cd8e; }
 [data-theme-mode="dark"] .ideas-bar__track { background: rgba(148, 163, 184, .18); }
 [data-theme-mode="dark"] .ideas-date__day { background: rgba(240, 170, 120, .16); color: #f3c19d; }
-.ideas-more { min-height: 2.75rem; align-self: center; }
+.ideas-pager ::deep > div { padding-inline: 0 !important; border-top: 0 !important; }

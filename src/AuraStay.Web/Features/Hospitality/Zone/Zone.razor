@@ -4,6 +4,7 @@
 
 @using AuraStay.Web.Common.Security
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Common.Ui.Carousel
 @using AuraStay.Web.Common.Ui.Forms
 @using AuraStay.Web.Features.Hospitality.Opportunities
 @using AuraStay.Web.Features.Hospitality.Opportunities.Models
@@ -100,9 +101,9 @@ else
     <section class="zone-section" aria-labelledby="zone-competitors">
         <div class="zone-head">
             <div><h2 id="zone-competitors">Tú y tus competidores</h2><span class="zone-muted">Precio por noche, del @OpportunityText.Span(board.Market.From, board.Market.To).</span></div>
-            <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)">@(board.Market.Competitors.Count == 0 ? "Elegir competidores" : "Cambiar competidores")</button>
+            <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)"><i class="ti ti-search me-1" aria-hidden="true"></i>Buscar competidores</button>
         </div>
-        <div class="zone-people">
+        <CardSlider Label="Tú y tus competidores">
             <article class="zone-person is-own">
                 <div class="zone-person__who"><span class="zone-person__mark" aria-hidden="true"><i class="ti ti-home"></i></span><h3>Tú</h3></div>
                 <strong class="zone-person__price">@Money.Format(board.Market.Own ?? 0m)</strong>
@@ -117,14 +118,15 @@ else
                     <strong class="zone-person__price">@Money.Format(competitor.Price)</strong>
                     <span class="zone-person__bar" aria-hidden="true"><span style="width: @PriceShare(board.Market, competitor.Price)%"></span></span>
                     <span class="zone-person__gap">@Gap(board.Market.Own, competitor.Price)</span>
+                    <span class="zone-muted">@OpportunityText.Seen(competitor)</span>
                     @PostsOf(board, board.Posts.Where(p => p.CompetitorId == competitor.Id).ToList(), competitor.Id.ToString())
                 </article>
             }
-            @if (board.Market.Competitors.Count == 0)
-            {
-                <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Block" Art="EmptyArt.Goals" Title="Elige con quién compararte" Text="Con tres alojamientos parecidos ya sabrás si vas caro o barato." Action="Elegir competidores" OnAction="() => OpenAsync(Dialog.Competitors)" />
-            }
-        </div>
+        </CardSlider>
+        @if (board.Market.Competitors.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Block" Art="EmptyArt.Goals" Title="Elige con quién compararte" Text="Con tres alojamientos parecidos ya sabrás si vas caro o barato." Action="Buscar competidores" ActionIcon="ti ti-search" OnAction="() => OpenAsync(Dialog.Competitors)" />
+        }
     </section>
 
     <div class="zone-columns">
@@ -133,7 +135,7 @@ else
             <ZoneChart Range="board.Range" ComparedRange="board.ComparedRange" Nights="board.Nights" Dates="board.Dates" Today="board.Today" />
         </section>
         <section class="zone-panel zone-columns__side" aria-labelledby="zone-peaks">
-            <div><h2 id="zone-peaks">Ferias y festivos</h2><span class="zone-muted">Cómo te fue frente a tu promedio.</span></div>
+            <div><h2 id="zone-peaks">Fechas fuertes</h2><span class="zone-muted">Cómo te fue frente a tu promedio.</span></div>
             @foreach (var peak in board.Peaks.Take(PeaksShown))
             {
                 <div class="zone-peak" @key="peak">
@@ -143,7 +145,7 @@ else
             }
             @if (board.Peaks.Count == 0)
             {
-                <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Events" Title="Sin ferias ni festivos" Text="No hubo ninguno en estas fechas." />
+                <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Events" Title="Sin fechas fuertes" Text="No hubo ferias, eventos ni festivos en estos días." />
             }
             <a class="btn btn-light mt-auto" href="/hospitality/opportunities/upcoming">Ver las que vienen</a>
         </section>
@@ -214,7 +216,7 @@ else
         }
     </section>
 
-    <section class="zone-panel" aria-labelledby="zone-followed">
+    <section class="zone-panel zone-last" aria-labelledby="zone-followed">
         <div><h2 id="zone-followed">Qué seguimos</h2><span class="zone-muted">Tenlos a la mano y revísalos con un clic. Todavía no se leen solos.</span></div>
         @if (board.Followed.Count > 0)
         {

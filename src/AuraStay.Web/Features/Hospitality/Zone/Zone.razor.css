@@ -15,14 +15,12 @@
 .zone-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .625rem; }
 h2 { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .zone-muted { font-size: .8125rem; color: #64748b; }
-.zone-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
 .zone-person, .zone-panel, .zone-post { border: 1px solid rgba(100, 116, 139, .13); border-radius: 1rem; background: var(--custom-white); box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 20px -10px rgba(16, 24, 40, .12); }
 .zone-person { display: flex; flex-direction: column; gap: .3125rem; padding: 1.125rem 1.25rem; }
 .zone-person.is-own { background: #e2f3ea; }
 .zone-person.is-own .zone-muted, .zone-person.is-own .zone-person__gap { color: #3f5a4d; }
 .zone-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
 .zone-tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
-.zone-people ::deep .empty-state { grid-column: 1 / -1; }
 .zone-columns__side ::deep .empty-state { flex: 1; padding: 1rem 0; }
 .zone-person__who { display: flex; align-items: center; gap: .75rem; margin-bottom: .375rem; }
 .zone-person__mark { flex: 0 0 2.75rem; display: grid; place-items: center; height: 2.75rem; border-radius: 50%; background: #e3f1fa; color: #0b5c86; font-size: .875rem; font-weight: 600; }
@@ -36,7 +34,7 @@ h2 { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .zone-person__price { font-size: 1.625rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .zone-person__gap { margin-bottom: .375rem; font-size: .875rem; color: #475569; }
 .zone-person .btn { margin-top: auto; }
-.zone-person .zone-muted { margin-bottom: .5rem; }
+.zone-person .zone-muted:last-of-type { margin-bottom: .5rem; }
 .zone-columns { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-bottom: 1.75rem; }
 .zone-columns__main { flex: 999 1 36rem; min-width: 0; }
 .zone-columns__side { flex: 1 1 20rem; min-width: 0; }
@@ -60,6 +58,7 @@ h2 { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .zone-followed li { display: inline-flex; align-items: center; border-radius: 999px; background: #eef2f6; }
 .zone-followed a { display: inline-flex; align-items: center; gap: .4375rem; min-height: 2.75rem; padding: 0 .25rem 0 1rem; color: #334155; font-size: .875rem; overflow-wrap: anywhere; }
 .zone-followed button { width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: transparent; color: #64748b; }
+.zone-last { margin-bottom: 1.5rem; }
 .zone-follow { display: flex; flex-wrap: wrap; gap: .5rem; max-width: 34rem; }
 .zone-follow .form-select { flex: 0 1 9rem; }
 .zone-follow .form-control { flex: 1 1 12rem; }

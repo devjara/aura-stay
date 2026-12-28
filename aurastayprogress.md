@@ -11493,3 +11493,5 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 **Corrección del mismo día, vista por el usuario:** las ventanas de feria y de publicación y las fechas de «Tu zona» usaban el calendario del navegador. Ahora usan `AppDatePicker`, que se adaptó para abrirse dentro de una ventana, y cada campo muestra su error.
 
 **«Tu zona» completada con datos propios:** «Cosas que hacer esta semana», tarjetas de color con mini gráfica y competidores con barra de precio. Vacíos centrados: se midieron las pantallas del panel y se corrigieron «Tu zona» y Servicio. El calendario compartido sustituyó al del navegador en permisos, CMS y portal del huésped.
+
+**Ajustes que vio el usuario:** pestañas de Oportunidades con `AppTabs`, paginador `TablePager` en los precios por decidir, carrusel `CardSlider` para más de tres competidores, separación bajo «Qué seguimos» y «Anotar una fecha» en vez de «Anotar una feria». El botón ahora dice «Buscar competidores»; en el equipo del usuario la búsqueda está apagada hasta guardar la clave `MarketPrices:ApiKey`.

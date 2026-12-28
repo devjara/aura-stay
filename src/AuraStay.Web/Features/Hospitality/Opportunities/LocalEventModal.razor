@@ -1,27 +1,28 @@
 @using AuraStay.Web.Common.Ui.Dialogs
 @using AuraStay.Web.Common.Ui.Forms
 
-<AppDialog Id="local-event" Title="@(Saved is null ? "Anotar una feria" : "Corregir la feria")" OnClose="CloseAsync">
+<AppDialog Id="local-event" Title="@(Saved is null ? "Anotar una fecha fuerte" : "Corregir la fecha")" OnClose="CloseAsync">
     <EditForm Model="this" OnSubmit="SubmitAsync">
         <div class="modal-body d-flex flex-column gap-3">
             @if (_error is { } error)
             {
                 <div class="alert alert-danger py-2 mb-0" role="alert">@error</div>
             }
+            <p class="text-muted mb-0">Ferias, conciertos, bodas grandes, carreras o vacaciones: lo que llene tu zona. Los festivos ya están.</p>
             <div>
-                <label class="form-label" for="le-name">Nombre</label>
-                <input id="le-name" type="text" class="form-control @(_nameError is null ? null : "is-invalid")" maxlength="80" placeholder="Feria del pueblo" @bind="_name" />
+                <label class="form-label" for="le-name">Cómo se llama</label>
+                <input id="le-name" type="text" class="form-control @(_nameError is null ? null : "is-invalid")" maxlength="80" placeholder="Feria de la Manzana" @bind="_name" />
                 @if (_nameError is { } nameError) { <div class="text-danger fs-12 mt-1" role="alert">@nameError</div> }
             </div>
             <div class="row g-2">
                 <div class="col-6">
                     <label class="form-label" for="le-from-display">Primer día</label>
-                    <AppDatePicker Id="le-from" Label="Primer día de la feria" Value="_from" Min="FirstDay" Max="LastStart" Invalid="_fromError is not null" Disabled="_saving" ValueChanged="PickFrom" />
+                    <AppDatePicker Id="le-from" Label="Primer día" Value="_from" Min="FirstDay" Max="LastStart" Invalid="_fromError is not null" Disabled="_saving" ValueChanged="PickFrom" />
                     @if (_fromError is { } fromError) { <div class="text-danger fs-12 mt-1" role="alert">@fromError</div> }
                 </div>
                 <div class="col-6">
                     <label class="form-label" for="le-through-display">Último día</label>
-                    <AppDatePicker Id="le-through" Label="Último día de la feria" Value="_through" Min="FirstEnd" Max="LastEnd" Placeholder="@(_from is null ? "Primero elige el inicio" : "Elige el día")" Disabled="_saving || _from is null" ValueChanged="day => _through = day" />
+                    <AppDatePicker Id="le-through" Label="Último día" Value="_through" Min="FirstEnd" Max="LastEnd" Placeholder="@(_from is null ? "Primero elige el inicio" : "Elige el día")" Disabled="_saving || _from is null" ValueChanged="day => _through = day" />
                 </div>
             </div>
             <div>
@@ -47,7 +48,7 @@
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar feria")</button>
+            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar fecha")</button>
         </div>
     </EditForm>
 </AppDialog>
@@ -101,7 +102,7 @@
 
     private bool Validate()
     {
-        _nameError = string.IsNullOrWhiteSpace(_name) ? "Escribe el nombre de la feria." : null;
+        _nameError = string.IsNullOrWhiteSpace(_name) ? "Escribe cómo se llama." : null;
         _fromError = _from is null ? "Elige el primer día." : null;
         _sourceError = OpportunityService.IsWebLink(_source) ? null : OpportunityService.BadSourceMessage;
         return (_nameError ?? _fromError ?? _sourceError) is null;
