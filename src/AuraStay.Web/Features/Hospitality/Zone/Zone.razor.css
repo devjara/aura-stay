@@ -8,6 +8,8 @@
 .zone-compare label { white-space: nowrap; }
 .zone-compare .form-select { min-height: 2.75rem; }
 .zone-dates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-bottom: 1.25rem; }
+.zone-dates ::deep .app-date-picker { width: 12rem; }
+.zone-dates ::deep .app-date-picker :is(.form-control, .input-group-text) { min-height: 2.75rem; font-size: .875rem; }
 .zone-dates .btn, .zone-head .btn, .zone-person .btn, .zone-panel .btn { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; }
 .zone-section { display: flex; flex-direction: column; gap: .875rem; margin-bottom: 1.75rem; }
 .zone-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .625rem; }

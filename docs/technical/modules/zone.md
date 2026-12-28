@@ -20,6 +20,11 @@ Funcional: [zone](../../modules/zone.md). Maqueta: [zone-insights](../../design/
 - Se divide entre las unidades activas de hoy, también al mirar atrás: no se guarda cuántas había.
 - `Before` falta si la primera reserva es posterior al inicio del periodo comparado.
 
+## Fechas
+
+- Las tres pantallas usan `AppDatePicker`, nunca `type="date"`. Los límites van en `Min` y `Max`, así que una fecha imposible no se puede elegir; el servicio los vuelve a comprobar.
+- Al mover el primer día de una feria, el último se mueve con él y conserva su duración.
+
 ## Competidores
 
 `OpportunityService.SaveCompetitorsAsync` ya no borra y crea: actualiza cada registro, buscándolo por el identificador del proveedor o por su nombre. `ZonePosts.CompetitorId` apunta a él y queda en `NULL` si se quita.

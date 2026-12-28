@@ -1,4 +1,5 @@
 @using AuraStay.Web.Common.Ui.Dialogs
+@using AuraStay.Web.Common.Ui.Forms
 
 <AppDialog Id="zone-post" Title="Guardar una publicación" OnClose="CloseAsync">
     <EditForm Model="this" OnSubmit="SubmitAsync">
@@ -25,8 +26,8 @@
                     </select>
                 </div>
                 <div class="col-sm-5">
-                    <label class="form-label" for="zp-day">Cuándo se publicó</label>
-                    <input id="zp-day" type="date" class="form-control" max="@Board.Today.ToString("yyyy-MM-dd")" @bind="_day" />
+                    <label class="form-label" for="zp-day-display">Cuándo se publicó</label>
+                    <AppDatePicker Id="zp-day" Label="Día en que se publicó" Value="_day" Min="Board.Today.AddYears(-5)" Max="Board.Today" Disabled="_saving" ValueChanged="day => _day = day" />
                 </div>
             </div>
             <div>
@@ -63,7 +64,7 @@
 
     private string? _url;
     private string? _author = "";
-    private DateOnly? _day;
+    private DateOnly _day;
     private string? _topic;
     private string? _note;
     private bool _saving;
@@ -80,7 +81,7 @@
 
         _saving = true;
         _error = null;
-        _error = await OnSubmit(new ZonePostDraft(_url ?? "", _day ?? Board.Today, _author == Own,
+        _error = await OnSubmit(new ZonePostDraft(_url ?? "", _day, _author == Own,
             Guid.TryParse(_author, out var competitor) ? competitor : null, _topic, _note));
         _saving = false;
     }

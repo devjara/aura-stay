@@ -1255,6 +1255,7 @@ body:has(.access-modal) { overflow: hidden; }
 .app-dialog .modal-header, .app-dialog .modal-footer { position: sticky; z-index: 1; background: var(--custom-white); }
 .app-dialog .modal-header { top: 0; }
 .app-dialog .modal-footer { bottom: 0; }
+.app-dialog .app-date-picker :is(.form-control, .input-group-text) { min-height: 2.375rem; font-size: .875rem; }
 html:has(.app-dialog[open]) { overflow: hidden; }
 
 /* Metas operativas del equipo: gráficos y filtros sin dependencias externas. */

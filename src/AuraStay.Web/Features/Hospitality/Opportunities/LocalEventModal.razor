@@ -1,4 +1,5 @@
 @using AuraStay.Web.Common.Ui.Dialogs
+@using AuraStay.Web.Common.Ui.Forms
 
 <AppDialog Id="local-event" Title="@(Saved is null ? "Anotar una feria" : "Corregir la feria")" OnClose="CloseAsync">
     <EditForm Model="this" OnSubmit="SubmitAsync">
@@ -9,16 +10,18 @@
             }
             <div>
                 <label class="form-label" for="le-name">Nombre</label>
-                <input id="le-name" type="text" class="form-control" maxlength="80" placeholder="Feria del pueblo" @bind="_name" />
+                <input id="le-name" type="text" class="form-control @(_nameError is null ? null : "is-invalid")" maxlength="80" placeholder="Feria del pueblo" @bind="_name" />
+                @if (_nameError is { } nameError) { <div class="text-danger fs-12 mt-1" role="alert">@nameError</div> }
             </div>
             <div class="row g-2">
                 <div class="col-6">
-                    <label class="form-label" for="le-from">Primer día</label>
-                    <input id="le-from" type="date" class="form-control" @bind="_from" />
+                    <label class="form-label" for="le-from-display">Primer día</label>
+                    <AppDatePicker Id="le-from" Label="Primer día de la feria" Value="_from" Min="FirstDay" Max="LastStart" Invalid="_fromError is not null" Disabled="_saving" ValueChanged="PickFrom" />
+                    @if (_fromError is { } fromError) { <div class="text-danger fs-12 mt-1" role="alert">@fromError</div> }
                 </div>
                 <div class="col-6">
-                    <label class="form-label" for="le-through">Último día</label>
-                    <input id="le-through" type="date" class="form-control" @bind="_through" />
+                    <label class="form-label" for="le-through-display">Último día</label>
+                    <AppDatePicker Id="le-through" Label="Último día de la feria" Value="_through" Min="FirstEnd" Max="LastEnd" Placeholder="@(_from is null ? "Primero elige el inicio" : "Elige el día")" Disabled="_saving || _from is null" ValueChanged="day => _through = day" />
                 </div>
             </div>
             <div>
@@ -38,7 +41,8 @@
             </div>
             <div>
                 <label class="form-label" for="le-source">Enlace del anuncio <span class="text-muted fw-normal">(opcional)</span></label>
-                <input id="le-source" type="url" class="form-control" maxlength="400" placeholder="https://www.facebook.com/…" @bind="_source" />
+                <input id="le-source" type="url" class="form-control @(_sourceError is null ? null : "is-invalid")" maxlength="400" placeholder="https://www.facebook.com/…" @bind="_source" />
+                @if (_sourceError is { } sourceError) { <div class="text-danger fs-12 mt-1" role="alert">@sourceError</div> }
             </div>
         </div>
         <div class="modal-footer">
@@ -65,8 +69,20 @@
     private string? _place;
     private string? _details;
     private string? _source;
+    private string? _nameError;
+    private string? _fromError;
+    private string? _sourceError;
     private bool _saving;
     private string? _error;
+
+    /// <summary>Hoy, o el inicio de una feria que ya empezó y se está corrigiendo.</summary>
+    private DateOnly FirstDay => Saved is { } saved && saved.From < Today ? saved.From : Today;
+
+    private DateOnly LastStart => Today.AddYears(2);
+
+    private DateOnly FirstEnd => _from is { } from && from > Today ? from : Today;
+
+    private DateOnly LastEnd => (_from ?? Today).AddDays(OpportunityService.MaxFairDays);
 
     protected override void OnInitialized()
     {
@@ -76,19 +92,32 @@
 
     private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
 
+    private void PickFrom(DateOnly day)
+    {
+        var length = _from is { } from && _through is { } through ? through.DayNumber - from.DayNumber : 0;
+        (_from, _fromError) = (day, null);
+        _through = day.AddDays(length) is var end && end < FirstEnd ? FirstEnd : end;
+    }
+
+    private bool Validate()
+    {
+        _nameError = string.IsNullOrWhiteSpace(_name) ? "Escribe el nombre de la feria." : null;
+        _fromError = _from is null ? "Elige el primer día." : null;
+        _sourceError = OpportunityService.IsWebLink(_source) ? null : OpportunityService.BadSourceMessage;
+        return (_nameError ?? _fromError ?? _sourceError) is null;
+    }
+
     private async Task SubmitAsync()
     {
         if (_saving)
             return;
 
-        if (_from is not { } from)
-        {
-            _error = "Elige el primer día.";
+        _error = null;
+
+        if (!Validate() || _from is not { } from)
             return;
-        }
 
         _saving = true;
-        _error = null;
         _error = await OnSubmit(new LocalEventDraft(_name ?? "", from, _through ?? from, _demand, _place, _details, _source));
         _saving = false;
     }

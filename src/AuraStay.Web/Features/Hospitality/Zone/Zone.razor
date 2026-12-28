@@ -4,6 +4,7 @@
 
 @using AuraStay.Web.Common.Security
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Common.Ui.Forms
 @using AuraStay.Web.Features.Hospitality.Opportunities
 @using AuraStay.Web.Features.Hospitality.Opportunities.Models
 @using AuraStay.Web.Features.Hospitality.Opportunities.Services
@@ -45,10 +46,9 @@
 @if (_custom)
 {
     <form class="zone-dates" @onsubmit="ApplyDatesAsync">
-        <div><label class="form-label" for="zone-from">Desde</label><input id="zone-from" type="date" class="form-control" @bind="_from" /></div>
-        <div><label class="form-label" for="zone-through">Hasta</label><input id="zone-through" type="date" class="form-control" @bind="_through" /></div>
+        <div><label class="form-label" for="zone-from-display">Desde</label><AppDatePicker Id="zone-from" Label="Desde qué día" Value="_from" Min="Store.Today.AddYears(-10)" Max="LatestDay" ValueChanged="PickFrom" /></div>
+        <div><label class="form-label" for="zone-through-display">Hasta</label><AppDatePicker Id="zone-through" Label="Hasta qué día" Value="_through" Min="_from" Max="LastThrough" ValueChanged="day => _through = day" /></div>
         <button type="submit" class="btn btn-primary">Ver fechas</button>
-        @if (_dateError is { } dateError) { <span class="text-danger" role="alert">@dateError</span> }
     </form>
 }
 
@@ -253,9 +253,8 @@ else
     private ZoneComparison _comparison = ZoneComparison.Previous;
     private int _days = 30;
     private bool _custom;
-    private DateOnly? _from;
-    private DateOnly? _through;
-    private string? _dateError;
+    private DateOnly _from;
+    private DateOnly _through;
     private string? _topic;
     private bool _onlyVideos;
     private string? _author = "";
@@ -288,7 +287,7 @@ else
     private Task ShowDaysAsync(int days)
     {
         var tomorrow = Store.Today.AddDays(1);
-        (_custom, _days, _dateError, _range) = (false, days, null, new ZoneRange(tomorrow.AddDays(-days), tomorrow));
+        (_custom, _days, _range) = (false, days, new ZoneRange(tomorrow.AddDays(-days), tomorrow));
         ResetPage();
         return ReloadAsync();
     }
@@ -301,20 +300,19 @@ else
 
     private Task ApplyDatesAsync()
     {
-        if (_from is not { } from || _through is not { } through || through < from)
-            _dateError = "El último día no puede ser antes del primero.";
-        else if (through.DayNumber - from.DayNumber >= ZoneService.MaxDays)
-            _dateError = "Elige hasta un año.";
-        else if (from.Year < Store.Today.Year - 10 || through > Store.Today.AddYears(2))
-            _dateError = "Elige fechas más cercanas.";
-        else
-        {
-            (_dateError, _range) = (null, new ZoneRange(from, through.AddDays(1)));
-            ResetPage();
-            return ReloadAsync();
-        }
+        _range = new ZoneRange(_from, _through.AddDays(1));
+        ResetPage();
+        return ReloadAsync();
+    }
 
-        return Task.CompletedTask;
+    private DateOnly LatestDay => Store.Today.AddYears(2);
+
+    private DateOnly LastThrough => _from.AddDays(ZoneService.MaxDays - 1) is var last && last < LatestDay ? last : LatestDay;
+
+    private void PickFrom(DateOnly day)
+    {
+        _from = day;
+        _through = _through < day ? day : _through > LastThrough ? LastThrough : _through;
     }
 
     private Task CompareAsync(ChangeEventArgs e)

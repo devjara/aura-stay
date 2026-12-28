@@ -87,6 +87,8 @@ Las propiedades de tamaño usan `!important` porque las utilidades del tema y lo
 - Calendario compartido de AuraStay con Flatpickr en español, entrada visible de solo lectura y formato de presentación local. `Min` y `Max` se aplican al selector y a `SelectAsync`; `MonthOnly` conserva el selector mensual de Disponibilidad.
 - `Disabled` es opcional y vale falso por defecto. Deshabilita la entrada original y la visible, cierra el calendario y descarta callbacks de selección; los consumidores existentes conservan su comportamiento.
 - `OpenAsync` enfoca la entrada visible y abre el calendario mediante el módulo del componente. No actúa cuando está deshabilitado, eliminado o aún sin inicializar. Propinas lo usa desde «Consultar otro día».
+- `Value` admite vacío: se ve `Placeholder` y la pantalla decide si es obligatorio. `Invalid` marca el campo en rojo; el mensaje lo pone la pantalla debajo.
+- Dentro de un `AppDialog` el calendario se cuelga del propio `<dialog>` y se coloca con `position: fixed`: colgado del `body` quedaría detrás de la ventana y sin poder tocarse. Escape cierra primero el calendario y el siguiente, la ventana.
 - Si `Min` y `Max` coinciden, el popup recibe `aurastay-date-single-day`: el tema atenúa los demás días y les quita interacción de puntero. Propinas usa este modo operativo y abre desde «Ver día del servicio». Los demás calendarios conservan sus propios límites.
 
 ### `Common/Ui/Forms/CodeField.razor`: `UpdateOnInput`

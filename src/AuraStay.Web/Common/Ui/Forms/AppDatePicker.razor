@@ -4,13 +4,17 @@
 
 <div class="app-date-picker input-group input-group-sm" @ref="_root">
     <span class="input-group-text bg-transparent"><i class="ri-calendar-line" aria-hidden="true"></i></span>
-    <input id="@Id" type="text" class="form-control" aria-label="@Label" disabled="@Disabled" readonly />
+    <input id="@Id" type="text" class="form-control" aria-label="@Label" placeholder="@Placeholder" disabled="@Disabled" readonly />
 </div>
 
 @code {
     [Parameter, EditorRequired] public string Id { get; set; } = "";
     [Parameter, EditorRequired] public string Label { get; set; } = "Fecha";
-    [Parameter] public DateOnly Value { get; set; }
+    /// <summary>El día elegido. Vacío, se ve el texto de ayuda.</summary>
+    [Parameter] public DateOnly? Value { get; set; }
+
+    [Parameter] public string Placeholder { get; set; } = "Elige el día";
+    [Parameter] public bool Invalid { get; set; }
     [Parameter] public DateOnly? Min { get; set; }
     [Parameter] public DateOnly? Max { get; set; }
     [Parameter] public bool MonthOnly { get; set; }
@@ -30,7 +34,7 @@
             _self ??= DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("sync", _root, _self, new
             {
-                value = Value.ToString("yyyy-MM-dd"), min = Min?.ToString("yyyy-MM-dd"), max = Max?.ToString("yyyy-MM-dd"), monthOnly = MonthOnly, label = Label, disabled = Disabled
+                value = Value?.ToString("yyyy-MM-dd"), min = Min?.ToString("yyyy-MM-dd"), max = Max?.ToString("yyyy-MM-dd"), monthOnly = MonthOnly, label = Label, disabled = Disabled, invalid = Invalid
             });
         }
         catch (JSDisconnectedException) { }

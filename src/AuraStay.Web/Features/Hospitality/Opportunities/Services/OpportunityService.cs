@@ -276,6 +276,15 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         }
     }
 
+    /// <summary>Lo más que dura una feria, contado desde su primer día.</summary>
+    public const int MaxFairDays = 31;
+
+    public const string BadSourceMessage = "El enlace del anuncio empieza con https://.";
+
+    /// <summary>Si el enlace se puede abrir. Vacío vale: es opcional.</summary>
+    public static bool IsWebLink(string? link) => string.IsNullOrWhiteSpace(link)
+        || (link.Trim() is { Length: <= 400 } url && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http");
+
     public Task<string?> AddLocalEventAsync(LocalEventDraft draft, CancellationToken ct = default) => SaveLocalEventAsync(null, draft, ct);
 
     /// <summary>Anota una feria, o corrige la que ya estaba. Su plan de publicaciones se mueve con ella.</summary>
@@ -297,13 +306,13 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         if (draft.Through < Today || draft.From > Today.AddYears(2))
             return "Elige fechas de hoy a dos años.";
 
-        if (draft.Through.DayNumber - draft.From.DayNumber > 31)
+        if (draft.Through.DayNumber - draft.From.DayNumber > MaxFairDays)
             return "Una feria dura hasta un mes. Para una temporada, usa Reglas de tarifa.";
 
         var source = draft.SourceUrl?.Trim();
 
-        if (!string.IsNullOrEmpty(source) && (source.Length > 400 || !Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")))
-            return "El enlace del anuncio empieza con https://.";
+        if (!IsWebLink(source))
+            return BadSourceMessage;
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = id is null ? null : await db.LocalEvents.FirstOrDefaultAsync(e => e.Id == id && e.PropertyId == propertyId, ct);
