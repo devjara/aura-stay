@@ -1,0 +1,62 @@
+<div class="table-responsive idea-table">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+            <tr>
+                <th scope="col">Unidad</th>
+                <th scope="col">Fechas</th>
+                <th scope="col">Motivo</th>
+                <th scope="col" class="text-end">Precio actual</th>
+                <th scope="col" class="text-center">Precio nuevo</th>
+                <th scope="col" class="text-end">Ganancia</th>
+                <th scope="col" class="text-end">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var idea in Ideas)
+            {
+                var price = PriceOf(idea);
+                var gain = idea.GainAt(price);
+                <tr @key="idea.Key" data-tone="@OpportunityText.Tone(idea.Key.Kind)">
+                    <td class="idea-table__unit">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="idea-table__icon" aria-hidden="true"><i class="@OpportunityText.Icon(idea.Key.Kind)"></i></span>
+                            <div><span class="d-block fw-semibold">@idea.UnitName</span><span class="idea-table__kind">@OpportunityText.Label(idea.Key.Kind)</span></div>
+                        </div>
+                    </td>
+                    <td data-label="Fechas">@OpportunityText.Span(idea.Key.From, idea.Key.To)</td>
+                    <td class="idea-table__why" data-label="Motivo">@idea.Why</td>
+                    <td class="idea-table__money text-end" data-label="Precio actual">@Money.Format(idea.CurrentPerNight)</td>
+                    <td data-label="Precio nuevo">
+                        <div class="idea-table__price">
+                            <button type="button" class="btn btn-light" disabled="@(Busy || price <= idea.Floor)" aria-label="@($"Bajar {Money.Format(idea.Step)} el precio de {idea.UnitName}")" @onclick="() => OnPrice.InvokeAsync((idea, idea.Move(price, -1)))">−</button>
+                            <strong aria-live="polite">@Money.Format(price)</strong>
+                            <button type="button" class="btn btn-light" disabled="@(Busy || price >= idea.Ceiling)" aria-label="@($"Subir {Money.Format(idea.Step)} el precio de {idea.UnitName}")" @onclick="() => OnPrice.InvokeAsync((idea, idea.Move(price, 1)))">+</button>
+                        </div>
+                    </td>
+                    <td class="idea-table__money text-end" data-label="Ganancia">
+                        <div>
+                            <strong class="idea-table__gain @(gain < 0m ? "is-loss" : "")">@(gain < 0m ? "−" : "+")@Money.Format(Math.Abs(gain))</strong>
+                            <span class="d-block text-muted fs-11">@(idea.Key.Kind == PriceIdeaKind.Gap ? "si se vende" : gain < 0m ? "de menos" : "de más")</span>
+                        </div>
+                    </td>
+                    <td class="idea-table__actions">
+                        <div>
+                            <button type="button" class="btn btn-light" disabled="@Busy" aria-label="@($"Descartar {idea.UnitName}, {OpportunityText.Span(idea.Key.From, idea.Key.To)}")" @onclick="() => OnDecide.InvokeAsync((idea, false))">Descartar</button>
+                            <button type="button" class="btn btn-primary" disabled="@Busy" aria-label="@($"Aprobar {idea.UnitName}, {OpportunityText.Span(idea.Key.From, idea.Key.To)}")" @onclick="() => OnDecide.InvokeAsync((idea, true))">Aprobar</button>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PriceIdea> Ideas { get; set; } = [];
+    [Parameter, EditorRequired] public Func<PriceIdea, decimal> PriceOf { get; set; } = null!;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(PriceIdea Idea, decimal Price)> OnPrice { get; set; }
+
+    /// <summary><c>true</c> aprueba y <c>false</c> descarta.</summary>
+    [Parameter] public EventCallback<(PriceIdea Idea, bool Approve)> OnDecide { get; set; }
+}

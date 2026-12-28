@@ -6,7 +6,7 @@
         <span class="text-muted fs-11">@Slice.RangeLabel</span>
 
         <nav aria-label="@Label">
-            <ul class="pagination pagination-sm mb-0">
+            <ul class="pagination @(Large ? null : "pagination-sm") mb-0">
                 <li class="page-item @(Slice.Page == 1 ? "disabled" : "")">
                     <button type="button" class="page-link" @onclick="() => Go(Slice.Page - 1)">
                         Anterior
@@ -63,6 +63,10 @@
     /// <summary>Para el lector de pantalla: «Páginas de llegadas».</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = "";
+
+    /// <summary>El tamaño de Reservas, Bloqueos y Reglas.</summary>
+    [Parameter]
+    public bool Large { get; set; }
 
     private Task Go(int page) =>
         PageChanged.InvokeAsync(Math.Clamp(page, 1, Slice.TotalPages));

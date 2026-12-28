@@ -613,6 +613,8 @@ botones salen desactivados y el «1–3 de 3» sigue diciendo cuántos hay.
 Con la lista vacía no se pinta: encima ya está el mensaje de «sin llegadas
 este día», y un paginador debajo de eso no pagina nada.
 
+`Large` da el tamaño de Reservas, Bloqueos y Reglas, para las tablas principales de una vista. Sin él sale el chico, el de tarjetas y paneles.
+
 Nunca sale en papel: `d-print-none`.
 
 En `@if (!Slice.Window.Contains(1))`:

@@ -65,54 +65,59 @@ else
 
     <div class="ideas-layout">
         <section class="ideas-layout__main" aria-labelledby="ideas-title">
-            <div class="ideas-head">
-                <h2 id="ideas-title">@(board.Ideas.Count switch { 0 when board.UnitsWithoutLimits == board.Units.Count => "Empieza por tus precios", 0 => "Todo revisado", 1 => "Queda 1 por decidir", _ => $"Tienes {board.Ideas.Count} por decidir" })</h2>
-                <div class="ideas-filters" role="group" aria-label="Qué mostrar">
-                    @foreach (var (value, label) in Filters)
-                    {
-                        <button type="button" @key="value" aria-pressed="@(_filter == value ? "true" : "false")" @onclick="() => Show(value)">@label</button>
-                    }
-                </div>
-            </div>
-
-            @foreach (var idea in IdeasPage.Items)
-            {
-                <OpportunityCard @key="idea.Key" Idea="idea" Price="PriceOf(idea)" Busy="_busy" OnPrice="price => _prices[idea.Key] = price" OnDecide="approve => DecideAsync(idea, approve)" />
-            }
-
-            <div class="ideas-pager"><TablePager TItem="PriceIdea" Slice="IdeasPage" Label="Páginas de precios por decidir" PageChanged="page => _page = page" /></div>
-
-            @if (ShownIdeas.Count == 0 && ShownDecided.Count == 0)
-            {
-                @if (_filter == Filter.Approved)
-                {
-                    <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Goals" Title="Nada aprobado vigente" Text="Los precios que apruebes quedan aquí hasta que pase su fecha." />
-                }
-                else if (_filter != Filter.All)
-                {
-                    <EmptyState Kind="EmptyKind.NoMatches" Title="Sin ideas de este tipo" Text="Prueba con otro filtro." OnAction="() => Show(Filter.All)" />
-                }
-                else
-                {
-                    <EmptyState Kind="EmptyKind.AllDone" Art="EmptyArt.Goals" Title="Sin oportunidades por ahora" Text="@(board.UnitsWithoutLimits == board.Units.Count ? "Pon el precio mínimo y máximo de tus unidades y empezamos a buscar." : "Aquí saldrán noches vacías, fechas fuertes y precios de la zona que te convenga revisar.")" />
-                }
-            }
-
-            @foreach (var item in DecidedPage.Items)
-            {
-                <article class="ideas-decided" @key="item.Id">
-                    <div>
-                        <h3>@item.UnitName · @OpportunityText.Span(item.Key.From, item.Key.To)</h3>
-                        <span class="@(item.IsApproved ? "is-approved" : "")">@(item.IsApproved ? $"Aprobado a {Money.Format(item.Price)} por noche" : "Descartada")</span>
+            <div class="card custom-card ideas-grid">
+                <div class="card-header ideas-head">
+                    <h2 id="ideas-title">@(board.Ideas.Count switch { 0 when board.UnitsWithoutLimits == board.Units.Count => "Empieza por tus precios", 0 => "Todo revisado", 1 => "Queda 1 por decidir", _ => $"Tienes {board.Ideas.Count} por decidir" })</h2>
+                    <div class="ideas-filters" role="group" aria-label="Qué mostrar">
+                        @foreach (var (value, label) in Filters)
+                        {
+                            <button type="button" @key="value" aria-pressed="@(_filter == value ? "true" : "false")" @onclick="() => Show(value)">@label</button>
+                        }
                     </div>
-                    <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => UndoAsync(item)">Deshacer</button>
-                </article>
-            }
+                </div>
 
-            @if (DecidedPage.HasPages)
-            {
-                <div class="ideas-pager"><TablePager TItem="DecidedIdea" Slice="DecidedPage" Label="Páginas de precios ya decididos" PageChanged="page => _decidedPage = page" /></div>
-            }
+                @if (ShownIdeas.Count > 0)
+                {
+                    <OpportunityTable Ideas="IdeasPage.Items" PriceOf="PriceOf" Busy="_busy" OnPrice="change => _prices[change.Idea.Key] = change.Price" OnDecide="choice => DecideAsync(choice.Idea, choice.Approve)" />
+                    <div class="ideas-grid__pager"><TablePager TItem="PriceIdea" Large="true" Slice="IdeasPage" Label="Páginas de precios por decidir" PageChanged="page => _page = page" /></div>
+                }
+                else if (ShownDecided.Count == 0)
+                {
+                    @if (_filter == Filter.Approved)
+                    {
+                        <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Goals" Title="Nada aprobado vigente" Text="Los precios que apruebes quedan aquí hasta que pase su fecha." />
+                    }
+                    else if (_filter != Filter.All)
+                    {
+                        <EmptyState Kind="EmptyKind.NoMatches" Title="Sin ideas de este tipo" Text="Prueba con otro filtro." OnAction="() => Show(Filter.All)" />
+                    }
+                    else
+                    {
+                        <EmptyState Kind="EmptyKind.AllDone" Art="EmptyArt.Goals" Title="Sin oportunidades por ahora" Text="@(board.UnitsWithoutLimits == board.Units.Count ? "Pon el precio mínimo y máximo de tus unidades y empezamos a buscar." : "Aquí saldrán noches vacías, fechas fuertes y precios de la zona que te convenga revisar.")" />
+                    }
+                }
+
+                @if (ShownDecided.Count > 0)
+                {
+                    <div class="ideas-decided-list">
+                        <h3>Ya decididos</h3>
+                        @foreach (var item in DecidedPage.Items)
+                        {
+                            <div class="ideas-decided" @key="item.Id">
+                                <div>
+                                    <strong>@item.UnitName · @OpportunityText.Span(item.Key.From, item.Key.To)</strong>
+                                    <span class="@(item.IsApproved ? "is-approved" : "")">@(item.IsApproved ? $"Aprobado a {Money.Format(item.Price)} por noche" : "Descartada")</span>
+                                </div>
+                                <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => UndoAsync(item)">Deshacer</button>
+                            </div>
+                        }
+                        @if (DecidedPage.HasPages)
+                        {
+                            <TablePager TItem="DecidedIdea" Large="true" Slice="DecidedPage" Label="Páginas de precios ya decididos" PageChanged="page => _decidedPage = page" />
+                        }
+                    </div>
+                }
+            </div>
         </section>
 
         <aside class="ideas-layout__side">
@@ -185,7 +190,7 @@ else
     private readonly Dictionary<IdeaKey, decimal> _prices = [];
     private OpportunityBoard? _board;
     private LoadFailure? _failure;
-    private const int PageSize = 5;
+    private const int PageSize = 10;
     private int _page = 1;
     private int _decidedPage = 1;
     private Filter _filter;

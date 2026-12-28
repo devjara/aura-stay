@@ -11495,3 +11495,5 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 **«Tu zona» completada con datos propios:** «Cosas que hacer esta semana», tarjetas de color con mini gráfica y competidores con barra de precio. Vacíos centrados: se midieron las pantallas del panel y se corrigieron «Tu zona» y Servicio. El calendario compartido sustituyó al del navegador en permisos, CMS y portal del huésped.
 
 **Ajustes que vio el usuario:** pestañas de Oportunidades con `AppTabs`, paginador `TablePager` en los precios por decidir, carrusel `CardSlider` para más de tres competidores, separación bajo «Qué seguimos» y «Anotar una fecha» en vez de «Anotar una feria». El botón ahora dice «Buscar competidores»; en el equipo del usuario la búsqueda está apagada hasta guardar la clave `MarketPrices:ApiKey`.
+
+**Precios por decidir en tabla:** `OpportunityTable` sustituye a las tarjetas sueltas; todo va en una sola tarjeta con 10 filas y el paginador al pie, del mismo tamaño que Reservas (`TablePager` con `Large`). En pantallas angostas cada fila se apila.
