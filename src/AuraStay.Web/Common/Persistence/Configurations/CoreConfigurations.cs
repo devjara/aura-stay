@@ -26,6 +26,7 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
         b.Property(x => x.Name).HasMaxLength(150).IsRequired();
         b.Property(x => x.Slug).HasMaxLength(100).IsRequired();
         b.Property(x => x.ThemeKey).HasMaxLength(50).IsRequired();
+        b.Property(x => x.MarketArea).HasMaxLength(80);
         b.Property(x => x.WebsiteUrl).HasMaxLength(300);
         b.Property(x => x.DefaultCurrency).HasMaxLength(3).IsFixedLength().IsRequired();
         b.Property(x => x.DefaultLanguage).HasMaxLength(2).IsFixedLength().IsRequired();

@@ -16,6 +16,9 @@ public class Property
     /// <summary>La dirección de la web propia del negocio, si no la hace AuraStay.</summary>
     public string? WebsiteUrl { get; set; }
 
+    /// <summary>Dónde se buscan los competidores, ej. <c>Zacatlán, Puebla</c>.</summary>
+    public string? MarketArea { get; set; }
+
     public string DefaultCurrency { get; set; } = "MXN";
     public string DefaultLanguage { get; set; } = "es";
 

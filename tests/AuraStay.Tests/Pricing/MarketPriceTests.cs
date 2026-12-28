@@ -191,11 +191,25 @@ public sealed class MarketPriceSqlTests(SqlTestDatabase database) : IAsyncLifeti
     public async Task The_same_place_cannot_be_added_twice() =>
         Assert.Contains("repetido", await Store().SaveCompetitorsAsync([new("Uno", 1000m, "abc"), new("Dos", 1100m, "abc")]));
 
+    /// <summary>Sin ubicación no se busca: el mismo nombre existe en varios pueblos. La última se recuerda.</summary>
+    [Fact]
+    public async Task Searching_needs_a_location_and_remembers_it()
+    {
+        Assert.Contains("ubicación", (await Market().SearchAsync(" ", "Cabañas La Cascada")).Error);
+        Assert.Empty(_source.Asked);
+
+        await Market().SearchAsync(" Zacatlán, Puebla ", "Cabañas La Cascada");
+        await Market().SearchAsync("Zacatlán, Puebla", "");
+
+        Assert.Equal(["Cabañas La Cascada Zacatlán, Puebla", "hospedaje Zacatlán, Puebla"], _source.Asked);
+        Assert.Equal("Zacatlán, Puebla", await Market().AreaAsync());
+    }
+
     /// <summary>Buscar gasta consultas: quien solo puede ver no busca.</summary>
     [Fact]
     public async Task A_viewer_cannot_spend_searches()
     {
-        await Assert.ThrowsAsync<EditDeniedException>(() => Market(TestGuard.Deny).SearchAsync("cabañas"));
+        await Assert.ThrowsAsync<EditDeniedException>(() => Market(TestGuard.Deny).SearchAsync("Zacatlán", "cabañas"));
         await Assert.ThrowsAsync<EditDeniedException>(() => Market(TestGuard.Deny).PriceAsync("abc"));
         Assert.Empty(_source.Asked);
     }
@@ -210,6 +224,7 @@ public sealed class MarketPriceSqlTests(SqlTestDatabase database) : IAsyncLifeti
     {
         await using var db = database.CreateContext();
         await db.Competitors.IgnoreQueryFilters().ExecuteDeleteAsync();
+        await db.Properties.IgnoreQueryFilters().ExecuteUpdateAsync(s => s.SetProperty(p => p.MarketArea, (string?)null));
     }
 
     private sealed class FakeSource : IMarketPriceSource
