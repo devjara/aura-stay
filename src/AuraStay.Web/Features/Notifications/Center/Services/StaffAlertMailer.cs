@@ -21,7 +21,7 @@ public static class StaffEmailRules
     public static string ModuleOf(string eventKey) => eventKey switch
     {
         _ when eventKey.StartsWith("booking.", StringComparison.Ordinal) => ModuleAccess.Bookings,
-        "day.summary" => ModuleAccess.Bookings,
+        "daily.summary" => ModuleAccess.Bookings,
         "nights.empty" => ModuleAccess.Pricing,
         _ when eventKey.StartsWith("guestcare.", StringComparison.Ordinal) => ModuleAccess.Bookings,
         _ when eventKey.StartsWith("payment.", StringComparison.Ordinal) => ModuleAccess.Payments,

@@ -15,7 +15,7 @@ public sealed record EmptyNightOffer(string Unit, DateOnly From, DateOnly To, in
 public sealed class DailyEventPublisher(IDbContextFactory<AppDbContext> dbFactory, EventEmitter emitter, NotificationCenterService notifications,
     AutomationReader reader, OpportunityService opportunities, TimeProvider clock, ILogger<DailyEventPublisher> log)
 {
-    public const string Summary = "day.summary";
+    public const string Summary = "daily.summary";
     public const string EmptyNights = "nights.empty";
 
     /// <summary>La hora local desde la que salen.</summary>
@@ -96,9 +96,9 @@ public sealed class DailyEventPublisher(IDbContextFactory<AppDbContext> dbFactor
         if (ideas.Count == 0)
             return false;
 
-        string currency;
-        await using (var db = await dbFactory.CreateDbContextAsync(ct))
-            currency = (await db.Properties.IgnoreQueryFilters().Where(p => p.Id == propertyId).Select(p => p.DefaultCurrency).FirstAsync(ct)).Trim();
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var property = await db.Properties.IgnoreQueryFilters().Where(p => p.Id == propertyId).Select(p => new { p.Name, p.DefaultCurrency }).FirstAsync(ct);
+        var currency = property.DefaultCurrency.Trim();
 
         var offers = ideas.Select(i => new EmptyNightOffer(i.UnitName, i.Key.From, i.Key.To, i.Nights, i.CurrentPerNight, i.Price, i.Floor, i.Why)).ToList();
         var nights = offers.Sum(o => o.Nights);
@@ -106,7 +106,7 @@ public sealed class DailyEventPublisher(IDbContextFactory<AppDbContext> dbFactor
 
         await notifications.PublishAsync(propertyId, EmptyNights, $"{Count(nights, "noche vacía", "noches vacías")} por ofrecer",
             $"Si se venden al precio propuesto entran {amount:N2} {currency}.", null, null,
-            new { date = today, currency, totalNights = nights, totalAmount = amount, offers }, ct);
+            new { date = today, property = property.Name, currency, totalNights = nights, totalAmount = amount, offers }, ct);
         return true;
     }
 

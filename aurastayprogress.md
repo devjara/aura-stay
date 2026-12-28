@@ -11545,8 +11545,8 @@ Pedido: corregir los desfases de la bitácora y dejar Docker al final, como part
 
 1. Emitir las ferias y los eventos por vencer. El resumen del día y las noches vacías ya salen (apartado 195).
 2. Emitir unidad lista, equipaje y resguardo por vencer: están en el catálogo de avisos, pero nada los envía.
-3. En n8n, descartar repetidos con un dato firmado; `X-AuraStay-Delivery` no lo está.
-4. Conectar «Avisos» y probarlo con el envío apagado. Publicar, solo con la aprobación del usuario.
+3. Hecho: n8n descarta repetidos por la firma (apartado 195).
+4. Poner el secreto en «Avisos» y suscribir el destino en AuraStay. Publicar, solo con la aprobación del usuario.
 5. Guardar si el huésped acepta recibir ofertas, antes de ofrecerle noches vacías.
 
 **2. Meta**
@@ -11582,16 +11582,23 @@ Docker, servidores, respaldos y el aviso de días para pagar: [`aurastayinfrastr
 
 Rama `feature/n8n-daily-events`, sin integrar.
 
-- **Resumen del día** (`day.summary`): llegadas, salidas, saldos y unidades libres.
+- **Resumen del día** (`daily.summary`): llegadas, salidas, saldos y unidades libres.
 - **Noches vacías** (`nights.empty`): cada hueco con el precio propuesto por Oportunidades y el mínimo del dueño. No cambia ningún precio.
 - **Cuándo:** una vez al día, desde las 8:00. Si la aplicación estuvo detenida, salen hasta las 14:00.
 - **Canales:** solo webhook. Panel y correo se pueden encender en Notificaciones. Nadie los recibe hasta suscribir un destino.
 - **Sin migración nueva.** El detalle técnico, en `docs/technical/modules/automation.md`.
 
-**Comprobado:** 2603 pruebas correctas, en tres partes a la vez, con un n8n simulado; los tres grep de `CLAUDE.md`, sin resultados. **Sin probar:** contra el n8n real ni en el navegador.
+**Comprobado:** 2603 pruebas correctas, en tres partes a la vez, con un n8n simulado; los tres grep de `CLAUDE.md`, sin resultados. **Sin probar:** un envío real de AuraStay a n8n, ni la pantalla de Notificaciones en el navegador.
+
+**En n8n, sin publicar y con los correos apagados:**
+
+- **«Avisos»** descarta repetidos por la firma y reparte cada aviso a su flujo.
+- **«Noches vacías»** ya no calcula descuentos: redacta los precios que manda AuraStay.
+- **«Tu negocio en un mensaje»** no necesitó cambios.
+- **Probado con tres avisos inventados:** cada uno llegó a su flujo, y al repetirlos se descartaron los tres.
 
 **Para continuar**
 
-1. En n8n: descartar repetidos con un dato firmado, ajustar los flujos «Tu negocio en un mensaje» y «Noches vacías» a estos eventos y conectar «Avisos», con el envío apagado.
+1. Conectar de verdad: integrar la rama en `develop`, crear el destino en Notificaciones, y que el usuario ponga ese secreto en el nodo «Calcular firma», que aún no tiene credencial. Después, publicar los tres flujos.
 2. Emitir las ferias y los eventos por vencer.
 3. Lo demás, en «Pendientes vigentes» del apartado 194.

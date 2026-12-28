@@ -273,6 +273,7 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             var body = Assert.Single(_n8n.Bodies, b => b.Contains($"\"{DailyEventPublisher.EmptyNights}\""));
             using var json = System.Text.Json.JsonDocument.Parse(body);
             var data = json.RootElement.GetProperty("data");
+            Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("property").GetString()));
             var offer = Assert.Single(data.GetProperty("offers").EnumerateArray(), o => o.GetProperty("unit").GetString() == name);
             Assert.Equal("2032-05-11", offer.GetProperty("from").GetString());
             Assert.Equal(8, offer.GetProperty("nights").GetInt32());
