@@ -30,8 +30,8 @@ public sealed class MarketPriceService(IDbContextFactory<AppDbContext> dbFactory
 
         try
         {
-            var matches = await source.SearchAsync(text, await CurrencyAsync(ct), ct);
-            return (matches, matches.Count == 0 ? "No encontramos ese alojamiento. Prueba con el nombre y el pueblo, o escríbelo a mano." : null);
+            var matches = await source.SearchAsync(text, OpportunityRules.NextWeekend(DateOnly.FromDateTime(clock.GetLocalNow().DateTime)), await CurrencyAsync(ct), ct);
+            return (matches, matches.Count == 0 ? "No encontramos nada. Prueba con otro nombre o con el pueblo, o escríbelo a mano." : null);
         }
         catch (MarketPriceException ex)
         {

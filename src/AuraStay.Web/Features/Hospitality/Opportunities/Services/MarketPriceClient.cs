@@ -18,8 +18,8 @@ public sealed class MarketPriceOptions
     public bool Enabled => !string.IsNullOrWhiteSpace(ApiKey);
 }
 
-/// <summary>Un alojamiento encontrado. <c>Token</c> lo identifica ante el proveedor.</summary>
-public sealed record MarketMatch(string Token, string Name, string? Location);
+/// <summary>Un alojamiento encontrado. <c>Token</c> lo identifica ante el proveedor; <c>Detail</c> es su dirección o su precio.</summary>
+public sealed record MarketMatch(string Token, string Name, string? Detail);
 
 /// <summary>El precio de una noche.</summary>
 public sealed record NightPrice(DateOnly Night, decimal Price);
@@ -31,7 +31,7 @@ public sealed class MarketPriceException(string message) : Exception(message);
 public interface IMarketPriceSource
 {
     bool IsEnabled { get; }
-    Task<IReadOnlyList<MarketMatch>> SearchAsync(string text, string currency, CancellationToken ct = default);
+    Task<IReadOnlyList<MarketMatch>> SearchAsync(string text, DateOnly night, string currency, CancellationToken ct = default);
     Task<IReadOnlyList<NightPrice>> PricesAsync(string token, DateOnly from, DateOnly to, string currency, CancellationToken ct = default);
 }
 
@@ -39,20 +39,27 @@ public interface IMarketPriceSource
 public sealed class MarketPriceClient(IHttpClientFactory factory, IOptions<MarketPriceOptions> options, ILogger<MarketPriceClient> log) : IMarketPriceSource
 {
     public const string ClientName = "market-prices";
-    public const int MaxMatches = 6;
+    public const int MaxMatches = 10;
     public const int MaxTokenLength = 300;
 
     public bool IsEnabled => options.Value.Enabled;
 
-    public async Task<IReadOnlyList<MarketMatch>> SearchAsync(string text, string currency, CancellationToken ct = default)
+    /// <summary>Junta los que se llaman así con los que Google lista para ese texto, que puede ser un pueblo.</summary>
+    public async Task<IReadOnlyList<MarketMatch>> SearchAsync(string text, DateOnly night, string currency, CancellationToken ct = default)
     {
-        using var body = await GetAsync($"engine=google_hotels_autocomplete&q={Uri.EscapeDataString(text)}{Locale(currency)}", ct);
+        var query = $"&q={Uri.EscapeDataString(text)}{Locale(currency)}";
+        var stay = $"engine=google_hotels{query}&check_in_date={night:yyyy-MM-dd}&check_out_date={night.AddDays(1):yyyy-MM-dd}";
+        var found = new List<MarketMatch>();
 
-        return body is null ? [] : [.. Items(body, "suggestions")
-            .Select(s => new MarketMatch(Text(s, "property_token") ?? "", Text(s, "value") ?? "", Text(s, "location")))
-            .Where(m => m.Token.Length is > 0 and <= MaxTokenLength && m.Name.Length > 0)
-            .DistinctBy(m => m.Token)
-            .Take(MaxMatches)];
+        using (var named = await GetAsync($"engine=google_hotels_autocomplete{query}", ct))
+        {
+            if (named is not null)
+                found.AddRange(Items(named, "suggestions").Select(s => new MarketMatch(Text(s, "property_token") ?? "", Text(s, "value") ?? "", Text(s, "location"))));
+        }
+
+        found.AddRange(await ListAsync(stay, ct));
+        var matches = Usable(found);
+        return matches.Count > 0 ? matches : Usable(await ListAsync($"{stay}&vacation_rentals=true", ct));
     }
 
     public async Task<IReadOnlyList<NightPrice>> PricesAsync(string token, DateOnly from, DateOnly to, string currency, CancellationToken ct = default)
@@ -75,6 +82,24 @@ public sealed class MarketPriceClient(IHttpClientFactory factory, IOptions<Marke
 
         return nights;
     }
+
+    private async Task<List<MarketMatch>> ListAsync(string query, CancellationToken ct)
+    {
+        using var body = await GetAsync(query, ct);
+
+        if (body is null || body.RootElement.ValueKind != JsonValueKind.Object)
+            return [];
+
+        return [.. Items(body, "properties").Prepend(body.RootElement).Select(p =>
+        {
+            var rate = p.TryGetProperty("rate_per_night", out var value) && value.ValueKind == JsonValueKind.Object ? Text(value, "lowest") : null;
+            return new MarketMatch(Text(p, "property_token") ?? "", Text(p, "name") ?? "", rate is null ? null : $"{rate} por noche");
+        })];
+    }
+
+    private static List<MarketMatch> Usable(IEnumerable<MarketMatch> found) =>
+        [.. found.Where(m => m.Token.Length is > 0 and <= MaxTokenLength && m.Name.Length > 0)
+            .DistinctBy(m => m.Token).DistinctBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).Take(MaxMatches)];
 
     private static string Locale(string currency) =>
         $"&hl=es&currency={Uri.EscapeDataString(currency)}{(currency == "MXN" ? "&gl=mx" : "")}";

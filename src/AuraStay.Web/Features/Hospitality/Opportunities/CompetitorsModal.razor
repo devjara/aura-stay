@@ -16,7 +16,7 @@
                 <div>
                     <label class="form-label" for="rival-search">Buscar un alojamiento</label>
                     <div class="d-flex gap-2">
-                        <input id="rival-search" form="rival-search-form" type="search" class="form-control" maxlength="120" placeholder="Nombre y pueblo" @bind="_search" @bind:event="oninput" />
+                        <input id="rival-search" form="rival-search-form" type="search" class="form-control" maxlength="120" placeholder="Nombre, o cabañas y tu pueblo" @bind="_search" @bind:event="oninput" />
                         <button type="submit" form="rival-search-form" class="btn btn-light flex-shrink-0" disabled="@(_busy || IsFull)">@(_busy ? "Buscando…" : "Buscar")</button>
                     </div>
                     <p class="text-muted fs-12 mt-1 mb-0" role="status">@(IsFull ? $"Ya tienes {OpportunityService.MaxCompetitors}. Quita uno para buscar otro." : _note)</p>
@@ -28,9 +28,9 @@
                         {
                             <button type="button" class="list-group-item list-group-item-action" @key="match.Token" disabled="@_busy" @onclick="() => PickAsync(match)">
                                 <span class="d-block">@match.Name</span>
-                                @if (match.Location is { Length: > 0 } place)
+                                @if (match.Detail is { Length: > 0 } detail)
                                 {
-                                    <span class="text-muted fs-12">@place</span>
+                                    <span class="text-muted fs-12">@detail</span>
                                 }
                             </button>
                         }

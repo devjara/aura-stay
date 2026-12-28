@@ -25,10 +25,42 @@ public sealed class MarketPriceClientTests
             {"suggestions":[{"value":"mazamitla"},{"value":"Cabañas Uno","location":"Mazamitla, Jalisco","property_token":"abc"},{"value":"Cabañas Uno","property_token":"abc"}]}
             """);
 
-        var match = Assert.Single(await Client(handler).SearchAsync("cabañas & más", "MXN"));
+        var match = Assert.Single(await Client(handler).SearchAsync("cabañas & más", new(2034, 6, 9), "MXN"));
 
         Assert.Equal(new MarketMatch("abc", "Cabañas Uno", "Mazamitla, Jalisco"), match);
-        Assert.Contains("q=caba%C3%B1as%20%26%20m%C3%A1s&hl=es&currency=MXN&gl=mx&api_key=key", handler.Request!.RequestUri!.AbsoluteUri);
+        Assert.Equal(2, handler.Asked.Count);
+        Assert.Contains("engine=google_hotels_autocomplete&q=caba%C3%B1as%20%26%20m%C3%A1s&hl=es&currency=MXN&gl=mx&api_key=key", handler.Asked[0]);
+    }
+
+    /// <summary>Con el nombre de un pueblo no hay sugerencias, pero sí la lista de sus alojamientos.</summary>
+    [Fact]
+    public async Task Searching_a_town_lists_its_places()
+    {
+        var handler = new Handler(HttpStatusCode.OK, """
+            {"properties":[{"name":"Cabañas Uno","property_token":"abc","rate_per_night":{"lowest":"$1,500"}},{"name":"Cabañas Dos","property_token":"def"},{"name":"Sin seguimiento"}]}
+            """);
+
+        var matches = await Client(handler).SearchAsync("cabañas mazamitla", new(2034, 6, 9), "MXN");
+
+        Assert.Equal([new("abc", "Cabañas Uno", "$1,500 por noche"), new("def", "Cabañas Dos", null)], matches);
+        Assert.Contains("check_in_date=2034-06-09&check_out_date=2034-06-10", handler.Asked[1]);
+    }
+
+    /// <summary>Si es uno solo, el proveedor puede contestar con su ficha en vez de una lista.</summary>
+    [Fact]
+    public async Task A_single_place_answer_is_understood()
+    {
+        var handler = new Handler(HttpStatusCode.OK, """{"name":"Cabañas Uno","property_token":"abc"}""");
+        Assert.Equal("abc", Assert.Single(await Client(handler).SearchAsync("cabañas uno", new(2034, 6, 9), "MXN")).Token);
+    }
+
+    /// <summary>Las rentas vacacionales solo se piden cuando no hubo nada más, para no gastar consultas.</summary>
+    [Fact]
+    public async Task Vacation_rentals_are_the_last_resort()
+    {
+        var handler = new Handler(HttpStatusCode.OK, "{}");
+        Assert.Empty(await Client(handler).SearchAsync("nada", new(2034, 6, 9), "MXN"));
+        Assert.Equal([false, false, true], handler.Asked.Select(a => a.Contains("vacation_rentals=true")));
     }
 
     /// <summary>Se compara sin impuestos y solo en la moneda de la propiedad.</summary>
@@ -69,7 +101,7 @@ public sealed class MarketPriceClientTests
     /// <summary>Una respuesta que no se entiende es un fallo del proveedor, no de la pantalla.</summary>
     [Fact]
     public async Task Garbage_is_reported_as_a_provider_failure() =>
-        await Assert.ThrowsAsync<MarketPriceException>(() => Client(new Handler(HttpStatusCode.OK, "<html>")).SearchAsync("uno", "MXN"));
+        await Assert.ThrowsAsync<MarketPriceException>(() => Client(new Handler(HttpStatusCode.OK, "<html>")).SearchAsync("uno", new(2034, 6, 9), "MXN"));
 
     private static MarketPriceClient Client(Handler handler) =>
         new(new Factory(handler), Options.Create(new MarketPriceOptions { ApiKey = "key" }), NullLogger<MarketPriceClient>.Instance);
@@ -82,10 +114,12 @@ public sealed class MarketPriceClientTests
     private sealed class Handler(HttpStatusCode status, string response) : HttpMessageHandler
     {
         public HttpRequestMessage? Request { get; private set; }
+        public List<string> Asked { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Request = request;
+            Asked.Add(request.RequestUri!.AbsoluteUri);
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(response, Encoding.UTF8, "application/json") });
         }
     }
@@ -185,7 +219,7 @@ public sealed class MarketPriceSqlTests(SqlTestDatabase database) : IAsyncLifeti
         public IReadOnlyList<NightPrice> Nights { get; set; } = [];
         public List<string> Asked { get; } = [];
 
-        public Task<IReadOnlyList<MarketMatch>> SearchAsync(string text, string currency, CancellationToken ct = default)
+        public Task<IReadOnlyList<MarketMatch>> SearchAsync(string text, DateOnly night, string currency, CancellationToken ct = default)
         {
             Asked.Add(text);
             return Task.FromResult<IReadOnlyList<MarketMatch>>([]);
