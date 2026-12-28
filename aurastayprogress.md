@@ -3,7 +3,7 @@
 **Última actualización:** 28 de diciembre de 2026 · apartado 196, n8n conectado y espera visible al probar un webhook.
 **Base integrada:** `develop` hasta el PR #53, con el resumen del día y las noches vacías hacia n8n. Nada a UAT ni a producción.
 **Trabajo en curso:** rama `feature/webhook-connecting-timer` (apartado 196), sin integrar. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2603 pruebas correctas en local (28 de diciembre), en tres partes a la vez.
+**Última validación registrada:** 2629 pruebas correctas en local (28 de diciembre), en tres partes a la vez.
 **Dónde empezar:** apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
@@ -11652,8 +11652,15 @@ Rama `feature/webhook-connecting-timer`, sin integrar.
 - Pedido: al probar, la pantalla no decía nada hasta que salía el 200.
 - «Probar endpoint» ahora muestra «Conectando con el endpoint…» con los segundos y el límite de espera, y el botón queda apagado hasta la respuesta.
 - La espera es la real: no se añade ningún retraso.
-- El resultado se queda con la dirección que se probó, aunque se cambie durante la espera.
+- Mientras se prueba o se guarda, todo el formulario queda bloqueado: también Cancelar, Guardar, la equis y Escape.
 
-**Comprobado:** 2603 pruebas correctas en tres partes a la vez, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con un borrador sin guardar y una dirección que no responde: cuenta los segundos y termina en «Sin respuesta en 5 s».
+**Validación del webhook** (pedida por el usuario al revisarlo)
+
+- **Nombre y dirección:** los caracteres raros ya no entran, y el servidor los rechaza aunque lleguen por otra vía. La dirección debe ser HTTPS, con dominio y de hasta 500 caracteres; el formulario aceptaba 2048 y la base, 500.
+- **Secreto:** no se puede escribir. Solo lo genera AuraStay: 256 bits al azar, firma HMAC-SHA256 y cifrado en la base.
+- **Botones:** «Guardar webhook» y «Probar endpoint» siguen apagados hasta que todo esté en regla, y se dice qué falta.
+- **Fallo corregido:** «Webhook activo» no se guardaba y todo webhook nuevo quedaba encendido.
+
+**Comprobado:** 2629 pruebas correctas en tres partes a la vez, 26 de ellas nuevas, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con un borrador sin guardar: formulario vacío, caracteres raros, bloqueo durante la prueba y «Sin respuesta en 5 s».
 
 **Para continuar:** «Pendientes vigentes» del apartado 194.

@@ -121,6 +121,22 @@ public sealed class NotificationCenterSqlTests(SqlTestDatabase database)
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.TestEndpointAsync(endpoint.Id));
     }
 
+    /// <summary>El interruptor del formulario se guarda, al crear y al editar.</summary>
+    [Fact]
+    public async Task The_active_switch_is_saved_with_the_form()
+    {
+        using var scope = SqlTestDatabase.Rollback();
+        var store = Service();
+        var draft = Endpoint("ops.unit_ready");
+        draft.Active = false;
+        var saved = await store.SaveEndpointAsync(draft);
+        Assert.False((await store.GetEndpointsAsync()).Single(x => x.Id == saved.Id).Active);
+
+        saved.Active = true;
+        await store.SaveEndpointAsync(saved);
+        Assert.True((await store.GetEndpointsAsync()).Single(x => x.Id == saved.Id).Active);
+    }
+
     [Theory]
     [InlineData("http://n8n.example/webhook/test")]
     [InlineData("javascript:alert(1)")]

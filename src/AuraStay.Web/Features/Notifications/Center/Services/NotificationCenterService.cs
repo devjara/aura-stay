@@ -389,6 +389,7 @@ public sealed class NotificationCenterService(
         row.Name = clean.Name;
         row.Url = clean.Url;
         row.ProtectedSecret = _secrets.Protect(clean.Secret);
+        row.IsActive = clean.Active;
 
         foreach (var gone in row.Subscriptions.Where(s => !clean.Events.Contains(s.EventType)).ToList())
             row.Subscriptions.Remove(gone);

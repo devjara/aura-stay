@@ -80,6 +80,70 @@ public sealed class NotificationRulesTests
         Assert.Throws<InvalidOperationException>(() => NotificationRules.NormalizeEndpoint(draft with { Url = "https://user:pass@n8n.example.com/hook" }));
     }
 
+    /// <summary>El nombre admite puntuación corriente, pero no etiquetas, emoji ni símbolos.</summary>
+    [Theory]
+    [InlineData("n8n Producción · WhatsApp Concierge & Limpieza", true)]
+    [InlineData("Flujo WhatsApp Huéspedes — n8n", true)]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    [InlineData("···", false)]
+    [InlineData("<script>alert(1)</script>", false)]
+    [InlineData("Avisos 🚀", false)]
+    [InlineData("Avisos $%*", false)]
+    public void Endpoint_name_accepts_only_plain_text(string name, bool valid) =>
+        Assert.Equal(valid, NotificationRules.NameProblem(name) is null);
+
+    /// <summary>Solo direcciones HTTPS completas, con un dominio y sin caracteres fuera de lugar.</summary>
+    [Theory]
+    [InlineData("https://n8n.example.com/webhook/aurastay-avisos", true)]
+    [InlineData("https://n8n.example.com:5678/hook?a=1&b=dos%20tres", true)]
+    [InlineData("", false)]
+    [InlineData("http://n8n.example.com/hook", false)]
+    [InlineData("https://", false)]
+    [InlineData("https://localhost/hook", false)]
+    [InlineData("https://127.0.0.1/hook", false)]
+    [InlineData("https://user:pass@n8n.example.com/hook", false)]
+    [InlineData("https://n8n.example.com/<script>", false)]
+    [InlineData("https://n8n.example.com/hook con espacio", false)]
+    [InlineData("https://n8n.example.com/hook\r\nX-Otra: 1", false)]
+    [InlineData("https://n8ñ.example.com/hook", false)]
+    [InlineData("https://n8n.example.com/hook#parte", false)]
+    [InlineData("https://n8n.example.com/%zz", false)]
+    public void Endpoint_url_accepts_only_clean_https_addresses(string url, bool valid) =>
+        Assert.Equal(valid, NotificationRules.UrlProblem(url) is null);
+
+    /// <summary>La base guarda 500 caracteres: uno más se rechaza antes de llegar a ella.</summary>
+    [Fact]
+    public void Endpoint_url_respects_the_column_length()
+    {
+        var url = "https://n8n.example.com/".PadRight(NotificationRules.UrlMaxLength, 'a');
+        Assert.Null(NotificationRules.UrlProblem(url));
+        Assert.NotNull(NotificationRules.UrlProblem(url + "a"));
+    }
+
+    /// <summary>Un secreto escrito a mano no vale, por largo que sea.</summary>
+    [Fact]
+    public void Only_generated_secrets_are_accepted()
+    {
+        Assert.Null(NotificationRules.SecretProblem(NotificationRules.GenerateSecret()));
+        Assert.NotEqual(NotificationRules.GenerateSecret(), NotificationRules.GenerateSecret());
+        Assert.NotNull(NotificationRules.SecretProblem(""));
+        Assert.NotNull(NotificationRules.SecretProblem("una-frase-larga-escrita-a-mano"));
+        Assert.NotNull(NotificationRules.SecretProblem(new string('z', NotificationRules.SecretLength)));
+    }
+
+    /// <summary>
+    /// Mientras se escribe se quita lo que no se admite. La arroba se queda: quitarla
+    /// convertiría una dirección con usuario en otro dominio que parecería bueno.
+    /// </summary>
+    [Fact]
+    public void Typing_drops_forbidden_characters_but_keeps_the_at_sign()
+    {
+        Assert.Equal("Avisos b", NotificationRules.CleanName("Avisos <b>🚀"));
+        Assert.Equal("https://n8n.example.com/hook", NotificationRules.CleanUrl(" https://n8n.example.com/<ho ok>\n"));
+        Assert.NotNull(NotificationRules.UrlProblem(NotificationRules.CleanUrl("https://user@n8n.example.com/hook")));
+    }
+
     /// <summary>
     /// El evento de prueba de un endpoint es el primero del catálogo, no el
     /// primero que salga de un conjunto, cuyo orden no está garantizado.
