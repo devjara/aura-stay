@@ -4,7 +4,7 @@
 **Base integrada:** `develop` hasta el PR #52, con «Tu zona» y «Lo que viene». Nada a UAT ni a producción.
 **Trabajo en curso:** rama `feature/n8n-daily-events` (apartado 195), sin integrar. `frontendhandoff.md` contiene el relevo de frontend.
 **Última validación registrada:** 2603 pruebas correctas en local (28 de diciembre), en tres partes a la vez.
-**Dónde empezar:** apartado 194, **«Pendientes vigentes»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Dónde empezar:** apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11538,6 +11538,38 @@ Pedido: corregir los desfases de la bitácora y dejar Docker al final, como part
 - **Clave `MarketPrices:ApiKey`:** ya está en los secretos del equipo del usuario. Falta comprobar que la búsqueda responde.
 - **Tabla de sesiones:** completada del 11 al 28 de diciembre.
 - **Pendientes:** estaban repartidos entre los apartados 184 y 193. La lista de abajo los sustituye.
+
+### Pendientes del usuario
+
+Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acepta contratos.
+
+**Para conectar n8n, en este orden**
+
+- [ ] Aprobar la integración del PR de `feature/n8n-daily-events` en `develop`.
+- [ ] En DEV, Notificaciones: crear el destino `https://n8n.auralaps.com/webhook/aurastay-avisos`, elegir los eventos y copiar el secreto. Incluir «Resumen del día» y «Noches vacías por ofrecer».
+- [ ] En n8n, flujo «Avisos», nodo «Calcular firma»: crear la credencial con ese secreto.
+- [ ] En Oportunidades: poner el precio mínimo de cada unidad. Sin él no hay ofertas de noches vacías.
+- [ ] Aprobar que se publiquen los tres flujos: «Avisos», «Tu negocio en un mensaje» y «Noches vacías».
+- [ ] Decidir a qué correo llegan los avisos y poner la credencial de correo en n8n, antes de encender el envío.
+
+**Trámites y cuentas**
+
+- [ ] Meta: verificar el negocio y pedir la revisión de la aplicación.
+- [ ] Resend: activar la cuenta y verificar el dominio, después de quitar de DEV las reservas de ejemplo.
+- [ ] Crear en DEV las cuentas para probar la caja con dos PIN.
+
+**Revisar y decidir**
+
+- [ ] Probar en su celular Solicitudes de eventos, Oportunidades y «Tu zona».
+- [ ] Buscar competidores por pueblo en su equipo, para confirmar que la clave responde.
+- [ ] Conseguir quien revise los correos en francés y alemán.
+- [ ] Decidir el precio del sistema.
+
+**Al final, con la arquitectura**
+
+- [ ] Confirmar el modelo del servidor de Hetzner y crear los registros DNS.
+- [ ] Instalar Ubuntu Server en la computadora vieja y confirmar su procesador.
+- [ ] Decidir dónde se guarda la copia de los respaldos.
 
 ### Pendientes vigentes
 
