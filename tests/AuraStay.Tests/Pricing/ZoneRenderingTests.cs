@@ -46,6 +46,7 @@ public sealed class ZoneRenderingTests(SqlTestDatabase database) : IAsyncLifetim
         var html = await RenderAsync<Zone>(services);
 
         Assert.Contains("Tu ocupación", html);
+        Assert.Contains("que hacer esta semana", html);
         Assert.Contains("Villa Pino", html);
         Assert.Contains("Ver tus publicaciones", html);
         Assert.Contains("zone-chart__own", html);

@@ -7,8 +7,8 @@ Los nombres y las cifras son de ejemplo.
 
 ## Desvíos en «Qué se mueve hoy»
 
-- Emociones, preguntas, temas que hacen comentar, mejor día y comentarios por publicación no están: necesitan leer las redes. No se pinta un hueco con ceros.
-- «3 cosas que hacer esta semana» sale de esos mismos datos, así que espera con ellos.
+- Emociones, preguntas, temas que hacen comentar, mejor día y comentarios por publicación no están: necesitan leer las redes. En su lugar van noches vendidas, tu precio y las publicaciones guardadas.
+- «3 cosas que hacer esta semana» usa los datos propios (fecha fuerte, precio y noches flojas), no lo que se comenta en redes.
 - La gráfica muestra la ocupación. La maqueta también dejaba ver publicaciones y comentarios de la zona.
 - Las tarjetas de la cuadrícula llevan el icono de la red, no una foto: la imagen es de quien la publicó y no se guarda.
 - La cuadrícula acepta enlaces de las tres redes, no solo de TikTok.

@@ -11491,3 +11491,5 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 3. Segunda parte: permiso de Meta, emociones con su costo estimado y avisos por n8n.
 
 **Corrección del mismo día, vista por el usuario:** las ventanas de feria y de publicación y las fechas de «Tu zona» usaban el calendario del navegador. Ahora usan `AppDatePicker`, que se adaptó para abrirse dentro de una ventana, y cada campo muestra su error.
+
+**«Tu zona» completada con datos propios:** «Cosas que hacer esta semana», tarjetas de color con mini gráfica y competidores con barra de precio. Vacíos centrados: se midieron las pantallas del panel y se corrigieron «Tu zona» y Servicio. El calendario compartido sustituyó al del navegador en permisos, CMS y portal del huésped.

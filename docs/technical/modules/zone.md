@@ -35,6 +35,17 @@ Funcional: [zone](../../modules/zone.md). Maqueta: [zone-insights](../../design/
 - El plan usa entre 10 y 90 días de anticipación, aunque la mediana salga de ese rango.
 - «Libre» es una unidad sin reserva ni bloqueo en toda la fecha. El precio del texto es el de la noche más cara de la unidad libre más barata: nunca promete menos de lo que cuesta.
 
+## `Services/WeekRules.cs`
+
+- Una sugerencia por tipo y solo si hay datos: fecha fuerte con lugar, precio frente a la zona y noches flojas. El título cuenta las que salen, no siempre tres.
+- El precio se considera parejo con menos de 5 % de diferencia. El consejo depende de la ocupación de ese fin de semana: desde 50 % se está vendiendo.
+- Noches flojas: las dos seguidas con más unidades libres de las próximas dos semanas, con al menos la mitad libre y fuera de una fecha fuerte.
+- No dependen del periodo elegido; se cargan una vez y al cambiar los competidores. Si fallan, la pantalla sigue sin ellas.
+
+## Dibujos
+
+- `ZoneTipCard` y la portada de «Lo que viene» muestran la escena completa en cualquier ancho: el suelo y las lomas se prolongan a los lados con `overflow: visible`.
+
 ## `Services/PlanService.cs`
 
 - Las reservas de Booking y Airbnb no cuentan para la anticipación: su fecha de alta es la de la sincronización, no la de la reserva.
@@ -48,4 +59,4 @@ Funcional: [zone](../../modules/zone.md). Maqueta: [zone-insights](../../design/
 
 ## Pruebas
 
-`ZoneRulesTests` (enlaces, periodos y picos) y `ZoneSqlTests` (repetidos a la vez, competidores y seguidos). `PlanRulesTests` (días y anticipación), `PlanSqlTests` (marcas a la vez y feria que cambia de día) y `ZoneRenderingTests`, que pinta las dos páginas enteras; su renderizador crea las páginas interactivas, que `HtmlRenderer` rechaza.
+`ZoneRulesTests` (enlaces, periodos y picos) y `ZoneSqlTests` (repetidos a la vez, competidores y seguidos). `PlanRulesTests` (días y anticipación), `PlanSqlTests` (marcas a la vez y feria que cambia de día), `WeekRulesTests` (sugerencias) y `ZoneRenderingTests`, que pinta las dos páginas enteras; su renderizador crea las páginas interactivas, que `HtmlRenderer` rechaza.

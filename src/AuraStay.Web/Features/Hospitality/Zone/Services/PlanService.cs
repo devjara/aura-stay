@@ -17,6 +17,7 @@ namespace AuraStay.Web.Features.Hospitality.Zone.Services;
 public sealed class PlanService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, SessionUser session, TimeProvider clock)
 {
     private const int HistoryYears = 3;
+    private const int OpeningDays = 14;
 
     private static readonly BookingSource[] Imported = [BookingSource.BookingIcal, BookingSource.AirbnbIcal];
 
@@ -52,7 +53,7 @@ public sealed class PlanService(IDbContextFactory<AppDbContext> dbFactory, ITena
                 .ToListAsync(ct))
             .Select(b => new PastStay(LocalDay(b.CreatedAtUtc), b.CheckIn, b.CheckOut)).ToList();
 
-        var last = coming.Count == 0 ? until : coming.Max(d => d.To);
+        var last = coming.Select(d => d.To).Append(today.AddDays(OpeningDays + 2)).Max();
         var busy = (await AutomationReader.BusyAsync(db, propertyId, today, last, ct)).ToLookup(b => b.UnitId);
         var rules = await EventQuote.RulesAsync(db, propertyId, today, last.DayNumber - today.DayNumber, ct);
         var marks = await db.PostPlanMarks.AsNoTracking().Where(m => m.PropertyId == propertyId && m.SeasonStart > today).ToListAsync(ct);
@@ -75,6 +76,10 @@ public sealed class PlanService(IDbContextFactory<AppDbContext> dbFactory, ITena
                     date.LocalEventId, lead, free.Count,
                     PlanRules.Steps(date, today, lead.Days, free.Count, prices.Count == 0 ? null : prices.Min(), topic, done));
             })
+        ],
+        [
+            .. Enumerable.Range(1, OpeningDays).Select(i => today.AddDays(i)).Select(from =>
+                new OpenNights(from, from.AddDays(2), units.Count(u => !busy[u.Id].Any(b => b.From < from.AddDays(2) && b.To > from))))
         ]);
     }
 

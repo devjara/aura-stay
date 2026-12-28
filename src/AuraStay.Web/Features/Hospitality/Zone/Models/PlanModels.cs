@@ -30,5 +30,19 @@ public sealed record Season(string Name, DateOnly From, DateOnly To, LocalEventD
     public PlanStep? Next => Steps.FirstOrDefault(s => !s.IsDone);
 }
 
+/// <summary>Dos noches seguidas y cuántas unidades siguen libres en ambas. <c>To</c> es el día de salida.</summary>
+public sealed record OpenNights(DateOnly From, DateOnly To, int FreeUnits);
+
 /// <summary>Todo lo de «Lo que viene».</summary>
-public sealed record PlanBoard(DateOnly Today, int Units, IReadOnlyList<Season> Seasons);
+public sealed record PlanBoard(DateOnly Today, int Units, IReadOnlyList<Season> Seasons, IReadOnlyList<OpenNights> Openings);
+
+/// <summary>De qué trata una sugerencia de la semana. Decide su dibujo.</summary>
+public enum WeekTipKind
+{
+    Season,
+    Price,
+    OpenNights
+}
+
+/// <summary>Algo que conviene hacer esta semana.</summary>
+public sealed record WeekTip(WeekTipKind Kind, string Tag, string Title, string Text, string Advice, string Action, string Href);

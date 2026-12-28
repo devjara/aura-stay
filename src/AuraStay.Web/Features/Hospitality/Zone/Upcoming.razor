@@ -55,7 +55,7 @@ else
 {
     <section class="plan-hero" aria-labelledby="plan-hero-title">
         <div class="plan-hero__art" aria-hidden="true">
-            <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><circle cx="318" cy="88" r="28" fill="#ffd79a"></circle><path d="M0 214Q100 150 200 196T400 172V300H0Z" fill="#f6d3b3"></path><path d="M0 44Q100 84 200 50T400 44" fill="none" stroke="#b9703c" stroke-width="2"></path><path d="M32 55l30 8-18 27zM204 49l28-2-11 28z" fill="#7cc3b8"></path><path d="M88 68l32 0-16 28zM262 44l30 2-17 26z" fill="#e58a6b"></path><path d="M146 63l32-5-13 29zM322 48l30 2-16 26z" fill="#a98ddb"></path><path d="M52 190h132v92H52z" fill="#fff"></path><path d="M38 194l80-58 80 58z" fill="#e58a6b"></path><path d="M100 149l18-13 18 13 12 45H88z" fill="#f7b79c"></path><path d="M100 226h36v56h-36z" fill="#c88d63"></path><path d="M230 206h116v76H230z" fill="#fff"></path><path d="M216 210l72-42 72 42z" fill="#7cc3b8"></path><path d="M250 228h76v18h-76z" fill="#f3e2cf"></path><path d="M0 276h400v24H0z" fill="#e3b48c"></path></svg>
+            <svg viewBox="0 24 400 276" preserveAspectRatio="xMidYMax meet"><path d="M-900 214H1V300H-900zM399 172H1300V300H399z" fill="#f6d3b3"></path><path d="M-900 276H1300V300H-900z" fill="#e3b48c"></path><path d="M-900 44H0M400 44H1300" fill="none" stroke="#b9703c" stroke-width="2"></path><circle cx="318" cy="88" r="28" fill="#ffd79a"></circle><path d="M0 214Q100 150 200 196T400 172V300H0Z" fill="#f6d3b3"></path><path d="M0 44Q100 84 200 50T400 44" fill="none" stroke="#b9703c" stroke-width="2"></path><path d="M32 55l30 8-18 27zM204 49l28-2-11 28z" fill="#7cc3b8"></path><path d="M88 68l32 0-16 28zM262 44l30 2-17 26z" fill="#e58a6b"></path><path d="M146 63l32-5-13 29zM322 48l30 2-16 26z" fill="#a98ddb"></path><path d="M52 190h132v92H52z" fill="#fff"></path><path d="M38 194l80-58 80 58z" fill="#e58a6b"></path><path d="M100 149l18-13 18 13 12 45H88z" fill="#f7b79c"></path><path d="M100 226h36v56h-36z" fill="#c88d63"></path><path d="M230 206h116v76H230z" fill="#fff"></path><path d="M216 210l72-42 72 42z" fill="#7cc3b8"></path><path d="M250 228h76v18h-76z" fill="#f3e2cf"></path><path d="M0 276h400v24H0z" fill="#e3b48c"></path></svg>
         </div>
         <div class="plan-hero__body">
             <div>
@@ -150,6 +150,9 @@ else
 }
 
 @code {
+    /// <summary>La fecha que se abre primero, si se llega desde «Tu zona».</summary>
+    [SupplyParameterFromQuery(Name = "from")] private DateOnly? Requested { get; set; }
+
     private PlanBoard? _board;
     private LoadFailure? _failure;
     private (string Name, DateOnly From)? _picked;
@@ -163,7 +166,11 @@ else
             ?? board.Seasons.FirstOrDefault(s => s.FreeUnits > 0 && s.Next?.On == board.Today)
             ?? board.Seasons.FirstOrDefault();
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        _picked = _board?.Seasons.Where(s => s.From == Requested).Select(s => ((string, DateOnly)?)(s.Name, s.From)).FirstOrDefault();
+    }
 
     private async Task ReloadAsync()
     {

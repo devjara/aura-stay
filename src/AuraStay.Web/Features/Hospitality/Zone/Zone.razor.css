@@ -20,6 +20,18 @@ h2 { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .zone-person { display: flex; flex-direction: column; gap: .3125rem; padding: 1.125rem 1.25rem; }
 .zone-person.is-own { background: #e2f3ea; }
 .zone-person.is-own .zone-muted, .zone-person.is-own .zone-person__gap { color: #3f5a4d; }
+.zone-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.zone-tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.zone-people ::deep .empty-state { grid-column: 1 / -1; }
+.zone-columns__side ::deep .empty-state { flex: 1; padding: 1rem 0; }
+.zone-person__who { display: flex; align-items: center; gap: .75rem; margin-bottom: .375rem; }
+.zone-person__mark { flex: 0 0 2.75rem; display: grid; place-items: center; height: 2.75rem; border-radius: 50%; background: #e3f1fa; color: #0b5c86; font-size: .875rem; font-weight: 600; }
+.zone-person:nth-child(3n) .zone-person__mark { background: #efe9fa; color: #5b3aa0; }
+.zone-person:nth-child(3n + 1) .zone-person__mark { background: #fdeee2; color: #8f4312; }
+.zone-person.is-own .zone-person__mark { background: #fff; color: #1a6b47; font-size: 1.25rem; }
+.zone-person__bar { height: .5rem; margin: .125rem 0 .25rem; border-radius: 999px; background: rgba(100, 116, 139, .14); overflow: hidden; }
+.zone-person__bar span { display: block; height: 100%; border-radius: 999px; background: #8cc4e2; }
+.zone-person.is-own .zone-person__bar span { background: #0f766e; }
 .zone-person h3 { margin: 0; font-size: .9375rem; font-weight: 600; overflow-wrap: anywhere; }
 .zone-person__price { font-size: 1.625rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .zone-person__gap { margin-bottom: .375rem; font-size: .875rem; color: #475569; }

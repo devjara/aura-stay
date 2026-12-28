@@ -37,6 +37,7 @@ export function sync(root, receiver, options) {
     if (!entry) {
         const input = root.querySelector('input');
         const dialog = root.closest('dialog');
+        const host = dialog ?? root.closest('[role="dialog"]');
         const picker = window.flatpickr(input, {
             ...(dialog ? { appendTo: dialog, position: placeInDialog } : {}),
             locale: 'es', disableMobile: true, allowInput: false,
@@ -64,14 +65,15 @@ export function sync(root, receiver, options) {
         const keepDialogOpen = event => {
             if (event.key !== 'Escape' || !picker.isOpen) return;
             event.preventDefault();
+            event.stopPropagation();
             picker.close();
         };
         const closeOnScroll = event => {
             if (picker.isOpen && !picker.calendarContainer.contains(event.target)) picker.close();
         };
-        dialog?.addEventListener('keydown', keepDialogOpen, true);
+        host?.addEventListener('keydown', keepDialogOpen, true);
         dialog?.addEventListener('scroll', closeOnScroll, true);
-        entry = { picker, monthOnly: options.monthOnly, disposed: false, preventYearEdit, dialog, keepDialogOpen, closeOnScroll };
+        entry = { picker, monthOnly: options.monthOnly, disposed: false, preventYearEdit, dialog, host, keepDialogOpen, closeOnScroll };
         pickers.set(root, entry);
     }
     entry.picker.set('minDate', options.min || undefined);
@@ -99,7 +101,7 @@ export function disconnect(root) {
     if (!entry) return;
     entry.disposed = true;
     for (const type of ['beforeinput', 'paste', 'drop', 'keydown']) entry.picker.calendarContainer.removeEventListener(type, entry.preventYearEdit, true);
-    entry.dialog?.removeEventListener('keydown', entry.keepDialogOpen, true);
+    entry.host?.removeEventListener('keydown', entry.keepDialogOpen, true);
     entry.dialog?.removeEventListener('scroll', entry.closeOnScroll, true);
     entry.picker.destroy();
     pickers.delete(root);

@@ -13,6 +13,7 @@
 @inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject ZoneService Store
 @inject OpportunityService Prices
+@inject PlanService Plans
 @inject ILogger<Zone> Log
 
 <PageTitle>Tu zona · AuraStay</PageTitle>
@@ -72,15 +73,29 @@ else if (board.Units == 0)
 }
 else
 {
-    <KpiGrid Label="Resumen de tu zona">
-        <KpiCard Label="Tu ocupación" Icon="ti ti-bed" Tone="@(board.Now.Sold > 0 ? KpiTone.Primary : KpiTone.Neutral)" Value="@($"{board.Now.Percent} %")"
-                 Trend="Trend(board.Now.Percent - board.Before?.Percent, ZoneText.Points)" Caption="@ComparedCaption(board)" />
-        <KpiCard Label="Noches vendidas" Icon="ti ti-moon" Tone="@(board.Now.Sold > 0 ? KpiTone.Info : KpiTone.Neutral)" Value="@board.Now.Sold.ToString("N0", ZoneText.Culture)" Suffix="@($"de {board.Now.Available.ToString("N0", ZoneText.Culture)}")"
-                 Trend="Trend(board.Now.Sold - board.Before?.Sold, NightsText)" Caption="@ComparedCaption(board)" />
-        <KpiCard Label="Tu precio" Icon="ti ti-tag" Tone="@(board.Market.Own is null ? KpiTone.Neutral : KpiTone.Orange)" Value="@Money.Format(board.Market.Own ?? 0m)" Suffix="por noche" Caption="@PriceCaption(board.Market)" />
-        <KpiCard Label="Publicaciones guardadas" Icon="ti ti-photo" Tone="@(board.Posts.Count > 0 ? KpiTone.Purple : KpiTone.Neutral)" Value="@board.Posts.Count.ToString()"
-                 Caption="@(board.Posts.Count(p => p.IsVideo) switch { 0 => "Ningún video en estas fechas", 1 => "1 es video", var n => $"{n} son videos" })" />
-    </KpiGrid>
+    <section class="zone-figures" aria-label="Resumen de tu zona">
+        <ZoneFigure Label="Tu ocupación" Tone="green" Value="@($"{board.Now.Percent} %")" Change="@Changed(board.Now.Percent - board.Before?.Percent, ZoneText.Points)" Before="@(board.Before is { } b ? $"Antes: {b.Percent} %" : NotCompared)"
+                    Points="board.Nights.Select(n => (double)n.Percent).ToList()" Top="100" />
+        <ZoneFigure Label="Noches vendidas" Tone="blue" Value="@board.Now.Sold.ToString("N0", ZoneText.Culture)" Suffix="@($"de {board.Now.Available.ToString("N0", ZoneText.Culture)}")" Change="@Changed(board.Now.Sold - board.Before?.Sold, NightsText)"
+                    Before="@(board.Before is { } s ? $"Antes: {s.Sold.ToString("N0", ZoneText.Culture)}" : NotCompared)" Points="SoldSoFar(board)" Top="@(100d * board.Nights.Count)" />
+        <ZoneFigure Label="Tu precio por noche" Tone="peach" Value="@Money.Format(board.Market.Own ?? 0m)" Before="@PriceCaption(board.Market)"
+                    Bars="board.Market.Competitors.Select(c => (double)c.Price).Prepend((double)(board.Market.Own ?? 0m)).ToList()" />
+        <ZoneFigure Label="Publicaciones guardadas" Tone="lilac" Value="@board.Posts.Count.ToString()"
+                    Before="@(board.Posts.Count(p => p.IsVideo) switch { 0 => "Ningún video en estas fechas", 1 => "1 es video", var n => $"{n} son videos" })" />
+    </section>
+
+    @if (_tips.Count > 0)
+    {
+        <section class="zone-section" aria-labelledby="zone-week">
+            <div><h2 id="zone-week">@(_tips.Count == 1 ? "1 cosa que hacer esta semana" : $"{_tips.Count} cosas que hacer esta semana")</h2><span class="zone-muted">Salen de tus reservas, tus precios y tus fechas.</span></div>
+            <div class="zone-tips">
+                @foreach (var tip in _tips)
+                {
+                    <ZoneTipCard @key="tip.Kind" Tip="tip" />
+                }
+            </div>
+        </section>
+    }
 
     <section class="zone-section" aria-labelledby="zone-competitors">
         <div class="zone-head">
@@ -89,16 +104,18 @@ else
         </div>
         <div class="zone-people">
             <article class="zone-person is-own">
-                <h3>Tú</h3>
+                <div class="zone-person__who"><span class="zone-person__mark" aria-hidden="true"><i class="ti ti-home"></i></span><h3>Tú</h3></div>
                 <strong class="zone-person__price">@Money.Format(board.Market.Own ?? 0m)</strong>
+                <span class="zone-person__bar" aria-hidden="true"><span style="width: @PriceShare(board.Market, board.Market.Own)%"></span></span>
                 <span class="zone-person__gap">@board.Market.Occupancy % ocupado ese fin de semana</span>
                 @PostsOf(board, board.Posts.Where(p => p.IsOwn).ToList(), OwnAuthor)
             </article>
             @foreach (var competitor in board.Market.Competitors)
             {
                 <article class="zone-person" @key="competitor.Id">
-                    <h3>@competitor.Name</h3>
+                    <div class="zone-person__who"><span class="zone-person__mark" aria-hidden="true">@Initials(competitor.Name)</span><h3>@competitor.Name</h3></div>
                     <strong class="zone-person__price">@Money.Format(competitor.Price)</strong>
+                    <span class="zone-person__bar" aria-hidden="true"><span style="width: @PriceShare(board.Market, competitor.Price)%"></span></span>
                     <span class="zone-person__gap">@Gap(board.Market.Own, competitor.Price)</span>
                     @PostsOf(board, board.Posts.Where(p => p.CompetitorId == competitor.Id).ToList(), competitor.Id.ToString())
                 </article>
@@ -126,7 +143,7 @@ else
             }
             @if (board.Peaks.Count == 0)
             {
-                <p class="zone-muted mb-0">No hubo ferias ni festivos en estas fechas. Las ferias se anotan en Oportunidades.</p>
+                <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Events" Title="Sin ferias ni festivos" Text="No hubo ninguno en estas fechas." />
             }
             <a class="btn btn-light mt-auto" href="/hospitality/opportunities/upcoming">Ver las que vienen</a>
         </section>
@@ -233,7 +250,7 @@ else
     }
     else if (_dialog == Dialog.Competitors)
     {
-        <CompetitorsModal Competitors="board.Market.Competitors" OnClose="Close" OnSubmit="@(drafts => SaveAsync(() => Prices.SaveCompetitorsAsync(drafts), "Competidores guardados."))" />
+        <CompetitorsModal Competitors="board.Market.Competitors" OnClose="Close" OnSubmit="@(drafts => SaveAsync(() => Prices.SaveCompetitorsAsync(drafts), "Competidores guardados.", LoadTipsAsync))" />
     }
 }
 
@@ -248,6 +265,7 @@ else
 
     private readonly LatestLoad _loads = new();
     private ZoneBoard? _board;
+    private IReadOnlyList<WeekTip> _tips = [];
     private LoadFailure? _failure;
     private ZoneRange _range;
     private ZoneComparison _comparison = ZoneComparison.Previous;
@@ -266,7 +284,24 @@ else
     private SocialNetwork _followNetwork;
     private string? _follow;
 
-    protected override Task OnInitializedAsync() => ShowDaysAsync(_days);
+    protected override async Task OnInitializedAsync()
+    {
+        await ShowDaysAsync(_days);
+        await LoadTipsAsync();
+    }
+
+    /// <summary>Las sugerencias no dependen del periodo elegido. Si fallan, el resto de la pantalla sigue.</summary>
+    private async Task LoadTipsAsync()
+    {
+        try
+        {
+            _tips = _board is { Units: > 0 } board && await Plans.LoadAsync() is { } plan ? WeekRules.Tips(plan, board.Market) : [];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.ReportLoad(ex, "las sugerencias de la semana");
+        }
+    }
 
     private async Task ReloadAsync()
     {
@@ -429,13 +464,17 @@ else
         }
     }
 
-    private async Task<string?> SaveAsync(Func<Task<string?>> save, string done)
+    private async Task<string?> SaveAsync(Func<Task<string?>> save, string done, Func<Task>? then = null)
     {
         if (await TryAsync(save) is { } error)
             return error;
 
         _dialog = Dialog.None;
         await ReloadAsync();
+
+        if (then is not null)
+            await then();
+
         Toasts.Success(done);
         StateHasChanged();
         return null;
@@ -465,15 +504,30 @@ else
 
     private static string NightsText(int difference) => $"{Math.Abs(difference).ToString("N0", ZoneText.Culture)} {(difference > 0 ? "más" : "menos")}";
 
-    private static KpiTrend? Trend(int? difference, Func<int, string> text) => difference is { } value and not 0 ? new(text(value), value < 0) : null;
+    private string NotCompared => _comparison == ZoneComparison.None ? "" : "Sin datos para comparar";
 
-    private string ComparedCaption(ZoneBoard board) => (_comparison, board.ComparedRange) switch
+    /// <summary>La variación, o nada si no se compara.</summary>
+    private static string? Changed(int? difference, Func<int, string> text) => difference switch { null => null, 0 => "Igual", { } value => text(value) };
+
+    /// <summary>Lo vendido noche tras noche, acumulado.</summary>
+    private static IReadOnlyList<double> SoldSoFar(ZoneBoard board)
     {
-        (ZoneComparison.None, _) => ZoneText.Range(board.Range, board.Today),
-        (_, null) => "Aún sin datos para comparar",
-        (ZoneComparison.Previous, _) => "que el periodo anterior",
-        _ => "que el año pasado"
-    } is var text && board.Before is not null && board.Before.Sold == board.Now.Sold ? $"Igual {text}" : text;
+        var total = 0d;
+        return [.. board.Nights.Select(n => total += n.Percent)];
+    }
+
+    /// <summary>El precio frente al más alto de la lista, para la barra.</summary>
+    private static int PriceShare(MarketView market, decimal? price)
+    {
+        var top = market.Competitors.Select(c => c.Price).Append(market.Own ?? 0m).Max();
+        return top == 0m ? 0 : (int)Math.Round(100m * (price ?? 0m) / top);
+    }
+
+    private static string Initials(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 3 && char.IsLetter(w[0])).Take(2).ToList();
+        return words.Count == 0 ? name[..1].ToUpper(ZoneText.Culture) : string.Concat(words.Select(w => char.ToUpper(w[0], ZoneText.Culture)));
+    }
 
     private static string PriceCaption(MarketView market) => market.Typical is { } typical
         ? $"El típico de tu zona es {Money.Format(typical)}"

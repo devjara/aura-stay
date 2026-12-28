@@ -88,6 +88,7 @@ Las propiedades de tamaño usan `!important` porque las utilidades del tema y lo
 - `Disabled` es opcional y vale falso por defecto. Deshabilita la entrada original y la visible, cierra el calendario y descarta callbacks de selección; los consumidores existentes conservan su comportamiento.
 - `OpenAsync` enfoca la entrada visible y abre el calendario mediante el módulo del componente. No actúa cuando está deshabilitado, eliminado o aún sin inicializar. Propinas lo usa desde «Consultar otro día».
 - `Value` admite vacío: se ve `Placeholder` y la pantalla decide si es obligatorio. `Invalid` marca el campo en rojo; el mensaje lo pone la pantalla debajo.
+- `OnClear` muestra el botón para quitar una fecha opcional. Sin él, una fecha ya elegida solo se puede cambiar.
 - Dentro de un `AppDialog` el calendario se cuelga del propio `<dialog>` y se coloca con `position: fixed`: colgado del `body` quedaría detrás de la ventana y sin poder tocarse. Escape cierra primero el calendario y el siguiente, la ventana.
 - Si `Min` y `Max` coinciden, el popup recibe `aurastay-date-single-day`: el tema atenúa los demás días y les quita interacción de puntero. Propinas usa este modo operativo y abre desde «Ver día del servicio». Los demás calendarios conservan sus propios límites.
 
@@ -207,6 +208,8 @@ botones de RowActions se pintaban y no hacían nada.
 ### [`Common/Ui/Empty/`](../../../src/AuraStay.Web/Common/Ui/Empty/) · vistas sin contenido · 23 de diciembre de 2026
 
 #### `EmptyState`
+
+- Va centrado en todo el ancho de lo que sustituye. Si comparte fila o cuadrícula, ocupa la fila entera (`grid-column: 1 / -1`), y las columnas que sin datos no sirven se quitan, como la lista y la carta de Servicio sin mesas.
 
 La única forma de decir «aquí no hay nada» en el panel. La pantalla dice **por
 qué** está vacía (`EmptyKind`) y el componente pone color, icono y botón:

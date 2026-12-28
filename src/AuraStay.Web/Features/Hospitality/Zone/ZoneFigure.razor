@@ -1,0 +1,46 @@
+<article class="zone-figure" data-tone="@Tone">
+    <h2>@Label</h2>
+    <div class="zone-figure__row">
+        <strong>@Value</strong>
+        @if (Suffix is not null) { <span>@Suffix</span> }
+        @if (Change is not null) { <span class="zone-figure__change">@Change</span> }
+    </div>
+    @if (Before is not null) { <span class="zone-figure__before">@Before</span> }
+    @if (Points is { Count: > 1 } points && Top > 0)
+    {
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="zone-figure__area" d="@($"M0 100L{Line(points)}L100 100Z")"></path><path class="zone-figure__line" d="@($"M{Line(points)}")"></path></svg>
+    }
+    @if (Bars is { Count: > 0 } bars && bars.Max() is > 0 and var top)
+    {
+        <div class="zone-figure__bars" aria-hidden="true">
+            @foreach (var bar in bars)
+            {
+                <span style="height: @((100 * bar / top).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+            }
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    /// <summary>El color: <c>green</c>, <c>blue</c>, <c>peach</c> o <c>lilac</c>.</summary>
+    [Parameter] public string Tone { get; set; } = "blue";
+
+    [Parameter] public string? Suffix { get; set; }
+    [Parameter] public string? Change { get; set; }
+    [Parameter] public string? Before { get; set; }
+
+    /// <summary>La mini gráfica. Vacía, no se pinta.</summary>
+    [Parameter] public IReadOnlyList<double>? Points { get; set; }
+
+    /// <summary>Barras en vez de línea. La primera es la propia y va marcada.</summary>
+    [Parameter] public IReadOnlyList<double>? Bars { get; set; }
+
+    /// <summary>El valor que toca el borde de arriba.</summary>
+    [Parameter] public double Top { get; set; }
+
+    private string Line(IReadOnlyList<double> points) => string.Join("L", points.Select((value, i) =>
+        FormattableString.Invariant($"{100d * i / (points.Count - 1):0.##} {96 - 90 * Math.Clamp(value / Top, 0, 1):0.##}")));
+}
