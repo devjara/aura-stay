@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última actualización:** 28 de diciembre de 2026 · apartado 195, resumen del día y noches vacías hacia n8n.
-**Base integrada:** `develop` hasta el PR #52, con «Tu zona» y «Lo que viene». Nada a UAT ni a producción.
-**Trabajo en curso:** rama `feature/n8n-daily-events` (apartado 195), sin integrar. `frontendhandoff.md` contiene el relevo de frontend.
+**Última actualización:** 28 de diciembre de 2026 · apartado 196, n8n conectado y espera visible al probar un webhook.
+**Base integrada:** `develop` hasta el PR #53, con el resumen del día y las noches vacías hacia n8n. Nada a UAT ni a producción.
+**Trabajo en curso:** rama `feature/webhook-connecting-timer` (apartado 196), sin integrar. `frontendhandoff.md` contiene el relevo de frontend.
 **Última validación registrada:** 2603 pruebas correctas en local (28 de diciembre), en tres partes a la vez.
 **Dónde empezar:** apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
@@ -162,7 +162,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 25 de diciembre de 2026 | 166 · Menú homologado, «Mi actividad» y ficha por actividad | PR #30, del día 26 |
 | 26 de diciembre de 2026 | 167 – 181 · Categorías, excepciones, sin dobles cobros, nomenclatura, Apariencia y correos al huésped | PR #30 a #42; el 181 entra con el #43 |
 | 27 de diciembre de 2026 | 182 – 193 · Cabañas, Docker, eventos a n8n, Solicitudes de eventos, Oportunidades y «Tu zona» · 2600 pruebas | PR #43 a #52 |
-| 28 de diciembre de 2026 | 194 · Bitácora al día y pendientes en una sola lista · 195 · Resumen del día y noches vacías hacia n8n | Rama `feature/n8n-daily-events` |
+| 28 de diciembre de 2026 | 194 · Bitácora al día y pendientes en una sola lista · 195 · Resumen del día y noches vacías hacia n8n · 196 · n8n conectado y espera visible al probar | PR #53; el 196, en la rama `feature/webhook-connecting-timer` |
 
 ---
 
@@ -11545,11 +11545,12 @@ Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acep
 
 **Para conectar n8n, en este orden**
 
-- [ ] Aprobar la integración del PR de `feature/n8n-daily-events` en `develop`.
-- [ ] En DEV, Notificaciones: crear el destino `https://n8n.auralaps.com/webhook/aurastay-avisos`, elegir los eventos y copiar el secreto. Incluir «Resumen del día» y «Noches vacías por ofrecer».
-- [ ] En n8n, flujo «Avisos», nodo «Calcular firma»: crear la credencial con ese secreto.
+- [x] Aprobar la integración del PR de `feature/n8n-daily-events` en `develop`.
+- [x] En DEV, Notificaciones: crear el destino `https://n8n.auralaps.com/webhook/aurastay-avisos`, elegir los eventos y copiar el secreto. Incluir «Resumen del día» y «Noches vacías por ofrecer».
+- [x] En n8n, flujo «Avisos», nodo «Calcular firma»: crear la credencial con ese secreto.
 - [ ] En Oportunidades: poner el precio mínimo de cada unidad. Sin él no hay ofertas de noches vacías.
-- [ ] Aprobar que se publiquen los tres flujos: «Avisos», «Tu negocio en un mensaje» y «Noches vacías».
+- [x] Aprobar que se publiquen los tres flujos: «Avisos», «Tu negocio en un mensaje» y «Noches vacías».
+- [ ] En DEV, apagar los dos webhooks de ejemplo («n8n Producción» y «n8n Respaldo»): apuntan a direcciones inventadas y siempre fallan.
 - [ ] Decidir a qué correo llegan los avisos y poner la credencial de correo en n8n, antes de encender el envío.
 
 **Trámites y cuentas**
@@ -11578,7 +11579,7 @@ Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acep
 1. Emitir las ferias y los eventos por vencer. El resumen del día y las noches vacías ya salen (apartado 195).
 2. Emitir unidad lista, equipaje y resguardo por vencer: están en el catálogo de avisos, pero nada los envía.
 3. Hecho: n8n descarta repetidos por la firma (apartado 195).
-4. Poner el secreto en «Avisos» y suscribir el destino en AuraStay. Publicar, solo con la aprobación del usuario.
+4. Hecho: destino suscrito, secreto puesto y tres flujos publicados (apartado 196). Falta ver llegar el primer resumen del día.
 5. Guardar si el huésped acepta recibir ofertas, antes de ofrecerle noches vacías.
 
 **2. Meta**
@@ -11612,7 +11613,7 @@ Docker, servidores, respaldos y el aviso de días para pagar: [`aurastayinfrastr
 
 ## 195. Resumen del día y noches vacías hacia n8n · Claude · 28 de diciembre de 2026
 
-Rama `feature/n8n-daily-events`, sin integrar.
+Rama `feature/n8n-daily-events`, integrada el mismo día con el PR #53 y desplegada en DEV (`0.2.0-dev.223`). Los flujos se publicaron después: apartado 196.
 
 - **Resumen del día** (`daily.summary`): llegadas, salidas, saldos y unidades libres.
 - **Noches vacías** (`nights.empty`): cada hueco con el precio propuesto por Oportunidades y el mínimo del dueño. No cambia ningún precio.
@@ -11620,9 +11621,9 @@ Rama `feature/n8n-daily-events`, sin integrar.
 - **Canales:** solo webhook. Panel y correo se pueden encender en Notificaciones. Nadie los recibe hasta suscribir un destino.
 - **Sin migración nueva.** El detalle técnico, en `docs/technical/modules/automation.md`.
 
-**Comprobado:** 2603 pruebas correctas, en tres partes a la vez, con un n8n simulado; los tres grep de `CLAUDE.md`, sin resultados. **Sin probar:** un envío real de AuraStay a n8n, ni la pantalla de Notificaciones en el navegador.
+**Comprobado:** 2603 pruebas correctas, en tres partes a la vez, con un n8n simulado; los tres grep de `CLAUDE.md`, sin resultados. **Sin probar entonces:** un envío real de AuraStay a n8n, ni la pantalla de Notificaciones en el navegador. Ambos, en el apartado 196.
 
-**En n8n, sin publicar y con los correos apagados:**
+**En n8n, con los correos apagados:**
 
 - **«Avisos»** descarta repetidos por la firma y reparte cada aviso a su flujo.
 - **«Noches vacías»** ya no calcula descuentos: redacta los precios que manda AuraStay.
@@ -11631,6 +11632,28 @@ Rama `feature/n8n-daily-events`, sin integrar.
 
 **Para continuar**
 
-1. Conectar de verdad: integrar la rama en `develop`, crear el destino en Notificaciones, y que el usuario ponga ese secreto en el nodo «Calcular firma», que aún no tiene credencial. Después, publicar los tres flujos.
+1. Hecho: conectar de verdad (apartado 196).
 2. Emitir las ferias y los eventos por vencer.
 3. Lo demás, en «Pendientes vigentes» del apartado 194.
+
+## 196. n8n conectado y espera visible al probar un webhook · Claude · 28 de diciembre de 2026
+
+Rama `feature/webhook-connecting-timer`, sin integrar.
+
+**n8n conectado con DEV**
+
+- El usuario creó el destino «Avisos» en Notificaciones, suscrito a los 20 eventos, y puso el secreto en el nodo «Calcular firma».
+- Con su aprobación se publicaron «Avisos», «Tu negocio en un mensaje» y «Noches vacías». Los correos siguen apagados y los otros cuatro flujos, sin publicar.
+- El `ping` firmado respondió **200 en 382 ms** y n8n dio la firma por buena.
+- **Falta ver:** el primer resumen del día real, entre las 8:00 y las 14:00 del 29 de diciembre.
+
+**Espera visible**
+
+- Pedido: al probar, la pantalla no decía nada hasta que salía el 200.
+- «Probar endpoint» ahora muestra «Conectando con el endpoint…» con los segundos y el límite de espera, y el botón queda apagado hasta la respuesta.
+- La espera es la real: no se añade ningún retraso.
+- El resultado se queda con la dirección que se probó, aunque se cambie durante la espera.
+
+**Comprobado:** 2603 pruebas correctas en tres partes a la vez, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con un borrador sin guardar y una dirección que no responde: cuenta los segundos y termina en «Sin respuesta en 5 s».
+
+**Para continuar:** «Pendientes vigentes» del apartado 194.

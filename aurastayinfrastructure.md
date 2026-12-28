@@ -86,11 +86,11 @@ Falta para que «personalizado» sea completo: sacar a configuración los textos
 
 ## 7. n8n
 
-**Conexión escrita y probada contra un n8n simulado. Falta probarla con uno real.**
+**Conexión probada con el n8n real el 28 de diciembre de 2026: un `ping` firmado desde DEV respondió 200. Falta ver el primer resumen del día.**
 
 - **AuraStay decide y n8n entrega.** Precios, permisos y límites viven en AuraStay. Si n8n se cae, el hotel sigue trabajando.
 - **Un solo n8n nuestro, sin acceso para los clientes.** Su licencia prohíbe revenderlo o cobrar por entrar en él. Falta confirmar nuestro caso con ellos.
-- **Flujos:** siete creados, sin publicar y con el envío apagado (apartado 185 de la bitácora).
+- **Flujos:** siete creados. Publicados «Avisos», «Tu negocio en un mensaje» y «Noches vacías»; los otros cuatro, sin publicar. Los correos, apagados en todos (apartado 196 de la bitácora).
 - **Hace falta para ofrecer algo a un huésped:** guardar si aceptó recibir ofertas. Hoy no existe ese dato.
 
 ## 8. Pendientes, en orden

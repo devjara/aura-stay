@@ -15,8 +15,9 @@
                 </div><div class="fs-11 text-muted mt-1">@Draft.Events.Count de @Rules.Count eventos seleccionados</div></div>
                 <div class="col-12"><div class="form-check form-switch"><input id="webhook-active" type="checkbox" role="switch" class="form-check-input" @bind="Draft.Active" /><label for="webhook-active" class="form-check-label">Webhook activo</label></div></div>
             </div>
-            @if (ProbeResult is not null && _probedUrl == Draft.Url) { var ok = Draft.LastHttpStatus is >= 200 and < 300; <div class="alert alert-@(ok ? "success" : "warning") py-2 fs-12 mt-3 mb-0" role="status"><i aria-hidden="true" class="@(ok ? "ri-checkbox-circle-line" : "ri-error-warning-line") me-1"></i>Respuesta del endpoint: @ProbeResult</div> }
-            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap border-top mt-4 pt-3"><button type="button" class="btn btn-sm btn-light" @onclick="ProbeAsync"><i aria-hidden="true" class="ri-flashlight-line me-1"></i>Probar endpoint</button><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">Guardar webhook</button></div></div>
+            @if (_probing) { <div class="alert alert-info text-body py-2 fs-12 mt-3 mb-0" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Conectando con el endpoint…<span class="ms-1" aria-hidden="true">@_seconds s</span><span class="d-block fs-11 mt-1">Esperamos la respuesta hasta @WebhookSender.Timeout.TotalSeconds.ToString("0") segundos.</span></div> }
+            else if (ProbeResult is not null && _probedUrl == Draft.Url) { var ok = Draft.LastHttpStatus is >= 200 and < 300; <div class="alert alert-@(ok ? "success" : "warning") py-2 fs-12 mt-3 mb-0" role="status"><i aria-hidden="true" class="@(ok ? "ri-checkbox-circle-line" : "ri-error-warning-line") me-1"></i>Respuesta del endpoint: @ProbeResult</div> }
+            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap border-top mt-4 pt-3"><button type="button" class="btn btn-sm btn-light" disabled="@_probing" @onclick="ProbeAsync"><i aria-hidden="true" class="ri-flashlight-line me-1"></i>@(_probing ? "Conectando…" : "Probar endpoint")</button><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">Guardar webhook</button></div></div>
             <div class="fs-11 text-muted mt-2">La prueba envía un <code>ping</code> real firmado con este secreto y no queda en el historial.</div>
         </EditForm>
     </ChildContent>
@@ -32,11 +33,32 @@
     [Parameter] public EventCallback<string> OnCopy { get; set; }
     [Parameter] public EventCallback<WebhookEndpointCard> OnProbe { get; set; }
     [Parameter] public EventCallback<WebhookEndpointCard> OnSave { get; set; }
-    private bool _showSecret;
+    private bool _showSecret, _probing;
+    private int _seconds;
     private string? _error, _probedUrl;
     private void SelectAll() => Draft.Events = Rules.Select(x => x.Key).ToHashSet();
     private void ToggleEvent(string key, bool enabled) { if (enabled) Draft.Events.Add(key); else Draft.Events.Remove(key); }
     private void InvalidateProbe() { _probedUrl = null; Draft.LastHttpStatus = null; }
-    private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(Draft); _probedUrl = Draft.Url; } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }
+    /// <summary>Envía el ping y cuenta los segundos de espera. El resultado vale solo para la dirección probada.</summary>
+    private async Task ProbeAsync()
+    {
+        if (_probing) return;
+        _error = _probedUrl = null;
+        _seconds = 0;
+        _probing = true;
+        var url = Draft.Url;
+        using var stop = new CancellationTokenSource();
+        var counter = CountAsync(stop.Token);
+        try { await OnProbe.InvokeAsync(Draft); _probedUrl = url; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
+        finally { stop.Cancel(); await counter; _probing = false; }
+    }
+    /// <summary>Suma un segundo a la vista hasta que llega la respuesta.</summary>
+    private async Task CountAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try { while (await timer.WaitForNextTickAsync(ct)) { _seconds++; StateHasChanged(); } }
+        catch (OperationCanceledException) { }
+    }
     private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(Draft); } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }
 }

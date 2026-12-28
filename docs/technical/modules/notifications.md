@@ -41,6 +41,20 @@ En `private void ShowDestination(AlertCard alert) => Nav.NavigateTo(alert.Destin
 
 Ya hay a dónde ir: las rutas del catálogo son pantallas que existen.
 
+### [`Features/Notifications/Center/WebhookEditor.razor`](../../../src/AuraStay.Web/Features/Notifications/Center/WebhookEditor.razor) · 28 de diciembre de 2026
+
+#### `WebhookEditor.ProbeAsync()` y `WebhookEditor.CountAsync()`
+
+Mientras se espera al endpoint se muestra «Conectando con el endpoint…» con los
+segundos, y el botón queda apagado para no enviar dos pruebas. El límite que se
+anuncia es `WebhookSender.Timeout`, no un número escrito a mano. La espera es la
+real: no se añade retraso para que el aviso se vea más tiempo.
+
+La dirección se guarda antes de enviar. Si se cambia durante la espera, el
+resultado no se enseña como si fuera de la nueva.
+
+Los segundos llevan `aria-hidden`: un lector de pantalla los anunciaría uno a uno.
+
 ### [`Features/Notifications/Center/Services/NotificationCatalog.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/NotificationCatalog.cs)
 
 #### `EventDefinition`
