@@ -19,9 +19,9 @@ public static class EventQuote
     {
         var until = from.AddDays(nights);
         var rows = await (
-            from r in db.RateRules.AsNoTracking()
+            from r in db.RateRules.IgnoreQueryFilters().AsNoTracking()
             join u in db.Units.AsNoTracking() on r.UnitId equals u.Id
-            where r.PropertyId == propertyId && r.IsActive && r.StartDate < until && r.ThroughDate >= @from
+            where r.PropertyId == propertyId && !u.IsDeleted && r.IsActive && r.StartDate < until && r.ThroughDate >= @from
             select new { Rule = r, u.Name }).ToListAsync(ct);
 
         return [.. rows.Select(x => RateRuleService.ToModel(x.Rule, x.Name, null))];

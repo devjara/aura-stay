@@ -6,6 +6,7 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Automation;
+using AuraStay.Web.Features.Hospitality.Opportunities.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -82,7 +83,8 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             Url = "https://n8n.example/webhook",
             ProtectedSecret = _protection.CreateProtector(NotificationCenterService.SecretPurpose).Protect("secreto-de-prueba-largo"),
             CreatedAtUtc = DateTime.UtcNow,
-            Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received", "events.private_inquiry_created", "events.confirmed" }
+            Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received", "events.private_inquiry_created", "events.confirmed",
+                    DailyEventPublisher.Summary, DailyEventPublisher.EmptyNights }
                 .Select(e => new E.WebhookSubscription { WebhookEndpointId = _endpoint, EventType = e })]
         });
         await db.SaveChangesAsync();
@@ -230,6 +232,74 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
         Assert.Contains(id, _bookings);
     }
 
+    /// <summary>Por la mañana sale un resumen por día, aunque dos pasadas corran juntas, y sin el correo del huésped.</summary>
+    [Fact]
+    public async Task The_day_summary_goes_out_once_each_morning()
+    {
+        await BookingAsync(BookingStatus.Confirmed, Today, Now);
+
+        await MorningAsync();
+        Assert.Empty(_n8n.Events);
+
+        _time.SetUtcNow(new DateTimeOffset(2032, 5, 11, 7, 59, 0, TimeSpan.Zero));
+        await MorningAsync();
+        Assert.Empty(_n8n.Events);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await Task.WhenAll(MorningAsync(), MorningAsync());
+        await MorningAsync();
+        var body = Assert.Single(_n8n.Bodies, b => b.Contains($"\"{DailyEventPublisher.Summary}\""));
+        Assert.Contains("\"date\": \"2032-05-11\"", body);
+        Assert.Contains("\"freeTonight\"", body);
+        Assert.DoesNotContain("@automation.test", body);
+
+        _time.Advance(TimeSpan.FromDays(1));
+        await MorningAsync();
+        Assert.Equal(2, _n8n.Events.Count(e => e == DailyEventPublisher.Summary));
+    }
+
+    /// <summary>Las noches vacías llevan el precio propuesto y respetan el mínimo del dueño, aunque nadie tenga la sesión abierta.</summary>
+    [Fact]
+    public async Task Empty_nights_go_out_with_their_offer_and_without_a_session()
+    {
+        var (id, name, before) = await WithMinimumAsync(1m);
+        _time.SetUtcNow(new DateTimeOffset(2032, 5, 11, 9, 0, 0, TimeSpan.Zero));
+
+        try
+        {
+            await MorningAsync(new NoProperty());
+            await MorningAsync(new NoProperty());
+
+            var body = Assert.Single(_n8n.Bodies, b => b.Contains($"\"{DailyEventPublisher.EmptyNights}\""));
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            var data = json.RootElement.GetProperty("data");
+            Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("property").GetString()));
+            var offer = Assert.Single(data.GetProperty("offers").EnumerateArray(), o => o.GetProperty("unit").GetString() == name);
+            Assert.Equal("2032-05-11", offer.GetProperty("from").GetString());
+            Assert.Equal(8, offer.GetProperty("nights").GetInt32());
+            Assert.True(offer.GetProperty("offerPrice").GetDecimal() < offer.GetProperty("currentPrice").GetDecimal());
+            Assert.True(offer.GetProperty("offerPrice").GetDecimal() >= offer.GetProperty("minPrice").GetDecimal());
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.Units.IgnoreQueryFilters().Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.MinPrice, before));
+        }
+    }
+
+    /// <summary>Sin precio mínimo no hay nada que ofrecer, y no se avisa.</summary>
+    [Fact]
+    public async Task Without_a_minimum_price_nothing_is_offered()
+    {
+        await using (var db = database.CreateContext())
+            Assert.False(await db.Units.IgnoreQueryFilters().AnyAsync(u => u.PropertyId == SeedIds.Property && u.MinPrice != null));
+        _time.SetUtcNow(new DateTimeOffset(2032, 5, 11, 9, 0, 0, TimeSpan.Zero));
+
+        await MorningAsync();
+
+        Assert.DoesNotContain(DailyEventPublisher.EmptyNights, _n8n.Events);
+    }
+
     /// <summary>Una reserva parte el hueco en dos; una cancelada no.</summary>
     [Fact]
     public async Task Free_nights_leave_out_what_is_sold()
@@ -283,7 +353,26 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
     }
 
     private Task<int> PassAsync() =>
-        new BookingEventPublisher(new Factory(database), Center(), _time, NullLogger<BookingEventPublisher>.Instance).RunAsync(SeedIds.Property);
+        new BookingEventPublisher(new Factory(database), Emitter(), _time, NullLogger<BookingEventPublisher>.Instance).RunAsync(SeedIds.Property);
+
+    private EventEmitter Emitter() => new(new Factory(database), Center(), NullLogger<EventEmitter>.Instance);
+
+    private Task<int> MorningAsync(ITenantContext? tenant = null)
+    {
+        var factory = new Factory(database, tenant);
+        return new DailyEventPublisher(factory, Emitter(), Center(), Reader(),
+            new OpportunityService(factory, tenant ?? new FixedProperty(), TestGuard.Allow, StaffMailFixture.Session(), _time), _time,
+            NullLogger<DailyEventPublisher>.Instance).RunAsync(SeedIds.Property);
+    }
+
+    private async Task<(Guid Id, string Name, decimal? Min)> WithMinimumAsync(decimal? minimum)
+    {
+        await using var db = database.CreateContext();
+        var unit = await UnitAsync(db);
+        var before = unit.MinPrice;
+        await db.Units.IgnoreQueryFilters().Where(u => u.Id == unit.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.MinPrice, minimum));
+        return (unit.Id, unit.Name, before);
+    }
 
     private AutomationReader Reader()
     {
@@ -357,14 +446,23 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
         await db.SaveChangesAsync();
     }
 
-    private sealed class Factory(SqlTestDatabase database) : IDbContextFactory<AppDbContext>
+    private sealed class Factory(SqlTestDatabase database, ITenantContext? tenant = null) : IDbContextFactory<AppDbContext>
     {
-        public AppDbContext CreateDbContext() => database.CreateContext();
+        public AppDbContext CreateDbContext() => tenant is null
+            ? database.CreateContext()
+            : new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(database.ConnectionString).Options, tenant);
     }
 
     private sealed class FixedProperty : ITenantContext
     {
         public Guid? PropertyId => SeedIds.Property;
+        public bool IsSuperAdmin => false;
+    }
+
+    /// <summary>El trabajo en segundo plano, que no tiene propiedad en la sesión.</summary>
+    private sealed class NoProperty : ITenantContext
+    {
+        public Guid? PropertyId => null;
         public bool IsSuperAdmin => false;
     }
 

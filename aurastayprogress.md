@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 27 de diciembre de 2026 · apartado 193, revisión visual de Oportunidades.
-**Base integrada:** `develop` con «Tu zona» y «Lo que viene». Nada a UAT ni a producción.
-**Trabajo en curso:** ninguno; la rama `feature/zone-insights` se integra con el apartado 193. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2600 pruebas correctas en local (27 de diciembre), en tres partes a la vez.
-**Dónde empezar:** apartado 193, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 28 de diciembre de 2026 · apartado 195, resumen del día y noches vacías hacia n8n.
+**Base integrada:** `develop` hasta el PR #52, con «Tu zona» y «Lo que viene». Nada a UAT ni a producción.
+**Trabajo en curso:** rama `feature/n8n-daily-events` (apartado 195), sin integrar. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2603 pruebas correctas en local (28 de diciembre), en tres partes a la vez.
+**Dónde empezar:** apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -151,6 +151,18 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 10 de diciembre de 2026 (tarde) | 83 · Vista Restaurante y detalle de la mesa, fase 2 · 1747/1747 pruebas | PR #9, fusionada |
 | 10 de diciembre de 2026 (noche) | 84 · Pulseras por huésped, fase 3 (migración `WristbandAssignments`) · relevo de frontend · maqueta base documentada · 1760/1760 pruebas | PR #10, abierta |
 | 11 de diciembre de 2026 | 85 · Análisis de la bitácora del 10 · cuenta y propina para la fase 4 · Guardaequipaje con la pulsera de la estancia · 1761/1761 pruebas | PR #10 |
+| 11 de diciembre de 2026 (continuación) | 86 – 90 · Fase 4: servicio de mesa, cuentas y propinas | PR #11 |
+| 12 de diciembre de 2026 | 91 – 92 · Cierre de la semana y relevo de frontend | Entra con el PR #12 |
+| 14 de diciembre de 2026 | 93 – 96 · Rediseño de Codex · correo por Resend · perfiles y seguridad de cobros | PR #12 a #14 |
+| 15 de diciembre de 2026 | 97 – 128 · Controles de caja · rediseño de tarjetas y modales · un contexto por operación (el 125 está repetido: uno de Codex y otro de Claude) | PR #15 y #16; el resto entra el 16 |
+| 16 de diciembre de 2026 | 129 – 143 · La regla del contexto se vigila sola · tarjetas de indicadores v3 | PR #17 a #22 |
+| 17 de diciembre de 2026 | 144 – 153 · Modales de alta en ocho módulos | PR #23, del día 22 |
+| 22 de diciembre de 2026 | 154 – 158 · Servicio, Propinas y Agenda con sus maquetas | PR #23 y #24 |
+| 23 de diciembre de 2026 | 159 – 165 · Toasts, vistas vacías, skeletons, logotipo y menú por permisos | Hasta el PR #29 |
+| 25 de diciembre de 2026 | 166 · Menú homologado, «Mi actividad» y ficha por actividad | PR #30, del día 26 |
+| 26 de diciembre de 2026 | 167 – 181 · Categorías, excepciones, sin dobles cobros, nomenclatura, Apariencia y correos al huésped | PR #30 a #42; el 181 entra con el #43 |
+| 27 de diciembre de 2026 | 182 – 193 · Cabañas, Docker, eventos a n8n, Solicitudes de eventos, Oportunidades y «Tu zona» · 2600 pruebas | PR #43 a #52 |
+| 28 de diciembre de 2026 | 194 · Bitácora al día y pendientes en una sola lista · 195 · Resumen del día y noches vacías hacia n8n | Rama `feature/n8n-daily-events` |
 
 ---
 
@@ -11345,7 +11357,7 @@ Pedido: preparar Docker para que cada cliente tenga el suyo, con los recursos mu
 
 **Para continuar**
 
-1. Lo de servidores y Docker, en `aurastayinfrastructure.md`, apartado 7.
+1. Lo de servidores y Docker, en `aurastayinfrastructure.md`, apartado 8.
 2. Activar Resend y verificar el dominio. Antes, quitar de DEV las reservas de ejemplo.
 3. Que alguien que hable francés y alemán revise los textos de los correos.
 4. Sitio público conectado al CMS, con reserva directa.
@@ -11459,7 +11471,7 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 
 ## 191. Tu zona, primera parte · Claude · 27 de diciembre de 2026
 
-- **Rama `feature/zone-insights`**, creada desde `develop` con el PR #51. Sin integrar: el usuario pidió trabajarla aparte.
+- **Rama `feature/zone-insights`**, creada desde `develop` con el PR #51. Se trabajó aparte a petición del usuario y se integró el mismo día con el PR #52.
 - **Vista nueva dentro de Oportunidades:** ocupación por noche comparada con otro periodo, competidores con su precio, ferias y festivos, publicaciones guardadas por enlace y cuentas que se siguen.
 - **Videos:** se ven dentro de la aplicación con el reproductor de cada red, sin clave y sin guardar nada de ellos. Desde junio de 2026 Meta tampoco pide clave para mostrar publicaciones.
 - **Competidores:** guardar la lista ya no los borra y crea de nuevo; así conservan sus publicaciones.
@@ -11476,7 +11488,7 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 
 ## 192. Base homologada y «Lo que viene» · Claude · 27 de diciembre de 2026
 
-- **Misma rama**, `feature/zone-insights`, en la solución y con la base de desarrollo `AuraStay`. Sin integrar.
+- **Misma rama**, `feature/zone-insights`, en la solución y con la base de desarrollo `AuraStay`. Integrada el mismo día con el PR #52.
 - **Homologación:** modelo, migraciones y base coinciden. Se añadió la relación que faltaba, la de quién guardó los correos al huésped, y se documentaron las tres tablas de Identity. Se borró de LocalDB una base de pruebas vacía.
 - **«Lo que viene»:** maqueta aprobada por el usuario. Línea de tiempo por temporada, plan de publicaciones con texto listo, calendario y anticipación calculada con las reservas propias.
 - **Ferias:** ahora guardan lugar, qué anuncian y enlace, y se pueden corregir.
@@ -11517,3 +11529,108 @@ Rama `feature/zone-insights`. El usuario revisó las tres vistas y pidió los ca
 1. Guardar la clave `MarketPrices:ApiKey` en el equipo del usuario para buscar competidores desde Visual Studio.
 2. Permiso de Meta: comentarios, emociones y lo que mejor funciona a cada competidor.
 3. Eventos a n8n y avisos, días para pagar y precio del sistema.
+
+## 194. Bitácora al día y pendientes en una sola lista · Claude · 28 de diciembre de 2026
+
+Pedido: corregir los desfases de la bitácora y dejar Docker al final, como parte de la arquitectura. Solo cambia documentación.
+
+- **«Tu zona» y «Lo que viene»** ya están en `develop` (PR #52). Los apartados 191 y 192 decían que no.
+- **Clave `MarketPrices:ApiKey`:** ya está en los secretos del equipo del usuario. Falta comprobar que la búsqueda responde.
+- **Tabla de sesiones:** completada del 11 al 28 de diciembre.
+- **Pendientes:** estaban repartidos entre los apartados 184 y 193. La lista de abajo los sustituye.
+
+### Pendientes del usuario
+
+Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acepta contratos.
+
+**Para conectar n8n, en este orden**
+
+- [ ] Aprobar la integración del PR de `feature/n8n-daily-events` en `develop`.
+- [ ] En DEV, Notificaciones: crear el destino `https://n8n.auralaps.com/webhook/aurastay-avisos`, elegir los eventos y copiar el secreto. Incluir «Resumen del día» y «Noches vacías por ofrecer».
+- [ ] En n8n, flujo «Avisos», nodo «Calcular firma»: crear la credencial con ese secreto.
+- [ ] En Oportunidades: poner el precio mínimo de cada unidad. Sin él no hay ofertas de noches vacías.
+- [ ] Aprobar que se publiquen los tres flujos: «Avisos», «Tu negocio en un mensaje» y «Noches vacías».
+- [ ] Decidir a qué correo llegan los avisos y poner la credencial de correo en n8n, antes de encender el envío.
+
+**Trámites y cuentas**
+
+- [ ] Meta: verificar el negocio y pedir la revisión de la aplicación.
+- [ ] Resend: activar la cuenta y verificar el dominio, después de quitar de DEV las reservas de ejemplo.
+- [ ] Crear en DEV las cuentas para probar la caja con dos PIN.
+
+**Revisar y decidir**
+
+- [ ] Probar en su celular Solicitudes de eventos, Oportunidades y «Tu zona».
+- [ ] Buscar competidores por pueblo en su equipo, para confirmar que la clave responde.
+- [ ] Conseguir quien revise los correos en francés y alemán.
+- [ ] Decidir el precio del sistema.
+
+**Al final, con la arquitectura**
+
+- [ ] Confirmar el modelo del servidor de Hetzner y crear los registros DNS.
+- [ ] Instalar Ubuntu Server en la computadora vieja y confirmar su procesador.
+- [ ] Decidir dónde se guarda la copia de los respaldos.
+
+### Pendientes vigentes
+
+**1. n8n**
+
+1. Emitir las ferias y los eventos por vencer. El resumen del día y las noches vacías ya salen (apartado 195).
+2. Emitir unidad lista, equipaje y resguardo por vencer: están en el catálogo de avisos, pero nada los envía.
+3. Hecho: n8n descarta repetidos por la firma (apartado 195).
+4. Poner el secreto en «Avisos» y suscribir el destino en AuraStay. Publicar, solo con la aprobación del usuario.
+5. Guardar si el huésped acepta recibir ofertas, antes de ofrecerle noches vacías.
+
+**2. Meta**
+
+1. Verificar el negocio y pedir la revisión de la aplicación. Lo inicia el usuario.
+2. Después: comentarios, emociones con su costo estimado, lo que mejor funciona a cada competidor y detectar los anuncios de temporada.
+
+**3. Comprobar lo entregado**
+
+1. Solicitudes de eventos, Oportunidades y «Tu zona» en un celular real.
+2. La búsqueda de competidores por pueblo, con el proveedor real.
+
+**4. Correos al huésped**
+
+1. Quitar de DEV las reservas de ejemplo; después, activar Resend y verificar el dominio.
+2. Que alguien que hable francés y alemán revise los textos.
+
+**5. Producto**
+
+1. Sitio público conectado al CMS, con reserva directa.
+2. Caja con dos PIN en DEV; antes hay que crear cuentas.
+3. Pantalla principal de Reservas de mesa: la hace Codex.
+4. Precio del sistema.
+5. Agregar a los diagramas de SQL Server las tablas que no están.
+
+**6. Arquitectura, al final**
+
+Docker, servidores, respaldos y el aviso de días para pagar: [`aurastayinfrastructure.md`](aurastayinfrastructure.md), apartado 8.
+
+**En espera:** etiquetas e impresora, hasta que se compre el equipo.
+
+## 195. Resumen del día y noches vacías hacia n8n · Claude · 28 de diciembre de 2026
+
+Rama `feature/n8n-daily-events`, sin integrar.
+
+- **Resumen del día** (`daily.summary`): llegadas, salidas, saldos y unidades libres.
+- **Noches vacías** (`nights.empty`): cada hueco con el precio propuesto por Oportunidades y el mínimo del dueño. No cambia ningún precio.
+- **Cuándo:** una vez al día, desde las 8:00. Si la aplicación estuvo detenida, salen hasta las 14:00.
+- **Canales:** solo webhook. Panel y correo se pueden encender en Notificaciones. Nadie los recibe hasta suscribir un destino.
+- **Sin migración nueva.** El detalle técnico, en `docs/technical/modules/automation.md`.
+
+**Comprobado:** 2603 pruebas correctas, en tres partes a la vez, con un n8n simulado; los tres grep de `CLAUDE.md`, sin resultados. **Sin probar:** un envío real de AuraStay a n8n, ni la pantalla de Notificaciones en el navegador.
+
+**En n8n, sin publicar y con los correos apagados:**
+
+- **«Avisos»** descarta repetidos por la firma y reparte cada aviso a su flujo.
+- **«Noches vacías»** ya no calcula descuentos: redacta los precios que manda AuraStay.
+- **«Tu negocio en un mensaje»** no necesitó cambios.
+- **Probado con tres avisos inventados:** cada uno llegó a su flujo, y al repetirlos se descartaron los tres.
+
+**Para continuar**
+
+1. Conectar de verdad: integrar la rama en `develop`, crear el destino en Notificaciones, y que el usuario ponga ese secreto en el nodo «Calcular firma», que aún no tiene credencial. Después, publicar los tres flujos.
+2. Emitir las ferias y los eventos por vencer.
+3. Lo demás, en «Pendientes vigentes» del apartado 194.

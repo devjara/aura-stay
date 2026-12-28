@@ -15,9 +15,35 @@ AuraStay decide y n8n entrega. Hacia fuera salen los eventos; hacia dentro, n8n 
 
 El correo al equipo viene apagado para estos eventos: ocurren muchas veces al día y casi siempre los provoca el propio equipo.
 
+## `Features/Automation/EventEmitter.cs`
+
+Apunta y emite. Lo comparten los eventos de reservas y los del día: `OnceAsync` hace el trabajo una vez por evento y origen, y borra el apunte si falla.
+
+## `Features/Automation/DailyEventPublisher.cs`
+
+| Evento | Qué lleva | Cuándo no sale |
+|---|---|---|
+| `daily.summary` | Lo mismo que `/today`: llegadas, salidas, saldos y unidades libres | Sin unidades activas |
+| `nights.empty` | Noches vacías de Oportunidades: alojamiento, unidad, fechas, precio de hoy, precio propuesto, mínimo y motivo | Sin nada que ofrecer |
+
+- **Una vez al día, desde las 8:00 hora local.** Si la aplicación estuvo detenida salen al arrancar, hasta las 14:00. Más tarde ya no: se espera al día siguiente.
+- **Quien se suscribe después de la hora** recibe el primero al día siguiente: el de hoy ya quedó apuntado.
+- **`SourceOf`** saca el identificador de la propiedad y la fecha. Así dos pasadas del mismo día chocan en la clave de `PublishedEvents`, sin tabla nueva.
+- **Las ofertas salen de `OpportunityRules`,** las mismas de la pantalla. Una unidad sin precio mínimo no se ofrece. Es una propuesta: el evento no cambia ningún precio.
+- **Solo webhook por defecto.** Panel y correo se encienden en Notificaciones.
+- **Corre sin sesión.** `OpportunityService.InputAsync` y `EventQuote.RulesAsync` saltan los filtros globales y filtran por `propertyId` y por unidad no borrada.
+- **El resumen lleva el nombre del huésped,** no su correo ni su teléfono.
+
+## Flujos en n8n
+
+- **«Avisos» es la única entrada.** Comprueba la firma, quita repetidos y reparte: `daily.summary` va a «Tu negocio en un mensaje», `nights.empty` a «Noches vacías», y lo demás se redacta ahí mismo.
+- **Los subflujos reciben solo el cuerpo** (`event`, `propertyId`, `data`).
+- **n8n no calcula precios:** redacta los de `offers`.
+- Para recibir de verdad hay que publicar los tres, no solo «Avisos».
+
 ## `WebhookRetrier`
 
-Reintenta a los 1, 5, 30, 120 y 480 minutos, hasta 6 intentos en un día. El cuerpo y el id son los mismos: n8n descarta repetidos con `X-AuraStay-Delivery`. Está fuera de `NotificationCenterService` porque corre sin persona delante, y en ese servicio todo lo que escribe exige permiso. También reintenta una prueba hecha desde la pantalla, si falló.
+Reintenta a los 1, 5, 30, 120 y 480 minutos, hasta 6 intentos en un día. El cuerpo es el mismo y por eso la firma también: n8n descarta repetidos con la firma ya comprobada. `X-AuraStay-Delivery` no va firmado y no sirve para eso. Está fuera de `NotificationCenterService` porque corre sin persona delante, y en ese servicio todo lo que escribe exige permiso. También reintenta una prueba hecha desde la pantalla, si falló.
 
 ## `Features/Automation/AutomationEndpoints.cs`
 
@@ -28,7 +54,7 @@ Reintenta a los 1, 5, 30, 120 y 480 minutos, hasta 6 intentos en un día. El cue
 
 - **Clave** en la cabecera `X-AuraStay-Key`, contra `Automation:ApiKey`. Con menos de 32 caracteres, la ruta responde 404. Vale para toda la instalación, que es un cliente.
 - **Los saldos** son de quien llega hoy, sale hoy o está hospedado; no de reservas futuras.
-- **Las noches libres no traen precio.** El precio depende de las reglas de tarifa y llegará con el flujo de noches vacías.
+- **Las noches libres no traen precio.** El precio propuesto viaja en el evento `nights.empty`.
 
 ## Pruebas
 

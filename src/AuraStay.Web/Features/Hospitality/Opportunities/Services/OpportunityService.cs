@@ -61,6 +61,14 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         return MarketOf(input, competitors);
     }
 
+    /// <summary>Las noches vacías por ofrecer de una propiedad, sin sesión: lo usa el aviso diario.</summary>
+    public async Task<IReadOnlyList<PriceIdea>> EmptyNightsAsync(Guid propertyId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var (input, _) = await InputAsync(db, propertyId, ct);
+        return [.. OpportunityRules.Build(input).Where(i => i.Key.Kind == PriceIdeaKind.Gap)];
+    }
+
     private static MarketView MarketOf(OpportunityInput input, IReadOnlyList<CompetitorPrice> competitors)
     {
         var friday = OpportunityRules.NextWeekend(input.Today);
@@ -352,34 +360,34 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         var until = today.AddDays(OpportunityRules.HorizonDays + 32);
         var now = clock.GetUtcNow().UtcDateTime;
 
-        var units = await db.Units.AsNoTracking()
-            .Where(u => u.PropertyId == propertyId && u.Status == UnitStatus.Active && u.BasePrice > 0m)
+        var units = await db.Units.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => u.PropertyId == propertyId && !u.IsDeleted && u.Status == UnitStatus.Active && u.BasePrice > 0m)
             .OrderBy(u => u.Name)
             .Select(u => new UnitLimits(u.Id, u.Name, u.BasePrice, u.MinPrice, u.MaxPrice))
             .ToListAsync(ct);
         var rules = await EventQuote.RulesAsync(db, propertyId, today, until.DayNumber - today.DayNumber, ct);
         var busy = await AutomationReader.BusyAsync(db, propertyId, today, until, ct);
 
-        var local = await db.LocalEvents.AsNoTracking()
+        var local = await db.LocalEvents.IgnoreQueryFilters().AsNoTracking()
             .Where(e => e.PropertyId == propertyId && e.ThroughDate >= today && e.StartDate < until)
             .ToListAsync(ct);
-        var currency = await db.Properties.Where(p => p.Id == propertyId).Select(p => p.DefaultCurrency).FirstOrDefaultAsync(ct);
+        var currency = await db.Properties.IgnoreQueryFilters().Where(p => p.Id == propertyId).Select(p => p.DefaultCurrency).FirstOrDefaultAsync(ct);
         IEnumerable<StrongDate> dates = local.Select(e => new StrongDate(e.Name, e.StartDate,
             e.ThroughDate > e.StartDate ? e.ThroughDate : e.StartDate.AddDays(1), e.Demand, e.Id));
 
         if (currency?.Trim() == "MXN")
             dates = dates.Concat(MexicanHolidays.Between(today, until));
 
-        var competitors = await db.Competitors.AsNoTracking()
+        var competitors = await db.Competitors.IgnoreQueryFilters().AsNoTracking()
             .Where(c => c.PropertyId == propertyId)
             .OrderByDescending(c => c.WeekendPrice)
             .Select(c => new CompetitorPrice(c.Name, c.WeekendPrice, c.PriceSeenAtUtc, c.SourceToken, c.Id))
             .ToListAsync(ct);
 
         var decided = await (
-            from d in db.PriceDecisions.AsNoTracking()
+            from d in db.PriceDecisions.IgnoreQueryFilters().AsNoTracking()
             join u in db.Units.AsNoTracking() on d.UnitId equals u.Id
-            where d.PropertyId == propertyId && d.EndDate > today
+            where d.PropertyId == propertyId && !u.IsDeleted && d.EndDate > today
                 && (!d.IsApproved || db.RateRules.Any(r => r.Id == d.RateRuleId && r.IsActive))
             orderby d.DecidedAtUtc descending
             select new { Decision = d, u.Name }).ToListAsync(ct);

@@ -11,8 +11,8 @@ namespace AuraStay.Web.Features.Automation;
 /// <summary>
 /// Revisa las reservas, los cobros y los eventos privados recién guardados y emite su evento por los canales encendidos. Cada uno se apunta antes de emitirse: pasar dos veces no lo repite.
 /// </summary>
-public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFactory, NotificationCenterService notifications,
-    TimeProvider clock, ILogger<BookingEventPublisher> log)
+public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFactory, EventEmitter emitter, TimeProvider clock,
+    ILogger<BookingEventPublisher> log)
 {
     /// <summary>Hasta cuándo se avisa de algo que pasó mientras la aplicación estaba detenida.</summary>
     public static readonly TimeSpan CatchUp = TimeSpan.FromDays(2);
@@ -64,7 +64,7 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
 
         if (start is not { } from)
         {
-            await ClaimAsync(propertyId, StartMark, propertyId, now, ct);
+            await emitter.ClaimAsync(propertyId, StartMark, propertyId, now, ct);
             return 0;
         }
 
@@ -173,11 +173,11 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
             };
 
             if (created && !done.Contains((InquiryCreated, row.Id))
-                && await EmitAsync(propertyId, InquiryCreated, row.Id, $"Solicitud de evento: {name}", message, null, row.Id, data, now, ct))
+                && await emitter.EmitAsync(propertyId, InquiryCreated, row.Id, $"Solicitud de evento: {name}", message, null, row.Id, data, now, ct))
                 sent++;
 
             if (confirmed && !done.Contains((InquiryConfirmed, row.Id))
-                && await EmitAsync(propertyId, InquiryConfirmed, row.Id, $"Evento confirmado: {name}", message, null, row.Id, data, now, ct))
+                && await emitter.EmitAsync(propertyId, InquiryConfirmed, row.Id, $"Evento confirmado: {name}", message, null, row.Id, data, now, ct))
                 sent++;
         }
 
@@ -187,30 +187,7 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
     private Task<bool> PublishAsync(Guid propertyId, Due item, E.Booking booking, DateTime now, CancellationToken ct)
     {
         var (title, message, data) = Describe(item, booking);
-        return EmitAsync(propertyId, item.EventKey, item.SourceId, title, message, booking.BookingCode, booking.Id, data, now, ct);
-    }
-
-    /// <summary>Apunta el evento y lo emite. Si falla, borra el apunte para que salga en la próxima pasada.</summary>
-    private async Task<bool> EmitAsync(Guid propertyId, string eventKey, Guid sourceId, string title, string message, string? reference,
-        Guid entityId, object data, DateTime now, CancellationToken ct)
-    {
-        if (!await ClaimAsync(propertyId, eventKey, sourceId, now, ct))
-            return false;
-
-        try
-        {
-            await notifications.PublishAsync(propertyId, eventKey, title, message, reference, entityId, data, ct);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            log.LogError(ex, "No se pudo emitir {Event} de {Reference}; se intenta en la próxima pasada.", eventKey, reference ?? entityId.ToString());
-            await using var db = await dbFactory.CreateDbContextAsync(CancellationToken.None);
-            await db.PublishedEvents.IgnoreQueryFilters()
-                .Where(e => e.EventType == eventKey && e.SourceId == sourceId)
-                .ExecuteDeleteAsync(CancellationToken.None);
-            return false;
-        }
+        return emitter.EmitAsync(propertyId, item.EventKey, item.SourceId, title, message, booking.BookingCode, booking.Id, data, now, ct);
     }
 
     private static (string Title, string Message, object Data) Describe(Due item, E.Booking booking)
@@ -257,25 +234,9 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
         });
     }
 
-    /// <summary>Apunta el evento. Devuelve <c>false</c> si otra pasada ya lo tenía.</summary>
-    private async Task<bool> ClaimAsync(Guid propertyId, string eventType, Guid sourceId, DateTime now, CancellationToken ct)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        db.PublishedEvents.Add(new E.PublishedEvent { EventType = eventType, SourceId = sourceId, PropertyId = propertyId, PublishedAtUtc = now });
-
-        try
-        {
-            await db.SaveChangesAsync(ct);
-            return true;
-        }
-        catch (DbUpdateException ex) when (SqlConflicts.IsDuplicate(ex))
-        {
-            return false;
-        }
-    }
 }
 
-/// <summary>Cada minuto emite lo nuevo y vuelve a intentar los webhooks que no llegaron.</summary>
+/// <summary>Cada minuto emite lo nuevo y los avisos del día, y vuelve a intentar los webhooks que no llegaron.</summary>
 public sealed class AutomationWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<AutomationWorker> log) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
@@ -290,6 +251,7 @@ public sealed class AutomationWorker(IServiceScopeFactory scopes, TimeProvider c
             {
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<BookingEventPublisher>().RunAsync(stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<DailyEventPublisher>().RunAsync(stoppingToken);
                 await scope.ServiceProvider.GetRequiredService<WebhookRetrier>().RunAsync(stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)

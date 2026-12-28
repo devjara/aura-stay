@@ -92,13 +92,13 @@ public sealed record NotificationKpis(int Unread, int ActiveRules, int TotalRule
 
 public static class NotificationDisplay
 {
-    public static readonly string[] Modules = ["Reservas", "Pagos", "Sincronización iCal", "Eventos", "Restaurante", "Equipaje", "Atención al huésped", "Housekeeping", "Insumos"];
+    public static readonly string[] Modules = ["Reservas", "Oportunidades", "Pagos", "Sincronización iCal", "Eventos", "Restaurante", "Equipaje", "Atención al huésped", "Housekeeping", "Insumos"];
     public static string RelativeTime(DateTime timestamp)
     {
         var elapsed = DateTime.UtcNow - timestamp;
         return elapsed.TotalMinutes < 1 ? "Ahora" : elapsed.TotalMinutes < 60 ? $"Hace {(int)elapsed.TotalMinutes} min" : elapsed.TotalHours < 24 ? $"Hace {(int)elapsed.TotalHours} h" : $"Hace {(int)elapsed.TotalDays} días";
     }
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary>El cuerpo de un webhook: evento, propiedad que lo emite, hora y datos.</summary>
     public static string Payload(string eventKey, object data, Guid propertyId) => JsonSerializer.Serialize(new
