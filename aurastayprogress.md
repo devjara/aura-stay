@@ -11437,3 +11437,13 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 1. Crear la cuenta de SerpApi, poner el secreto `DEV_MARKET_PRICES_KEY` y comprobar que da precios de cabañas.
 2. Emitir lo que esperan los flujos de n8n y conectar «Avisos».
 3. Lo demás sigue en los apartados 184 y 185.
+
+## 189. Búsqueda de competidores por pueblo · Claude · 27 de diciembre de 2026
+
+- **Precios automáticos** integrados en `develop` (PR #49) y desplegados en DEV con la clave de SerpApi.
+- **Comprobado con datos reales, sin guardar nada:** Sierra Mazamitla $1,512.50 y Cabañas La Cascada, de Zacatlán, $2,814 por noche. El Mirador y Yoliztli aparecen sin precio.
+- **Mejora:** la búsqueda pedía casi el nombre exacto. Ahora también lista los alojamientos de un pueblo y, si no hay, las rentas vacacionales. Suite completa: 2550 pruebas correctas.
+
+**Sin probar:** la búsqueda por pueblo con el proveedor real, y el celular.
+
+**Para continuar:** elegir los competidores del demo entre los que publican precio; después, los avisos a n8n.

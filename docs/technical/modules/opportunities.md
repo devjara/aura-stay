@@ -20,12 +20,13 @@ Cálculo puro, sin base de datos. El orden importa: primero ferias, luego mercad
 ## Precios de la zona automáticos
 
 - **Proveedor:** SerpApi (`MarketPriceClient`), que lee Google Hoteles. Se usan el buscador de nombres y el calendario de precios: un calendario trae todas las noches en una sola consulta.
-- **Gasto:** cada competidor cuesta 1 consulta cada 3 días, unas 80 al mes con 8. Elegir uno cuesta otras 2. El plan gratuito es de 250 al mes (consultado el 27 de diciembre de 2026).
+- **Gasto:** cada competidor cuesta 1 consulta cada 3 días, unas 80 al mes con 8. Buscar cuesta 2, o 3 si no hay nada; elegir, 1. El plan gratuito es de 250 al mes (consultado el 27 de diciembre de 2026).
 - **Clave:** `MarketPrices__ApiKey`. En DEV, el secreto de GitHub `DEV_MARKET_PRICES_KEY`; en Docker, `MARKET_PRICES_KEY` en el archivo del cliente. Vacía, todo sigue a mano y `MarketPriceWorker` no arranca.
 - La clave viaja en la dirección porque el proveedor lo pide así. Por eso el cliente HTTP lleva `RemoveAllLoggers()`: no debe llegar al log.
 - Clave rechazada, cupo agotado o proveedor caído detienen la pasada y se reintenta en una hora. Un alojamiento sin precio conserva el último con su fecha y espera su turno.
 - Un precio en otra moneda se ignora.
-- **Sin comprobar con el proveedor real:** si el calendario trae precios de cabañas que Google clasifica como renta vacacional. Su documentación no lo dice.
+- **Búsqueda:** el buscador de nombres exige casi el nombre exacto y no entiende un pueblo. Por eso se suma la lista de Google Hoteles y, si no hay nada, la de rentas vacacionales.
+- **Comprobado con el proveedor real** el 27 de diciembre de 2026: Sierra Mazamitla (Mazamitla) y Cabañas La Cascada (Zacatlán) traen precio en pesos; Cabañas el Mirador y Cabañas Yoliztli aparecen sin él. Falta comprobar la búsqueda por pueblo y las rentas vacacionales.
 
 ## Pendiente
 
