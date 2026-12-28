@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using Microsoft.EntityFrameworkCore;
@@ -14,24 +15,40 @@ public sealed class MarketPriceService(IDbContextFactory<AppDbContext> dbFactory
     /// <summary>Con menos letras no se busca.</summary>
     public const int MinSearchLength = 3;
 
+    /// <summary>Lo que se busca si solo se da la ubicación.</summary>
+    private const string AnyPlace = "hospedaje";
+
     private const int BatchSize = 20;
     private const decimal MaxAmount = 9_999_999m;
 
     public bool IsEnabled => source.IsEnabled;
 
-    /// <summary>Los alojamientos que se llaman así, o el motivo por el que no se pudo buscar.</summary>
-    public async Task<(IReadOnlyList<MarketMatch> Matches, string? Error)> SearchAsync(string text, CancellationToken ct = default)
+    /// <summary>La última ubicación en que se buscó.</summary>
+    public async Task<string?> AreaAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Properties.Where(p => p.Id == tenant.PropertyId).Select(p => p.MarketArea).FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Los alojamientos de una ubicación, por nombre o por tipo, o el motivo por el que no se pudo buscar. La ubicación queda guardada para la próxima vez.
+    /// </summary>
+    public async Task<(IReadOnlyList<MarketMatch> Matches, string? Error)> SearchAsync(string area, string text, CancellationToken ct = default)
     {
         await guard.RequireAsync(ModuleAccess.Pricing);
-        text = text.Trim();
+        area = InputSanitizer.Text(area, 80) ?? "";
+        text = InputSanitizer.Text(text, 80) ?? "";
 
-        if (text.Length is < MinSearchLength or > 120)
-            return ([], $"Escribe al menos {MinSearchLength} letras.");
+        if (area.Length < MinSearchLength)
+            return ([], "Escribe la ubicación: el pueblo y su estado.");
+
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+            await db.Properties.Where(p => p.Id == tenant.PropertyId && p.MarketArea != area).ExecuteUpdateAsync(s => s.SetProperty(p => p.MarketArea, area), ct);
 
         try
         {
-            var matches = await source.SearchAsync(text, OpportunityRules.NextWeekend(DateOnly.FromDateTime(clock.GetLocalNow().DateTime)), await CurrencyAsync(ct), ct);
-            return (matches, matches.Count == 0 ? "No encontramos nada. Prueba con otro nombre o con el pueblo, o escríbelo a mano." : null);
+            var matches = await source.SearchAsync($"{(text.Length == 0 ? AnyPlace : text)} {area}", OpportunityRules.NextWeekend(DateOnly.FromDateTime(clock.GetLocalNow().DateTime)), await CurrencyAsync(ct), ct);
+            return (matches, matches.Count == 0 ? "No encontramos nada ahí. Prueba con otro nombre o solo con la ubicación, o escríbelo a mano." : null);
         }
         catch (MarketPriceException ex)
         {

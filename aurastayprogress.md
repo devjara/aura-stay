@@ -11447,3 +11447,12 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 **Sin probar:** la búsqueda por pueblo con el proveedor real, y el celular.
 
 **Para continuar:** elegir los competidores del demo entre los que publican precio; después, los avisos a n8n.
+
+## 190. Ubicación obligatoria al buscar competidores · Claude · 27 de diciembre de 2026
+
+- **Búsqueda por pueblo** integrada en `develop` (PR #50).
+- **Ubicación:** se pide siempre y se recuerda. El mismo nombre existe en varios pueblos: «La Huerta» traía una de Xilitla. El ejemplo del demo es Zacatlán.
+- **Migración nueva:** `PropertyMarketArea`. Suite completa: 2551 pruebas correctas.
+- **Redes sociales, consultado y sin programar:** Meta permite buscar por hashtag en Instagram y leer páginas de Facebook, previa verificación del negocio y revisión de la aplicación. TikTok no da búsqueda pública para uso comercial. Falta que el usuario decida para qué las quiere.
+
+**Sin probar:** la ventana con el campo nuevo en el navegador, y el celular.

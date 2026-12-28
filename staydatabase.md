@@ -148,6 +148,7 @@ escribe Usuarios y roles.
 | `LongStayMinNights` | `int` | NOT NULL, default `7`, 2–365 | Noches desde las que aplica el descuento por estancia larga |
 | `LongStayPercent` | `decimal(5,2)` | NOT NULL, default `8.00`, 0–50 | Descuento por estancia larga sobre el hospedaje; `0` lo apaga |
 | `BookingCodeLetters` | `string(5)` | NOT NULL, 2–5 de `A-Z0-9` | Letras de los códigos de reserva. Las propiedades anteriores al 26 dic 2026 conservan `AUR` |
+| `MarketArea` | `string(80)?` | | Dónde se buscan los competidores, ej. «Zacatlán, Puebla» |
 | `WebsiteUrl` | `string(300)?` | | La web propia del negocio. Que la use lo dice `use:cms` en `core.PropertyModules` |
 | `BookingCodeWithYear` | `bool` | NOT NULL | Si el código lleva el año (`CAB-2026-0001`) o no (`CAB-0001`) |
 | `BrandColor` | `char(7)?` | NULL, `#RRGGBB` en mayúsculas | Color del negocio que sustituye al primario de la plantilla; `NULL` = el de AuraStay (`#0F766E`) |

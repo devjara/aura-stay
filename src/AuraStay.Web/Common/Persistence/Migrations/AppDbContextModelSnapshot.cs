@@ -2880,6 +2880,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("decimal(5,2)")
                         .HasDefaultValue(8m);
 
+                    b.Property<string>("MarketArea")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)

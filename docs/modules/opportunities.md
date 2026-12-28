@@ -23,7 +23,7 @@ Dice al dueño dónde puede ganar más y con qué precio. Nada cambia hasta que 
 - Aprobar crea una regla de tarifa con prioridad 10. Deshacer la quita. Las reservas ya hechas conservan su precio.
 - Los festivos son los de México y salen si la propiedad cobra en pesos. Las ferias se anotan a mano.
 - El precio típico pide tres competidores con precio de los últimos 30 días.
-- Con la clave del proveedor, los competidores se buscan por nombre y su precio se lee solo cada 3 días. Sin ella, o si un alojamiento no publica precio, se escribe a mano.
+- Con la clave del proveedor, los competidores se buscan por ubicación, y por nombre o tipo si se quiere. La ubicación es obligatoria y se recuerda. Su precio se lee solo cada 3 días. Sin ella, o si un alojamiento no publica precio, se escribe a mano.
 - El precio que se lee es el de en medio de los viernes y sábados de los próximos 30 días, sin impuestos.
 - «Ganado» suma las reservas que entraron este mes sobre noches aprobadas antes.
 
