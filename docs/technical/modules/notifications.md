@@ -41,6 +41,15 @@ En `private void ShowDestination(AlertCard alert) => Nav.NavigateTo(alert.Destin
 
 Ya hay a dónde ir: las rutas del catálogo son pantallas que existen.
 
+### [`Features/Notifications/Center/DeliveryHistory.razor`](../../../src/AuraStay.Web/Features/Notifications/Center/DeliveryHistory.razor) · 28 de diciembre de 2026
+
+El historial de envíos a webhooks usa la misma tabla que `EmailHistoryPanel`:
+buscador, resultado, 15 filas por página y `TablePager`. Los estilos `.history-*`
+viven en `aurastay.css`, porque los comparten dos componentes; cada tabla solo
+fija el ancho de sus columnas (`is-emails`, `is-deliveries`).
+
+La página se corta en memoria: `GetDeliveriesAsync` ya trae como mucho 200 filas.
+
 ### [`Features/Notifications/Center/WebhookEditor.razor`](../../../src/AuraStay.Web/Features/Notifications/Center/WebhookEditor.razor) · 28 de diciembre de 2026
 
 #### `WebhookEditor.ProbeAsync()` y `WebhookEditor.CountAsync()`

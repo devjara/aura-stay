@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AuraStay.Web.Features.Notifications.Center.Services;
 
 namespace AuraStay.Web.Features.Notifications.Center.Models;
 
@@ -78,6 +80,47 @@ public sealed record WebhookDeliveryRow
     public int? PreviousHttpStatus { get; set; }
     public DateTime? RetriedAtUtc { get; set; }
     public bool Successful => HttpStatus is >= 200 and < 300;
+    public string Day => LastAttempt.ToString("d MMM yyyy", Culture);
+    public string Hour => LastAttempt.ToString("HH:mm", Culture);
+
+    /// <summary>El nombre del evento como sale en las reglas.</summary>
+    public string EventName => NotificationCatalog.Find(Event)?.Name ?? Event;
+
+    /// <summary>Lo que respondió el webhook y cuánto tardó.</summary>
+    public string Answer => $"{StatusText(HttpStatus)} · {LatencyMs:N0} ms";
+
+    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("es-MX");
+    private DateTime LastAttempt => (RetriedAtUtc ?? CreatedAtUtc).ToLocalTime();
+
+    /// <summary>El código de respuesta; cero es que no respondió.</summary>
+    public static string StatusText(int status) => status switch
+    {
+        0 => "Sin respuesta",
+        >= 200 and < 300 => $"{status} OK",
+        _ => $"{status} Error"
+    };
+}
+
+/// <summary>Lo que se busca en el historial de envíos.</summary>
+public sealed record DeliveryFilter
+{
+    public string Search { get; init; } = "";
+
+    /// <summary>Solo entregados, solo fallidos o, sin valor, todos.</summary>
+    public bool? Successful { get; init; }
+
+    /// <summary>Los que coinciden con la búsqueda, sin mirar el resultado.</summary>
+    public IReadOnlyList<WebhookDeliveryRow> Find(IReadOnlyList<WebhookDeliveryRow> rows)
+    {
+        var search = Search.Trim();
+        return search.Length == 0 ? rows : [.. rows.Where(x => Has(x.Event) || Has(x.EventName) || Has(x.EndpointName) || Has(x.Answer))];
+
+        bool Has(string text) => CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, search, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+    }
+
+    /// <summary>De los encontrados, los del resultado elegido.</summary>
+    public IReadOnlyList<WebhookDeliveryRow> Pick(IReadOnlyList<WebhookDeliveryRow> found) =>
+        Successful is { } wanted ? [.. found.Where(x => x.Successful == wanted)] : found;
 }
 
 public sealed record RuleChannelChange(string Event, NotificationChannel Channel, bool Enabled);

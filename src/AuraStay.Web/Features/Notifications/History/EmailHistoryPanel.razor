@@ -1,18 +1,18 @@
 @inject EmailHistoryService Store
 @inject ILogger<EmailHistoryPanel> Log
 
-<section class="eh-page" aria-labelledby="eh-title">
+<section class="history-page" aria-labelledby="history-title">
     <header>
         <div>
-            <h2 id="eh-title">Historial de correos</h2>
+            <h2 id="history-title">Historial de correos</h2>
             <p>Qué se envió, a quién y si llegó.</p>
         </div>
         <button type="button" class="btn btn-light" disabled="@_loading" @onclick="() => LoadAsync(Page)"><i aria-hidden="true" class="ri-refresh-line me-1"></i>Actualizar</button>
     </header>
 
-    <div class="eh-card">
-        <div class="eh-filters">
-            <div class="eh-search"><SearchField Placeholder="Nombre, correo, asunto o reserva" AriaLabel="Buscar en el historial de correos" Value="@_filter.Search" ValueChanged="@(value => ApplyAsync(_filter with { Search = value ?? "" }))" /></div>
+    <div class="history-card">
+        <div class="history-filters">
+            <div class="history-search"><SearchField Placeholder="Nombre, correo, asunto o reserva" AriaLabel="Buscar en el historial de correos" Value="@_filter.Search" ValueChanged="@(value => ApplyAsync(_filter with { Search = value ?? "" }))" /></div>
             <select class="form-select" aria-label="Para quién" value="@_filter.Audience" @onchange="@(e => ApplyAsync(_filter with { Audience = Enum.Parse<EmailAudience>((string)e.Value!) }))">
                 <option value="@EmailAudience.Everyone">Huéspedes y equipo</option>
                 <option value="@EmailAudience.Guests">Solo huéspedes</option>
@@ -28,7 +28,7 @@
 
         @if (_page is not null)
         {
-            <div class="eh-pills" role="group" aria-label="Resultado">
+            <div class="history-pills" role="group" aria-label="Resultado">
                 <button type="button" aria-pressed="@Pressed(null)" @onclick="() => ApplyAsync(_filter with { Outcome = null })">Todos <span>@_page.Total.ToString("N0")</span></button>
                 @foreach (var (outcome, label) in EmailHistoryLabels.Outcomes)
                 {
@@ -59,17 +59,17 @@
         }
         else
         {
-            <table class="eh-table" aria-busy="@(_loading ? "true" : "false")">
+            <table class="history-table is-emails" aria-busy="@(_loading ? "true" : "false")">
                 <thead><tr><th scope="col">Fecha</th><th scope="col">Para</th><th scope="col">Correo</th><th scope="col">Reserva</th><th scope="col">Estado</th></tr></thead>
                 <tbody>
                     @foreach (var row in _page.Slice.Items)
                     {
                         <tr @key="row.Id">
-                            <td class="eh-when"><strong>@row.Day</strong><small>@row.Hour</small></td>
-                            <td class="eh-who"><strong>@(string.IsNullOrWhiteSpace(row.ToName) ? row.ToAddress : row.ToName)</strong>@if (!string.IsNullOrWhiteSpace(row.ToName)) { <small>@row.ToAddress</small> }</td>
-                            <td class="eh-mail"><strong>@row.KindLabel</strong><small>@row.Subject</small></td>
-                            <td class="eh-code">@if (row.BookingCode is { } booking) { <a href="@($"/hospitality/bookings?buscar={Uri.EscapeDataString(booking)}")">@booking</a> } else { <span class="eh-none">Sin reserva</span> }</td>
-                            <td class="eh-state"><span class="eh-status @EmailHistoryLabels.Css(row.Outcome)">@row.Status</span>@if (row.Detail is not null) { <small>@row.Detail</small> }</td>
+                            <td class="history-when"><strong>@row.Day</strong><small>@row.Hour</small></td>
+                            <td class="history-who"><strong>@(string.IsNullOrWhiteSpace(row.ToName) ? row.ToAddress : row.ToName)</strong>@if (!string.IsNullOrWhiteSpace(row.ToName)) { <small>@row.ToAddress</small> }</td>
+                            <td class="history-mail"><strong>@row.KindLabel</strong><small>@row.Subject</small></td>
+                            <td class="history-code">@if (row.BookingCode is { } booking) { <a href="@($"/hospitality/bookings?buscar={Uri.EscapeDataString(booking)}")">@booking</a> } else { <span class="history-none">Sin reserva</span> }</td>
+                            <td class="history-state"><span class="history-status @EmailHistoryLabels.Css(row.Outcome)">@row.Status</span>@if (row.Detail is not null) { <small>@row.Detail</small> }</td>
                         </tr>
                     }
                 </tbody>

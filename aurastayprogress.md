@@ -3,7 +3,7 @@
 **Última actualización:** 28 de diciembre de 2026 · apartado 196, n8n conectado y espera visible al probar un webhook.
 **Base integrada:** `develop` hasta el PR #53, con el resumen del día y las noches vacías hacia n8n. Nada a UAT ni a producción.
 **Trabajo en curso:** rama `feature/webhook-connecting-timer` (apartado 196), sin integrar. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2629 pruebas correctas en local (28 de diciembre), en tres partes a la vez.
+**Última validación registrada:** 2637 pruebas correctas en local (28 de diciembre), en tres partes a la vez.
 **Dónde empezar:** apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
@@ -11661,6 +11661,12 @@ Rama `feature/webhook-connecting-timer`, sin integrar.
 - **Botones:** «Guardar webhook» y «Probar endpoint» siguen apagados hasta que todo esté en regla, y se dice qué falta.
 - **Fallo corregido:** «Webhook activo» no se guardaba y todo webhook nuevo quedaba encendido.
 
-**Comprobado:** 2629 pruebas correctas en tres partes a la vez, 26 de ellas nuevas, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con un borrador sin guardar: formulario vacío, caracteres raros, bloqueo durante la prueba y «Sin respuesta en 5 s».
+**Reglas por evento e historial de envíos** (pedido por el usuario)
+
+- En «Correo staff», el interruptor quedaba encima del texto «A quien ve…». Ahora van uno al lado del otro.
+- La columna «Panel Vyzor · SignalR» pasa a llamarse «Panel de AuraStay · Campana y avisos».
+- El historial de envíos tiene la misma tabla que el historial de correos: buscador, Todos / Entregados / Fallidos, nombre del evento y paginador de 15 en 15.
+
+**Comprobado:** 2637 pruebas correctas en tres partes a la vez, 34 de ellas nuevas, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con un borrador sin guardar: formulario vacío, caracteres raros, bloqueo durante la prueba y «Sin respuesta en 5 s». También las reglas, el paginador y el buscador del historial de envíos, y el historial de correos, que no cambió. Sin probar en un celular.
 
 **Para continuar:** «Pendientes vigentes» del apartado 194.

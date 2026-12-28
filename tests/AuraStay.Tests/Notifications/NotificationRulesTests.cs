@@ -144,6 +144,34 @@ public sealed class NotificationRulesTests
         Assert.NotNull(NotificationRules.UrlProblem(NotificationRules.CleanUrl("https://user@n8n.example.com/hook")));
     }
 
+    /// <summary>Se busca por el nombre que se lee, sin acentos ni mayúsculas, y por la respuesta.</summary>
+    [Theory]
+    [InlineData("", 3)]
+    [InlineData("pago", 1)]
+    [InlineData("payment.received", 1)]
+    [InlineData("SINCRONIZACION", 1)]
+    [InlineData("respaldo", 1)]
+    [InlineData("sin respuesta", 1)]
+    [InlineData("nada de esto", 0)]
+    public void Delivery_search_matches_what_the_row_shows(string search, int expected) =>
+        Assert.Equal(expected, new DeliveryFilter { Search = search }.Find(Deliveries).Count);
+
+    /// <summary>Entregados y fallidos se reparten todo lo encontrado.</summary>
+    [Fact]
+    public void Delivery_outcome_splits_the_found_rows()
+    {
+        Assert.Equal(3, new DeliveryFilter().Pick(Deliveries).Count);
+        Assert.Equal("booking.created", Assert.Single(new DeliveryFilter { Successful = true }.Pick(Deliveries)).Event);
+        Assert.Equal(2, new DeliveryFilter { Successful = false }.Pick(Deliveries).Count);
+    }
+
+    private static readonly WebhookDeliveryRow[] Deliveries =
+    [
+        new() { Event = "booking.created", EndpointName = "Avisos", HttpStatus = 200 },
+        new() { Event = "payment.received", EndpointName = "Avisos", HttpStatus = 500 },
+        new() { Event = "ical.sync_error", EndpointName = "Respaldo", HttpStatus = 0 }
+    ];
+
     /// <summary>
     /// El evento de prueba de un endpoint es el primero del catálogo, no el
     /// primero que salga de un conjunto, cuyo orden no está garantizado.

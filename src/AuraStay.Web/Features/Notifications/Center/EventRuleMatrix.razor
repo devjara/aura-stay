@@ -1,5 +1,5 @@
 <div class="card custom-card"><div class="card-header"><div><h6 class="card-title fs-14 mb-1">Reglas por evento</h6><p class="fs-12 text-muted mb-0">Define qué eventos del sistema disparan alertas en el panel, correo al staff o eventos Webhook hacia n8n (WhatsApp, cerraduras, limpieza).</p></div></div>
-    <div class="table-responsive"><table class="table align-middle mb-0 notification-rule-table"><thead><tr><th>Evento</th><th>Panel Vyzor <small class="d-block text-muted fw-normal">SignalR</small></th><th>Correo staff</th><th>Webhook n8n <small class="d-block text-muted fw-normal">WhatsApp / Flujos</small></th><th>Acciones</th></tr></thead><tbody>
+    <div class="table-responsive"><table class="table align-middle mb-0 notification-rule-table"><thead><tr><th>Evento</th><th>Panel de AuraStay <small class="d-block text-muted fw-normal">Campana y avisos</small></th><th>Correo staff</th><th>Webhook n8n <small class="d-block text-muted fw-normal">WhatsApp / Flujos</small></th><th>Acciones</th></tr></thead><tbody>
     @foreach (var group in Rules.GroupBy(x => x.Group))
     {
         <tr class="notification-rule-group"><th colspan="5">@group.Key</th></tr>
@@ -8,7 +8,7 @@
             <tr @key="rule.Key"><td><strong class="d-block fs-13">@rule.Name</strong><code class="fs-11 text-muted">@rule.Key</code></td>
                 @foreach (var channel in Enum.GetValues<NotificationChannel>())
                 {
-                    <td><div class="form-check form-switch mb-0"><input type="checkbox" role="switch" class="form-check-input" aria-label="@(ChannelLabel(channel) + ": " + rule.Name)" checked="@Enabled(rule, channel)" @onchange="e => OnChange.InvokeAsync(new(rule.Key, channel, e.Value is true))" /></div>@if (channel == NotificationChannel.Email) { <small class="d-block text-muted mt-1">A quien ve @StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(rule.Key))</small> }</td>
+                    <td><div class="form-check form-switch notification-rule-channel"><input type="checkbox" role="switch" class="form-check-input" aria-label="@(ChannelLabel(channel) + ": " + rule.Name)" checked="@Enabled(rule, channel)" @onchange="e => OnChange.InvokeAsync(new(rule.Key, channel, e.Value is true))" />@if (channel == NotificationChannel.Email) { <small class="text-muted">A quien ve @StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(rule.Key))</small> }</div></td>
                 }
                 <td><RowActions MenuLabel="@($"Acciones de {rule.Name}")" Actions="@([
                 new("Ver JSON", "ri-code-s-slash-line", ActionTone.View, () => OnPayload.InvokeAsync(rule), AriaLabel: $"Ver JSON de {rule.Name}"),

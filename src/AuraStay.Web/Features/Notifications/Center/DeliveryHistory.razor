@@ -1,0 +1,71 @@
+@using AuraStay.Web.Common.Ui.Paging
+<section class="history-page" aria-labelledby="delivery-history-title">
+    <header>
+        <div>
+            <h2 id="delivery-history-title">Historial de envíos</h2>
+            <p>Qué se envió a cada webhook y qué respondió. Se muestran los 200 más recientes.</p>
+        </div>
+    </header>
+
+    <div class="history-card">
+        @if (Deliveries.Count == 0)
+        {
+            <EmptyState Art="EmptyArt.Alerts" Kind="EmptyKind.FirstUse" Icon="ti ti-send" Title="Aún no hay envíos" Text="Prueba un webhook para ver el resultado aquí." />
+        }
+        else
+        {
+            <div class="history-filters">
+                <div class="history-search"><SearchField Placeholder="Evento, webhook o código de respuesta" AriaLabel="Buscar en el historial de envíos" Value="@_filter.Search" ValueChanged="@(value => Apply(_filter with { Search = value ?? "" }))" /></div>
+            </div>
+            <div class="history-pills" role="group" aria-label="Resultado">
+                <button type="button" aria-pressed="@Pressed(null)" @onclick="() => Apply(_filter with { Successful = null })">Todos <span>@_found.Count.ToString("N0")</span></button>
+                <button type="button" aria-pressed="@Pressed(true)" @onclick="() => Apply(_filter with { Successful = true })">Entregados <span>@_found.Count(x => x.Successful).ToString("N0")</span></button>
+                <button type="button" aria-pressed="@Pressed(false)" @onclick="() => Apply(_filter with { Successful = false })">Fallidos <span>@_found.Count(x => !x.Successful).ToString("N0")</span></button>
+            </div>
+            @if (_slice.TotalItems == 0)
+            {
+                <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún envío coincide" Text="Cambia la búsqueda o el resultado." OnAction="() => Apply(new())" />
+            }
+            else
+            {
+                <table class="history-table is-deliveries">
+                    <thead><tr><th scope="col">Fecha</th><th scope="col">Evento</th><th scope="col">Webhook</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in _slice.Items)
+                        {
+                            <tr @key="row.Id">
+                                <td class="history-when"><strong>@row.Day</strong><small>@row.Hour</small></td>
+                                <td><strong>@row.EventName</strong><small>@row.Event</small></td>
+                                <td><strong>@row.EndpointName</strong>@if (Endpoints.All(x => x.Id != row.EndpointId)) { <small>Webhook eliminado</small> }</td>
+                                <td><span class="history-status @(row.Successful ? "is-green" : "is-pink")">@(row.Successful ? "Entregado" : "Falló")</span><small>@row.Answer</small>@if (row.Attempts > 1) { <small>Intento @row.Attempts · antes, @WebhookDeliveryRow.StatusText(row.PreviousHttpStatus ?? 0)</small> }</td>
+                                <td><RowActions MenuLabel="@($"Acciones del envío {row.Event}")" Actions="@([
+                                    new("Ver contenido", "ri-code-s-slash-line", ActionTone.View, () => OnPayload.InvokeAsync(row), AriaLabel: $"Ver contenido de {row.Event}"),
+                                    row.Successful
+                                        ? null
+                                        : new("Reintentar", "ri-refresh-line", ActionTone.Positive, () => OnRetry.InvokeAsync(row),
+                                            !CanRetry(row), CanRetry(row) ? "Reintentar envío fallido" : "El webhook debe existir y estar activo", $"Reintentar {row.Event}"),
+                                ])" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <TablePager TItem="WebhookDeliveryRow" Slice="_slice" PageChanged="GoTo" Label="Páginas del historial de envíos" />
+            }
+        }
+    </div>
+</section>
+@code {
+    [Parameter] public IReadOnlyList<WebhookDeliveryRow> Deliveries { get; set; } = [];
+    [Parameter] public IReadOnlyList<WebhookEndpointCard> Endpoints { get; set; } = [];
+    [Parameter] public EventCallback<WebhookDeliveryRow> OnPayload { get; set; }
+    [Parameter] public EventCallback<WebhookDeliveryRow> OnRetry { get; set; }
+    private const int PageSize = AuraStay.Web.Features.Notifications.History.Services.EmailHistoryService.PageSize;
+    private DeliveryFilter _filter = new();
+    private IReadOnlyList<WebhookDeliveryRow> _found = [];
+    private PageSlice<WebhookDeliveryRow> _slice = PageSlice<WebhookDeliveryRow>.Empty;
+    protected override void OnParametersSet() => GoTo(_slice.Page);
+    private void Apply(DeliveryFilter filter) { _filter = filter; GoTo(1); }
+    private void GoTo(int page) { _found = _filter.Find(Deliveries); _slice = PageSlice<WebhookDeliveryRow>.Of(_filter.Pick(_found), page, PageSize); }
+    private string Pressed(bool? successful) => _filter.Successful == successful ? "true" : "false";
+    private bool CanRetry(WebhookDeliveryRow delivery) => Endpoints.Any(x => x.Id == delivery.EndpointId && x.Active);
+}
