@@ -41,6 +41,39 @@ En `private void ShowDestination(AlertCard alert) => Nav.NavigateTo(alert.Destin
 
 Ya hay a dónde ir: las rutas del catálogo son pantallas que existen.
 
+### [`Features/Notifications/Center/DeliveryHistory.razor`](../../../src/AuraStay.Web/Features/Notifications/Center/DeliveryHistory.razor) · 28 de diciembre de 2026
+
+El historial de envíos a webhooks usa la misma tabla que `EmailHistoryPanel`:
+buscador, resultado, 15 filas por página y `TablePager`. Los estilos `.history-*`
+viven en `aurastay.css`, porque los comparten dos componentes; cada tabla solo
+fija el ancho de sus columnas (`is-emails`, `is-deliveries`).
+
+La página se corta en memoria: `GetDeliveriesAsync` ya trae como mucho 200 filas.
+
+### [`Features/Notifications/Center/WebhookEditor.razor`](../../../src/AuraStay.Web/Features/Notifications/Center/WebhookEditor.razor) · 28 de diciembre de 2026
+
+#### `WebhookEditor.ProbeAsync()` y `WebhookEditor.CountAsync()`
+
+Mientras se espera al endpoint se muestra «Conectando con el endpoint…» con los
+segundos, y el botón queda apagado para no enviar dos pruebas. El límite que se
+anuncia es `WebhookSender.Timeout`, no un número escrito a mano. La espera es la
+real: no se añade retraso para que el aviso se vea más tiempo.
+
+Durante la prueba y el guardado se bloquea todo el formulario, también Cancelar,
+la equis y Escape (`NotificationDialog.Locked`). No puede quedarse bloqueado: el
+envío tiene límite. El resultado se borra si cambia la dirección o el secreto.
+
+Los botones se bloquean uno a uno y no con `<fieldset disabled>`: el tema pinta
+de verde los botones claros dentro de un `fieldset` apagado.
+
+#### `WebhookEditor.SaveProblem` y `WebhookEditor.ProbeProblem`
+
+Las mismas reglas del servidor (`NotificationRules`) encienden los botones, así
+que la pantalla y el servicio no pueden discrepar. Probar no exige eventos;
+guardar, sí. Lo primero que falta se dice junto a los botones.
+
+Los segundos llevan `aria-hidden`: un lector de pantalla los anunciaría uno a uno.
+
 ### [`Features/Notifications/Center/Services/NotificationCatalog.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/NotificationCatalog.cs)
 
 #### `EventDefinition`
@@ -208,6 +241,11 @@ Diferencia y no «vaciar y volver a llenar»: la clave es (endpoint,
 evento), y borrar y añadir la misma clave en un solo guardado choca
 con la identidad que EF ya tiene rastreada.
 
+#### `NotificationCenterService.SaveEndpointAsync()` e `IsActive`
+
+Desde el 28 de diciembre de 2026 guarda también el interruptor «Webhook activo».
+Antes se ignoraba y todo webhook nuevo nacía encendido.
+
 #### `NotificationCenterService.ProbeDraftAsync()`
 
 
@@ -257,6 +295,25 @@ Mismo motivo que `LostPropertyRules`: puras y en un solo sitio, se prueban sin b
 
 
 **Devuelve:** Una copia saneada; el borrador del formulario no se toca.
+
+#### `NotificationRules.NameProblem()`, `UrlProblem()` y `SecretProblem()`
+
+Listas de lo permitido, no de lo prohibido.
+
+- **Nombre:** letras, números y puntuación corriente, hasta 120.
+- **Dirección:** HTTPS, con dominio completo, sin IP, usuario, fragmento ni caracteres fuera de ASCII, hasta 500, que es lo que guarda la columna. Un dominio con letras de otro alfabeto puede imitar a otro: se escribe en su forma `xn--`.
+- **Secreto:** solo la forma que produce `GenerateSecret()`. Los guardados antes con otra forma siguen firmando; al editar ese webhook hay que generar uno nuevo.
+
+El secreto son 32 bytes de `RandomNumberGenerator` (256 bits). Con él se firma
+en HMAC-SHA256: la firma prueba el origen, no cifra el mensaje, que viaja cifrado
+por HTTPS. En la base se guarda cifrado con Data Protection, cuyas claves
+protege Windows (DPAPI).
+
+#### `NotificationRules.CleanUrl()`
+
+Quita al escribir lo que no se admite, menos la arroba y la almohadilla. Quitar la
+arroba convertiría `https://user@sitio` en otro dominio que parecería bueno: se
+deja para que `UrlProblem()` la rechace.
 
 #### `NotificationRules.ValidateEndpoint()`
 
