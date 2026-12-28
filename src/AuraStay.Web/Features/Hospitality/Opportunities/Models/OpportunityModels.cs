@@ -61,7 +61,8 @@ public sealed record OpportunityBoard(DateOnly Today, IReadOnlyList<UnitLimits> 
 }
 
 /// <summary>Una feria tal como se teclea. <c>Through</c> es el último día.</summary>
-public sealed record LocalEventDraft(string Name, DateOnly From, DateOnly Through, DemandLevel Demand);
+public sealed record LocalEventDraft(string Name, DateOnly From, DateOnly Through, DemandLevel Demand, string? Place = null, string? Details = null,
+    string? SourceUrl = null);
 
 /// <summary>Un renglón de la lista de competidores tal como se teclea.</summary>
 public sealed record CompetitorDraft(string Name, decimal WeekendPrice, string? SourceToken = null);

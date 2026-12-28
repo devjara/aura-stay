@@ -276,7 +276,10 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         }
     }
 
-    public async Task<string?> AddLocalEventAsync(LocalEventDraft draft, CancellationToken ct = default)
+    public Task<string?> AddLocalEventAsync(LocalEventDraft draft, CancellationToken ct = default) => SaveLocalEventAsync(null, draft, ct);
+
+    /// <summary>Anota una feria, o corrige la que ya estaba. Su plan de publicaciones se mueve con ella.</summary>
+    public async Task<string?> SaveLocalEventAsync(Guid? id, LocalEventDraft draft, CancellationToken ct = default)
     {
         await guard.RequireAsync(ModuleAccess.Pricing);
 
@@ -297,16 +300,29 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         if (draft.Through.DayNumber - draft.From.DayNumber > 31)
             return "Una feria dura hasta un mes. Para una temporada, usa Reglas de tarifa.";
 
+        var source = draft.SourceUrl?.Trim();
+
+        if (!string.IsNullOrEmpty(source) && (source.Length > 400 || !Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")))
+            return "El enlace del anuncio empieza con https://.";
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        db.LocalEvents.Add(new E.LocalEvent
-        {
-            Id = Guid.CreateVersion7(),
-            PropertyId = propertyId,
-            Name = name,
-            StartDate = draft.From,
-            ThroughDate = draft.Through,
-            Demand = draft.Demand
-        });
+        var row = id is null ? null : await db.LocalEvents.FirstOrDefaultAsync(e => e.Id == id && e.PropertyId == propertyId, ct);
+
+        if (id is not null && row is null)
+            return "Esa feria ya no está en tu lista.";
+
+        if (await db.LocalEvents.AnyAsync(e => e.PropertyId == propertyId && e.Id != id && e.Name == name && e.StartDate == draft.From, ct))
+            return "Esa feria ya está anotada.";
+
+        if (row is null)
+            db.LocalEvents.Add(row = new E.LocalEvent { Id = Guid.CreateVersion7(), PropertyId = propertyId });
+
+        (row.Name, row.StartDate, row.ThroughDate, row.Demand) = (name, draft.From, draft.Through, draft.Demand);
+        (row.Place, row.Details, row.SourceUrl) = (InputSanitizer.Text(draft.Place, 120), InputSanitizer.Text(draft.Details, 200), string.IsNullOrEmpty(source) ? null : source);
+
+        foreach (var mark in await db.PostPlanMarks.Where(m => m.LocalEventId == row.Id).ToListAsync(ct))
+            (mark.SeasonName, mark.SeasonStart) = (name, draft.From);
+
         await db.SaveChangesAsync(ct);
         return null;
     }

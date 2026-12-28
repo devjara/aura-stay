@@ -11473,3 +11473,19 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 1. Aprobar la maqueta «Lo que viene» (anticipación y plan de publicaciones) y programarla.
 2. Decidir cuándo se integra la rama en `develop`.
 3. Segunda parte: permiso de Meta, emociones con su costo estimado y avisos por n8n.
+
+## 192. Base homologada y «Lo que viene» · Claude · 27 de diciembre de 2026
+
+- **Misma rama**, `feature/zone-insights`, en la solución y con la base de desarrollo `AuraStay`. Sin integrar.
+- **Homologación:** modelo, migraciones y base coinciden. Se añadió la relación que faltaba, la de quién guardó los correos al huésped, y se documentaron las tres tablas de Identity. Se borró de LocalDB una base de pruebas vacía.
+- **«Lo que viene»:** maqueta aprobada por el usuario. Línea de tiempo por temporada, plan de publicaciones con texto listo, calendario y anticipación calculada con las reservas propias.
+- **Ferias:** ahora guardan lugar, qué anuncian y enlace, y se pueden corregir.
+- **Migraciones nuevas:** `GuestEmailRuleEditor` y `PostPlan`, ya aplicadas a `AuraStay`. Suite completa: 2588 pruebas correctas.
+
+**Falta:** detectar solo los anuncios de temporada, que necesita el permiso de Meta.
+
+**Para continuar**
+
+1. Revisión del usuario y decidir cuándo se integra la rama en `develop`.
+2. Agregar a los diagramas de SQL Server las tablas que no están.
+3. Segunda parte: permiso de Meta, emociones con su costo estimado y avisos por n8n.

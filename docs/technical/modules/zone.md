@@ -24,6 +24,18 @@ Funcional: [zone](../../modules/zone.md). Maqueta: [zone-insights](../../design/
 
 `OpportunityService.SaveCompetitorsAsync` ya no borra y crea: actualiza cada registro, buscándolo por el identificador del proveedor o por su nombre. `ZonePosts.CompetitorId` apunta a él y queda en `NULL` si se quita.
 
+## `Services/PlanRules.cs`
+
+- La anticipación es la mediana, no el promedio: una sola reserva hecha con un año de antelación no mueve el plan. Pide 5 reservas como mínimo.
+- El plan usa entre 10 y 90 días de anticipación, aunque la mediana salga de ese rango.
+- «Libre» es una unidad sin reserva ni bloqueo en toda la fecha. El precio del texto es el de la noche más cara de la unidad libre más barata: nunca promete menos de lo que cuesta.
+
+## `Services/PlanService.cs`
+
+- Las reservas de Booking y Airbnb no cuentan para la anticipación: su fecha de alta es la de la sincronización, no la de la reserva.
+- `PostPlanMarks` guarda nombre y día porque los festivos se calculan. En una feria, `SaveLocalEventAsync` mueve sus marcas con ella.
+- Las marcas de un festivo valen solo para ese año.
+
 ## Pendiente
 
 - Leer hashtags y cuentas: pide un negocio verificado en Meta y la revisión de la aplicación. TikTok no da búsqueda pública para uso comercial.
@@ -31,4 +43,4 @@ Funcional: [zone](../../modules/zone.md). Maqueta: [zone-insights](../../design/
 
 ## Pruebas
 
-`ZoneRulesTests` (enlaces, periodos y picos) y `ZoneSqlTests` (repetidos a la vez, competidores y seguidos).
+`ZoneRulesTests` (enlaces, periodos y picos) y `ZoneSqlTests` (repetidos a la vez, competidores y seguidos). `PlanRulesTests` (días y anticipación), `PlanSqlTests` (marcas a la vez y feria que cambia de día) y `ZoneRenderingTests`, que pinta las dos páginas enteras; su renderizador crea las páginas interactivas, que `HtmlRenderer` rechaza.

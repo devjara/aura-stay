@@ -39,7 +39,7 @@ public sealed class EditGuardTests
         Type[] services =
         [
             typeof(HardwareService), typeof(AgendaService), typeof(LeadService), typeof(EventPlanService), typeof(AddonService), typeof(BookingService), typeof(CouponService),
-            typeof(IcalSyncService), typeof(RateRuleService), typeof(OpportunityService), typeof(ZoneService), typeof(LostPropertyService), typeof(LuggageService), typeof(NotificationCenterService), typeof(PropertyEmailService)
+            typeof(IcalSyncService), typeof(RateRuleService), typeof(OpportunityService), typeof(ZoneService), typeof(PlanService), typeof(LostPropertyService), typeof(LuggageService), typeof(NotificationCenterService), typeof(PropertyEmailService)
         ];
 
         var data = new TheoryData<Type, string>();

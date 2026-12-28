@@ -282,6 +282,9 @@ public sealed class LocalEventConfiguration : IEntityTypeConfiguration<LocalEven
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Name).HasMaxLength(80).IsRequired();
         b.Property(x => x.Demand).HasConversion(EnumMaps.DemandLevel).HasMaxLength(10);
+        b.Property(x => x.Place).HasMaxLength(120);
+        b.Property(x => x.Details).HasMaxLength(200);
+        b.Property(x => x.SourceUrl).HasMaxLength(400);
         b.HasIndex(x => new { x.PropertyId, x.StartDate });
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
@@ -304,6 +307,25 @@ public sealed class CompetitorConfiguration : IEntityTypeConfiguration<Competito
         b.HasIndex(x => x.PropertyId);
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class PostPlanMarkConfiguration : IEntityTypeConfiguration<PostPlanMark>
+{
+    public void Configure(EntityTypeBuilder<PostPlanMark> b)
+    {
+        b.ToTable("PostPlanMarks", "core");
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.SeasonName).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Step).HasConversion(EnumMaps.PostStep).HasMaxLength(10);
+        b.Property(x => x.DoneAtUtc).HasColumnType("datetime2(3)");
+        b.HasIndex(x => new { x.PropertyId, x.SeasonStart, x.SeasonName, x.Step }).IsUnique();
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<LocalEvent>().WithMany().HasForeignKey(x => x.LocalEventId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.DoneByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

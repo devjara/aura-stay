@@ -305,6 +305,22 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `Name` | `string(80)` | NOT NULL | Ej. `Feria del pueblo` |
 | `StartDate` / `ThroughDate` | `DateOnly` | **CHECK** `ThroughDate >= StartDate` | Primer y último día |
 | `Demand` | `string(10)` | NOT NULL | `medium`, `high` |
+| `Place` | `string(120)?` | NULL | Dónde es |
+| `Details` | `string(200)?` | NULL | Lo que anuncian |
+| `SourceUrl` | `string(400)?` | NULL | Enlace del anuncio |
+
+### `core.PostPlanMarks` *(Publicaciones del Plan ya Hechas)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Propiedad |
+| `LocalEventId` | `Guid?` | **FK** → `core.LocalEvents` (`Cascade`) | La feria; `NULL` si es un festivo |
+| `SeasonName` / `SeasonStart` | `string(80)` / `DateOnly` | NOT NULL | La fecha fuerte. Los festivos se calculan y no tienen registro al que apuntar |
+| `Step` | `string(10)` | NOT NULL | `announce`, `show`, `price`, `last_call`, `arrive` |
+| `DoneByUserId` | `Guid` | **FK** → `auth.Users` (`Restrict`) | Quién la publicó |
+| `DoneAtUtc` | `datetime2(3)` | NOT NULL | Cuándo |
+
+**UNIQUE** (`PropertyId`, `SeasonStart`, `SeasonName`, `Step`).
 
 ### `core.Competitors` *(Alojamientos con los que se Compara)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -1932,7 +1948,7 @@ terminal; Stripe y Mercado Pago solo esperado. Identidades:
 `CommandId` único por propiedad. **`UX_CashCuts_OneFinal`**: un solo Z por
 turno. El PIN de mostrador no se guarda.
 
-**Bandera roja** (migración `CashBoxesPerPerson`): `DiscrepancyLimit` `decimal(12,2)?` es el tope del hotel congelado al cortar (`NULL` en los cortes anteriores); `IsFlagged` `bit` marca el Z cuya diferencia lo pasó, con índice filtrado `IsFlagged = 1`. La revisión de gerencia: `ReviewedByUserId` (sin FK), `ReviewedByName` `nvarchar(120)`, `ReviewedAtUtc` y `ReviewNote` `nvarchar(300)`. La bandera no se borra al revisar.
+**Bandera roja** (migración `CashBoxesPerPerson`): `DiscrepancyLimit` `decimal(12,2)?` es el tope del hotel congelado al cortar (`NULL` en los cortes anteriores); `IsFlagged` `bit` marca el Z cuya diferencia lo pasó, con índice filtrado `IsFlagged = 1`. La revisión de gerencia: `ReviewedByUserId` (sin FK: el corte es una copia congelada y guarda también el nombre), `ReviewedByName` `nvarchar(120)`, `ReviewedAtUtc` y `ReviewNote` `nvarchar(300)`. La bandera no se borra al revisar.
 
 ### `ops.PropertyCashSettings` *(Reglas de caja del hotel)* — 14 de diciembre de 2026
 

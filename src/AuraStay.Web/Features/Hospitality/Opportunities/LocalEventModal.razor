@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Dialogs
 
-<AppDialog Id="local-event" Title="Anotar una feria" OnClose="CloseAsync">
+<AppDialog Id="local-event" Title="@(Saved is null ? "Anotar una feria" : "Corregir la feria")" OnClose="CloseAsync">
     <EditForm Model="this" OnSubmit="SubmitAsync">
         <div class="modal-body d-flex flex-column gap-3">
             @if (_error is { } error)
@@ -28,6 +28,18 @@
                     <option value="@DemandLevel.Medium">Algo más de lo normal: propone 10 % más</option>
                 </select>
             </div>
+            <div>
+                <label class="form-label" for="le-place">Dónde <span class="text-muted fw-normal">(opcional)</span></label>
+                <input id="le-place" type="text" class="form-control" maxlength="120" placeholder="Centro de Zacatlán" @bind="_place" />
+            </div>
+            <div>
+                <label class="form-label" for="le-details">Qué anuncian <span class="text-muted fw-normal">(opcional)</span></label>
+                <input id="le-details" type="text" class="form-control" maxlength="200" placeholder="Música, comida y artesanías" @bind="_details" />
+            </div>
+            <div>
+                <label class="form-label" for="le-source">Enlace del anuncio <span class="text-muted fw-normal">(opcional)</span></label>
+                <input id="le-source" type="url" class="form-control" maxlength="400" placeholder="https://www.facebook.com/…" @bind="_source" />
+            </div>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
@@ -38,6 +50,9 @@
 
 @code {
     [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    /// <summary>La feria que se corrige. Vacía, es nueva.</summary>
+    [Parameter] public LocalEventDraft? Saved { get; set; }
+
     [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>Devuelve el motivo si no se guardó, o <c>null</c>.</summary>
@@ -47,8 +62,17 @@
     private DateOnly? _from;
     private DateOnly? _through;
     private DemandLevel _demand = DemandLevel.High;
+    private string? _place;
+    private string? _details;
+    private string? _source;
     private bool _saving;
     private string? _error;
+
+    protected override void OnInitialized()
+    {
+        if (Saved is { } saved)
+            (_name, _from, _through, _demand, _place, _details, _source) = (saved.Name, saved.From, saved.Through, saved.Demand, saved.Place, saved.Details, saved.SourceUrl);
+    }
 
     private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
 
@@ -65,7 +89,7 @@
 
         _saving = true;
         _error = null;
-        _error = await OnSubmit(new LocalEventDraft(_name ?? "", from, _through ?? from, _demand));
+        _error = await OnSubmit(new LocalEventDraft(_name ?? "", from, _through ?? from, _demand, _place, _details, _source));
         _saving = false;
     }
 }

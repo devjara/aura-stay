@@ -230,6 +230,29 @@ public class LocalEvent
     public DateOnly ThroughDate { get; set; }
 
     public DemandLevel Demand { get; set; } = DemandLevel.Medium;
+    public string? Place { get; set; }
+
+    /// <summary>Lo que anuncian, ej. «Música, comida y artesanías».</summary>
+    public string? Details { get; set; }
+
+    /// <summary>Dónde se anunció.</summary>
+    public string? SourceUrl { get; set; }
+}
+
+/// <summary>Una publicación del plan que ya se hizo. Los festivos se calculan, por eso la fecha fuerte va por nombre y día.</summary>
+public class PostPlanMark
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    /// <summary>Vacío si es un festivo.</summary>
+    public Guid? LocalEventId { get; set; }
+
+    public string SeasonName { get; set; } = "";
+    public DateOnly SeasonStart { get; set; }
+    public PostStep Step { get; set; }
+    public Guid DoneByUserId { get; set; }
+    public DateTime DoneAtUtc { get; set; }
 }
 
 /// <summary>Un alojamiento de la zona con el que el dueño se compara.</summary>

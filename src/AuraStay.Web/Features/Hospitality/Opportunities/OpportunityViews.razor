@@ -1,8 +1,7 @@
-<nav class="idea-views" aria-label="Vistas de Oportunidades">
-    <a href="/hospitality/opportunities" aria-current="@(IsZone ? null : "page")"><i class="ti ti-bulb" aria-hidden="true"></i>Precios</a>
-    <a href="/hospitality/opportunities/zone" aria-current="@(IsZone ? "page" : null)"><i class="ti ti-map-search" aria-hidden="true"></i>Tu zona</a>
-</nav>
+@using Microsoft.AspNetCore.Components.Routing
 
-@code {
-    [Parameter] public bool IsZone { get; set; }
-}
+<nav class="idea-views" aria-label="Vistas de Oportunidades">
+    <NavLink href="/hospitality/opportunities" Match="NavLinkMatch.All"><i class="ti ti-bulb" aria-hidden="true"></i>Precios</NavLink>
+    <NavLink href="/hospitality/opportunities/zone"><i class="ti ti-map-search" aria-hidden="true"></i>Tu zona</NavLink>
+    <NavLink href="/hospitality/opportunities/upcoming"><i class="ti ti-calendar-event" aria-hidden="true"></i>Lo que viene</NavLink>
+</nav>
