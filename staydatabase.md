@@ -64,6 +64,15 @@ alcance; el perfil decide los módulos. Asignar el perfil de sistema pone
 | `ReplacedByTokenId` | `Guid?` | **FK** → `auth.RefreshTokens` | Trazabilidad de rotación |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de emisión |
 
+### `auth.UserClaims`, `auth.UserLogins` y `auth.UserTokens` *(de ASP.NET Identity)*
+| Tabla | Clave | Relación | Para qué |
+|---|---|---|---|
+| `UserClaims` | `Id` | `UserId` **FK** → `auth.Users` (`Cascade`) | Datos sueltos de la cuenta |
+| `UserLogins` | `LoginProvider` + `ProviderKey` | `UserId` **FK** → `auth.Users` (`Cascade`) | Entrada con otro proveedor |
+| `UserTokens` | `UserId` + `LoginProvider` + `Name` | `UserId` **FK** → `auth.Users` (`Cascade`) | Claves del segundo factor |
+
+Las crea y las maneja Identity.
+
 ### `auth.AccessRoles`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
@@ -1102,7 +1111,8 @@ Qué correos al huésped envía cada propiedad (migración `GuestEmails`, 26 de 
 | `EnabledSinceUtc` | `DateTime` | `DATETIME2(3)` | Desde cuándo cuenta; lo anterior no se avisa |
 | `DaysBefore` | `int?` | `CHECK` 1–30 | Solo en la llegada; 3 por omisión |
 | `ShowSteps` | `bool` | NOT NULL | Solo en la llegada: explicar el portal |
-| `UpdatedAtUtc` / `UpdatedByUserId` | `DateTime` / `Guid?` | | |
+| `UpdatedAtUtc` | `DateTime` | `DATETIME2(3)` | Último cambio |
+| `UpdatedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién guardó |
 
 ### `notify.EmailSuppressions`
 Direcciones a las que ya no se escribe: rebotaron de forma definitiva o marcaron un correo como spam. **Sin `PropertyId`**: un buzón que no existe no existe para ninguna propiedad, y seguir escribiéndole le resta reputación a todas.

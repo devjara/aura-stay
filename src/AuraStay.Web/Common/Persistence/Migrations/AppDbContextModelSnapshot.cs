@@ -1633,6 +1633,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasKey("PropertyId", "Kind");
 
+                    b.HasIndex("UpdatedByUserId");
+
                     b.ToTable("GuestEmailRules", "notify", t =>
                         {
                             t.HasCheckConstraint("CK_GuestEmailRules_DaysBefore", "[DaysBefore] IS NULL OR [DaysBefore] BETWEEN 1 AND 30");
@@ -5671,6 +5673,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.GuestMessage", b =>
