@@ -251,6 +251,42 @@ public class Competitor
     public DateTime? CheckedAtUtc { get; set; }
 }
 
+/// <summary>El enlace a una publicación de la zona que alguien guardó. El video se queda en su red.</summary>
+public class ZonePost
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public SocialNetwork Network { get; set; }
+
+    /// <summary>La dirección ya limpia, sin lo que añaden las redes al compartir.</summary>
+    public string Url { get; set; } = "";
+
+    /// <summary>De qué trata, ej. «Fogata».</summary>
+    public string? Topic { get; set; }
+
+    public string? Note { get; set; }
+
+    /// <summary>Si la publicó el propio alojamiento.</summary>
+    public bool IsOwn { get; set; }
+
+    public Guid? CompetitorId { get; set; }
+    public DateOnly PostedOn { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>Una cuenta o un hashtag que conviene revisar.</summary>
+public class FollowedSource
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public SocialNetwork Network { get; set; }
+
+    /// <summary>Sin la arroba ni la almohadilla.</summary>
+    public string Handle { get; set; } = "";
+
+    public bool IsHashtag { get; set; }
+}
+
 /// <summary>Lo que el dueño decidió sobre una idea de precio.</summary>
 public class PriceDecision
 {

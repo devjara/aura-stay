@@ -1,0 +1,8 @@
+<nav class="idea-views" aria-label="Vistas de Oportunidades">
+    <a href="/hospitality/opportunities" aria-current="@(IsZone ? null : "page")"><i class="ti ti-bulb" aria-hidden="true"></i>Precios</a>
+    <a href="/hospitality/opportunities/zone" aria-current="@(IsZone ? "page" : null)"><i class="ti ti-map-search" aria-hidden="true"></i>Tu zona</a>
+</nav>
+
+@code {
+    [Parameter] public bool IsZone { get; set; }
+}

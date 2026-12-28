@@ -12,6 +12,7 @@ using AuraStay.Web.Features.Hospitality.Coupons.Services;
 using AuraStay.Web.Features.Hospitality.IcalSync.Services;
 using AuraStay.Web.Features.Hospitality.Opportunities.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
+using AuraStay.Web.Features.Hospitality.Zone.Services;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using AuraStay.Web.Features.Luggage.Storage.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
@@ -38,7 +39,7 @@ public sealed class EditGuardTests
         Type[] services =
         [
             typeof(HardwareService), typeof(AgendaService), typeof(LeadService), typeof(EventPlanService), typeof(AddonService), typeof(BookingService), typeof(CouponService),
-            typeof(IcalSyncService), typeof(RateRuleService), typeof(OpportunityService), typeof(LostPropertyService), typeof(LuggageService), typeof(NotificationCenterService), typeof(PropertyEmailService)
+            typeof(IcalSyncService), typeof(RateRuleService), typeof(OpportunityService), typeof(ZoneService), typeof(LostPropertyService), typeof(LuggageService), typeof(NotificationCenterService), typeof(PropertyEmailService)
         ];
 
         var data = new TheoryData<Type, string>();

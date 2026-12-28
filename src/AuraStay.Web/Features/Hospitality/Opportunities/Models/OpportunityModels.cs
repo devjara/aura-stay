@@ -18,7 +18,7 @@ public sealed record StrongDate(string Name, DateOnly From, DateOnly To, DemandL
 }
 
 /// <summary>Un competidor y lo que cobra una noche de fin de semana.</summary>
-public sealed record CompetitorPrice(string Name, decimal Price, DateTime SeenAtUtc, string? SourceToken = null);
+public sealed record CompetitorPrice(string Name, decimal Price, DateTime SeenAtUtc, string? SourceToken = null, Guid Id = default);
 
 /// <summary>Lo que identifica una idea mientras se decide.</summary>
 public sealed record IdeaKey(Guid UnitId, PriceIdeaKind Kind, DateOnly From, DateOnly To);

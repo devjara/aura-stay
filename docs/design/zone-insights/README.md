@@ -1,0 +1,16 @@
+# Qué se mueve en tu zona
+
+Los nombres y las cifras son de ejemplo.
+
+- `Main.dc.html`: Qué se mueve hoy. Aprobada el 27 de diciembre de 2026. Programada la primera parte, lo que no necesita permiso de Meta.
+- `Viene.dc.html`: Lo que viene, la anticipación y el plan de publicaciones. **Pendiente de aprobar.**
+
+## Desvíos en «Qué se mueve hoy»
+
+- Emociones, preguntas, temas que hacen comentar, mejor día y comentarios por publicación no están: necesitan leer las redes. No se pinta un hueco con ceros.
+- «3 cosas que hacer esta semana» sale de esos mismos datos, así que espera con ellos.
+- La gráfica muestra la ocupación. La maqueta también dejaba ver publicaciones y comentarios de la zona.
+- Las tarjetas de la cuadrícula llevan el icono de la red, no una foto: la imagen es de quien la publicó y no se guarda.
+- La cuadrícula acepta enlaces de las tres redes, no solo de TikTok.
+- Es una vista de Oportunidades y no una entrada del menú: Hospedaje ya tiene las 12 que caben.
+- Dice «unidades» y no «cabañas».

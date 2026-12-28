@@ -46,6 +46,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 | Pulseras de estancia | [wristbands](modules/wristbands.md) | [→](../modules/wristbands.md) |
 | Disponibilidad | [availability](modules/availability.md) | [→](../modules/availability.md) |
 | Oportunidades | [opportunities](modules/opportunities.md) | [→](../modules/opportunities.md) |
+| Tu zona | [zone](modules/zone.md) | [→](../modules/zone.md) |
 | Reglas de tarifa | [rate-rules](modules/rate-rules.md) | [→](../modules/rate-rules.md) |
 | Simulador de precios | [pricing](modules/pricing.md) | [→](../modules/pricing.md) |
 | Extras | [addons](modules/addons.md) | [→](../modules/addons.md) |

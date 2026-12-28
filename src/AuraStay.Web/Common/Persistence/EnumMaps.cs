@@ -116,6 +116,11 @@ public static class EnumMaps
         (Domain.DemandLevel.Medium, "medium"),
         (Domain.DemandLevel.High, "high"));
 
+    public static readonly ValueConverter<SocialNetwork, string> SocialNetwork = For(
+        (Domain.SocialNetwork.Instagram, "instagram"),
+        (Domain.SocialNetwork.Facebook, "facebook"),
+        (Domain.SocialNetwork.TikTok, "tiktok"));
+
     public static readonly ValueConverter<PriceIdeaKind, string> PriceIdeaKind = For(
         (Domain.PriceIdeaKind.Gap, "gap"),
         (Domain.PriceIdeaKind.Market, "market"),

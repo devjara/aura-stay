@@ -41,6 +41,7 @@ de cada uno están en el [índice funcional por módulo](docs/modules/README.md)
 | `/hospitality/bookings` | Reservaciones | SQL |
 | `/hospitality/availability` | Tape chart de disponibilidad | SQL |
 | `/hospitality/opportunities` | Oportunidades | SQL |
+| `/hospitality/opportunities/zone` | Tu zona | SQL |
 | `/hospitality/rate-rules` | Reglas de tarifa | SQL |
 | `/hospitality/pricing` | Motor de precios | SQL |
 | `/hospitality/addons` | Servicios premium | SQL |

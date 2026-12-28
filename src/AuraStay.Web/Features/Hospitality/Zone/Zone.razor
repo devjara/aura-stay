@@ -1,0 +1,487 @@
+@page "/hospitality/opportunities/zone"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
+@rendermode InteractiveServer
+
+@using AuraStay.Web.Common.Security
+@using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Features.Hospitality.Opportunities
+@using AuraStay.Web.Features.Hospitality.Opportunities.Models
+@using AuraStay.Web.Features.Hospitality.Opportunities.Services
+
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
+@inject ZoneService Store
+@inject OpportunityService Prices
+@inject ILogger<Zone> Log
+
+<PageTitle>Tu zona · AuraStay</PageTitle>
+
+<OpportunityViews IsZone="true" />
+
+<div class="d-flex align-items-end justify-content-between flex-wrap gap-3 mb-3">
+    <div>
+        <h1 class="page-title fw-medium fs-18 mb-0">Qué se mueve en tu zona</h1>
+        <span class="text-muted fs-12">Tus noches, tus competidores y lo que se publica.</span>
+    </div>
+    <div class="zone-filters">
+        <div class="zone-pills" role="group" aria-label="Periodo">
+            @foreach (var days in Presets)
+            {
+                <button type="button" @key="days" aria-pressed="@(!_custom && _days == days ? "true" : "false")" @onclick="() => ShowDaysAsync(days)">@days días</button>
+            }
+            <button type="button" aria-pressed="@(_custom ? "true" : "false")" @onclick="OpenCustom">Elegir fechas</button>
+        </div>
+        <div class="zone-compare">
+            <label for="zone-compare">Comparar con</label>
+            <select id="zone-compare" class="form-select" value="@_comparison" @onchange="CompareAsync">
+                <option value="@ZoneComparison.Previous">Periodo anterior</option>
+                <option value="@ZoneComparison.LastYear">Mismas fechas del año pasado</option>
+                <option value="@ZoneComparison.None">Sin comparar</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+@if (_custom)
+{
+    <form class="zone-dates" @onsubmit="ApplyDatesAsync">
+        <div><label class="form-label" for="zone-from">Desde</label><input id="zone-from" type="date" class="form-control" @bind="_from" /></div>
+        <div><label class="form-label" for="zone-through">Hasta</label><input id="zone-through" type="date" class="form-control" @bind="_through" /></div>
+        <button type="submit" class="btn btn-primary">Ver fechas</button>
+        @if (_dateError is { } dateError) { <span class="text-danger" role="alert">@dateError</span> }
+    </form>
+}
+
+@if (_failure is { } failure)
+{
+    <LoadError What="lo que se mueve en tu zona" Failure="failure" Size="EmptySize.Page" OnRetry="ReloadAsync" />
+}
+else if (_board is not { } board)
+{
+    <KpiGrid Label="Resumen de tu zona" Loading="true">
+        <KpiCard Label="Tu ocupación" Icon="ti ti-bed" Value="0 %" />
+        <KpiCard Label="Noches vendidas" Icon="ti ti-moon" Value="0" />
+        <KpiCard Label="Tu precio" Icon="ti ti-tag" Value="$0" />
+        <KpiCard Label="Publicaciones guardadas" Icon="ti ti-photo" Value="0" />
+    </KpiGrid>
+    <Skeleton Shape="SkeletonShape.Report" Label="Revisando tu zona…" />
+}
+else if (board.Units == 0)
+{
+    <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Units" Title="Primero agrega tus unidades" Text="Con sus precios y reservas podremos compararte con tu zona." />
+}
+else
+{
+    <KpiGrid Label="Resumen de tu zona">
+        <KpiCard Label="Tu ocupación" Icon="ti ti-bed" Tone="@(board.Now.Sold > 0 ? KpiTone.Primary : KpiTone.Neutral)" Value="@($"{board.Now.Percent} %")"
+                 Trend="Trend(board.Now.Percent - board.Before?.Percent, ZoneText.Points)" Caption="@ComparedCaption(board)" />
+        <KpiCard Label="Noches vendidas" Icon="ti ti-moon" Tone="@(board.Now.Sold > 0 ? KpiTone.Info : KpiTone.Neutral)" Value="@board.Now.Sold.ToString("N0", ZoneText.Culture)" Suffix="@($"de {board.Now.Available.ToString("N0", ZoneText.Culture)}")"
+                 Trend="Trend(board.Now.Sold - board.Before?.Sold, NightsText)" Caption="@ComparedCaption(board)" />
+        <KpiCard Label="Tu precio" Icon="ti ti-tag" Tone="@(board.Market.Own is null ? KpiTone.Neutral : KpiTone.Orange)" Value="@Money.Format(board.Market.Own ?? 0m)" Suffix="por noche" Caption="@PriceCaption(board.Market)" />
+        <KpiCard Label="Publicaciones guardadas" Icon="ti ti-photo" Tone="@(board.Posts.Count > 0 ? KpiTone.Purple : KpiTone.Neutral)" Value="@board.Posts.Count.ToString()"
+                 Caption="@(board.Posts.Count(p => p.IsVideo) switch { 0 => "Ningún video en estas fechas", 1 => "1 es video", var n => $"{n} son videos" })" />
+    </KpiGrid>
+
+    <section class="zone-section" aria-labelledby="zone-competitors">
+        <div class="zone-head">
+            <div><h2 id="zone-competitors">Tú y tus competidores</h2><span class="zone-muted">Precio por noche, del @OpportunityText.Span(board.Market.From, board.Market.To).</span></div>
+            <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)">@(board.Market.Competitors.Count == 0 ? "Elegir competidores" : "Cambiar competidores")</button>
+        </div>
+        <div class="zone-people">
+            <article class="zone-person is-own">
+                <h3>Tú</h3>
+                <strong class="zone-person__price">@Money.Format(board.Market.Own ?? 0m)</strong>
+                <span class="zone-person__gap">@board.Market.Occupancy % ocupado ese fin de semana</span>
+                @PostsOf(board, board.Posts.Where(p => p.IsOwn).ToList(), OwnAuthor)
+            </article>
+            @foreach (var competitor in board.Market.Competitors)
+            {
+                <article class="zone-person" @key="competitor.Id">
+                    <h3>@competitor.Name</h3>
+                    <strong class="zone-person__price">@Money.Format(competitor.Price)</strong>
+                    <span class="zone-person__gap">@Gap(board.Market.Own, competitor.Price)</span>
+                    @PostsOf(board, board.Posts.Where(p => p.CompetitorId == competitor.Id).ToList(), competitor.Id.ToString())
+                </article>
+            }
+            @if (board.Market.Competitors.Count == 0)
+            {
+                <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Block" Art="EmptyArt.Goals" Title="Elige con quién compararte" Text="Con tres alojamientos parecidos ya sabrás si vas caro o barato." Action="Elegir competidores" OnAction="() => OpenAsync(Dialog.Competitors)" />
+            }
+        </div>
+    </section>
+
+    <div class="zone-columns">
+        <section class="zone-panel zone-columns__main" aria-labelledby="zone-chart">
+            <div><h2 id="zone-chart">Cuándo te llenas</h2><span class="zone-muted">Tu ocupación, noche por noche.@(board.ComparedRange is null && _comparison != ZoneComparison.None ? " No hay reservas de esas fechas para comparar." : "")</span></div>
+            <ZoneChart Range="board.Range" ComparedRange="board.ComparedRange" Nights="board.Nights" Dates="board.Dates" Today="board.Today" />
+        </section>
+        <section class="zone-panel zone-columns__side" aria-labelledby="zone-peaks">
+            <div><h2 id="zone-peaks">Ferias y festivos</h2><span class="zone-muted">Cómo te fue frente a tu promedio.</span></div>
+            @foreach (var peak in board.Peaks.Take(PeaksShown))
+            {
+                <div class="zone-peak" @key="peak">
+                    <span class="zone-peak__day"><strong>@peak.From.Day</strong><span>@peak.From.ToString("MMM", ZoneText.Culture).TrimEnd('.')</span></span>
+                    <span class="zone-peak__text"><strong>@peak.Name</strong><span class="@(peak.Difference > 0 ? "is-up" : "zone-muted")">@peak.Percent % ocupado · @ZoneText.Points(peak.Difference).ToLower(ZoneText.Culture)</span></span>
+                </div>
+            }
+            @if (board.Peaks.Count == 0)
+            {
+                <p class="zone-muted mb-0">No hubo ferias ni festivos en estas fechas. Las ferias se anotan en Oportunidades.</p>
+            }
+            <a class="btn btn-light mt-auto" href="/hospitality/opportunities">Ver las que vienen</a>
+        </section>
+    </div>
+
+    <section class="zone-section" id="zone-posts" aria-labelledby="zone-posts-title">
+        <div class="zone-head">
+            <div><h2 id="zone-posts-title">Lo que se publica en tu zona</h2><span class="zone-muted">Guarda lo que te llame la atención y tenlo junto.</span></div>
+            <button type="button" class="btn btn-primary" @onclick="() => OpenAsync(Dialog.Post)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Guardar publicación</button>
+        </div>
+        @if (board.Posts.Count == 0)
+        {
+            <EmptyState Kind="@(board.Topics.Count == 0 ? EmptyKind.FirstUse : EmptyKind.NoneInPeriod)" Art="EmptyArt.Media" Title="Sin publicaciones de estas fechas" Text="Pega el enlace de un video o una foto de Instagram, Facebook o TikTok." />
+        }
+        else
+        {
+            <div class="zone-pills" role="group" aria-label="Qué publicaciones mostrar">
+                <button type="button" aria-pressed="@(_topic is null ? "true" : "false")" @onclick="() => ShowTopic(null)">Todas</button>
+                @foreach (var topic in board.Posts.Where(p => p.Topic is not null).GroupBy(p => p.Topic!, StringComparer.CurrentCultureIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(TopicsShown))
+                {
+                    <button type="button" @key="topic" aria-pressed="@(Same(_topic, topic) ? "true" : "false")" @onclick="() => ShowTopic(topic)">@topic</button>
+                }
+                <button type="button" aria-pressed="@(_onlyVideos ? "true" : "false")" @onclick="ToggleVideos"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Solo videos</button>
+                <select class="form-select" aria-label="De quién" @bind="_author" @bind:after="ResetPage">
+                    <option value="">De todos</option>
+                    <option value="@OwnAuthor">Mías</option>
+                    @foreach (var competitor in board.Market.Competitors)
+                    {
+                        <option value="@competitor.Id">@competitor.Name</option>
+                    }
+                </select>
+                <select class="form-select" aria-label="Red" @bind="_network" @bind:after="ResetPage">
+                    <option value="">Todas las redes</option>
+                    @foreach (var network in Enum.GetValues<SocialNetwork>())
+                    {
+                        <option value="@network">@ZoneText.Label(network)</option>
+                    }
+                </select>
+            </div>
+            @if (Shown(board) is { Count: > 0 } shown)
+            {
+                <div class="zone-posts">
+                    @foreach (var post in shown.Take(_take))
+                    {
+                        <button type="button" class="zone-post" @key="post.Id" @onclick="() => _open = post">
+                            <span class="zone-post__cover" data-network="@post.Network.ToString().ToLowerInvariant()" aria-hidden="true">
+                                <i class="@ZoneText.Icon(post.Network)"></i>
+                                @if (post.IsVideo) { <span class="zone-post__play"><i class="ti ti-player-play-filled"></i></span> }
+                            </span>
+                            <span class="zone-post__body">
+                                <strong>@board.AuthorOf(post)</strong>
+                                <span class="zone-muted">@ZoneText.Label(post.Network) · @ZoneText.Day(post.PostedOn, board.Today)</span>
+                                @if (post.Note is { } note) { <span>@note</span> }
+                                @if (post.Topic is { } topic) { <span class="zone-post__topic">@topic</span> }
+                            </span>
+                        </button>
+                    }
+                </div>
+                @if (shown.Count > _take)
+                {
+                    <button type="button" class="btn btn-light zone-more" @onclick="() => _take += Page">Ver @Math.Min(Page, shown.Count - _take) más</button>
+                }
+            }
+            else
+            {
+                <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna publicación así" Text="Prueba con otro filtro." OnAction="ClearFilters" />
+            }
+        }
+    </section>
+
+    <section class="zone-panel" aria-labelledby="zone-followed">
+        <div><h2 id="zone-followed">Qué seguimos</h2><span class="zone-muted">Tenlos a la mano y revísalos con un clic. Todavía no se leen solos.</span></div>
+        @if (board.Followed.Count > 0)
+        {
+            <ul class="zone-followed">
+                @foreach (var item in board.Followed)
+                {
+                    <li @key="item.Id">
+                        <a href="@item.Url" target="_blank" rel="noopener noreferrer" aria-label="@($"{item.Label} en {ZoneText.Label(item.Network)}")"><i class="@ZoneText.Icon(item.Network)" aria-hidden="true"></i>@item.Label</a>
+                        <button type="button" disabled="@_busy" aria-label="@($"Quitar {item.Label}")" @onclick="() => ChangeAsync(() => Store.RemoveFollowedAsync(item.Id))"><i class="ti ti-x" aria-hidden="true"></i></button>
+                    </li>
+                }
+            </ul>
+        }
+        <form class="zone-follow" @onsubmit="FollowAsync">
+            <select class="form-select" aria-label="Red de la cuenta" @bind="_followNetwork">
+                @foreach (var network in Enum.GetValues<SocialNetwork>())
+                {
+                    <option value="@network">@ZoneText.Label(network)</option>
+                }
+            </select>
+            <input type="text" class="form-control" aria-label="Cuenta o hashtag" maxlength="81" placeholder="@("@cuenta o #zacatlan")" autocapitalize="none" autocomplete="off" @bind="_follow" />
+            <button type="submit" class="btn btn-light" disabled="@_busy">Seguir</button>
+        </form>
+    </section>
+
+    @if (_open is { } open)
+    {
+        <ZonePostViewer @key="open.Id" Post="open" Author="@board.AuthorOf(open)" Busy="_busy" OnClose="() => _open = null" OnRemove="() => RemoveAsync(open)" />
+    }
+    else if (_dialog == Dialog.Post)
+    {
+        <ZonePostModal Board="board" OnClose="Close" OnSubmit="AddPostAsync" />
+    }
+    else if (_dialog == Dialog.Competitors)
+    {
+        <CompetitorsModal Competitors="board.Market.Competitors" OnClose="Close" OnSubmit="@(drafts => SaveAsync(() => Prices.SaveCompetitorsAsync(drafts), "Competidores guardados."))" />
+    }
+}
+
+@code {
+    private enum Dialog { None, Post, Competitors }
+
+    private static readonly int[] Presets = [7, 30, 90];
+    private const int Page = 8;
+    private const int PeaksShown = 4;
+    private const int TopicsShown = 6;
+    private const string OwnAuthor = "own";
+
+    private readonly LatestLoad _loads = new();
+    private ZoneBoard? _board;
+    private LoadFailure? _failure;
+    private ZoneRange _range;
+    private ZoneComparison _comparison = ZoneComparison.Previous;
+    private int _days = 30;
+    private bool _custom;
+    private DateOnly? _from;
+    private DateOnly? _through;
+    private string? _dateError;
+    private string? _topic;
+    private bool _onlyVideos;
+    private string? _author = "";
+    private string? _network = "";
+    private int _take = Page;
+    private ZonePostItem? _open;
+    private Dialog _dialog;
+    private bool _busy;
+    private SocialNetwork _followNetwork;
+    private string? _follow;
+
+    protected override Task OnInitializedAsync() => ShowDaysAsync(_days);
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            await _loads.RunAsync(() => Store.LoadAsync(_range, _comparison), board =>
+            {
+                _board = board;
+                _failure = null;
+            });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _failure = Log.ReportLoad(ex, "lo que se mueve en tu zona");
+        }
+    }
+
+    private Task ShowDaysAsync(int days)
+    {
+        var tomorrow = Store.Today.AddDays(1);
+        (_custom, _days, _dateError, _range) = (false, days, null, new ZoneRange(tomorrow.AddDays(-days), tomorrow));
+        ResetPage();
+        return ReloadAsync();
+    }
+
+    private void OpenCustom()
+    {
+        _custom = true;
+        (_from, _through) = (_range.From, _range.To.AddDays(-1));
+    }
+
+    private Task ApplyDatesAsync()
+    {
+        if (_from is not { } from || _through is not { } through || through < from)
+            _dateError = "El último día no puede ser antes del primero.";
+        else if (through.DayNumber - from.DayNumber >= ZoneService.MaxDays)
+            _dateError = "Elige hasta un año.";
+        else if (from.Year < Store.Today.Year - 10 || through > Store.Today.AddYears(2))
+            _dateError = "Elige fechas más cercanas.";
+        else
+        {
+            (_dateError, _range) = (null, new ZoneRange(from, through.AddDays(1)));
+            ResetPage();
+            return ReloadAsync();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task CompareAsync(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse(e.Value?.ToString(), out ZoneComparison comparison))
+            return Task.CompletedTask;
+
+        _comparison = comparison;
+        return ReloadAsync();
+    }
+
+    private IReadOnlyList<ZonePostItem> Shown(ZoneBoard board) =>
+    [
+        .. board.Posts.Where(p => (_topic is null || Same(p.Topic, _topic)) && (!_onlyVideos || p.IsVideo)
+            && (string.IsNullOrEmpty(_network) || p.Network.ToString() == _network)
+            && (string.IsNullOrEmpty(_author) || (_author == OwnAuthor ? p.IsOwn : p.CompetitorId?.ToString() == _author)))
+    ];
+
+    private RenderFragment PostsOf(ZoneBoard board, IReadOnlyList<ZonePostItem> posts, string author) => @<text>
+        <span class="zone-muted">@PostsText(posts)</span>
+        @if (posts.Count > 0)
+        {
+            <a class="btn btn-light" href="/hospitality/opportunities/zone#zone-posts" @onclick="() => ShowAuthor(author)">@(author == OwnAuthor ? "Ver tus publicaciones" : "Ver sus publicaciones")</a>
+        }
+    </text>;
+
+    private static string PostsText(IReadOnlyList<ZonePostItem> posts)
+    {
+        var topic = posts.Where(p => p.Topic is not null).GroupBy(p => p.Topic!, StringComparer.CurrentCultureIgnoreCase).MaxBy(g => g.Count())?.Key;
+        return posts.Count switch
+        {
+            0 => "Sin publicaciones guardadas",
+            1 => "1 publicación guardada",
+            _ => $"{posts.Count} publicaciones guardadas"
+        } + (topic is null ? "" : $"{(posts.Count == 1 ? "," : ", sobre todo")} de {topic.ToLower(ZoneText.Culture)}");
+    }
+
+    private void ShowAuthor(string author)
+    {
+        ClearFilters();
+        _author = author;
+    }
+
+    private void ShowTopic(string? topic)
+    {
+        _topic = topic;
+        ResetPage();
+    }
+
+    private void ToggleVideos()
+    {
+        _onlyVideos = !_onlyVideos;
+        ResetPage();
+    }
+
+    private void ClearFilters()
+    {
+        (_topic, _onlyVideos, _author, _network) = (null, false, "", "");
+        ResetPage();
+    }
+
+    private void ResetPage() => _take = Page;
+
+    private async Task<string?> AddPostAsync(ZonePostDraft draft)
+    {
+        var inside = draft.PostedOn >= _range.From && draft.PostedOn < _range.To;
+        var error = await SaveAsync(() => Store.AddPostAsync(draft), inside
+            ? "Publicación guardada."
+            : $"Guardada con fecha {ZoneText.Day(draft.PostedOn, Store.Today)}. Cambia el periodo para verla.");
+
+        if (error is null)
+            ClearFilters();
+
+        return error;
+    }
+
+    private async Task RemoveAsync(ZonePostItem post)
+    {
+        if (await ChangeAsync(() => Store.RemovePostAsync(post.Id), "Publicación quitada."))
+            _open = null;
+    }
+
+    private async Task FollowAsync()
+    {
+        if (await ChangeAsync(() => Store.AddFollowedAsync(_followNetwork, _follow ?? "")))
+            _follow = "";
+    }
+
+    private async Task<bool> ChangeAsync(Func<Task<string?>> change, string? done = null)
+    {
+        if (_busy || !await Gate.CheckAsync(ModuleAccess.Pricing))
+            return false;
+
+        _busy = true;
+
+        try
+        {
+            if (await TryAsync(change) is { } error)
+            {
+                Toasts.Error(error);
+                return false;
+            }
+
+            await ReloadAsync();
+
+            if (done is not null)
+                Toasts.Success(done);
+
+            return true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task<string?> SaveAsync(Func<Task<string?>> save, string done)
+    {
+        if (await TryAsync(save) is { } error)
+            return error;
+
+        _dialog = Dialog.None;
+        await ReloadAsync();
+        Toasts.Success(done);
+        StateHasChanged();
+        return null;
+    }
+
+    private async Task<string?> TryAsync(Func<Task<string?>> change)
+    {
+        try
+        {
+            return await change();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Log.ReportAction(ex);
+        }
+    }
+
+    private async Task OpenAsync(Dialog dialog)
+    {
+        if (await Gate.CheckAsync(ModuleAccess.Pricing))
+            _dialog = dialog;
+    }
+
+    private void Close() => _dialog = Dialog.None;
+
+    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.CurrentCultureIgnoreCase);
+
+    private static string NightsText(int difference) => $"{Math.Abs(difference).ToString("N0", ZoneText.Culture)} {(difference > 0 ? "más" : "menos")}";
+
+    private static KpiTrend? Trend(int? difference, Func<int, string> text) => difference is { } value and not 0 ? new(text(value), value < 0) : null;
+
+    private string ComparedCaption(ZoneBoard board) => (_comparison, board.ComparedRange) switch
+    {
+        (ZoneComparison.None, _) => ZoneText.Range(board.Range, board.Today),
+        (_, null) => "Aún sin datos para comparar",
+        (ZoneComparison.Previous, _) => "que el periodo anterior",
+        _ => "que el año pasado"
+    } is var text && board.Before is not null && board.Before.Sold == board.Now.Sold ? $"Igual {text}" : text;
+
+    private static string PriceCaption(MarketView market) => market.Typical is { } typical
+        ? $"El típico de tu zona es {Money.Format(typical)}"
+        : $"Faltan {MarketView.Needed} precios recientes para comparar";
+
+    private static string Gap(decimal? own, decimal price) => own is not { } mine || mine == price
+        ? "Cobra lo mismo que tú"
+        : $"{Money.Format(Math.Abs(price - mine))} {(price > mine ? "más" : "menos")} que tú";
+}

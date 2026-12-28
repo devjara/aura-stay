@@ -11456,3 +11456,20 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 - **Redes sociales, consultado y sin programar:** Meta permite buscar por hashtag en Instagram y leer páginas de Facebook, previa verificación del negocio y revisión de la aplicación. TikTok no da búsqueda pública para uso comercial. Falta que el usuario decida para qué las quiere.
 
 **Sin probar:** la ventana con el campo nuevo en el navegador, y el celular.
+
+## 191. Tu zona, primera parte · Claude · 27 de diciembre de 2026
+
+- **Rama `feature/zone-insights`**, creada desde `develop` con el PR #51. Sin integrar: el usuario pidió trabajarla aparte.
+- **Vista nueva dentro de Oportunidades:** ocupación por noche comparada con otro periodo, competidores con su precio, ferias y festivos, publicaciones guardadas por enlace y cuentas que se siguen.
+- **Videos:** se ven dentro de la aplicación con el reproductor de cada red, sin clave y sin guardar nada de ellos. Desde junio de 2026 Meta tampoco pide clave para mostrar publicaciones.
+- **Competidores:** guardar la lista ya no los borra y crea de nuevo; así conservan sus publicaciones.
+- **Migración nueva:** `ZoneInsights`. Suite completa: 2578 pruebas correctas.
+- **En DEV** quedaron guardados tres competidores de Zacatlán con su precio real.
+
+**Probado en el navegador** con una base temporal: enlaces reales de TikTok, Facebook e Instagram, repetidos, filtros, fechas, comparación y modo oscuro. En ancho de celular, solo achicando el contenido.
+
+**Para continuar**
+
+1. Aprobar la maqueta «Lo que viene» (anticipación y plan de publicaciones) y programarla.
+2. Decidir cuándo se integra la rama en `develop`.
+3. Segunda parte: permiso de Meta, emociones con su costo estimado y avisos por n8n.

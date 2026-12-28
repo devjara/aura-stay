@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Lo que viene</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 10px 24px -12px rgba(16,24,40,.14)}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+button:focus-visible,a:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px clamp(16px, 2.4vw, 32px) 48px; box-sizing: border-box">
+<div style="max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #56657a">Zacatlán, Puebla · nombres y datos de ejemplo</span>
+<h1 style="margin: 0; font-size: 30px; letter-spacing: -.015em">Lo que viene</h1>
+<span style="font-size: 14px; color: #475569">Entérate antes que los demás y ten listo qué publicar.</span>
+</div>
+<nav aria-label="Vistas" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: #dfe6ed; font-size: 14px; font-weight: 600"><a href="Main.dc.html" style="padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; color: #334155; text-decoration: none">Qué se mueve hoy</a><span aria-current="page" style="padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 10px; background: #fff; color: #0b4f49">Lo que viene</span></nav>
+</header>
+
+<section class="card" aria-labelledby="n-t" style="overflow: hidden; display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 300px; min-width: 0; min-height: 260px; position: relative; background: #fdeee2">
+<svg aria-hidden="true" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice" style="position: absolute; inset: 0; width: 100%; height: 100%"><circle cx="318" cy="88" r="28" fill="#ffd79a"></circle><path d="M0 214Q100 150 200 196T400 172V300H0Z" fill="#f6d3b3"></path><path d="M0 44Q100 84 200 50T400 44" fill="none" stroke="#b9703c" stroke-width="2"></path><path d="M32 55l30 8-18 27zM204 49l28-2-11 28z" fill="#7cc3b8"></path><path d="M88 68l32 0-16 28zM262 44l30 2-17 26z" fill="#e58a6b"></path><path d="M146 63l32-5-13 29zM322 48l30 2-16 26z" fill="#a98ddb"></path><path d="M52 190h132v92H52z" fill="#fff"></path><path d="M38 194l80-58 80 58z" fill="#e58a6b"></path><path d="M100 149l18-13 18 13 12 45H88z" fill="#f7b79c"></path><path d="M100 226h36v56h-36z" fill="#c88d63"></path><path d="M230 206h116v76H230z" fill="#fff"></path><path d="M216 210l72-42 72 42z" fill="#7cc3b8"></path><path d="M250 228h76v18h-76z" fill="#f3e2cf"></path><path d="M0 276h400v24H0z" fill="#e3b48c"></path></svg>
+<span style="position: absolute; left: 16px; bottom: 14px; padding: 7px 13px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; color: #8f4312">Primera publicación, hace 2 horas</span>
+</div>
+<div style="flex: 2 1 460px; min-width: 0; padding: 24px 26px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 14px; font-weight: 600; color: #8f4312">Aviso nuevo</span><h2 id="n-t" style="margin: 0; font-size: 25px; line-height: 1.2; letter-spacing: -.01em">Ya anunciaron la feria: del 10 al 14 de febrero</h2><span style="font-size: 15px; color: #475569; line-height: 1.45">Faltan 44 días y ninguno de tus 3 competidores ha publicado. Vas primero.</span></div>
+<dl style="margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px 24px">
+<sc-for list="{{facts}}" as="f" hint-placeholder-count="6"><div style="display: flex; flex-direction: column; gap: 2px"><dt style="font-size: 13px; color: #56657a">{{f.name}}</dt><dd style="margin: 0; font-size: 15px; font-weight: 600; color: {{f.ink}}">{{f.value}}</dd></div></sc-for>
+</dl>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<sc-if value="{{pending}}" hint-placeholder-val="{{true}}"><button type="button" class="btn main" onClick="{{accept}}">Anotar y armar mi plan</button><button type="button" class="btn" onClick="{{accept}}">Corregir fechas</button></sc-if>
+<sc-if value="{{accepted}}" hint-placeholder-val="{{false}}"><strong style="font-size: 15px; color: #1a6b47">Feria anotada. Tu plan está abajo.</strong></sc-if>
+<button type="button" class="btn">Ver la publicación</button>
+</div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="t-t" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px 24px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="t-t" style="margin: 0; font-size: 20px">Cuándo empezar con cada temporada</h2><span style="font-size: 14px; color: #475569">Toca una para ver su plan.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: #475569"><span style="display: inline-flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 22px; height: 10px; border-radius: 99px; background: #d5e9f5"></span>Se habla de ella</span><span style="display: inline-flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 22px; height: 10px; border-radius: 99px; background: #7fbfdf"></span>La gente reserva</span><span style="display: inline-flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 22px; height: 10px; border-radius: 99px; background: #e58a4b"></span>La fecha</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{seasons}}" as="e" hint-placeholder-count="5"><button type="button" onClick="{{e.pick}}" aria-pressed="{{e.on}}" style="font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; border: 1.5px solid {{e.line}}; background: {{e.bg}}; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px">
+<span style="flex: 1 1 210px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">{{e.name}}</strong><span style="font-size: 13px; color: #475569">{{e.dates}}</span></span>
+<span aria-hidden="true" style="flex: 4 1 320px; min-width: 0; position: relative; height: 26px; border-radius: 99px; background: rgba(100,116,139,.09)"><span style="position: absolute; top: 5px; height: 16px; border-radius: 99px; background: #d5e9f5; left: {{e.talkX}}; width: {{e.talkW}}"></span><span style="position: absolute; top: 5px; height: 16px; border-radius: 99px; background: #7fbfdf; left: {{e.bookX}}; width: {{e.bookW}}"></span><span style="position: absolute; top: 0; height: 26px; min-width: 10px; border-radius: 8px; background: #e58a4b; left: {{e.x}}; width: {{e.w}}"></span></span>
+<span style="flex: 1 1 190px; min-width: 0; font-size: 14px; font-weight: 600; color: {{e.ink}}">{{e.status}}</span>
+</button></sc-for>
+</div>
+<div aria-hidden="true" style="padding: 0 15px; display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 13px; color: #56657a"><span style="flex: 1 1 210px"></span><span style="flex: 4 1 320px; min-width: 0; position: relative; height: 20px"><sc-for list="{{months}}" as="m" hint-placeholder-count="4"><span style="position: absolute; left: {{m.x}}; padding-left: 6px; border-left: 1.5px solid #94a3b8">{{m.name}}</span></sc-for></span><span style="flex: 1 1 190px"></span></div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section class="card" aria-labelledby="p-t" style="flex: 3 1 560px; min-width: 0; box-sizing: border-box; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 20px"><div style="display: flex; flex-direction: column; gap: 3px"><h2 id="p-t" style="margin: 0; font-size: 20px">Tu plan para {{current.short}}</h2><span style="font-size: 14px; color: #475569">{{progress}}</span></div><button type="button" class="btn">Agregar a mi calendario</button></div>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+<sc-for list="{{steps}}" as="p" hint-placeholder-count="5"><li style="padding: 14px 0; border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px">
+<span style="flex: 0 0 60px; padding: 8px 0; border-radius: 12px; background: {{p.dayBg}}; color: {{p.dayInk}}; display: flex; flex-direction: column; align-items: center; line-height: 1.15"><strong style="font-size: 17px">{{p.day}}</strong><span style="font-size: 13px">{{p.month}}</span></span>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 3px"><h3 style="margin: 0; font-size: 16px">{{p.title}}</h3><span style="font-size: 14px; color: #475569; line-height: 1.45">{{p.why}}</span><span style="font-size: 13px; font-weight: 600; color: #5b3aa0">{{p.format}}</span>
+<sc-if value="{{p.shown}}" hint-placeholder-val="{{false}}"><p style="margin: 8px 0 0; padding: 12px 14px; border-radius: 12px; background: #f3effb; font-size: 15px; line-height: 1.5">{{p.text}}</p></sc-if></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" class="btn" onClick="{{p.toggle}}" aria-expanded="{{p.shown}}">{{p.toggleText}}</button><button type="button" class="btn" onClick="{{p.mark}}" aria-pressed="{{p.done}}" style="background: {{p.doneBg}}; border-color: {{p.doneLine}}; color: {{p.doneInk}}">{{p.doneText}}</button></div>
+</li></sc-for>
+</ol>
+</section>
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section class="card" aria-labelledby="r-t" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; background: #e2f3ea">
+<h2 id="r-t" style="margin: 0; font-size: 18px">Cómo vas para esa fecha</h2>
+<div style="display: flex; align-items: baseline; gap: 8px"><strong style="font-size: 34px; line-height: 1; letter-spacing: -.02em">{{current.free}}</strong><span style="font-size: 14px; color: #334155">de 8 cabañas libres</span></div>
+<div style="height: 10px; border-radius: 99px; background: #fff"><div style="height: 10px; border-radius: 99px; background: #0f766e; width: {{current.sold}}"></div></div>
+<span style="font-size: 14px; color: #334155; line-height: 1.45">{{current.advice}}</span>
+<button type="button" class="btn main">Revisar el precio</button>
+</section>
+<section class="card" aria-labelledby="w-t" style="flex: 1; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="w-t" style="margin: 0; font-size: 18px">Por qué estas fechas</h2>
+<sc-for list="{{current.reasons}}" as="q" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">{{q.title}}</strong><span style="font-size: 14px; color: #475569; line-height: 1.45">{{q.text}}</span></div></sc-for>
+<span style="margin-top: auto; padding: 10px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; background: {{current.sureBg}}; color: {{current.sureInk}}">{{current.sure}}</span>
+</section>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1720}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.events = [
+{ id: 'year', name: 'Año Nuevo', short: 'Año Nuevo', from: 2, to: 5, talk: 0, book: 0, free: 1, sure: 'Fecha segura: está en el calendario', reasons: [['Ya es ahora', 'La gente está reservando esta semana.'], ['Tus reservas', 'El año pasado la última cabaña se vendió 2 días antes.']], advice: 'Te queda 1. No bajes el precio.' },
+{ id: 'feb', name: 'Puente de la Constitución', short: 'el puente de febrero', from: 32, to: 35, talk: 11, book: 18, free: 6, sure: 'Fecha segura: está en el calendario', reasons: [['Tus reservas', 'La mitad entró 14 días antes del puente.'], ['La zona', 'El año pasado se empezó a hablar 3 semanas antes.']], advice: 'Hay mucho por vender. Empieza hoy: la zona arranca el 8 de enero.' },
+{ id: 'fair', name: 'Feria de Zacatlán', short: 'la feria', from: 44, to: 48, talk: 0, book: 23, free: 3, sure: 'Confirmada por 3 publicaciones', reasons: [['La primera publicación', 'Salió hoy en la página de turismo. Otras 2 repiten las mismas fechas.'], ['Tus reservas', 'La mitad de las de la feria pasada entró 21 días antes.'], ['Tus competidores', 'Ninguno ha publicado. El año pasado empezaron 4 semanas antes.']], advice: 'Pon tu precio de feria antes del 20 de enero, que es cuando empiezan a reservar.' },
+{ id: 'mar', name: 'Puente de Benito Juárez', short: 'el puente de marzo', from: 74, to: 77, talk: 53, book: 60, free: 8, sure: 'Fecha segura: está en el calendario', reasons: [['Tus reservas', 'La mitad entró 14 días antes del puente.'], ['La zona', 'Todavía nadie habla de él. Es normal.']], advice: 'Sin prisa. Te avisamos cuando se empiece a mover.' },
+{ id: 'easter', name: 'Semana Santa', short: 'Semana Santa', from: 86, to: 90, talk: 45, book: 56, free: 7, sure: 'Fecha segura: está en el calendario', reasons: [['Tus reservas', 'La mitad entró 30 días antes.'], ['La zona', 'El año pasado se empezó a hablar 6 semanas antes.']], advice: 'Es tu temporada más fuerte. Graba los videos en enero.' }
+];
+this.state = { pick: 'fair', accepted: false, done: {}, shown: 'fair0' };
+}
+day(n) { const d = new Date(2026, 11, 28 + n); return { day: d.getDate(), month: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()] }; }
+label(n) { const d = this.day(n); return d.day + ' ' + d.month; }
+renderVals() {
+const s = this.state, span = 98, pct = n => 100 * n / span + '%';
+const e = this.events.find(x => x.id === s.pick), when = this.label(e.from) + ' al ' + this.label(e.to);
+const all = [
+[44, 'Avisa que hay lugar', 'Quien pregunta primero, reserva primero.', 'Foto · Facebook e Instagram', 'Ya hay fechas para ' + e.short + ': ' + when + '. Nos quedan ' + e.free + ' cabañas. Escríbenos y aparta la tuya.'],
+[30, 'Enseña cómo se vive', 'El video de fogata es lo que más comentan en tu zona.', 'Video de 15 segundos · Instagram y TikTok', 'Noche de fogata, bosque y neblina. ¿Con quién vienes a pasar ' + e.short + '?'],
+[21, 'Pon el precio y qué incluye', 'Es lo que más preguntan. Si no viene, se van con otro.', 'Foto con precio · Facebook e Instagram', 'Del ' + when + ': cabaña para 4 con fogata y estacionamiento. Aparta con tu anticipo.'],
+[7, 'Últimas cabañas', 'Solo si todavía te quedan libres. Lo revisamos ese día.', 'Historia · Facebook e Instagram', 'Quedan pocas cabañas para ' + e.short + '. Si lo estabas pensando, es ahora.'],
+[1, 'Cómo llegar y qué traer', 'Ayuda a quien ya reservó y anima a los indecisos.', 'Historia · Facebook e Instagram', 'Mañana empezamos. Trae ropa abrigadora y sal temprano: el camino tiene curvas.']
+].map((p, i) => ({ at: Math.max(0, e.from - p[0]), late: e.from - p[0] < 0, i, title: p[1], why: p[2], format: p[3], text: p[4] })).filter((p, i, a) => !p.late || i === a.reduce((k, x, j) => x.late ? j : k, -1));
+const isDone = p => !!s.done[e.id + p.i];
+const n = all.filter(isDone).length, next = all.find(p => !isDone(p));
+return {
+pending: !s.accepted, accepted: s.accepted, accept: () => this.setState({ accepted: true, pick: 'fair' }),
+facts: [['Qué es', 'Feria de Zacatlán'], ['Fechas', '10 al 14 de febrero'], ['Dónde', 'Centro de Zacatlán'], ['Quién lo publicó', 'Página de turismo'], ['Qué anuncian', 'Música, comida y artesanías'], ['Precio de entrada', 'No lo dice']].map(([name, value]) => ({ name, value, ink: value === 'No lo dice' ? '#8f4312' : '#1e293b' })),
+months: [['Ene', 4], ['Feb', 35], ['Mar', 63], ['Abr', 94]].map(([name, d]) => ({ name, x: pct(d) })),
+seasons: this.events.map(x => ({ name: x.name, dates: this.label(x.from) + ' al ' + this.label(x.to), on: x.id === s.pick, pick: () => this.setState({ pick: x.id, shown: x.id + '0' }), bg: x.id === s.pick ? '#f0f8f7' : '#ffffff', line: x.id === s.pick ? '#48a69b' : '#e2e8f0', talkX: pct(x.talk), talkW: pct(x.from - x.talk), bookX: pct(x.book), bookW: pct(x.from - x.book), x: pct(x.from), w: pct(x.to - x.from), status: x.id === 'year' ? 'La gente reserva ahora' : x.talk === 0 ? 'Ya se empezó a hablar' : 'Se empieza a hablar el ' + this.label(x.talk), ink: x.talk === 0 ? '#8f4312' : '#475569' })),
+current: { ...e, sold: 100 * (8 - e.free) / 8 + '%', reasons: e.reasons.map(([title, text]) => ({ title, text })), sureBg: '#e2f3ea', sureInk: '#1a6b47' },
+progress: n === all.length ? 'Ya hiciste todo. Bien.' : (n ? n + ' de ' + all.length + ' listas. ' : all.length + (all.length === 1 ? ' publicación. ' : ' publicaciones. ')) + 'La siguiente: ' + (next.at === 0 ? 'hoy.' : this.label(next.at) + '.'),
+steps: all.map(p => { const k = e.id + p.i, d = isDone(p), open = s.shown === k, now = p.at === 0; return { ...p, ...this.day(p.at), dayBg: d ? '#e2f3ea' : now ? '#fdeee2' : '#eef2f6', dayInk: d ? '#1a6b47' : now ? '#8f4312' : '#334155', shown: open, toggle: () => this.setState({ shown: open ? '' : k }), toggleText: open ? 'Ocultar texto' : 'Ver texto', done: d, mark: () => this.setState(q => ({ done: { ...q.done, [k]: !d } })), doneText: d ? 'Publicada' : 'Marcar publicada', doneBg: d ? '#e2f3ea' : '#ffffff', doneLine: d ? '#8fc9ab' : '#cbd5e1', doneInk: d ? '#1a6b47' : '#334155' }; })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -307,6 +307,43 @@ public sealed class CompetitorConfiguration : IEntityTypeConfiguration<Competito
     }
 }
 
+public sealed class ZonePostConfiguration : IEntityTypeConfiguration<ZonePost>
+{
+    public void Configure(EntityTypeBuilder<ZonePost> b)
+    {
+        b.ToTable("ZonePosts", "core", t => t.HasCheckConstraint("CK_ZonePosts_Author", "[IsOwn] = 0 OR [CompetitorId] IS NULL"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Network).HasConversion(EnumMaps.SocialNetwork).HasMaxLength(10);
+        b.Property(x => x.Url).HasMaxLength(400).IsUnicode(false).IsRequired();
+        b.Property(x => x.Topic).HasMaxLength(40);
+        b.Property(x => x.Note).HasMaxLength(200);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasIndex(x => new { x.PropertyId, x.Url }).IsUnique();
+        b.HasIndex(x => new { x.PropertyId, x.PostedOn });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Competitor>().WithMany().HasForeignKey(x => x.CompetitorId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+public sealed class FollowedSourceConfiguration : IEntityTypeConfiguration<FollowedSource>
+{
+    public void Configure(EntityTypeBuilder<FollowedSource> b)
+    {
+        b.ToTable("FollowedSources", "core");
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Network).HasConversion(EnumMaps.SocialNetwork).HasMaxLength(10);
+        b.Property(x => x.Handle).HasMaxLength(80).IsRequired();
+        b.HasIndex(x => new { x.PropertyId, x.Network, x.IsHashtag, x.Handle }).IsUnique();
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class PriceDecisionConfiguration : IEntityTypeConfiguration<PriceDecision>
 {
     public void Configure(EntityTypeBuilder<PriceDecision> b)

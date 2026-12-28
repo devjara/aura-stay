@@ -44,15 +44,31 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (input, competitors) = await InputAsync(db, propertyId, ct);
+        var (earned, nights) = await EarnedAsync(db, propertyId, ct);
+
+        return new OpportunityBoard(input.Today, input.Units, OpportunityRules.Build(input), input.Decided, input.Dates,
+            MarketOf(input, competitors), earned, nights);
+    }
+
+    /// <summary>Solo los precios de la zona frente al propio. <c>null</c> si no hay propiedad en la sesión.</summary>
+    public async Task<MarketView?> LoadMarketAsync(CancellationToken ct = default)
+    {
+        if (tenant.PropertyId is not { } propertyId)
+            return null;
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var (input, competitors) = await InputAsync(db, propertyId, ct);
+        return MarketOf(input, competitors);
+    }
+
+    private static MarketView MarketOf(OpportunityInput input, IReadOnlyList<CompetitorPrice> competitors)
+    {
         var friday = OpportunityRules.NextWeekend(input.Today);
         var sunday = friday.AddDays(2);
         decimal? own = input.Units.Count == 0
             ? null
             : Math.Round(input.Units.Average(u => BookingQuoteEngine.NightsFor(input.Rules, u.Name, u.BasePrice, friday, sunday).Average(n => n.Rate)), 0);
-        var (earned, nights) = await EarnedAsync(db, propertyId, ct);
-
-        return new OpportunityBoard(input.Today, input.Units, OpportunityRules.Build(input), input.Decided, input.Dates,
-            new MarketView(competitors, input.MarketPrice, own, friday, sunday, OpportunityRules.Occupancy(input, friday, sunday)), earned, nights);
+        return new MarketView(competitors, input.MarketPrice, own, friday, sunday, OpportunityRules.Occupancy(input, friday, sunday));
     }
 
     /// <summary>
@@ -200,7 +216,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         }
     }
 
-    /// <summary>Guarda la lista completa de competidores. Un precio que no cambió conserva su fecha mientras siga vigente.</summary>
+    /// <summary>Guarda la lista completa de competidores. Quien sigue en la lista conserva su registro, y con él sus publicaciones.</summary>
     public async Task<string?> SaveCompetitorsAsync(IReadOnlyList<CompetitorDraft> drafts, CancellationToken ct = default)
     {
         await guard.RequireAsync(ModuleAccess.Pricing);
@@ -224,18 +240,30 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
         var before = await db.Competitors.Where(c => c.PropertyId == propertyId).ToListAsync(ct);
-        db.Competitors.RemoveRange(before);
-        db.Competitors.AddRange(clean.Select(d => new E.Competitor
+
+        foreach (var draft in clean.OrderBy(d => d.SourceToken is null))
         {
-            Id = Guid.CreateVersion7(),
-            PropertyId = propertyId,
-            Name = d.Name,
-            WeekendPrice = d.WeekendPrice,
-            SourceToken = d.SourceToken,
-            CheckedAtUtc = d.SourceToken is null ? null : before.FirstOrDefault(b => b.SourceToken == d.SourceToken)?.CheckedAtUtc ?? now,
-            PriceSeenAtUtc = before.FirstOrDefault(b => b.Name == d.Name && b.WeekendPrice == d.WeekendPrice && IsFresh(b.PriceSeenAtUtc, now))
-                ?.PriceSeenAtUtc ?? now
-        }));
+            var row = before.FirstOrDefault(b => draft.SourceToken is not null && b.SourceToken == draft.SourceToken)
+                ?? before.FirstOrDefault(b => string.Equals(b.Name, draft.Name, StringComparison.CurrentCultureIgnoreCase)
+                    && !clean.Any(d => d.SourceToken is not null && d.SourceToken == b.SourceToken));
+
+            if (row is null)
+                db.Competitors.Add(row = new E.Competitor { Id = Guid.CreateVersion7(), PropertyId = propertyId });
+            else
+                before.Remove(row);
+
+            if (row.Name != draft.Name || row.WeekendPrice != draft.WeekendPrice || !IsFresh(row.PriceSeenAtUtc, now))
+                row.PriceSeenAtUtc = now;
+
+            if (draft.SourceToken is null)
+                row.CheckedAtUtc = null;
+            else if (row.SourceToken != draft.SourceToken)
+                row.CheckedAtUtc = now;
+
+            (row.Name, row.WeekendPrice, row.SourceToken) = (draft.Name, draft.WeekendPrice, draft.SourceToken);
+        }
+
+        db.Competitors.RemoveRange(before);
 
         try
         {
@@ -320,7 +348,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         var competitors = await db.Competitors.AsNoTracking()
             .Where(c => c.PropertyId == propertyId)
             .OrderByDescending(c => c.WeekendPrice)
-            .Select(c => new CompetitorPrice(c.Name, c.WeekendPrice, c.PriceSeenAtUtc, c.SourceToken))
+            .Select(c => new CompetitorPrice(c.Name, c.WeekendPrice, c.PriceSeenAtUtc, c.SourceToken, c.Id))
             .ToListAsync(ct);
 
         var decided = await (

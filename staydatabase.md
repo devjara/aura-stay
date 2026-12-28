@@ -308,6 +308,26 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `SourceToken` | `varchar(300)` | NULL | Cómo lo identifica el proveedor de precios. NULL: a mano |
 | `CheckedAtUtc` | `datetime2(3)` | NULL | Última consulta, con o sin precio |
 
+### `core.ZonePosts` *(Publicaciones Guardadas de la Zona)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, **UNIQUE** con `Url`, **INDEX** con `PostedOn` | Propiedad |
+| `Network` | `string(10)` | NOT NULL | `instagram`, `facebook`, `tiktok` |
+| `Url` | `varchar(400)` | NOT NULL | Dirección limpia. El video no se guarda |
+| `Topic` / `Note` | `string(40)?` / `string(200)?` | | De qué trata y qué llamó la atención |
+| `IsOwn` | `bool` | **CHECK** sin `CompetitorId` | La publicó el alojamiento |
+| `CompetitorId` | `Guid?` | **FK** → `core.Competitors`, `SET NULL` | De qué competidor es |
+| `PostedOn` | `DateOnly` | NOT NULL | Cuándo se publicó |
+| `CreatedAtUtc` | `datetime2(3)` | NOT NULL | Cuándo se guardó |
+
+### `core.FollowedSources` *(Cuentas y Hashtags que se Siguen)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `Network` / `Handle` / `IsHashtag` | `string(10)` / `string(80)` / `bool` | **UNIQUE** con `PropertyId` | Red y nombre, sin `@` ni `#` |
+
 ### `core.PriceDecisions` *(Ideas de Precio Decididas)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|

@@ -45,6 +45,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<RateRule> RateRules => Set<RateRule>();
     public DbSet<LocalEvent> LocalEvents => Set<LocalEvent>();
     public DbSet<Competitor> Competitors => Set<Competitor>();
+    public DbSet<ZonePost> ZonePosts => Set<ZonePost>();
+    public DbSet<FollowedSource> FollowedSources => Set<FollowedSource>();
     public DbSet<PriceDecision> PriceDecisions => Set<PriceDecision>();
     public DbSet<Addon> Addons => Set<Addon>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
@@ -152,6 +154,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<RateRule>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<LocalEvent>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Competitor>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<ZonePost>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<FollowedSource>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<PriceDecision>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Dish>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<RestaurantMenuDocument>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
