@@ -1,0 +1,7 @@
+.card-slider { display: flex; flex-direction: column; min-width: 0; }
+.card-slider__track { display: flex; gap: 1rem; margin: -.25rem -.25rem -.5rem; padding: .25rem .25rem 1rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: .25rem; scrollbar-width: none; }
+.card-slider__track::-webkit-scrollbar { display: none; }
+.card-slider__track ::deep > * { flex: 1 0 max(min(100%, 15rem), calc((100% - 3rem) / 4)); min-width: 0; max-width: 100%; scroll-snap-align: start; }
+.card-slider__nav { display: flex; justify-content: flex-end; gap: .5rem; }
+.card-slider__nav[hidden] { display: none; }
+.card-slider__nav .btn { width: 2.75rem; height: 2.75rem; }

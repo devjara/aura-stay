@@ -1,0 +1,31 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+
+<AppDialog Id="zone-viewer" Title="@Author" OnClose="OnClose">
+    <div class="modal-body d-flex flex-column gap-3">
+        @if (Post.Link?.EmbedUrl is { } embed)
+        {
+            <iframe class="zone-player @(Post.Network == SocialNetwork.Facebook && Post.IsVideo ? "is-wide" : null)" src="@embed" title="@($"{(Post.IsVideo ? "Video" : "Publicación")} de {Author} en {ZoneText.Label(Post.Network)}")"
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        }
+        else
+        {
+            <p class="mb-0">Este enlace corto no se puede ver aquí. Ábrelo en @ZoneText.Label(Post.Network).</p>
+        }
+        @if (Post.Note is { } note)
+        {
+            <p class="mb-0">@note</p>
+        }
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-light me-auto" disabled="@Busy" @onclick="OnRemove">Quitar de la lista</button>
+        <a class="btn btn-primary" href="@Post.Url" target="_blank" rel="noopener noreferrer">Abrir en @ZoneText.Label(Post.Network)</a>
+    </div>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public ZonePostItem Post { get; set; } = null!;
+    [Parameter, EditorRequired] public string Author { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+}

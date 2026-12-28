@@ -1453,6 +1453,35 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("FixedPlates", "ops");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.FollowedSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Handle")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<bool>("IsHashtag")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId", "Network", "IsHashtag", "Handle")
+                        .IsUnique();
+
+                    b.ToTable("FollowedSources", "core");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Guest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1603,6 +1632,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("PropertyId", "Kind");
+
+                    b.HasIndex("UpdatedByUserId");
 
                     b.ToTable("GuestEmailRules", "notify", t =>
                         {
@@ -1851,13 +1882,25 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("Details")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<string>("Place")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceUrl")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
@@ -2610,6 +2653,48 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Peripherals_Usage", "[UsageCount] >= 0");
                         });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PostPlanMark", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DoneAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("DoneByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("LocalEventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SeasonName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateOnly>("SeasonStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DoneByUserId");
+
+                    b.HasIndex("LocalEventId");
+
+                    b.HasIndex("PropertyId", "SeasonStart", "SeasonName", "Step")
+                        .IsUnique();
+
+                    b.ToTable("PostPlanMarks", "core");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PriceDecision", b =>
@@ -5061,6 +5146,60 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ZonePost", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CompetitorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<bool>("IsOwn")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly>("PostedOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Topic")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(400)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompetitorId");
+
+                    b.HasIndex("PropertyId", "PostedOn");
+
+                    b.HasIndex("PropertyId", "Url")
+                        .IsUnique();
+
+                    b.ToTable("ZonePosts", "core", t =>
+                        {
+                            t.HasCheckConstraint("CK_ZonePosts_Author", "[IsOwn] = 0 OR [CompetitorId] IS NULL");
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
@@ -5529,6 +5668,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.FollowedSource", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Guest", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -5579,6 +5727,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.GuestMessage", b =>
@@ -5917,6 +6070,26 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Peripheral", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PostPlanMark", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("DoneByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.LocalEvent", null)
+                        .WithMany()
+                        .HasForeignKey("LocalEventId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
                         .HasForeignKey("PropertyId")
@@ -6693,6 +6866,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Guest");
 
                     b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ZonePost", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Competitor", null)
+                        .WithMany()
+                        .HasForeignKey("CompetitorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

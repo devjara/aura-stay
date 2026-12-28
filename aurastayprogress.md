@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 27 de diciembre de 2026 · apartado 185, eventos y conexión con n8n.
-**Base integrada:** `develop` en `79a6532` (PR #45). Nada a UAT ni a producción.
-**Trabajo en curso:** rama `feature/automation-events`, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2489 pruebas correctas en local (27 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** apartado 185, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 27 de diciembre de 2026 · apartado 193, revisión visual de Oportunidades.
+**Base integrada:** `develop` con «Tu zona» y «Lo que viene». Nada a UAT ni a producción.
+**Trabajo en curso:** ninguno; la rama `feature/zone-insights` se integra con el apartado 193. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2600 pruebas correctas en local (27 de diciembre), en tres partes a la vez.
+**Dónde empezar:** apartado 193, bloque **«Para continuar»**. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11456,3 +11456,64 @@ Maqueta aprobada por el usuario. Es la primera de dos pantallas; la otra es Opor
 - **Redes sociales, consultado y sin programar:** Meta permite buscar por hashtag en Instagram y leer páginas de Facebook, previa verificación del negocio y revisión de la aplicación. TikTok no da búsqueda pública para uso comercial. Falta que el usuario decida para qué las quiere.
 
 **Sin probar:** la ventana con el campo nuevo en el navegador, y el celular.
+
+## 191. Tu zona, primera parte · Claude · 27 de diciembre de 2026
+
+- **Rama `feature/zone-insights`**, creada desde `develop` con el PR #51. Sin integrar: el usuario pidió trabajarla aparte.
+- **Vista nueva dentro de Oportunidades:** ocupación por noche comparada con otro periodo, competidores con su precio, ferias y festivos, publicaciones guardadas por enlace y cuentas que se siguen.
+- **Videos:** se ven dentro de la aplicación con el reproductor de cada red, sin clave y sin guardar nada de ellos. Desde junio de 2026 Meta tampoco pide clave para mostrar publicaciones.
+- **Competidores:** guardar la lista ya no los borra y crea de nuevo; así conservan sus publicaciones.
+- **Migración nueva:** `ZoneInsights`. Suite completa: 2578 pruebas correctas.
+- **En DEV** quedaron guardados tres competidores de Zacatlán con su precio real.
+
+**Probado en el navegador** con una base temporal: enlaces reales de TikTok, Facebook e Instagram, repetidos, filtros, fechas, comparación y modo oscuro. En ancho de celular, solo achicando el contenido.
+
+**Para continuar**
+
+1. Aprobar la maqueta «Lo que viene» (anticipación y plan de publicaciones) y programarla.
+2. Decidir cuándo se integra la rama en `develop`.
+3. Segunda parte: permiso de Meta, emociones con su costo estimado y avisos por n8n.
+
+## 192. Base homologada y «Lo que viene» · Claude · 27 de diciembre de 2026
+
+- **Misma rama**, `feature/zone-insights`, en la solución y con la base de desarrollo `AuraStay`. Sin integrar.
+- **Homologación:** modelo, migraciones y base coinciden. Se añadió la relación que faltaba, la de quién guardó los correos al huésped, y se documentaron las tres tablas de Identity. Se borró de LocalDB una base de pruebas vacía.
+- **«Lo que viene»:** maqueta aprobada por el usuario. Línea de tiempo por temporada, plan de publicaciones con texto listo, calendario y anticipación calculada con las reservas propias.
+- **Ferias:** ahora guardan lugar, qué anuncian y enlace, y se pueden corregir.
+- **Migraciones nuevas:** `GuestEmailRuleEditor` y `PostPlan`, ya aplicadas a `AuraStay`. Suite completa: 2588 pruebas correctas.
+
+**Falta:** detectar solo los anuncios de temporada, que necesita el permiso de Meta.
+
+**Para continuar**
+
+1. Revisión del usuario y decidir cuándo se integra la rama en `develop`.
+2. Agregar a los diagramas de SQL Server las tablas que no están.
+3. Segunda parte: permiso de Meta, emociones con su costo estimado y avisos por n8n.
+
+**Corrección del mismo día, vista por el usuario:** las ventanas de feria y de publicación y las fechas de «Tu zona» usaban el calendario del navegador. Ahora usan `AppDatePicker`, que se adaptó para abrirse dentro de una ventana, y cada campo muestra su error.
+
+**«Tu zona» completada con datos propios:** «Cosas que hacer esta semana», tarjetas de color con mini gráfica y competidores con barra de precio. Vacíos centrados: se midieron las pantallas del panel y se corrigieron «Tu zona» y Servicio. El calendario compartido sustituyó al del navegador en permisos, CMS y portal del huésped.
+
+**Ajustes que vio el usuario:** pestañas de Oportunidades con `AppTabs`, paginador `TablePager` en los precios por decidir, carrusel `CardSlider` para más de tres competidores, separación bajo «Qué seguimos» y «Anotar una fecha» en vez de «Anotar una feria». El botón ahora dice «Buscar competidores»; en el equipo del usuario la búsqueda está apagada hasta guardar la clave `MarketPrices:ApiKey`.
+
+**Precios por decidir en tabla:** `OpportunityTable` sustituye a las tarjetas sueltas; todo va en una sola tarjeta con 10 filas y el paginador al pie, del mismo tamaño que Reservas (`TablePager` con `Large`). En pantallas angostas cada fila se apila.
+
+**Tarjetas de competidores como la maqueta:** `ZoneRivalCard` con papel, precio por noche, tres barras, diferencia de precio y cierre con lo que más publica. Las ilustraciones de la semana vuelven a su proporción, sin suelo alargado.
+
+## 193. Revisión visual de Oportunidades · Claude · 27 de diciembre de 2026
+
+Rama `feature/zone-insights`. El usuario revisó las tres vistas y pidió los cambios; el detalle de cada uno está al final del apartado 192.
+
+- **Precios:** pestañas y paginador del sistema, y los precios por decidir en tabla.
+- **Tu zona:** tarjetas de competidores como la maqueta, con carrusel, e ilustraciones en su proporción.
+- **Textos:** «Anotar una fecha», porque no todo es una feria.
+- **Guardar solo con datos:** «Guardar fecha» se activa con nombre y primer día; «Guardar publicación», con un enlace válido de Instagram, Facebook o TikTok. Mientras tanto la ventana dice qué falta.
+- **Guardar desde un competidor:** «Guardar una» abre la ventana con ese competidor ya elegido.
+
+**Migraciones que llegan a DEV con esta rama:** las de «Tu zona», `GuestEmailRuleEditor` y `PostPlan`.
+
+**Para continuar**
+
+1. Guardar la clave `MarketPrices:ApiKey` en el equipo del usuario para buscar competidores desde Visual Studio.
+2. Permiso de Meta: comentarios, emociones y lo que mejor funciona a cada competidor.
+3. Eventos a n8n y avisos, días para pagar y precio del sistema.

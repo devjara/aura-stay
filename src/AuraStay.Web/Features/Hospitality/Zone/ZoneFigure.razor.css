@@ -1,0 +1,23 @@
+.zone-figure { --ink: #0b5c86; display: flex; flex-direction: column; gap: .25rem; min-width: 0; padding-top: 1.125rem; border: 1px solid rgba(100, 116, 139, .13); border-radius: 1rem; background: #e3f1fa; box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 20px -10px rgba(16, 24, 40, .12); overflow: hidden; }
+.zone-figure[data-tone="green"] { --ink: #1a6b47; background: #e2f3ea; }
+.zone-figure[data-tone="peach"] { --ink: #8f4312; background: #fdeee2; }
+.zone-figure[data-tone="lilac"] { --ink: #5b3aa0; background: #efe9fa; }
+.zone-figure > :not(svg, .zone-figure__bars) { padding: 0 1.25rem; }
+.zone-figure h2 { margin: 0; font-size: .875rem; font-weight: 600; color: var(--ink); }
+.zone-figure__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .625rem; font-size: .875rem; color: #475569; }
+.zone-figure__row strong { font-size: 1.875rem; line-height: 1.15; color: #1e293b; font-variant-numeric: tabular-nums; }
+.zone-figure__change { padding: .125rem .5625rem; border-radius: 999px; background: #fff; color: var(--ink); font-size: .8125rem; font-weight: 600; }
+.zone-figure__before { padding-bottom: .875rem !important; font-size: .8125rem; color: #475569; }
+.zone-figure svg { display: block; width: 100%; height: 2.875rem; margin-top: auto; }
+.zone-figure__bars { display: flex; align-items: flex-end; gap: .5rem; height: 2.875rem; margin-top: auto; padding: 0 1.25rem; }
+.zone-figure__bars span { flex: 1; min-width: 0; border-radius: .375rem .375rem 0 0; background: var(--ink); opacity: .2; }
+.zone-figure__bars span:first-child { opacity: .65; }
+.zone-figure__area { fill: var(--ink); opacity: .12; }
+.zone-figure__line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+[data-theme-mode="dark"] .zone-figure { --ink: #9fd0ee; background: rgba(90, 160, 210, .16); }
+[data-theme-mode="dark"] .zone-figure[data-tone="green"] { --ink: #86d3ab; background: rgba(72, 166, 120, .16); }
+[data-theme-mode="dark"] .zone-figure[data-tone="peach"] { --ink: #f3c19d; background: rgba(240, 170, 120, .14); }
+[data-theme-mode="dark"] .zone-figure[data-tone="lilac"] { --ink: #d3c4f3; background: rgba(160, 130, 220, .16); }
+[data-theme-mode="dark"] .zone-figure__row, [data-theme-mode="dark"] .zone-figure__before { color: #a9b4c4; }
+[data-theme-mode="dark"] .zone-figure__row strong { color: #f1f5f9; }
+[data-theme-mode="dark"] .zone-figure__change { background: rgba(15, 23, 42, .45); }

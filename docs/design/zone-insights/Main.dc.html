@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Qué se mueve en tu zona</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 10px 24px -12px rgba(16,24,40,.14)}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.seg{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:0 14px;min-height:44px;font-size:14px;font-weight:600}
+.field{font:inherit;font-size:16px;min-height:44px;box-sizing:border-box;width:100%;border:1.5px solid #cbd5e1;border-radius:12px;padding:8px 14px;color:#1e293b;background:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px clamp(16px, 2.4vw, 32px) 48px; box-sizing: border-box">
+<div style="max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #56657a">Zacatlán, Puebla · nombres y datos de ejemplo</span>
+<h1 style="margin: 0; font-size: 30px; letter-spacing: -.015em">Qué se mueve en tu zona</h1>
+<span style="font-size: 14px; color: #475569">{{rangeText}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
+<div role="group" aria-label="Periodo" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: #dfe6ed">
+<sc-for list="{{periods}}" as="p" hint-placeholder-count="4"><button type="button" class="seg" onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="background: {{p.bg}}; color: {{p.ink}}">{{p.label}}</button></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="cmp" style="font-size: 13px; font-weight: 600; color: #475569">Comparar con</label>
+<select id="cmp" class="field" value="{{compare}}" onChange="{{setCompare}}" style="font-size: 15px; font-weight: 600"><option value="prev">El periodo anterior</option><option value="year">Las mismas fechas de 2025</option><option value="none">Sin comparar</option></select></div>
+</div>
+</header>
+
+<nav aria-label="Vistas" style="align-self: flex-start; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: #dfe6ed; font-size: 14px; font-weight: 600"><span aria-current="page" style="padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 10px; background: #fff; color: #0b4f49">Qué se mueve hoy</span><a href="Viene.dc.html" style="padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: #334155; text-decoration: none">Lo que viene <span style="padding: 2px 9px; border-radius: 99px; background: #fdeee2; color: #8f4312; font-size: 13px">1 aviso</span></a></nav>
+<sc-if value="{{custom}}" hint-placeholder-val="{{false}}">
+<section class="card" aria-label="Elegir fechas" style="padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px">
+<div style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 4px"><label for="from" style="font-size: 13px; font-weight: 600">Desde</label><input id="from" type="date" class="field" min="2026-01-01" max="2026-12-27" value="{{from}}" onChange="{{setFrom}}"></div>
+<div style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 4px"><label for="to" style="font-size: 13px; font-weight: 600">Hasta</label><input id="to" type="date" class="field" min="2026-01-01" max="2026-12-27" value="{{to}}" onChange="{{setTo}}"></div>
+</section>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><section class="card" style="overflow: hidden; background: {{k.bg}}; display: flex; flex-direction: column">
+<div style="padding: 18px 20px 6px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 14px; font-weight: 600; color: {{k.ink}}">{{k.label}}</span>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px"><strong style="font-size: 32px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums">{{k.value}}</strong>
+<sc-if value="{{cmpOn}}" hint-placeholder-val="{{true}}"><span style="font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #fff; color: {{k.deltaInk}}">{{k.delta}}</span></sc-if></div>
+<span style="font-size: 13px; color: #475569">{{k.note}}</span>
+</div>
+<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="display: block; width: 100%; height: 46px; margin-top: auto"><path d="{{k.area}}" fill="{{k.ink}}" opacity=".12"></path><path d="{{k.line}}" fill="none" stroke="{{k.ink}}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path></svg>
+</section></sc-for>
+</div>
+
+<section aria-labelledby="h-t" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px"><h2 id="h-t" style="margin: 0; font-size: 20px">{{todoTitle}}</h2><span style="font-size: 14px; color: #475569">Próximo resumen: lunes 4 de enero</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px">
+<sc-for list="{{findings}}" as="f" hint-placeholder-count="3">
+<article class="card" style="overflow: hidden; display: flex; flex-direction: column">
+<div aria-hidden="true" style="height: 132px; background: {{f.bg}}">
+<sc-if value="{{f.isFair}}" hint-placeholder-val="{{true}}"><svg viewBox="0 0 400 132" preserveAspectRatio="xMidYMax slice" style="display: block; width: 100%; height: 100%"><circle cx="318" cy="46" r="20" fill="#ffd79a"></circle><path d="M0 104Q90 52 190 92T400 74V132H0Z" fill="#f6d3b3"></path><path d="M0 24Q100 52 200 28T400 24" fill="none" stroke="#b9703c" stroke-width="1.5"></path><path d="M30 31l22 5-13 19zM150 37l22-5-7 22z" fill="#7cc3b8"></path><path d="M72 39l24 1-13 20zM232 25l24 0-12 21z" fill="#e58a6b"></path><path d="M112 41l24-2-10 21zM276 26l24 2-13 19zM352 28l24-2-11 21z" fill="#a98ddb"></path><path d="M66 82h84v50H66z" fill="#fff"></path><path d="M58 84l50-28 50 28z" fill="#e58a6b"></path><path d="M91 65l17-9 0 28H84zM125 65l33 19h-26z" fill="#f7b79c"></path><path d="M96 100h24v32H96z" fill="#c88d63"></path><path d="M224 90h72v42h-72z" fill="#fff"></path><path d="M216 92l44-24 44 24z" fill="#7cc3b8"></path><path d="M238 104h44v12h-44z" fill="#f3e2cf"></path><path d="M0 122h400v10H0z" fill="#e3b48c"></path></svg></sc-if>
+<sc-if value="{{f.isFire}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 400 132" preserveAspectRatio="xMidYMax slice" style="display: block; width: 100%; height: 100%"><circle cx="70" cy="34" r="15" fill="#fff6dc"></circle><path d="M0 100Q110 58 220 88T400 70V132H0Z" fill="#d6c8f1"></path><path d="M34 118l20-58 20 58zM352 118l19-54 19 54zM10 118l14-38 14 38z" fill="#9c86cf"></path><path d="M236 74h92v46h-92z" fill="#b08968"></path><path d="M224 78l58-40 58 40z" fill="#7b5ea7"></path><path d="M252 88h22v18h-22zM292 88h20v32h-20z" fill="#ffe1a0"></path><path d="M0 116h400v16H0z" fill="#b9a5e2"></path><path d="M150 72c20 16 24 28 14 42h-28c-12-16 6-22 14-42z" fill="#f2945c"></path><path d="M150 92c10 9 11 15 6 22h-13c-6-8 4-12 7-22z" fill="#ffd98a"></path><path d="M124 118l52-6M124 112l52 6" stroke="#7a5a44" stroke-width="6" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{f.isPets}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 400 132" preserveAspectRatio="xMidYMax slice" style="display: block; width: 100%; height: 100%"><path d="M0 102Q100 70 210 92T400 80V132H0Z" fill="#bfe0f0"></path><path d="M46 34h92v88H46z" fill="#fff"></path><path d="M54 42h76v80H54z" fill="#c99b74"></path><path d="M62 50h60v28H62z" fill="#e3f1fa"></path><circle cx="120" cy="92" r="3.5" fill="#fff0cf"></circle><path d="M0 120h400v12H0z" fill="#93c6dd"></path><path d="M196 120c-4-30 8-46 28-48l22 4c12 14 16 28 14 44z" fill="#e8b98a"></path><path d="M258 116c18 0 26-10 24-26" fill="none" stroke="#e8b98a" stroke-width="8" stroke-linecap="round"></path><circle cx="218" cy="58" r="22" fill="#f0c89d"></circle><path d="M200 44c-12 2-16 16-12 28 8 0 14-10 16-20zM234 42c12 2 18 14 14 28-8 0-14-8-17-18z" fill="#b9825a"></path><circle cx="211" cy="56" r="2.6" fill="#3b2c22"></circle><circle cx="226" cy="56" r="2.6" fill="#3b2c22"></circle><path d="M214 65h9l-4.500 5z" fill="#3b2c22"></path><path d="M204 78h30v6h-30z" fill="#e58a6b"></path><path d="M300 32h64a10 10 0 0 1 10 10v20a10 10 0 0 1-10 10h-38l-14 12v-12h-12a10 10 0 0 1-10-10V42a10 10 0 0 1 10-10z" fill="#fff"></path><path d="M326 48q0-7 7-7t7 6q0 4-7 7v3M333 62v.5" fill="none" stroke="#2f86ad" stroke-width="3.500" stroke-linecap="round"></path></svg></sc-if>
+</div>
+<div style="flex: 1; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; color: {{f.ink}}">{{f.kind}}</span>
+<h3 style="margin: 0; font-size: 18px; line-height: 1.3">{{f.title}}</h3>
+<span style="font-size: 14px; color: #475569; line-height: 1.45">{{f.why}}</span>
+<a href="#p-t" onClick="{{f.show}}" style="font-size: 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; align-self: flex-start">Ver las publicaciones</a>
+<div style="margin-top: auto; padding-top: 14px; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 15px; font-weight: 600; line-height: 1.4">{{f.action}}</span>
+<sc-if value="{{f.open}}" hint-placeholder-val="{{true}}"><button type="button" class="btn main" onClick="{{f.accept}}">{{f.button}}</button></sc-if>
+<sc-if value="{{f.closed}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px"><strong style="font-size: 14px; color: #1a6b47">{{f.done}}</strong><button type="button" class="btn" onClick="{{f.undo}}">Deshacer</button></div></sc-if>
+</div>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section aria-labelledby="v-t" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px"><div style="display: flex; flex-direction: column; gap: 3px"><h2 id="v-t" style="margin: 0; font-size: 20px">Tú y tus competidores</h2><span style="font-size: 14px; color: #475569">Promedio del último mes. Son los mismos que eliges en Oportunidades.</span></div><button type="button" class="btn">Elegir competidores</button></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px">
+<sc-for list="{{rivals}}" as="v" hint-placeholder-count="4"><article class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; background: {{v.bg}}">
+<div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="flex: 0 0 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 700; background: {{v.tone}}; color: {{v.ink}}">{{v.initials}}</span><div style="min-width: 0; display: flex; flex-direction: column; gap: 1px"><h3 style="margin: 0; font-size: 17px; line-height: 1.25">{{v.name}}</h3><span style="font-size: 13px; color: #475569">{{v.role}}</span></div></div>
+<div style="display: flex; align-items: baseline; gap: 6px"><strong style="font-size: 24px; letter-spacing: -.015em; font-variant-numeric: tabular-nums">{{v.price}}</strong><span style="font-size: 13px; color: #475569">por noche</span></div>
+<sc-for list="{{v.rows}}" as="q" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; gap: 10px; font-size: 14px"><span>{{q.name}}</span><strong style="font-variant-numeric: tabular-nums">{{q.n}}</strong></div><div style="height: 8px; border-radius: 999px; background: rgba(100,116,139,.13)"><div style="height: 8px; border-radius: 999px; width: {{q.w}}; background: {{v.bar}}"></div></div></div></sc-for>
+<div style="display: flex; align-items: center; gap: 10px"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 40 40" style="flex: 0 0 auto; display: block"><circle cx="20" cy="20" r="18" fill="{{v.mood.color}}"></circle><path d="{{v.mood.eyes}}" fill="none" stroke="#3b2c22" stroke-width="3" stroke-linecap="round"></path><path d="{{v.mood.brows}}" fill="none" stroke="#3b2c22" stroke-width="2.200" stroke-linecap="round"></path><path d="{{v.mood.mouth}}" fill="none" stroke="#3b2c22" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"></path></svg><div style="display: flex; flex-direction: column; gap: 1px"><strong style="font-size: 14px">{{v.moodPct}} % de {{v.whose}} gente contenta</strong><span style="font-size: 13px; color: #475569">{{v.moodWhy}}</span></div></div>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(100,116,139,.2); display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #475569">{{v.bestLabel}}</span><strong style="font-size: 15px; line-height: 1.35">{{v.best}}</strong>
+<sc-if value="{{v.rival}}" hint-placeholder-val="{{true}}"><a href="#p-t" onClick="{{v.show}}" style="font-size: 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; align-self: flex-start">Ver sus publicaciones</a></sc-if></div>
+</article></sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section class="card" aria-labelledby="m-t" style="flex: 3 1 540px; min-width: 0; box-sizing: border-box; padding: 20px 22px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px 20px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="m-t" style="margin: 0; font-size: 20px">Cómo se siente la gente</h2><span style="font-size: 13px; color: #56657a">{{moodTotal}} comentarios en tus publicaciones y tu página de Facebook</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px"><strong style="font-size: 32px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums">{{happy}} %</strong><span style="font-size: 14px; color: #475569">feliz o contenta</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 12px">
+<sc-for list="{{moods}}" as="m" hint-placeholder-count="5"><div style="padding: 14px 8px; border-radius: 14px; background: {{m.bg}}; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 40 40" style="flex: 0 0 auto; display: block"><circle cx="20" cy="20" r="18" fill="{{m.color}}"></circle><path d="{{m.eyes}}" fill="none" stroke="#3b2c22" stroke-width="3" stroke-linecap="round"></path><path d="{{m.brows}}" fill="none" stroke="#3b2c22" stroke-width="2.200" stroke-linecap="round"></path><path d="{{m.mouth}}" fill="none" stroke="#3b2c22" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="font-size: 14px; font-weight: 600">{{m.name}}</span><strong style="font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums">{{m.now}} %</strong><sc-if value="{{cmpOn}}" hint-placeholder-val="{{true}}"><span style="font-size: 13px; color: #475569">antes {{m.prev}} %</span></sc-if></div></sc-for>
+</div>
+<div role="img" aria-label="{{moodText}}" style="display: flex; gap: 3px; height: 16px; border-radius: 999px; overflow: hidden"><sc-for list="{{moods}}" as="m" hint-placeholder-count="5"><span style="flex: {{m.now}} 0 0; background: {{m.color}}"></span></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px 32px">
+<sc-for list="{{causes}}" as="c" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; gap: 8px"><h3 style="margin: 0; font-size: 15px">{{c.title}}</h3><sc-for list="{{c.rows}}" as="q" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 8px 12px; border-radius: 10px; background: {{c.bg}}"><span>{{q.name}}</span><strong style="font-variant-numeric: tabular-nums; white-space: nowrap">{{q.n}} %</strong></div></sc-for></div></sc-for>
+</div>
+</section>
+<section class="card" aria-labelledby="u-t" style="flex: 2 1 400px; min-width: 0; box-sizing: border-box; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="u-t" style="margin: 0; font-size: 18px">{{urgentTitle}}</h2><span style="font-size: 13px; color: #56657a">Primero los más enojados. Si la lectura está mal, corrígela.</span></div>
+<sc-for list="{{urgent}}" as="u" hint-placeholder-count="3"><article style="padding-top: 14px; border-top: 1px solid #e2e8f0; display: flex; gap: 12px"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" style="flex: 0 0 auto; display: block"><circle cx="20" cy="20" r="18" fill="{{u.mood.color}}"></circle><path d="{{u.mood.eyes}}" fill="none" stroke="#3b2c22" stroke-width="3" stroke-linecap="round"></path><path d="{{u.mood.brows}}" fill="none" stroke="#3b2c22" stroke-width="2.200" stroke-linecap="round"></path><path d="{{u.mood.mouth}}" fill="none" stroke="#3b2c22" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px"><p style="margin: 0; font-size: 15px; line-height: 1.4; font-weight: 600">{{u.text}}</p><span style="font-size: 13px; color: #56657a">{{u.from}}</span>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><select class="field" aria-label="Cómo se siente: {{u.text}}" value="{{u.feel}}" onChange="{{u.fix}}" style="flex: 1 1 110px; width: auto; font-size: 14px"><option value="furious">Furiosa</option><option value="upset">Molesta</option><option value="calm">Tranquila</option><option value="glad">Contenta</option><option value="happy">Feliz</option></select>
+<sc-if value="{{u.open}}" hint-placeholder-val="{{true}}"><button type="button" class="btn main" onClick="{{u.reply}}">Preparar respuesta</button></sc-if><sc-if value="{{u.closed}}" hint-placeholder-val="{{false}}"><strong style="font-size: 14px; color: #1a6b47">Respuesta lista</strong></sc-if></div></div>
+</article></sc-for>
+</section>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section class="card" aria-labelledby="g-t" style="flex: 999 1 560px; min-width: 0; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px">
+<h2 id="g-t" style="margin: 0; font-size: 18px">Cuándo se mueve la zona</h2>
+<div role="group" aria-label="Qué comparar" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{metrics}}" as="m" hint-placeholder-count="3"><button type="button" class="btn" onClick="{{m.pick}}" aria-pressed="{{m.on}}" style="border-radius: 999px; font-size: 13px; background: {{m.bg}}; color: {{m.ink}}; border-color: {{m.line}}">{{m.label}}</button></sc-for></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: #475569">
+<span style="display: inline-flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="22" height="6"><path d="M0 3h22" stroke="#2f86ad" stroke-width="3"></path></svg>{{nowLabel}}</span>
+<sc-if value="{{cmpOn}}" hint-placeholder-val="{{true}}"><span style="display: inline-flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="22" height="6"><path d="M0 3h22" stroke="#8a78bd" stroke-width="2.500" stroke-dasharray="5 4"></path></svg>{{prevLabel}}</span></sc-if>
+</div>
+<div style="display: flex; gap: 10px; margin-top: 14px">
+<div aria-hidden="true" style="flex: 0 0 44px; white-space: nowrap; height: 250px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 13px; line-height: 1; color: #56657a; font-variant-numeric: tabular-nums"><span>{{yTop}}</span><span>{{yMid}}</span><span>0</span></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div role="img" aria-label="{{chartText}}" style="position: relative; height: 250px">
+<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%">
+<path d="M0 0H100M0 50H100M0 100H100" stroke="#e2e8f0" stroke-width="1" vector-effect="non-scaling-stroke"></path>
+<path d="{{area}}" fill="#e3f1fa"></path>
+<path d="{{prevLine}}" stroke="#8a78bd" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"></path>
+<path d="{{line}}" stroke="#2f86ad" stroke-width="2.500" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"></path>
+</svg>
+<sc-for list="{{dots}}" as="d" hint-placeholder-count="3"><span aria-hidden="true" style="position: absolute; left: {{d.x}}; top: {{d.y}}; width: 12px; height: 12px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid #fff; background: #c2621b"></span><strong aria-hidden="true" style="position: absolute; left: {{d.x}}; top: {{d.y}}; transform: translate(-50%, -30px); font-size: 14px; color: #8f4312">{{d.n}}</strong></sc-for>
+<div style="position: absolute; inset: 0; display: flex" onMouseLeave="{{leave}}"><sc-for list="{{days}}" as="d" hint-placeholder-count="30"><span onMouseEnter="{{d.over}}" style="flex: 1; background: {{d.bg}}"></span></sc-for></div>
+<sc-if value="{{tip.on}}" hint-placeholder-val="{{false}}"><div style="position: absolute; top: 8px; left: {{tip.x}}; transform: translateX({{tip.shift}}); pointer-events: none; white-space: nowrap; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 8px 20px -8px rgba(16,24,40,.3); padding: 10px 14px; font-size: 13px; line-height: 1.6"><div><strong>{{tip.now}}</strong> · {{tip.day}}</div><sc-if value="{{cmpOn}}" hint-placeholder-val="{{true}}"><div style="color: #5b3aa0"><strong>{{tip.prev}}</strong> · {{tip.prevDay}}</div></sc-if></div></sc-if>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: #56657a"><sc-for list="{{ticks}}" as="t" hint-placeholder-count="4"><span>{{t.text}}</span></sc-for></div>
+</div>
+</div>
+</section>
+<section class="card" aria-labelledby="k-t" style="flex: 1 1 320px; min-width: 0; padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="k-t" style="margin: 0; font-size: 18px">Los picos y cómo te fue</h2><span style="font-size: 13px; color: #56657a">Días con muchas más publicaciones de lo normal</span></div>
+<sc-for list="{{peaks}}" as="k" hint-placeholder-count="3"><div style="display: flex; align-items: flex-start; gap: 12px">
+<span style="flex: 0 0 52px; padding: 7px 0; border-radius: 12px; background: #fdeee2; color: #8f4312; display: flex; flex-direction: column; align-items: center; line-height: 1.15"><strong style="font-size: 17px">{{k.day}}</strong><span style="font-size: 12px">{{k.month}}</span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px"><span style="font-size: 14px; font-weight: 600">{{k.why}}</span>
+<div style="display: flex; align-items: center; gap: 8px"><div style="flex: 1; height: 8px; border-radius: 999px; background: #eef2f6"><div style="height: 8px; border-radius: 999px; background: #7cc3b8; width: {{k.occ}}"></div></div><span style="font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums">{{k.occ}} lleno</span></div>
+<span style="font-size: 13px; color: #475569; line-height: 1.45">{{k.you}}</span></div>
+</div></sc-for>
+<sc-if value="{{noPeaks}}" hint-placeholder-val="{{false}}"><span style="font-size: 14px; color: #475569">En estas fechas no hubo picos.</span></sc-if>
+</section>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2"><section class="card" style="padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 style="margin: 0; font-size: 18px">{{g.title}}</h2><span style="font-size: 13px; color: #56657a">{{g.note}}</span></div>
+<sc-for list="{{g.rows}}" as="q" hint-placeholder-count="5"><div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span>{{q.name}}</span><span style="font-variant-numeric: tabular-nums; white-space: nowrap"><strong>{{q.now}}</strong><sc-if value="{{cmpOn}}" hint-placeholder-val="{{true}}"><span style="color: #56657a"> · antes {{q.prev}}</span></sc-if></span></div>
+<div style="height: 9px; border-radius: 999px; width: {{q.w}}; background: {{g.color}}"></div>
+<sc-if value="{{cmpOn}}" hint-placeholder-val="{{true}}"><div style="height: 5px; border-radius: 999px; width: {{q.pw}}; background: #cbd5e1"></div></sc-if>
+</div></sc-for>
+</section></sc-for>
+<section class="card" aria-labelledby="d-t" style="padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="d-t" style="margin: 0; font-size: 18px">El jueves es tu mejor día</h2><span style="font-size: 13px; color: #56657a">Comentarios por publicación en la zona, según el día</span></div>
+<div style="flex: 1; min-height: 190px; display: flex; align-items: stretch; gap: 8px"><sc-for list="{{week}}" as="w" hint-placeholder-count="7"><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px"><strong style="font-size: 14px; font-variant-numeric: tabular-nums">{{w.n}}</strong><div style="width: 100%; flex: 0 0 {{w.h}}; border-radius: 8px 8px 4px 4px; background: {{w.color}}"></div><span style="font-size: 13px; color: #475569">{{w.day}}</span></div></sc-for></div>
+<span style="font-size: 14px; color: #475569; line-height: 1.45">Publica el jueves en la tarde: la gente ya está planeando el fin de semana.</span>
+</section>
+</div>
+
+<section class="card" aria-labelledby="p-t" style="padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 20px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="p-t" style="margin: 0; font-size: 18px">Lo que se publica en tu zona</h2><span style="font-size: 13px; color: #56657a">{{shownText}}</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="who" style="font-size: 13px; font-weight: 600; color: #475569">Competidor</label><select id="who" class="field" value="{{who}}" onChange="{{setWho}}" style="font-size: 15px"><option value="all">Todos</option><option value="Cabañas del Lago">Cabañas del Lago</option><option value="Villa Pino">Villa Pino</option><option value="Bosque Alto">Bosque Alto</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="net" style="font-size: 13px; font-weight: 600; color: #475569">Red</label><select id="net" class="field" value="{{net}}" onChange="{{setNet}}" style="font-size: 15px"><option value="all">Todas</option><option value="Instagram">Instagram</option><option value="Facebook">Facebook</option><option value="TikTok">TikTok</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="sort" style="font-size: 13px; font-weight: 600; color: #475569">Orden</label><select id="sort" class="field" value="{{sort}}" onChange="{{setSort}}" style="font-size: 15px"><option value="talk">Más comentadas</option><option value="new">Más recientes</option></select></div>
+</div>
+</div>
+<div role="group" aria-label="Qué publicaciones mostrar" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{filters}}" as="t" hint-placeholder-count="4"><button type="button" class="btn" onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="border-radius: 999px; font-size: 13px; background: {{t.bg}}; color: {{t.ink}}; border-color: {{t.line}}">{{t.label}}</button></sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 16px">
+<sc-for list="{{posts}}" as="p" hint-placeholder-count="8">
+<article style="border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; background: #fff">
+<button type="button" onClick="{{p.view}}" aria-label="Ver {{p.kind}}: {{p.title}}" style="position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; cursor: pointer; background: #eef2f6">
+<svg aria-hidden="true" viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" style="display: block; width: 100%; height: 100%"><sc-for list="{{p.art}}" as="z" hint-placeholder-count="6"><path d="{{z.d}}" fill="{{z.f}}"></path></sc-for></svg>
+<span style="position: absolute; left: 10px; top: 10px; padding: 5px 11px; border-radius: 999px; font: 600 13px Inter, system-ui, sans-serif; background: {{p.bg}}; color: {{p.ink}}">{{p.net}}</span>
+<sc-if value="{{p.video}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position: absolute; right: 10px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.94); display: grid; place-items: center; box-shadow: 0 6px 16px -4px rgba(16,24,40,.35)"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 3l11 7-11 7z" fill="#0f766e"></path></svg></span></sc-if>
+</button>
+<div style="flex: 1; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-size: 15px; line-height: 1.35">{{p.title}}</h3>
+<span style="font-size: 13px; color: #56657a"><strong style="font-weight: 600; color: #334155">{{p.from}}</strong> · {{p.day}}</span>
+<div style="margin-top: auto; padding-top: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px"><span style="font-size: 13px; color: #334155; font-variant-numeric: tabular-nums">{{p.reach}}</span><sc-if value="{{p.hot}}" hint-placeholder-val="{{false}}"><span style="font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #fdeee2; color: #8f4312">{{p.hot}}</span></sc-if></div>
+</div>
+</article>
+</sc-for>
+</div>
+<sc-if value="{{noPosts}}" hint-placeholder-val="{{false}}"><span style="padding: 24px 0; text-align: center; font-size: 15px; color: #475569">No hay publicaciones con estos filtros.</span></sc-if>
+</section>
+
+<section class="card" aria-labelledby="s-t" style="padding: 20px 22px; display: flex; flex-wrap: wrap; gap: 20px 40px">
+<div style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="s-t" style="margin: 0; font-size: 18px">Qué seguimos</h2><span style="font-size: 13px; color: #56657a">Cuentas de negocio y hashtags. Nunca perfiles personales.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{sources}}" as="s" hint-placeholder-count="6"><span style="display: inline-flex; align-items: center; border-radius: 999px; background: #eef2f6; padding-left: 14px; font-size: 14px">{{s.name}}<button type="button" onClick="{{s.remove}}" aria-label="Dejar de seguir {{s.name}}" style="font: inherit; font-size: 18px; line-height: 1; width: 44px; height: 44px; border: 0; background: none; color: #475569; cursor: pointer">×</button></span></sc-for>
+</div>
+</div>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px"><label for="add" style="font-size: 14px; font-weight: 600">Agregar una cuenta o hashtag</label>
+<div style="display: flex; gap: 8px"><input id="add" class="field" value="{{draft}}" onChange="{{type}}" placeholder="#cabañas"><button type="button" class="btn" onClick="{{add}}">Agregar</button></div></div>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px"><label for="tk" style="font-size: 14px; font-weight: 600">¿Viste un TikTok? Pega el enlace</label>
+<div style="display: flex; gap: 8px"><input id="tk" class="field" placeholder="tiktok.com/…"><button type="button" class="btn">Sumar</button></div><span style="font-size: 13px; color: #56657a">TikTok no deja buscar, por eso se pega a mano.</span></div>
+</section>
+
+<sc-for list="{{viewer}}" as="p" hint-placeholder-count="0">
+<div style="position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: rgba(30,41,59,.5); overflow: auto">
+<div role="dialog" aria-modal="true" aria-labelledby="view-t" style="width: 100%; max-width: 860px; box-sizing: border-box; background: #fff; border-radius: 20px; overflow: hidden; display: flex; flex-wrap: wrap">
+<div style="position: relative; flex: 1 1 380px; min-width: 0; min-height: 260px; background: #eef2f6">
+<div style="position: absolute; inset: 0"><svg aria-hidden="true" viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" style="display: block; width: 100%; height: 100%"><sc-for list="{{p.art}}" as="z" hint-placeholder-count="6"><path d="{{z.d}}" fill="{{z.f}}"></path></sc-for></svg></div>
+<sc-if value="{{p.video}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 72px; height: 72px; border-radius: 50%; background: rgba(255,255,255,.94); display: grid; place-items: center; box-shadow: 0 6px 16px -4px rgba(16,24,40,.35)"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 3l11 7-11 7z" fill="#0f766e"></path></svg></span></sc-if>
+</div>
+<div style="flex: 1 1 320px; min-width: 0; padding: 22px 24px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; background: {{p.bg}}; color: {{p.ink}}">{{p.net}}</span><button type="button" class="btn" onClick="{{closeView}}">Cerrar</button></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 id="view-t" style="margin: 0; font-size: 20px; line-height: 1.3">{{p.title}}</h2><span style="font-size: 14px; color: #56657a">{{p.from}} · {{p.day}}</span><span style="font-size: 14px; font-variant-numeric: tabular-nums">{{p.reach}}</span></div>
+<div style="padding: 14px 16px; border-radius: 12px; background: #e2f3ea; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; font-weight: 600; color: #1a6b47">Qué puedes aprender</span><span style="font-size: 15px; line-height: 1.45">{{p.tip}}</span></div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px"><button type="button" class="btn main">Preparar algo parecido</button><button type="button" class="btn">Abrir en {{p.net}}</button></div>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3520}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.findings = [
+{ id: 'fair', kind: 'Viene algo fuerte', title: 'Se habla de la feria del 10 al 14 de febrero', why: '26 publicaciones esta semana. La anterior fueron 6.', action: 'Anótala y sube el precio de esas noches antes que los demás.', button: 'Anotar la feria', done: 'Feria anotada en Oportunidades', bg: '#fdeee2', ink: '#8f4312' },
+{ id: 'fire', kind: 'Qué funciona', title: 'La fogata en video recibe 4 veces más comentarios que el cuarto en foto', why: '38 comentarios contra 9, en las cuentas que sigues.', action: 'Graba 15 segundos de tu fogata y ofrece las 2 noches libres de Cabaña 4.', button: 'Preparar el texto', done: 'Texto listo para copiar', bg: '#efe9fa', ink: '#5b3aa0' },
+{ id: 'pets', kind: 'Qué pide la gente', title: 'Preguntan si aceptan mascotas y casi nadie contesta', why: '14 preguntas en tus publicaciones y en páginas de Facebook. Solo 3 tuvieron respuesta.', action: 'Di en tu perfil si aceptas mascotas y cuánto cuesta.', button: 'Preparar la respuesta', done: 'Respuesta lista para copiar', bg: '#e3f1fa', ink: '#005c80' }
+];
+const art = {
+fair: [['M0 0H200V150H0Z', '#fdeee2'], ['M0 112Q50 82 100 102T200 92V150H0Z', '#f6d3b3'], ['M20 18l18 4-11 16zM112 21l18-3-7 18z', '#7cc3b8'], ['M50 25l18 1-10 16zM142 17l18-2-7 18z', '#e58a6b'], ['M80 25l18-1-8 17z', '#a98ddb'], ['M62 86h76v52H62z', '#fff'], ['M52 88l48-32 48 32z', '#e58a6b'], ['M88 64l12-8 12 8 8 24H80z', '#f7b79c'], ['M88 106h24v32H88z', '#c88d63'], ['M0 138h200v12H0z', '#e3b48c']],
+town: [['M0 0H200V150H0Z', '#fbe9d9'], ['M0 96L46 54 92 96 140 48 200 98V150H0Z', '#efc9aa'], ['M16 78h50v62H16z', '#fff'], ['M10 80l31-24 31 24z', '#c9704a'], ['M76 66h46v74H76z', '#fbd58f'], ['M70 68l29-24 29 24z', '#a5563a'], ['M132 82h52v58h-52z', '#fff'], ['M126 84l32-24 32 24z', '#c9704a'], ['M34 108h16v32H34zM91 106h16v34H91zM150 110h16v30h-16z', '#9a6a4b'], ['M0 138h200v12H0z', '#dcae88']],
+fire: [['M0 0H200V150H0Z', '#d9cdf3'], ['M146 30a14 14 0 1 0 28 0 14 14 0 1 0-28 0', '#fff6dc'], ['M0 104Q60 72 120 98T200 86V150H0Z', '#bcaae4'], ['M12 126l20-62 20 62zM156 126l18-52 18 52z', '#8a74c2'], ['M0 122h200v28H0z', '#a28dd6'], ['M100 62c26 22 32 42 20 64H80c-14-22 10-36 20-64z', '#f2945c'], ['M100 88c14 14 16 26 9 38H91c-8-12 5-22 9-38z', '#ffd98a'], ['M66 124h68v8H66z', '#7a5a44']],
+hearth: [['M0 0H200V150H0Z', '#f3e3d3'], ['M44 34h112v104H44z', '#c98f72'], ['M34 26h132v14H34z', '#8c5a41'], ['M66 62h68v76H66z', '#5b3b30'], ['M100 74c20 18 24 36 15 56H85c-11-20 8-32 15-56z', '#f2945c'], ['M100 98c10 12 12 22 6 32H94c-6-10 3-18 6-32z', '#ffd98a'], ['M72 128h56v8H72z', '#a9784f'], ['M58 14h12v12H58zM128 8h16v18h-16z', '#7cc3b8'], ['M0 138h200v12H0z', '#d8b493']],
+dog: [['M0 0H200V150H0Z', '#e3f1fa'], ['M0 112Q60 84 120 104T200 94V150H0Z', '#bfe0f0'], ['M0 134h200v16H0z', '#93c6dd'], ['M72 134c-4-32 8-48 28-50l24 4c12 16 16 30 14 46z', '#e8b98a'], ['M70 60a27 27 0 1 0 54 0 27 27 0 1 0-54 0', '#f0c89d'], ['M76 42c-15 2-20 20-15 35 10 0 17-13 20-25zM118 40c15 2 22 22 17 35-10 0-17-10-21-22z', '#b9825a'], ['M86 56a3 3 0 1 0 6 0 3 3 0 1 0-6 0M103 56a3 3 0 1 0 6 0 3 3 0 1 0-6 0M92 67h11l-5.500 6z', '#3b2c22'], ['M79 84h38v7H79z', '#e58a6b']],
+cabin: [['M0 0H200V150H0Z', '#dcecf6'], ['M0 104L52 50 96 100 142 58 200 108V150H0Z', '#b9d6e6'], ['M14 134l18-56 18 56zM158 134l16-50 16 50z', '#6fa79b'], ['M62 82h78v54H62z', '#b08968'], ['M50 86l51-42 51 42z', '#8a5f45'], ['M74 96h22v18H74zM108 96h20v40h-20z', '#ffe1a0'], ['M50 86l51-42 51 42-10 0-41-31-41 31z', '#fff'], ['M0 132h200v18H0z', '#f7fbfd']],
+mist: [['M0 0H200V150H0Z', '#fbe3d6'], ['M84 48a18 18 0 1 0 36 0 18 18 0 1 0-36 0', '#ffd79a'], ['M0 86L46 50 88 84 134 46 200 90V150H0Z', '#c9b9e2'], ['M0 92Q50 76 100 90T200 84V108H0Z', '#f4eef9'], ['M10 136l14-46 14 46zM40 136l12-38 12 38zM140 136l14-46 14 46zM168 136l12-36 12 36z', '#6b8f9c'], ['M0 116Q50 102 100 116T200 110V150H0Z', '#e9e2f3']],
+food: [['M0 0H200V150H0Z', '#e2f3ea'], ['M0 92h200v58H0z', '#d9a878'], ['M46 104a54 20 0 1 0 108 0 54 20 0 1 0-108 0', '#fff'], ['M66 102a34 11 0 1 0 68 0 34 11 0 1 0-68 0', '#f6c56f'], ['M72 94a30 10 0 1 0 60 0 30 10 0 1 0-60 0', '#eeb052'], ['M92 80h18v10H92z', '#fff0b8'], ['M154 66h28v32h-28z', '#e58a6b'], ['M158 70h20v5h-20z', '#6a4433'], ['M12 20h36v44H12zM56 20h36v44H56z', '#bfe3cf']]
+};
+this.posts = [
+{ topic: 'fair', scene: 'fair', video: false, title: 'Cartel y fechas de la feria', from: '#zacatlan', net: 'Instagram', day: 'sábado 26', when: 26, likes: 1240, n: 86, tip: 'La gente guarda fechas. Comparte el cartel y di cuántas cabañas te quedan.' },
+{ topic: 'fair', scene: 'town', video: false, title: '«¿Quién ya tiene hospedaje para la feria?»', from: 'Turismo de la zona', net: 'Facebook', day: 'viernes 25', when: 25, likes: 310, n: 74, tip: 'Aquí hay gente buscando dónde dormir. Contesta con tu enlace de reserva.' },
+{ topic: 'fire', scene: 'fire', video: true, title: 'Noche de fogata y neblina', from: 'Cabañas del Lago', net: 'Instagram', day: 'jueves 24', when: 24, likes: 890, n: 52, tip: 'Empieza con el fuego de cerca y el precio va en la descripción.' },
+{ topic: 'pets', scene: 'dog', video: true, title: 'Fin de semana con perritos', from: 'Villa Pino', net: 'Facebook', day: 'martes 22', when: 22, likes: 420, n: 41, tip: 'Dice desde el inicio que aceptan mascotas. Es lo segundo que más preguntan.' },
+{ topic: 'more', scene: 'mist', video: true, title: 'Amanecer con neblina', from: 'Cabañas del Lago', net: 'Facebook', day: 'domingo 27', when: 27, likes: 505, n: 33, tip: 'Un solo paisaje, sin texto encima. Funciona temprano en fin de semana.' },
+{ topic: 'more', scene: 'food', video: false, title: 'Desayuno en la terraza', from: 'Villa Pino', net: 'Instagram', day: 'jueves 24', when: 24, likes: 268, n: 21, tip: 'La comida ayuda a vender extras. Muestra qué incluye el tuyo.' },
+{ topic: 'more', scene: 'cabin', video: false, title: 'Promoción de enero, 2 noches', from: 'Bosque Alto', net: 'Facebook', day: 'lunes 21', when: 21, likes: 96, n: 19, tip: 'Preguntaron el precio porque no venía. Ponlo siempre.' },
+{ topic: 'fire', scene: 'hearth', video: true, title: 'Así se prende la chimenea', from: 'Bosque Alto', net: 'TikTok', day: 'miércoles 23', when: 23, likes: null, n: null, tip: 'Enseñar algo útil se comparte más que un anuncio.' }
+].map(p => ({ ...p, art: art[p.scene].map(([d, f]) => ({ d, f })) }));
+this.daily = [16, 15, 9, 8, 10, 11, 14, 22, 18, 10, 9, 11, 15, 21, 34, 23, 11, 10, 9, 12, 14, 19, 17, 14, 15, 16, 19, 17, 38, 24];
+this.known = {
+1: { why: 'Salió el cartel de la feria', you: 'Del 10 al 14 de febrero todavía tienes 3 cabañas libres.' },
+15: { why: 'Fin de semana del 12 de diciembre', you: 'Te llenaste 9 días antes. Podías cobrar más.' },
+22: { why: 'Se compartieron videos de neblina', you: 'Te quedaron 2 cabañas vacías y no publicaste nada.' },
+42: { why: 'Puente de la Revolución', you: 'Te llenaste sin bajar el precio.' },
+56: { why: 'Día de Muertos', you: 'Te llenaste sin bajar el precio.' }
+};
+this.faces = {
+furious: { name: 'Furiosa', color: '#ef8f7e', bg: '#fde9e5', eyes: 'M14 18v1M26 18v1', brows: 'M10 11l7 4M30 11l-7 4', mouth: 'M13 29q7-7 14 0' },
+upset: { name: 'Molesta', color: '#f7bd85', bg: '#fdf0e3', eyes: 'M14 17v1M26 17v1', brows: 'M11 13l6 1M29 13l-6 1', mouth: 'M14 28q6-3 12 0' },
+calm: { name: 'Tranquila', color: '#cbd5e1', bg: '#f1f5f9', eyes: 'M14 17v1M26 17v1', brows: 'M11 12h5M24 12h5', mouth: 'M14 27h12' },
+glad: { name: 'Contenta', color: '#a9d8c0', bg: '#e8f5ee', eyes: 'M14 16v1M26 16v1', brows: 'M11 11q3-2 5 0M24 11q3-2 5 0', mouth: 'M13 24q7 6 14 0' },
+happy: { name: 'Feliz', color: '#ffd476', bg: '#fff5dc', eyes: 'M11 17q3-4 6 0M23 17q3-4 6 0', brows: 'M0 0', mouth: 'M12 23h16q-2 9-8 9t-8-9z' }
+};
+this.urgent = [
+{ id: 1, text: '«Escribí tres veces y nadie me contesta»', from: 'Tu página de Facebook · hace 2 horas', feel: 'furious' },
+{ id: 2, text: '«El agua salió fría toda la noche»', from: 'Tu publicación del jueves · ayer', feel: 'upset' },
+{ id: 3, text: '«Me dieron un precio y al llegar era otro»', from: 'Tu Instagram · ayer', feel: 'upset' }
+];
+this.state = { feel: {}, replied: {}, period: '30', compare: 'prev', from: '2026-12-01', to: '2026-12-15', metric: 'posts', over: null, done: {}, topic: 'all', who: 'all', net: 'all', sort: 'talk', videos: false, view: null, draft: '', sources: ['Cabañas del Lago', 'Bosque Alto', 'Villa Pino', '#zacatlan', '#cabañaszacatlan', '#pueblosmagicos'] };
+}
+date(o) { return new Date(2026, 11, 27 - o); }
+noise(o) { return (o * 37 + o * o * 11) % 7; }
+count(o) {
+if (o < 30) return this.daily[29 - o];
+const spike = { 42: 29, 56: 36, 366: 25, 380: 27, 421: 28 }[o];
+return spike || Math.round(8 + this.noise(o) * .8 + [6, 0, 0, 0, 1, 3, 7][this.date(o).getDay()]);
+}
+rate(o) { return 13 + this.noise(o + 3) * .5 + (o < 7 ? 4 : o < 30 ? 2 : 0) + (this.date(o).getDay() === 4 ? 5 : 0); }
+occ(o) {
+const fixed = { 1: 100, 14: 100, 15: 100, 16: 100, 21: 75, 22: 75, 42: 100, 43: 100, 56: 100, 57: 100 }[o];
+return fixed || Math.min(100, Math.round(([50, 25, 25, 38, 50, 75, 88][this.date(o).getDay()] + this.noise(o) * 3 + (o < 30 ? 6 : 0)) / 12.5) * 12.5);
+}
+renderVals() {
+const s = this.state, sum = a => a.reduce((x, y) => x + y, 0), mon = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const ago = t => { const p = (t || '2026-12-27').split('-').map(Number); return Math.min(360, Math.max(0, Math.round((Date.UTC(2026, 11, 27) - Date.UTC(p[0], p[1] - 1, p[2])) / 864e5))); };
+let end = 0, len = Number(s.period) || 0;
+if (!len) { const a = ago(s.from), b = ago(s.to); end = Math.min(a, b); len = Math.abs(a - b) + 1; }
+const shift = s.compare === 'year' ? 365 : len, cmpOn = s.compare !== 'none';
+const now = Array.from({ length: len }, (_, i) => end + len - 1 - i), prev = now.map(o => o + shift);
+const short = o => { const d = this.date(o); return d.getDate() + ' ' + mon[d.getMonth()] + (d.getFullYear() === 2026 ? '' : ' 2025'); };
+const span = a => a.length === 1 ? short(a[0]) : short(a[0]) + ' al ' + short(a[a.length - 1]);
+const fn = { posts: o => this.count(o), talk: o => Math.round(this.count(o) * this.rate(o)), occ: o => this.occ(o) };
+const posts = sum(now.map(fn.posts)), posts0 = sum(prev.map(fn.posts));
+const talk = sum(now.map(fn.talk)) / posts, talk0 = sum(prev.map(fn.talk)) / posts0;
+const occ = sum(now.map(fn.occ)) / len, occ0 = sum(prev.map(fn.occ)) / len;
+const pair = (names, a, b, ka, kb) => { const rows = names.map((name, i) => ({ name, now: Math.round(a[i] * ka), prev: Math.round(b[i] * kb) })); const top = Math.max(1, ...rows.map(r => cmpOn ? Math.max(r.now, r.prev) : r.now)); return rows.map(r => ({ ...r, w: 100 * r.now / top + '%', pw: 100 * r.prev / top + '%' })); };
+const asks = pair(['Precio por noche', 'Si aceptan mascotas', 'Si hay jacuzzi', 'Cómo llegar', 'Otras'], [22, 14, 11, 8, 6], [19, 7, 12, 8, 6], posts / 143, posts0 / 143);
+const base = sum([0, 1, 2, 3, 4, 5, 6].map(fn.talk)) / 143;
+const kinds = pair(['Fogata o chimenea, en video', 'Vista del bosque', 'Desayuno y comida', 'Promoción con precio', 'Foto del cuarto'], [38, 21, 15, 12, 9], [30, 23, 13, 16, 11], talk / base, talk0 / base);
+const q = sum(asks.map(r => r.now)), q0 = sum(asks.map(r => r.prev));
+const path = (vals, top) => vals.map((v, i) => ((i + .5) * 100 / vals.length).toFixed(2) + ' ' + (100 - v * 100 / top).toFixed(2)).join(' L');
+const fill = (p, n) => 'M' + 50 / n + ' 100 L' + p + ' L' + (100 - 50 / n) + ' 100 Z';
+const kpi = (label, value, a, b, points, series, bg, ink) => {
+a = Math.round(a); b = Math.round(b);
+const d = Math.round(points ? a - b : 100 * (a - b) / (b || 1)), p = path(series, Math.max(...series) * 1.15);
+return { label, value, bg, ink, delta: (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + (points ? ' puntos' : ' %'), deltaInk: d > 0 ? '#1a6b47' : d < 0 ? '#9a3412' : '#475569', note: cmpOn ? (s.compare === 'year' ? 'En 2025: ' : 'Antes: ') + (points ? Math.round(b) + ' %' : Math.round(b).toLocaleString('en-US')) : 'En estas fechas', line: 'M' + p, area: fill(p, series.length) };
+};
+const vals = now.map(fn[s.metric]), vals0 = prev.map(fn[s.metric]);
+const step = s.metric === 'talk' ? 100 : s.metric === 'occ' ? 100 : 10;
+const top = s.metric === 'occ' ? 100 : Math.ceil(Math.max(...vals, ...(cmpOn ? vals0 : [0])) * 1.08 / step) * step;
+const unit = s.metric === 'occ' ? ' %' : '', cur = path(vals, top);
+const c = now.map(fn.posts), mid = [...c].sort((a, b) => a - b)[Math.floor(len / 2)];
+const picks = c.map((v, i) => ({ v, i, o: now[i] })).filter(p => p.v >= mid * 1.35 && p.v >= (c[p.i - 1] ?? 0) && p.v >= (c[p.i + 1] ?? 0)).sort((a, b) => b.v - a.v).slice(0, 3).sort((a, b) => a.o - b.o);
+const chip = on => ({ on, bg: on ? '#d9efec' : '#ffffff', ink: on ? '#0b4f49' : '#334155', line: on ? '#48a69b' : '#cbd5e1' });
+const mark = (id, v) => () => this.setState(p => ({ done: { ...p.done, [id]: v } }));
+const left = this.findings.filter(f => !s.done[f.id]).length;
+const nets = { Instagram: ['#fbe6ef', '#8a2454'], Facebook: ['#e3ecfb', '#1f4f96'], TikTok: ['#e8edf2', '#334155'] };
+const h = s.over !== null && s.over < len ? s.over : null, hx = h === null ? 0 : (h + .5) * 100 / len;
+const metricNames = { posts: 'Publicaciones', talk: 'Comentarios', occ: 'Tu ocupación' };
+const order = ['happy', 'glad', 'calm', 'upset', 'furious'];
+const moodNow = { 7: [38, 31, 19, 8, 4], 30: [36, 32, 20, 8, 4], 90: [35, 31, 21, 8, 5] }[s.period] || [34, 32, 21, 8, 5];
+const moodPrev = s.compare === 'year' ? [29, 31, 23, 11, 6] : [31, 31, 22, 10, 6];
+const rank = f => order.indexOf(f), waiting = this.urgent.filter(u => !s.replied[u.id]).length;
+const typical = 19, cards = this.posts.map(p => ({ ...p, kind: p.video ? 'video' : 'foto', bg: nets[p.net][0], ink: nets[p.net][1], hot: p.n && p.n >= typical * 2 ? 'Más de ' + Math.floor(p.n / typical) + ' veces lo normal' : '', reach: p.n === null ? 'TikTok no da cifras' : p.likes.toLocaleString('en-US') + ' me gusta · ' + p.n + ' comentarios', view: () => this.setState({ view: p.title }) }));
+const shown = cards.filter(p => (s.topic === 'all' || p.topic === s.topic) && (s.who === 'all' || p.from === s.who) && (s.net === 'all' || p.net === s.net) && (!s.videos || p.video)).sort((a, b) => s.sort === 'new' ? b.when - a.when : (b.n ?? -1) - (a.n ?? -1));
+return {
+happy: moodNow[0] + moodNow[1], moodTotal: Math.max(1, Math.round(len * 22 / 7)).toLocaleString('en-US'),
+moods: order.map((id, i) => ({ ...this.faces[id], now: moodNow[i], prev: moodPrev[i] })),
+moodText: order.map((id, i) => this.faces[id].name + ' ' + moodNow[i] + ' %').join(', ') + '.',
+causes: [{ title: 'Lo que más gusta', bg: '#e8f5ee', rows: [['La fogata', 34], ['La vista', 27], ['El trato', 18]] }, { title: 'Lo que más molesta', bg: '#fde9e5', rows: [['Tardan en contestar', 41], ['El agua caliente', 23], ['El camino', 14]] }].map(c => ({ ...c, rows: c.rows.map(([name, n]) => ({ name, n })) })),
+urgentTitle: waiting === 0 ? 'Ya contestaste a todos' : waiting === 1 ? 'Contesta a esta persona' : 'Contesta primero a estas ' + waiting,
+urgent: this.urgent.map(u => ({ ...u, feel: s.feel[u.id] || u.feel })).sort((a, b) => rank(b.feel) - rank(a.feel) || a.id - b.id).map(u => ({ ...u, mood: this.faces[u.feel], open: !s.replied[u.id], closed: !!s.replied[u.id], reply: () => this.setState(p => ({ replied: { ...p.replied, [u.id]: true } })), fix: e => { const v = e.target.value; this.setState(p => ({ feel: { ...p.feel, [u.id]: v } })); } })),
+net: s.net, setNet: e => this.setState({ net: e.target.value }), sort: s.sort, setSort: e => this.setState({ sort: e.target.value }),
+shownText: shown.length + (shown.length === 1 ? ' publicación destacada' : ' publicaciones destacadas') + ' de esta semana', noPosts: shown.length === 0,
+viewer: cards.filter(p => p.title === s.view), closeView: () => this.setState({ view: null }),
+rangeText: 'Del ' + span(now) + (cmpOn ? ', comparado con el ' + span(prev) : ''),
+periods: [['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['pick', 'Elegir fechas']].map(([id, label]) => ({ label, on: s.period === id, pick: () => this.setState({ period: id, over: null }), bg: s.period === id ? '#ffffff' : 'transparent', ink: s.period === id ? '#0b4f49' : '#334155' })),
+compare: s.compare, setCompare: e => this.setState({ compare: e.target.value }),
+custom: s.period === 'pick', from: s.from, to: s.to,
+setFrom: e => { if (e.target.value) this.setState({ from: e.target.value, over: null }); }, setTo: e => { if (e.target.value) this.setState({ to: e.target.value, over: null }); },
+cmpOn,
+kpis: [
+kpi('Publicaciones en la zona', posts.toLocaleString('en-US'), posts, posts0, false, c, '#e3f1fa', '#005c80'),
+kpi('Comentarios por publicación', String(Math.round(talk)), talk, talk0, false, now.map(o => this.rate(o)), '#efe9fa', '#5b3aa0'),
+kpi('Preguntas de la gente', q.toLocaleString('en-US'), q, q0, false, now.map(o => this.count(o) * (4 + this.noise(o))), '#fdeee2', '#8f4312'),
+kpi('Tu ocupación', Math.round(occ) + ' %', occ, occ0, true, now.map(fn.occ), '#e2f3ea', '#1a6b47')
+],
+todoTitle: left === 0 ? 'Listo, ya hiciste lo de esta semana' : left === 1 ? 'Te queda 1 cosa por hacer' : left + ' cosas que hacer esta semana',
+findings: this.findings.map(f => ({ ...f, isFair: f.id === 'fair', isFire: f.id === 'fire', isPets: f.id === 'pets', open: !s.done[f.id], closed: !!s.done[f.id], accept: mark(f.id, true), undo: mark(f.id, false), show: () => this.setState({ topic: f.id, who: 'all', net: 'all', videos: false }) })),
+metrics: Object.keys(metricNames).map(id => ({ ...chip(s.metric === id), label: metricNames[id], pick: () => this.setState({ metric: id }) })),
+nowLabel: span(now), prevLabel: span(prev), yTop: top + unit, yMid: top / 2 + unit,
+line: 'M' + cur, area: fill(cur, len), prevLine: cmpOn ? 'M' + path(vals0, top) : 'M0 0',
+chartText: metricNames[s.metric] + ' por día, del ' + span(now) + '. El máximo fue ' + Math.max(...vals) + unit + '.',
+dots: s.metric === 'posts' ? picks.map(p => ({ n: p.v, x: (p.i + .5) * 100 / len + '%', y: 100 - p.v * 100 / top + '%' })) : [],
+days: now.map((o, i) => ({ over: () => this.setState({ over: i }), bg: h === i ? 'rgba(47,134,173,.14)' : 'transparent' })),
+leave: () => this.setState({ over: null }),
+tip: h === null ? { on: false } : { on: true, x: hx + '%', shift: hx > 55 ? 'calc(-100% - 14px)' : '14px', now: vals[h] + unit, day: short(now[h]), prev: vals0[h] + unit, prevDay: short(prev[h]) },
+ticks: (len < 2 ? [0] : len < 4 ? [0, len - 1] : [0, Math.round((len - 1) / 3), Math.round(2 * (len - 1) / 3), len - 1]).map(i => ({ text: short(now[i]) })),
+peaks: picks.map(p => { const k = this.known[p.o] || { why: 'Sin una causa clara', you: 'Mucha gente publicó, pero de temas distintos.' }, d = this.date(p.o); return { ...k, day: d.getDate(), month: mon[d.getMonth()], occ: Math.round(this.occ(p.o)) + '%' }; }),
+noPeaks: picks.length === 0,
+groups: [{ title: 'Qué pregunta la gente', note: 'En tus publicaciones y en páginas de Facebook', color: '#8fc6e3', rows: asks }, { title: 'Qué hace comentar', note: 'Comentarios de una publicación típica', color: '#bda8e6', rows: kinds }],
+week: [['Lun', 12], ['Mar', 10], ['Mié', 13], ['Jue', 24], ['Vie', 21], ['Sáb', 17], ['Dom', 15]].map(([day, n]) => ({ day, n, h: n * 6 + 'px', color: day === 'Jue' ? '#f0a868' : '#fbe0c8' })),
+who: s.who, setWho: e => this.setState({ who: e.target.value }),
+rivals: [
+[69, 'Molesta que tardes en contestar', 'Cabañas El Encino', 'CE', 'Tu negocio', 1800, 2, 11, 1, 'Te falta', 'Más video. Solo haces 1 de cada 10.', '#e2f3ea', '#ffffff', '#1a6b47', '#0f766e'],
+[88, 'Gusta la vista y la fogata', 'Cabañas del Lago', 'CL', 'Competidor', 2450, 7, 26, 8, 'Lo que mejor le funciona', 'Videos de fogata y neblina', '#ffffff', '#e3f1fa', '#005c80', '#8fc6e3'],
+[81, 'Gusta que acepte mascotas', 'Villa Pino', 'VP', 'Competidor', 2100, 5, 19, 6, 'Lo que mejor le funciona', 'Decir que acepta mascotas', '#ffffff', '#efe9fa', '#5b3aa0', '#bda8e6'],
+[54, 'Molesta el ruido y el camino', 'Bosque Alto', 'BA', 'Competidor', 1900, 3, 12, 4, 'Lo que mejor le funciona', 'Promociones de 2 noches', '#ffffff', '#fdeee2', '#8f4312', '#f0b48a']
+].map(([moodPct, moodWhy, name, initials, role, price, posts, talk, video, bestLabel, best, bg, tone, ink, bar]) => ({ moodPct: name === 'Cabañas El Encino' ? moodNow[0] + moodNow[1] : moodPct, moodWhy, whose: role === 'Competidor' ? 'su' : 'tu', mood: this.faces[moodPct >= 80 ? 'happy' : moodPct >= 60 ? 'glad' : 'upset'], name, initials, role, bestLabel, best, bg, tone, ink, bar, rival: role === 'Competidor', price: '$' + price.toLocaleString('en-US'), rows: [['Publicaciones por semana', posts, 7], ['Comentarios por publicación', talk, 26], ['Videos de cada 10', video, 10]].map(([label, n, max]) => ({ name: label, n, w: 100 * n / max + '%' })), show: () => this.setState({ who: name, topic: 'all', net: 'all', videos: false }) })),
+filters: [['all', 'Todas'], ['fair', 'Feria'], ['fire', 'Fogata'], ['pets', 'Mascotas']].map(([id, label]) => ({ ...chip(s.topic === id), label, pick: () => this.setState({ topic: id }) })).concat([{ ...chip(s.videos), label: 'Solo videos', pick: () => this.setState({ videos: !s.videos }) }]),
+posts: shown,
+sources: s.sources.map(name => ({ name, remove: () => this.setState(p => ({ sources: p.sources.filter(x => x !== name) })) })),
+draft: s.draft,
+type: e => this.setState({ draft: e.target.value }),
+add: () => this.setState(p => { const v = p.draft.trim(); return v && !p.sources.includes(v) ? { sources: [...p.sources, v], draft: '' } : {}; })
+};
+}
+}
+</script>
+</body>
+</html>

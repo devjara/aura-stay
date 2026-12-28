@@ -345,6 +345,8 @@ builder.Services.AddScoped<IcalSyncService>();
 
             builder.Services.AddScoped<RateRuleService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Opportunities.Services.OpportunityService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Zone.Services.ZoneService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Zone.Services.PlanService>();
             builder.Services.Configure<AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceOptions>(
                 builder.Configuration.GetSection(AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceOptions.Section));
             builder.Services.AddHttpClient(AuraStay.Web.Features.Hospitality.Opportunities.Services.MarketPriceClient.ClientName, (services, c) =>

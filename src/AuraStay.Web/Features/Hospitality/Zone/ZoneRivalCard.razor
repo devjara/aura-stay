@@ -1,0 +1,48 @@
+<article class="zone-rival" data-tone="@(Rival.IsOwn ? "own" : Tones[Position % Tones.Length])">
+    <div class="zone-rival__who">
+        <span class="zone-rival__mark" aria-hidden="true">@if (Rival.IsOwn) { <i class="ti ti-home"></i> } else { @Initials(Rival.Name) }</span>
+        <div><h3>@Rival.Name</h3><span>@(Rival.IsOwn ? "Tu negocio" : "Competidor")</span></div>
+    </div>
+    <div class="zone-rival__price"><strong>@(Rival.Price is { } price ? Money.Format(price) : "Sin precio")</strong><span>por noche</span></div>
+    @foreach (var measure in Rival.Measures)
+    {
+        <div class="zone-rival__measure" @key="measure.Label">
+            <div><span>@measure.Label</span><strong>@measure.Value</strong></div>
+            <div class="zone-rival__bar" aria-hidden="true"><div style="width: @measure.Share%"></div></div>
+        </div>
+    }
+    <div class="zone-rival__position">
+        <span class="zone-rival__trend" aria-hidden="true"><i class="@(Rival.Trend switch { > 0 => "ti ti-arrow-up", < 0 => "ti ti-arrow-down", _ => "ti ti-equal" })"></i></span>
+        <div><strong>@Rival.Position</strong><span>@Rival.Detail</span></div>
+    </div>
+    <div class="zone-rival__best">
+        <span>@Rival.BestLabel</span>
+        <strong>@Rival.Best</strong>
+        @if (Rival.Posts > 0)
+        {
+            <a href="/hospitality/opportunities/zone#zone-posts" @onclick="OnShowPosts">@(Rival.IsOwn ? "Ver tus publicaciones" : "Ver sus publicaciones")</a>
+        }
+        else
+        {
+            <button type="button" @onclick="OnAddPost">Guardar una</button>
+        }
+    </div>
+</article>
+
+@code {
+    private static readonly string[] Tones = ["blue", "lilac", "peach"];
+
+    [Parameter, EditorRequired] public ZoneRival Rival { get; set; } = null!;
+
+    /// <summary>Su lugar entre los competidores; decide el color.</summary>
+    [Parameter] public int Position { get; set; }
+
+    [Parameter] public EventCallback OnShowPosts { get; set; }
+    [Parameter] public EventCallback OnAddPost { get; set; }
+
+    private static string Initials(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 3 && char.IsLetter(w[0])).Take(2).ToList();
+        return words.Count == 0 ? name[..1].ToUpper(ZoneText.Culture) : string.Concat(words.Select(w => char.ToUpper(w[0], ZoneText.Culture)));
+    }
+}

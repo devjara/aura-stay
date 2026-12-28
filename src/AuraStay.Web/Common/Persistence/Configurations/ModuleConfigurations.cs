@@ -700,6 +700,7 @@ public sealed class GuestEmailRuleConfiguration : IEntityTypeConfiguration<Guest
             .WithMany()
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

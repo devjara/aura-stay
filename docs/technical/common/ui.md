@@ -82,11 +82,19 @@ Por petición del usuario, los botones de Reglas de tarifa son la referencia par
 
 Las propiedades de tamaño usan `!important` porque las utilidades del tema y los estilos de CMS antes imponían tamaños distintos. No se alteran colores, estados, permisos ni manejadores. Los días de calendario, chips, pestañas y cierres mantienen su control específico. Las cabeceras con breadcrumb envuelven sus acciones en móvil; `RowActions` también permite varias líneas. El tamaño es mínimo para admitir etiquetas que requieran más de una línea.
 
+### `Carousel/CardSlider.razor`
+
+- Fila de tarjetas: caben cuatro y con más se desliza, con el dedo o con flechas. Las flechas solo salen si sobra contenido, así que en una pantalla angosta aparecen antes.
+- El script mira tamaño y número de tarjetas; la pantalla no le avisa de nada.
+
 ### `Forms/AppDatePicker.razor` y `AppDatePicker.razor.js`
 
 - Calendario compartido de AuraStay con Flatpickr en español, entrada visible de solo lectura y formato de presentación local. `Min` y `Max` se aplican al selector y a `SelectAsync`; `MonthOnly` conserva el selector mensual de Disponibilidad.
 - `Disabled` es opcional y vale falso por defecto. Deshabilita la entrada original y la visible, cierra el calendario y descarta callbacks de selección; los consumidores existentes conservan su comportamiento.
 - `OpenAsync` enfoca la entrada visible y abre el calendario mediante el módulo del componente. No actúa cuando está deshabilitado, eliminado o aún sin inicializar. Propinas lo usa desde «Consultar otro día».
+- `Value` admite vacío: se ve `Placeholder` y la pantalla decide si es obligatorio. `Invalid` marca el campo en rojo; el mensaje lo pone la pantalla debajo.
+- `OnClear` muestra el botón para quitar una fecha opcional. Sin él, una fecha ya elegida solo se puede cambiar.
+- Dentro de un `AppDialog` el calendario se cuelga del propio `<dialog>` y se coloca con `position: fixed`: colgado del `body` quedaría detrás de la ventana y sin poder tocarse. Escape cierra primero el calendario y el siguiente, la ventana.
 - Si `Min` y `Max` coinciden, el popup recibe `aurastay-date-single-day`: el tema atenúa los demás días y les quita interacción de puntero. Propinas usa este modo operativo y abre desde «Ver día del servicio». Los demás calendarios conservan sus propios límites.
 
 ### `Common/Ui/Forms/CodeField.razor`: `UpdateOnInput`
@@ -205,6 +213,8 @@ botones de RowActions se pintaban y no hacían nada.
 ### [`Common/Ui/Empty/`](../../../src/AuraStay.Web/Common/Ui/Empty/) · vistas sin contenido · 23 de diciembre de 2026
 
 #### `EmptyState`
+
+- Va centrado en todo el ancho de lo que sustituye. Si comparte fila o cuadrícula, ocupa la fila entera (`grid-column: 1 / -1`), y las columnas que sin datos no sirven se quitan, como la lista y la carta de Servicio sin mesas.
 
 La única forma de decir «aquí no hay nada» en el panel. La pantalla dice **por
 qué** está vacía (`EmptyKind`) y el componente pone color, icono y botón:
@@ -602,6 +612,8 @@ botones salen desactivados y el «1–3 de 3» sigue diciendo cuántos hay.
 
 Con la lista vacía no se pinta: encima ya está el mensaje de «sin llegadas
 este día», y un paginador debajo de eso no pagina nada.
+
+`Large` da el tamaño de Reservas, Bloqueos y Reglas, para las tablas principales de una vista. Sin él sale el chico, el de tarjetas y paneles.
 
 Nunca sale en papel: `d-print-none`.
 

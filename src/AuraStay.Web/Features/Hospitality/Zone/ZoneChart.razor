@@ -1,0 +1,95 @@
+@using System.Globalization
+@using System.Text
+@using AuraStay.Web.Features.Hospitality.Opportunities.Models
+
+<figure class="zone-chart">
+    <div class="zone-chart__legend" aria-hidden="true">
+        <span><i class="is-own"></i>@ZoneText.Range(Range, Today)</span>
+        @if (ComparedRange is { } compared)
+        {
+            <span><i class="is-before"></i>@ZoneText.Range(compared, Today)</span>
+        }
+        @if (Dates.Count > 0)
+        {
+            <span><i class="is-date"></i>Fecha fuerte</span>
+        }
+    </div>
+    <div class="zone-chart__frame">
+        <div class="zone-chart__scale" aria-hidden="true"><span>100 %</span><span>50 %</span><span>0 %</span></div>
+        <div class="zone-chart__plot" role="img" aria-label="@Summary">
+            @foreach (var date in Dates)
+            {
+                <span class="zone-chart__date" @key="date" style="left: @X(Math.Max(0, date.From.DayNumber - Range.From.DayNumber))%; right: @X(Math.Max(0, Range.To.DayNumber - date.To.DayNumber))%"></span>
+            }
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path class="zone-chart__area" d="@($"{Line(n => n.Percent)} L{Center(Nights.Count - 1)} 100 L{Center(0)} 100 Z")" />
+                @if (ComparedRange is not null)
+                {
+                    <path class="zone-chart__before" d="@Line(n => n.Compared ?? 0)" />
+                }
+                <path class="zone-chart__own" d="@Line(n => n.Percent)" />
+            </svg>
+            <div class="zone-chart__nights" aria-hidden="true">
+                @for (var i = 0; i < Nights.Count; i++)
+                {
+                    var night = Nights[i];
+                    <div class="@(i < Nights.Count / 3 ? "is-start" : i >= Nights.Count - Nights.Count / 3 ? "is-end" : null)" @key="night.Date">
+                        <span class="zone-chart__tip">
+                            <strong>@night.Date.ToString("ddd d MMM", ZoneText.Culture)</strong>
+                            <span>@night.Percent % ocupado</span>
+                            @if (night.Compared is { } before) { <span>Antes: @before %</span> }
+                            @if (Dates.FirstOrDefault(d => d.From <= night.Date && d.To > night.Date) is { } strong) { <span>@strong.Name</span> }
+                        </span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="zone-chart__days" aria-hidden="true">
+        @foreach (var index in Ticks)
+        {
+            <span @key="index" style="left: @Center(index)%">@ZoneText.Day(Nights[index].Date, Today)</span>
+        }
+    </div>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public ZoneRange Range { get; set; }
+    [Parameter] public ZoneRange? ComparedRange { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<ZoneNight> Nights { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<StrongDate> Dates { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private IEnumerable<int> Ticks
+    {
+        get
+        {
+            var count = Math.Min(5, Nights.Count);
+            return count < 2 ? [0] : Enumerable.Range(0, count).Select(i => i * (Nights.Count - 1) / (count - 1)).Distinct();
+        }
+    }
+
+    private string Summary
+    {
+        get
+        {
+            var best = Nights.MaxBy(n => n.Percent)!;
+            var worst = Nights.MinBy(n => n.Percent)!;
+            return $"Ocupación por noche, {ZoneText.Range(Range, Today)}. La más alta, {best.Percent} % el {ZoneText.Day(best.Date, Today)}; la más baja, {worst.Percent} % el {ZoneText.Day(worst.Date, Today)}.";
+        }
+    }
+
+    private string Line(Func<ZoneNight, int> value)
+    {
+        var path = new StringBuilder();
+
+        for (var i = 0; i < Nights.Count; i++)
+            path.Append(CultureInfo.InvariantCulture, $"{(i == 0 ? 'M' : 'L')}{Center(i)} {100 - Math.Min(100, value(Nights[i]))} ");
+
+        return path.ToString().TrimEnd();
+    }
+
+    private string X(double night) => (100 * night / Range.Days).ToString("0.###", CultureInfo.InvariantCulture);
+
+    private string Center(int night) => X(night + .5);
+}

@@ -18,7 +18,7 @@ public sealed record StrongDate(string Name, DateOnly From, DateOnly To, DemandL
 }
 
 /// <summary>Un competidor y lo que cobra una noche de fin de semana.</summary>
-public sealed record CompetitorPrice(string Name, decimal Price, DateTime SeenAtUtc, string? SourceToken = null);
+public sealed record CompetitorPrice(string Name, decimal Price, DateTime SeenAtUtc, string? SourceToken = null, Guid Id = default);
 
 /// <summary>Lo que identifica una idea mientras se decide.</summary>
 public sealed record IdeaKey(Guid UnitId, PriceIdeaKind Kind, DateOnly From, DateOnly To);
@@ -61,7 +61,8 @@ public sealed record OpportunityBoard(DateOnly Today, IReadOnlyList<UnitLimits> 
 }
 
 /// <summary>Una feria tal como se teclea. <c>Through</c> es el último día.</summary>
-public sealed record LocalEventDraft(string Name, DateOnly From, DateOnly Through, DemandLevel Demand);
+public sealed record LocalEventDraft(string Name, DateOnly From, DateOnly Through, DemandLevel Demand, string? Place = null, string? Details = null,
+    string? SourceUrl = null);
 
 /// <summary>Un renglón de la lista de competidores tal como se teclea.</summary>
 public sealed record CompetitorDraft(string Name, decimal WeekendPrice, string? SourceToken = null);
@@ -75,7 +76,7 @@ public static class OpportunityText
     {
         PriceIdeaKind.Gap => "Noche vacía",
         PriceIdeaKind.Market => "Precio del mercado",
-        _ => "Feria o festivo"
+        _ => "Fecha fuerte"
     };
 
     public static string Icon(PriceIdeaKind kind) => kind switch
@@ -96,6 +97,10 @@ public static class OpportunityText
     public static string Span(DateOnly from, DateOnly to) => from.Month == to.Month && from.Year == to.Year
         ? $"{from.Day} al {to.ToString("d 'de' MMMM", Culture)}"
         : $"{from.ToString("d 'de' MMMM", Culture)} al {to.ToString("d 'de' MMMM", Culture)}";
+
+    /// <summary>De dónde salió el precio de un competidor y cuándo se vio.</summary>
+    public static string Seen(CompetitorPrice competitor) =>
+        $"{(competitor.SourceToken is null ? "Escrito a mano" : "Se actualiza solo · visto")} el {competitor.SeenAtUtc.ToLocalTime().ToString("d MMM", Culture).TrimEnd('.')}";
 
     internal static decimal Gain(PriceIdeaKind kind, decimal price, int nights, decimal currentAmount) =>
         kind == PriceIdeaKind.Gap ? price * nights : price * nights - currentAmount;

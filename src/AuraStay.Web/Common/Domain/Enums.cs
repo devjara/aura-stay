@@ -504,6 +504,24 @@ public enum DemandLevel
     High
 }
 
+/// <summary>La red de una publicación o de una cuenta que se sigue.</summary>
+public enum SocialNetwork
+{
+    Instagram,
+    Facebook,
+    TikTok
+}
+
+/// <summary>Cada publicación del plan de una fecha fuerte.</summary>
+public enum PostStep
+{
+    Announce,
+    Show,
+    Price,
+    LastCall,
+    Arrive
+}
+
 /// <summary>De dónde sale una idea de precio.</summary>
 public enum PriceIdeaKind
 {

@@ -1,0 +1,321 @@
+@page "/hospitality/opportunities/upcoming"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using System.Text
+@using Microsoft.JSInterop
+@using AuraStay.Web.Common.Security
+@using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Features.Hospitality.IcalSync.Services
+@using AuraStay.Web.Features.Hospitality.Opportunities
+@using AuraStay.Web.Features.Hospitality.Opportunities.Models
+@using AuraStay.Web.Features.Hospitality.Opportunities.Services
+
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
+@inject PlanService Store
+@inject OpportunityService Events
+@inject IJSRuntime Js
+@inject TimeProvider Clock
+@inject ILogger<Upcoming> Log
+
+<PageTitle>Lo que viene · AuraStay</PageTitle>
+
+<OpportunityViews />
+
+<div class="d-flex align-items-end justify-content-between flex-wrap gap-3 mb-3">
+    <div>
+        <h1 class="page-title fw-medium fs-18 mb-0">Lo que viene</h1>
+        <span class="text-muted fs-12">Adelántate a cada temporada y ten listo qué publicar.</span>
+    </div>
+    @if (_board is { Units: > 0 })
+    {
+        <button type="button" class="btn btn-primary" @onclick="() => OpenAsync(null)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Anotar una fecha</button>
+    }
+</div>
+
+@if (_failure is { } failure)
+{
+    <LoadError What="lo que viene" Failure="failure" Size="EmptySize.Page" OnRetry="ReloadAsync" />
+}
+else if (_board is not { } board)
+{
+    <Skeleton Shape="SkeletonShape.Report" Label="Revisando las próximas fechas…" />
+}
+else if (board.Units == 0)
+{
+    <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Units" Title="Primero agrega tus unidades" Text="Con sus precios y reservas podremos armar tu plan." />
+}
+else if (Current is not { } season)
+{
+    <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="Sin fechas fuertes cerca" Text="Anota el próximo evento de tu zona y armamos tu plan de publicaciones." Action="Anotar una fecha" OnAction="() => OpenAsync(null)" />
+}
+else
+{
+    <section class="plan-hero" aria-labelledby="plan-hero-title">
+        <div class="plan-hero__art" aria-hidden="true">
+            <svg viewBox="0 24 400 276" preserveAspectRatio="xMidYMax meet"><path d="M-900 214H1V300H-900zM399 172H1300V300H399z" fill="#f6d3b3"></path><path d="M-900 276H1300V300H-900z" fill="#e3b48c"></path><path d="M-900 44H0M400 44H1300" fill="none" stroke="#b9703c" stroke-width="2"></path><circle cx="318" cy="88" r="28" fill="#ffd79a"></circle><path d="M0 214Q100 150 200 196T400 172V300H0Z" fill="#f6d3b3"></path><path d="M0 44Q100 84 200 50T400 44" fill="none" stroke="#b9703c" stroke-width="2"></path><path d="M32 55l30 8-18 27zM204 49l28-2-11 28z" fill="#7cc3b8"></path><path d="M88 68l32 0-16 28zM262 44l30 2-17 26z" fill="#e58a6b"></path><path d="M146 63l32-5-13 29zM322 48l30 2-16 26z" fill="#a98ddb"></path><path d="M52 190h132v92H52z" fill="#fff"></path><path d="M38 194l80-58 80 58z" fill="#e58a6b"></path><path d="M100 149l18-13 18 13 12 45H88z" fill="#f7b79c"></path><path d="M100 226h36v56h-36z" fill="#c88d63"></path><path d="M230 206h116v76H230z" fill="#fff"></path><path d="M216 210l72-42 72 42z" fill="#7cc3b8"></path><path d="M250 228h76v18h-76z" fill="#f3e2cf"></path><path d="M0 276h400v24H0z" fill="#e3b48c"></path></svg>
+        </div>
+        <div class="plan-hero__body">
+            <div>
+                <span class="plan-hero__when">@DaysLeft(season, board.Today)</span>
+                <h2 id="plan-hero-title">@season.Name: del @OpportunityText.Span(season.From, season.To)</h2>
+                <p class="mb-0">@Advice(season, board)</p>
+            </div>
+            @if (season.Event is { } saved)
+            {
+                <dl class="plan-facts">
+                    <div><dt>Dónde</dt><dd class="@(saved.Place is null ? "is-missing" : null)">@(saved.Place ?? "Falta anotarlo")</dd></div>
+                    <div><dt>Qué anuncian</dt><dd class="@(saved.Details is null ? "is-missing" : null)">@(saved.Details ?? "Falta anotarlo")</dd></div>
+                    <div><dt>Anuncio</dt><dd class="@(saved.SourceUrl is null ? "is-missing" : null)">
+                        @if (saved.SourceUrl is { } source) { <a href="@source" target="_blank" rel="noopener noreferrer">Ver la publicación</a> } else { <text>Sin enlace</text> }
+                    </dd></div>
+                </dl>
+                <button type="button" class="btn btn-light align-self-start" @onclick="() => OpenAsync(season)">Corregir los datos</button>
+            }
+        </div>
+    </section>
+
+    <section class="plan-panel" aria-labelledby="plan-seasons">
+        <div class="plan-head">
+            <div><h2 id="plan-seasons">Cuándo empezar con cada temporada</h2><span class="plan-muted">Toca una para ver su plan.</span></div>
+            <div class="plan-legend" aria-hidden="true"><span><i class="is-publish"></i>Publica</span><span><i class="is-book"></i>La gente reserva</span><span><i class="is-date"></i>La fecha</span></div>
+        </div>
+        @foreach (var item in board.Seasons)
+        {
+            <button type="button" class="plan-season" @key="(item.Name, item.From)" aria-pressed="@(item == season ? "true" : "false")" @onclick="() => Pick(item)">
+                <span class="plan-season__name"><strong>@item.Name</strong><span class="plan-muted">@OpportunityText.Span(item.From, item.To)</span></span>
+                <span class="plan-season__line" aria-hidden="true">
+                    @if (item.Steps.Count > 0 && item.FreeUnits > 0) { <i class="is-publish" style="@Bar(board, PublishFrom(item), item.From)"></i> }
+                    <i class="is-book" style="@Bar(board, item.BooksFrom, item.From)"></i>
+                    <i class="is-date" style="@Bar(board, item.From, item.To)"></i>
+                </span>
+                <span class="plan-season__status @(item.Next?.On == board.Today && item.FreeUnits > 0 ? "is-now" : null)">@Status(item, board.Today)</span>
+            </button>
+        }
+        <div class="plan-months" aria-hidden="true"><span></span><span class="plan-months__line">
+            @foreach (var month in Months(board.Today))
+            {
+                <i @key="month" style="left: @X(board, month)%">@month.ToString("MMM", ZoneText.Culture).TrimEnd('.')</i>
+            }
+        </span><span></span></div>
+    </section>
+
+    <div class="plan-columns">
+        <section class="plan-panel plan-columns__main" aria-labelledby="plan-steps">
+            <div class="plan-head">
+                <div><h2 id="plan-steps">Tu plan para @season.Name</h2><span class="plan-muted">@Progress(season, board.Today)</span></div>
+                <button type="button" class="btn btn-light" @onclick="() => DownloadAsync(season)"><i class="ti ti-calendar-down me-1" aria-hidden="true"></i>Llevar a mi calendario</button>
+            </div>
+            <ol class="plan-steps">
+                @foreach (var step in season.Steps)
+                {
+                    <li @key="(season.Name, season.From, step.Step)" class="@(step.IsDone ? "is-done" : step.On == board.Today ? "is-now" : null)">
+                        <span class="plan-day"><strong>@step.On.Day</strong><span>@step.On.ToString("MMM", ZoneText.Culture).TrimEnd('.')</span></span>
+                        <div class="plan-step">
+                            <h3>@step.Title</h3>
+                            <span class="plan-muted">@step.Why</span>
+                            <span class="plan-step__format">@step.Format</span>
+                            <p>@step.Text</p>
+                        </div>
+                        <div class="plan-actions">
+                            <button type="button" class="btn btn-light" @onclick="() => CopyAsync(step)">Copiar texto</button>
+                            <button type="button" class="btn @(step.IsDone ? "btn-light" : "btn-primary")" disabled="@_busy" @onclick="() => MarkAsync(season, step)">@(step.IsDone ? "Deshacer" : "Ya la publiqué")</button>
+                        </div>
+                    </li>
+                }
+            </ol>
+        </section>
+        <div class="plan-columns__side">
+            <section class="plan-panel is-free" aria-labelledby="plan-free">
+                <h2 id="plan-free">Cómo vas para esa fecha</h2>
+                <div><strong class="plan-free">@season.FreeUnits</strong> de @board.Units @(board.Units == 1 ? "unidad libre" : "unidades libres")</div>
+                <div class="plan-meter"><span style="width: @((100 * (board.Units - season.FreeUnits) / board.Units).ToString(CultureInfo.InvariantCulture))%"></span></div>
+                <a class="btn btn-primary" href="/hospitality/opportunities">Revisar el precio</a>
+            </section>
+            <section class="plan-panel" aria-labelledby="plan-why">
+                <h2 id="plan-why">Por qué estas fechas</h2>
+                <div><strong>Tus reservas</strong><span class="plan-muted">@LeadText(season)</span></div>
+                <div><strong>La fecha</strong><span class="plan-muted">@(season.Event is null ? "Es un festivo del calendario." : "La anotaste tú. Si la cambian, corrígela y el plan se mueve con ella.")</span></div>
+                <div><strong>Los anuncios</strong><span class="plan-muted">Todavía no se leen solos. Si ves uno, anótalo con su enlace.</span></div>
+            </section>
+        </div>
+    </div>
+}
+
+@if (_editing && _board is { } open)
+{
+    <LocalEventModal Today="open.Today" Saved="_edited?.Event" OnClose="() => _editing = false" OnSubmit="SaveEventAsync" />
+}
+
+@code {
+    /// <summary>La fecha que se abre primero, si se llega desde «Tu zona».</summary>
+    [SupplyParameterFromQuery(Name = "from")] private DateOnly? Requested { get; set; }
+
+    private PlanBoard? _board;
+    private LoadFailure? _failure;
+    private (string Name, DateOnly From)? _picked;
+    private Season? _edited;
+    private bool _editing;
+    private bool _busy;
+
+    /// <summary>La elegida; si no hay, la primera que pide publicar hoy, o la más cercana.</summary>
+    private Season? Current => _board is not { } board ? null
+        : board.Seasons.FirstOrDefault(s => (s.Name, s.From) == _picked)
+            ?? board.Seasons.FirstOrDefault(s => s.FreeUnits > 0 && s.Next?.On == board.Today)
+            ?? board.Seasons.FirstOrDefault();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        _picked = _board?.Seasons.Where(s => s.From == Requested).Select(s => ((string, DateOnly)?)(s.Name, s.From)).FirstOrDefault();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _board = await Store.LoadAsync();
+            _failure = null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _failure = Log.ReportLoad(ex, "lo que viene");
+        }
+    }
+
+    private void Pick(Season season) => _picked = (season.Name, season.From);
+
+    private async Task OpenAsync(Season? season)
+    {
+        if (!await Gate.CheckAsync(ModuleAccess.Pricing))
+            return;
+
+        _edited = season;
+        _editing = true;
+    }
+
+    private async Task<string?> SaveEventAsync(LocalEventDraft draft)
+    {
+        if (await TryAsync(() => Events.SaveLocalEventAsync(_edited?.LocalEventId, draft)) is { } error)
+            return error;
+
+        _editing = false;
+        await ReloadAsync();
+        _picked = _board?.Seasons.Where(s => s.LocalEventId is not null && s.From == draft.From).Select(s => ((string, DateOnly)?)(s.Name, s.From)).FirstOrDefault();
+        Toasts.Success("Fecha guardada. Tu plan está listo.");
+        StateHasChanged();
+        return null;
+    }
+
+    private async Task MarkAsync(Season season, PlanStep step)
+    {
+        if (_busy || !await Gate.CheckAsync(ModuleAccess.Pricing))
+            return;
+
+        _busy = true;
+
+        try
+        {
+            Pick(season);
+            var error = await TryAsync(() => Store.SetDoneAsync(season.Name, season.From, season.LocalEventId, step.Step, !step.IsDone));
+            await ReloadAsync();
+
+            if (error is not null)
+                Toasts.Error(error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CopyAsync(PlanStep step)
+    {
+        if (await Js.InvokeAsync<bool>("auraStayCopyText", step.Text))
+            Toasts.Success("Texto copiado.");
+        else
+            Toasts.Error("No se pudo copiar. Selecciona el texto y cópialo a mano.");
+    }
+
+    private async Task DownloadAsync(Season season)
+    {
+        var steps = season.Steps.Where(s => !s.IsDone)
+            .Select(s => new IcalBusyRange($"plan-{season.From:yyyyMMdd}-{season.LocalEventId?.ToString("N") ?? "festivo"}-{s.Step}", s.On, s.On.AddDays(1), $"Publicar: {s.Title} ({season.Name})"));
+        var calendar = IcalCalendar.Write($"Plan de {season.Name}", steps, Clock.GetUtcNow().UtcDateTime);
+        await Js.InvokeVoidAsync("auraStayDownloadBytes", $"plan-{season.From:yyyy-MM-dd}.ics", Convert.ToBase64String(Encoding.UTF8.GetBytes(calendar)), "text/calendar");
+    }
+
+    private async Task<string?> TryAsync(Func<Task<string?>> change)
+    {
+        try
+        {
+            return await change();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Log.ReportAction(ex);
+        }
+    }
+
+    private static string DaysLeft(Season season, DateOnly today) => (season.From.DayNumber - today.DayNumber) switch
+    {
+        1 => "Empieza mañana",
+        var days => $"Faltan {days} días"
+    };
+
+    private static string Advice(Season season, PlanBoard board)
+    {
+        if (season.FreeUnits == 0)
+            return "Ya no tienes unidades libres todos esos días. No hace falta anunciarte.";
+
+        return season.Next switch
+        {
+            null => "Ya hiciste todo el plan.",
+            { } next when next.On == board.Today => $"Hoy toca: {next.Title.ToLower(ZoneText.Culture)}.",
+            { } next => $"Tu próxima publicación es el {next.On.ToString("d 'de' MMMM", ZoneText.Culture)}."
+        };
+    }
+
+    private static string Status(Season season, DateOnly today) => season switch
+    {
+        { FreeUnits: 0 } => "Sin unidades libres",
+        { Next: null } => "Plan terminado",
+        { Next.On: var on } when on == today => "Publica hoy",
+        { Next.On: var on } => $"Publica el {ZoneText.Day(on, today)}"
+    };
+
+    private static string Progress(Season season, DateOnly today)
+    {
+        var done = season.Steps.Count(s => s.IsDone);
+        var count = season.Steps.Count == 1 ? "1 publicación." : $"{season.Steps.Count} publicaciones.";
+        return season.Next is not { } next
+            ? "Ya hiciste todo. Bien."
+            : $"{(done > 0 ? $"{done} de {season.Steps.Count} listas." : count)} La siguiente: {(next.On == today ? "hoy" : ZoneText.Day(next.On, today))}.";
+    }
+
+    private static string LeadText(Season season) => season.Lead switch
+    {
+        { Source: LeadSource.Default } => $"Aún no hay suficientes para saberlo. Usamos {PlanRules.DefaultLead} días antes.",
+        { Source: LeadSource.OtherDates } lead => $"La mitad entró {Days(lead.Days)} en tus otras fechas fuertes ({lead.Bookings} reservas).",
+        var lead => $"La mitad entró {Days(lead.Days)} las veces pasadas ({lead.Bookings} reservas)."
+    };
+
+    private static string Days(int days) => days switch { 0 => "el mismo día", 1 => "1 día antes", _ => $"{days} días antes" };
+
+    private static DateOnly PublishFrom(Season season) => season.Steps.Min(s => s.On);
+
+    private static IEnumerable<DateOnly> Months(DateOnly today) =>
+        Enumerable.Range(1, 4).Select(i => new DateOnly(today.Year, today.Month, 1).AddMonths(i)).Where(m => m < today.AddDays(PlanRules.HorizonDays - 5));
+
+    private static string X(PlanBoard board, DateOnly day) =>
+        (100d * Math.Clamp(day.DayNumber - board.Today.DayNumber, 0, PlanRules.HorizonDays) / PlanRules.HorizonDays).ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Bar(PlanBoard board, DateOnly from, DateOnly to)
+    {
+        var start = Math.Clamp(from.DayNumber - board.Today.DayNumber, 0, PlanRules.HorizonDays);
+        var end = Math.Clamp(to.DayNumber - board.Today.DayNumber, 0, PlanRules.HorizonDays);
+        return string.Create(CultureInfo.InvariantCulture, $"left: {100d * start / PlanRules.HorizonDays:0.##}%; width: {100d * (end - start) / PlanRules.HorizonDays:0.##}%");
+    }
+}

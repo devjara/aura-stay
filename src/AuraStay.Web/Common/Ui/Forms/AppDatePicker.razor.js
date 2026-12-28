@@ -15,6 +15,18 @@ function clampYear(picker) {
     lockYear(picker);
 }
 
+function placeInDialog(picker) {
+    const field = picker.altInput.getBoundingClientRect();
+    const popup = picker.calendarContainer;
+    const below = field.bottom + 4;
+    const top = below + popup.offsetHeight <= window.innerHeight - 8 ? below : field.top - popup.offsetHeight - 4;
+    popup.classList.remove('arrowTop', 'arrowBottom');
+    popup.style.position = 'fixed';
+    popup.style.right = 'auto';
+    popup.style.top = `${Math.max(8, Math.min(top, window.innerHeight - popup.offsetHeight - 8))}px`;
+    popup.style.left = `${Math.max(8, Math.min(field.left, window.innerWidth - popup.offsetWidth - 8))}px`;
+}
+
 // Reutiliza Flatpickr y su plugin de meses, cargados una sola vez por Vyzor.
 export function sync(root, receiver, options) {
     let entry = pickers.get(root);
@@ -24,12 +36,15 @@ export function sync(root, receiver, options) {
     }
     if (!entry) {
         const input = root.querySelector('input');
+        const dialog = root.closest('dialog');
+        const host = dialog ?? root.closest('[role="dialog"]');
         const picker = window.flatpickr(input, {
+            ...(dialog ? { appendTo: dialog, position: placeInDialog } : {}),
             locale: 'es', disableMobile: true, allowInput: false,
             dateFormat: 'Y-m-d', altInput: true, altFormat: options.monthOnly ? 'F Y' : 'd M Y',
             plugins: options.monthOnly ? [new window.monthSelectPlugin({ shorthand: false, dateFormat: 'Y-m-d', altFormat: 'F Y' })] : [],
             minDate: options.min || undefined, maxDate: options.max || undefined,
-            defaultDate: options.value,
+            defaultDate: options.value || undefined,
             onOpen: (_, __, picker) => lockYear(picker),
             onYearChange: (_, __, picker) => clampYear(picker),
             onChange: dates => {
@@ -47,18 +62,31 @@ export function sync(root, receiver, options) {
         for (const type of ['beforeinput', 'paste', 'drop', 'keydown']) picker.calendarContainer.addEventListener(type, preventYearEdit, true);
         picker.calendarContainer.classList.add('aurastay-date-popup');
         picker.altInput.id = `${input.id}-display`;
-        entry = { picker, monthOnly: options.monthOnly, disposed: false, preventYearEdit };
+        const keepDialogOpen = event => {
+            if (event.key !== 'Escape' || !picker.isOpen) return;
+            event.preventDefault();
+            event.stopPropagation();
+            picker.close();
+        };
+        const closeOnScroll = event => {
+            if (picker.isOpen && !picker.calendarContainer.contains(event.target)) picker.close();
+        };
+        host?.addEventListener('keydown', keepDialogOpen, true);
+        dialog?.addEventListener('scroll', closeOnScroll, true);
+        entry = { picker, monthOnly: options.monthOnly, disposed: false, preventYearEdit, dialog, host, keepDialogOpen, closeOnScroll };
         pickers.set(root, entry);
     }
     entry.picker.set('minDate', options.min || undefined);
     entry.picker.set('maxDate', options.max || undefined);
     entry.picker.input.disabled = !!options.disabled;
     entry.picker.altInput.disabled = !!options.disabled;
+    entry.picker.altInput.classList.toggle('is-invalid', !!options.invalid);
+    entry.picker.altInput.setAttribute('aria-invalid', String(!!options.invalid));
     if (options.disabled) entry.picker.close();
     entry.picker.calendarContainer.classList.toggle('aurastay-date-single-day', !!options.min && options.min === options.max);
     clampYear(entry.picker);
     const current = entry.picker.selectedDates[0];
-    if (!current || entry.picker.formatDate(current, 'Y-m-d') !== options.value) entry.picker.setDate(options.value, false, 'Y-m-d');
+    if ((current ? entry.picker.formatDate(current, 'Y-m-d') : null) !== (options.value ?? null)) entry.picker.setDate(options.value, false, 'Y-m-d');
 }
 
 export function open(root) {
@@ -73,6 +101,8 @@ export function disconnect(root) {
     if (!entry) return;
     entry.disposed = true;
     for (const type of ['beforeinput', 'paste', 'drop', 'keydown']) entry.picker.calendarContainer.removeEventListener(type, entry.preventYearEdit, true);
+    entry.host?.removeEventListener('keydown', entry.keepDialogOpen, true);
+    entry.dialog?.removeEventListener('scroll', entry.closeOnScroll, true);
     entry.picker.destroy();
     pickers.delete(root);
 }

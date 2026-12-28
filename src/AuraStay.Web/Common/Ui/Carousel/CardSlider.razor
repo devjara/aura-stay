@@ -1,0 +1,45 @@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+
+<div class="card-slider" role="group" aria-label="@Label" @ref="_root">
+    <div class="card-slider__track">@ChildContent</div>
+    <div class="card-slider__nav" hidden>
+        <button type="button" class="btn btn-light btn-icon" data-step="-1" aria-label="Ver anteriores"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-light btn-icon" data-step="1" aria-label="Ver siguientes"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            _module = await Js.InvokeAsync<IJSObjectReference>("import", "./Common/Ui/Carousel/CardSlider.razor.js");
+            await _module.InvokeVoidAsync("connect", _root);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null)
+            return;
+
+        try
+        {
+            await _module.InvokeVoidAsync("disconnect", _root);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

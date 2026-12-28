@@ -15,7 +15,7 @@ public sealed class ReportingService(IDbContextFactory<AppDbContext> dbFactory)
     /// <summary>
     /// Estados que ocupan inventario.
     /// </summary>
-    private static readonly BookingStatus[] OccupyingStatuses =
+    internal static readonly BookingStatus[] OccupyingStatuses =
     [
         BookingStatus.Pending,
         BookingStatus.Confirmed,

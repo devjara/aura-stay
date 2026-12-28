@@ -64,6 +64,15 @@ alcance; el perfil decide los módulos. Asignar el perfil de sistema pone
 | `ReplacedByTokenId` | `Guid?` | **FK** → `auth.RefreshTokens` | Trazabilidad de rotación |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de emisión |
 
+### `auth.UserClaims`, `auth.UserLogins` y `auth.UserTokens` *(de ASP.NET Identity)*
+| Tabla | Clave | Relación | Para qué |
+|---|---|---|---|
+| `UserClaims` | `Id` | `UserId` **FK** → `auth.Users` (`Cascade`) | Datos sueltos de la cuenta |
+| `UserLogins` | `LoginProvider` + `ProviderKey` | `UserId` **FK** → `auth.Users` (`Cascade`) | Entrada con otro proveedor |
+| `UserTokens` | `UserId` + `LoginProvider` + `Name` | `UserId` **FK** → `auth.Users` (`Cascade`) | Claves del segundo factor |
+
+Las crea y las maneja Identity.
+
 ### `auth.AccessRoles`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
@@ -296,6 +305,22 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `Name` | `string(80)` | NOT NULL | Ej. `Feria del pueblo` |
 | `StartDate` / `ThroughDate` | `DateOnly` | **CHECK** `ThroughDate >= StartDate` | Primer y último día |
 | `Demand` | `string(10)` | NOT NULL | `medium`, `high` |
+| `Place` | `string(120)?` | NULL | Dónde es |
+| `Details` | `string(200)?` | NULL | Lo que anuncian |
+| `SourceUrl` | `string(400)?` | NULL | Enlace del anuncio |
+
+### `core.PostPlanMarks` *(Publicaciones del Plan ya Hechas)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Propiedad |
+| `LocalEventId` | `Guid?` | **FK** → `core.LocalEvents` (`Cascade`) | La feria; `NULL` si es un festivo |
+| `SeasonName` / `SeasonStart` | `string(80)` / `DateOnly` | NOT NULL | La fecha fuerte. Los festivos se calculan y no tienen registro al que apuntar |
+| `Step` | `string(10)` | NOT NULL | `announce`, `show`, `price`, `last_call`, `arrive` |
+| `DoneByUserId` | `Guid` | **FK** → `auth.Users` (`Restrict`) | Quién la publicó |
+| `DoneAtUtc` | `datetime2(3)` | NOT NULL | Cuándo |
+
+**UNIQUE** (`PropertyId`, `SeasonStart`, `SeasonName`, `Step`).
 
 ### `core.Competitors` *(Alojamientos con los que se Compara)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -307,6 +332,26 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `PriceSeenAtUtc` | `datetime2(3)` | NOT NULL | Cuándo se vio ese precio |
 | `SourceToken` | `varchar(300)` | NULL | Cómo lo identifica el proveedor de precios. NULL: a mano |
 | `CheckedAtUtc` | `datetime2(3)` | NULL | Última consulta, con o sin precio |
+
+### `core.ZonePosts` *(Publicaciones Guardadas de la Zona)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, **UNIQUE** con `Url`, **INDEX** con `PostedOn` | Propiedad |
+| `Network` | `string(10)` | NOT NULL | `instagram`, `facebook`, `tiktok` |
+| `Url` | `varchar(400)` | NOT NULL | Dirección limpia. El video no se guarda |
+| `Topic` / `Note` | `string(40)?` / `string(200)?` | | De qué trata y qué llamó la atención |
+| `IsOwn` | `bool` | **CHECK** sin `CompetitorId` | La publicó el alojamiento |
+| `CompetitorId` | `Guid?` | **FK** → `core.Competitors`, `SET NULL` | De qué competidor es |
+| `PostedOn` | `DateOnly` | NOT NULL | Cuándo se publicó |
+| `CreatedAtUtc` | `datetime2(3)` | NOT NULL | Cuándo se guardó |
+
+### `core.FollowedSources` *(Cuentas y Hashtags que se Siguen)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `Network` / `Handle` / `IsHashtag` | `string(10)` / `string(80)` / `bool` | **UNIQUE** con `PropertyId` | Red y nombre, sin `@` ni `#` |
 
 ### `core.PriceDecisions` *(Ideas de Precio Decididas)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -1082,7 +1127,8 @@ Qué correos al huésped envía cada propiedad (migración `GuestEmails`, 26 de 
 | `EnabledSinceUtc` | `DateTime` | `DATETIME2(3)` | Desde cuándo cuenta; lo anterior no se avisa |
 | `DaysBefore` | `int?` | `CHECK` 1–30 | Solo en la llegada; 3 por omisión |
 | `ShowSteps` | `bool` | NOT NULL | Solo en la llegada: explicar el portal |
-| `UpdatedAtUtc` / `UpdatedByUserId` | `DateTime` / `Guid?` | | |
+| `UpdatedAtUtc` | `DateTime` | `DATETIME2(3)` | Último cambio |
+| `UpdatedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién guardó |
 
 ### `notify.EmailSuppressions`
 Direcciones a las que ya no se escribe: rebotaron de forma definitiva o marcaron un correo como spam. **Sin `PropertyId`**: un buzón que no existe no existe para ninguna propiedad, y seguir escribiéndole le resta reputación a todas.
@@ -1902,7 +1948,7 @@ terminal; Stripe y Mercado Pago solo esperado. Identidades:
 `CommandId` único por propiedad. **`UX_CashCuts_OneFinal`**: un solo Z por
 turno. El PIN de mostrador no se guarda.
 
-**Bandera roja** (migración `CashBoxesPerPerson`): `DiscrepancyLimit` `decimal(12,2)?` es el tope del hotel congelado al cortar (`NULL` en los cortes anteriores); `IsFlagged` `bit` marca el Z cuya diferencia lo pasó, con índice filtrado `IsFlagged = 1`. La revisión de gerencia: `ReviewedByUserId` (sin FK), `ReviewedByName` `nvarchar(120)`, `ReviewedAtUtc` y `ReviewNote` `nvarchar(300)`. La bandera no se borra al revisar.
+**Bandera roja** (migración `CashBoxesPerPerson`): `DiscrepancyLimit` `decimal(12,2)?` es el tope del hotel congelado al cortar (`NULL` en los cortes anteriores); `IsFlagged` `bit` marca el Z cuya diferencia lo pasó, con índice filtrado `IsFlagged = 1`. La revisión de gerencia: `ReviewedByUserId` (sin FK: el corte es una copia congelada y guarda también el nombre), `ReviewedByName` `nvarchar(120)`, `ReviewedAtUtc` y `ReviewNote` `nvarchar(300)`. La bandera no se borra al revisar.
 
 ### `ops.PropertyCashSettings` *(Reglas de caja del hotel)* — 14 de diciembre de 2026
 
