@@ -30,7 +30,8 @@ Son vistas de Oportunidades y no salen aparte en el menú. `ViewPricing` para ve
 | 3 | Pegar un enlace corto del celular | Se guarda; para verlo hay que abrir su red |
 | 4 | Cambiar el precio o el nombre de un competidor | Conserva sus publicaciones |
 | 5 | Quitar un competidor | Sus publicaciones quedan como «Otra cuenta» |
-| 6 | Comparar con un año sin reservas | Dice que no hay datos, no una mejora |
+| 6 | Abrir «Anotar una fecha» o «Guardar publicación» sin escribir nada | El botón de guardar está apagado y dice qué falta |
+| 7 | Comparar con un año sin reservas | Dice que no hay datos, no una mejora |
 
 ## Dónde se buscan los competidores
 

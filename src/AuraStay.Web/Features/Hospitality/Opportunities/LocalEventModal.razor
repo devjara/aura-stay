@@ -11,14 +11,12 @@
             <p class="text-muted mb-0">Ferias, conciertos, bodas grandes, carreras o vacaciones: lo que llene tu zona. Los festivos ya están.</p>
             <div>
                 <label class="form-label" for="le-name">Cómo se llama</label>
-                <input id="le-name" type="text" class="form-control @(_nameError is null ? null : "is-invalid")" maxlength="80" placeholder="Feria de la Manzana" @bind="_name" />
-                @if (_nameError is { } nameError) { <div class="text-danger fs-12 mt-1" role="alert">@nameError</div> }
+                <input id="le-name" type="text" class="form-control" maxlength="80" placeholder="Feria de la Manzana" @bind="_name" @bind:event="oninput" />
             </div>
             <div class="row g-2">
                 <div class="col-6">
                     <label class="form-label" for="le-from-display">Primer día</label>
-                    <AppDatePicker Id="le-from" Label="Primer día" Value="_from" Min="FirstDay" Max="LastStart" Invalid="_fromError is not null" Disabled="_saving" ValueChanged="PickFrom" />
-                    @if (_fromError is { } fromError) { <div class="text-danger fs-12 mt-1" role="alert">@fromError</div> }
+                    <AppDatePicker Id="le-from" Label="Primer día" Value="_from" Min="FirstDay" Max="LastStart" Disabled="_saving" ValueChanged="PickFrom" />
                 </div>
                 <div class="col-6">
                     <label class="form-label" for="le-through-display">Último día</label>
@@ -47,8 +45,9 @@
             </div>
         </div>
         <div class="modal-footer">
+            @if (!IsReady) { <span class="text-muted fs-12 me-auto">Escribe cómo se llama y elige el primer día.</span> }
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar fecha")</button>
+            <button type="submit" class="btn btn-primary" disabled="@(_saving || !IsReady)">@(_saving ? "Guardando…" : "Guardar fecha")</button>
         </div>
     </EditForm>
 </AppDialog>
@@ -70,11 +69,12 @@
     private string? _place;
     private string? _details;
     private string? _source;
-    private string? _nameError;
-    private string? _fromError;
     private string? _sourceError;
     private bool _saving;
     private string? _error;
+
+    /// <summary>Ya están el nombre y el primer día.</summary>
+    private bool IsReady => !string.IsNullOrWhiteSpace(_name) && _from is not null;
 
     /// <summary>Hoy, o el inicio de una feria que ya empezó y se está corrigiendo.</summary>
     private DateOnly FirstDay => Saved is { } saved && saved.From < Today ? saved.From : Today;
@@ -96,26 +96,19 @@
     private void PickFrom(DateOnly day)
     {
         var length = _from is { } from && _through is { } through ? through.DayNumber - from.DayNumber : 0;
-        (_from, _fromError) = (day, null);
+        _from = day;
         _through = day.AddDays(length) is var end && end < FirstEnd ? FirstEnd : end;
-    }
-
-    private bool Validate()
-    {
-        _nameError = string.IsNullOrWhiteSpace(_name) ? "Escribe cómo se llama." : null;
-        _fromError = _from is null ? "Elige el primer día." : null;
-        _sourceError = OpportunityService.IsWebLink(_source) ? null : OpportunityService.BadSourceMessage;
-        return (_nameError ?? _fromError ?? _sourceError) is null;
     }
 
     private async Task SubmitAsync()
     {
-        if (_saving)
+        if (_saving || !IsReady || _from is not { } from)
             return;
 
         _error = null;
+        _sourceError = OpportunityService.IsWebLink(_source) ? null : OpportunityService.BadSourceMessage;
 
-        if (!Validate() || _from is not { } from)
+        if (_sourceError is not null)
             return;
 
         _saving = true;

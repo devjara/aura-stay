@@ -6,8 +6,11 @@ using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Ui;
 using AuraStay.Web.Common.Ui.Toasts;
+using AuraStay.Web.Features.Hospitality.Opportunities;
+using AuraStay.Web.Features.Hospitality.Opportunities.Models;
 using AuraStay.Web.Features.Hospitality.Opportunities.Services;
 using AuraStay.Web.Features.Hospitality.Zone;
+using AuraStay.Web.Features.Hospitality.Zone.Models;
 using AuraStay.Web.Features.Hospitality.Zone.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.HtmlRendering.Infrastructure;
@@ -70,12 +73,39 @@ public sealed class ZoneRenderingTests(SqlTestDatabase database) : IAsyncLifetim
         Assert.DoesNotContain("load-error", html);
     }
 
-    private static async Task<string> RenderAsync<TComponent>(IServiceProvider services) where TComponent : IComponent
+    /// <summary>Sin nombre ni fecha no se puede guardar; con los datos puestos, sí.</summary>
+    [Fact]
+    public async Task A_date_cannot_be_saved_while_it_is_empty()
+    {
+        await using var services = Services();
+        var today = new DateOnly(2036, 6, 5);
+        var saved = new LocalEventDraft("Feria del pueblo", new(2036, 6, 20), new(2036, 6, 23), DemandLevel.High);
+
+        var empty = await RenderAsync<LocalEventModal>(services, new() { ["Today"] = today });
+        var filled = await RenderAsync<LocalEventModal>(services, new() { ["Today"] = today, ["Saved"] = saved });
+
+        Assert.Matches(DisabledSave, empty);
+        Assert.DoesNotMatch(DisabledSave, filled);
+    }
+
+    /// <summary>Sin enlace no hay publicación que guardar.</summary>
+    [Fact]
+    public async Task A_post_cannot_be_saved_without_a_link()
+    {
+        await using var services = Services();
+        var board = await services.GetRequiredService<ZoneService>().LoadAsync(new ZoneRange(new(2036, 6, 1), new(2036, 6, 6)), ZoneComparison.None);
+
+        Assert.Matches(DisabledSave, await RenderAsync<ZonePostModal>(services, new() { ["Board"] = board }));
+    }
+
+    private const string DisabledSave = "<button type=\"submit\"[^>]* disabled";
+
+    private static async Task<string> RenderAsync<TComponent>(IServiceProvider services, Dictionary<string, object?>? parameters = null) where TComponent : IComponent
     {
         await using var renderer = new PageRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return System.Net.WebUtility.HtmlDecode(await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var root = renderer.BeginRenderingComponent(typeof(TComponent), ParameterView.Empty);
+            var root = renderer.BeginRenderingComponent(typeof(TComponent), ParameterView.FromDictionary(parameters ?? []));
             await root.QuiescenceTask;
             return root.ToHtmlString();
         }));
