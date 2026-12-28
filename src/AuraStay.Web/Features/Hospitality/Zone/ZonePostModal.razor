@@ -57,6 +57,9 @@
     private static readonly string[] Suggested = ["Cabaña", "Comida", "Feria", "Fogata", "Mascotas", "Paisaje", "Pareja", "Precio"];
 
     [Parameter, EditorRequired] public ZoneBoard Board { get; set; } = null!;
+    /// <summary>De quién sale elegida al abrir. Vacío, otra cuenta.</summary>
+    [Parameter] public string Author { get; set; } = "";
+
     [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>Devuelve el motivo si no se guardó, o <c>null</c>.</summary>
@@ -70,7 +73,7 @@
     private bool _saving;
     private string? _error;
 
-    protected override void OnInitialized() => _day = Board.Today;
+    protected override void OnInitialized() => (_day, _author) = (Board.Today, Author);
 
     private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
 

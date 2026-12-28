@@ -16,7 +16,7 @@ Son vistas de Oportunidades y no salen aparte en el menú. `ViewPricing` para ve
 - **Periodo:** 7, 30 o 90 días hasta hoy, o fechas elegidas de hasta un año, también futuras. Se compara con el periodo anterior o con las mismas fechas del año pasado.
 - **Ocupación:** cuenta las reservas igual que Reportes. Si no hay reservas tan atrás, no se compara.
 - **Cosas que hacer esta semana:** hasta tres, sacadas de tus reservas, precios y fechas. Cada una lleva a la pantalla donde se resuelve.
-- **Competidores:** son los mismos de Oportunidades, con su precio y las publicaciones guardadas de cada uno.
+- **Competidores:** son los mismos de Oportunidades, con su precio, las publicaciones guardadas del periodo, cuántas son video y de qué tratan.
 - **Fechas fuertes:** la ocupación de esas noches frente al promedio del periodo.
 - **Publicaciones:** se pega el enlace de Instagram, Facebook o TikTok. El video se ve dentro de la aplicación con el reproductor de su red.
 - **Qué seguimos:** cuentas y hashtags para abrirlos con un clic. Todavía no se leen solos.

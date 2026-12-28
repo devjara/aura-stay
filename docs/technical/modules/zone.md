@@ -29,6 +29,8 @@ Funcional: [zone](../../modules/zone.md). Maqueta: [zone-insights](../../design/
 
 `OpportunityService.SaveCompetitorsAsync` ya no borra y crea: actualiza cada registro, buscándolo por el identificador del proveedor o por su nombre. `ZonePosts.CompetitorId` apunta a él y queda en `NULL` si se quita.
 
+`ZoneRival.From` arma las tarjetas. Las barras se miden contra el valor más alto de todos, el propio incluido. Sin publicaciones, los videos salen como «—» y no como cero.
+
 ## `Services/PlanRules.cs`
 
 - La anticipación es la mediana, no el promedio: una sola reserva hecha con un año de antelación no mueve el plan. Pide 5 reservas como mínimo.
@@ -44,7 +46,8 @@ Funcional: [zone](../../modules/zone.md). Maqueta: [zone-insights](../../design/
 
 ## Dibujos
 
-- `ZoneTipCard` y la portada de «Lo que viene» muestran la escena completa en cualquier ancho: el suelo y las lomas se prolongan a los lados con `overflow: visible`.
+- `ZoneTipCard` conserva la proporción de la maqueta (400 × 132), con un alto de 8.25 a 15 rem. Si no cabe, recorta el borde; nunca alarga el dibujo.
+- La portada de «Lo que viene» muestra la escena completa en cualquier ancho: el suelo y las lomas se prolongan a los lados con `overflow: visible`.
 
 ## `Services/PlanService.cs`
 

@@ -104,23 +104,9 @@ else
             <button type="button" class="btn btn-light" @onclick="() => OpenAsync(Dialog.Competitors)"><i class="ti ti-search me-1" aria-hidden="true"></i>Buscar competidores</button>
         </div>
         <CardSlider Label="Tú y tus competidores">
-            <article class="zone-person is-own">
-                <div class="zone-person__who"><span class="zone-person__mark" aria-hidden="true"><i class="ti ti-home"></i></span><h3>Tú</h3></div>
-                <strong class="zone-person__price">@Money.Format(board.Market.Own ?? 0m)</strong>
-                <span class="zone-person__bar" aria-hidden="true"><span style="width: @PriceShare(board.Market, board.Market.Own)%"></span></span>
-                <span class="zone-person__gap">@board.Market.Occupancy % ocupado ese fin de semana</span>
-                @PostsOf(board, board.Posts.Where(p => p.IsOwn).ToList(), OwnAuthor)
-            </article>
-            @foreach (var competitor in board.Market.Competitors)
+            @foreach (var (rival, index) in ZoneRival.From(board).Select((rival, index) => (rival, index)))
             {
-                <article class="zone-person" @key="competitor.Id">
-                    <div class="zone-person__who"><span class="zone-person__mark" aria-hidden="true">@Initials(competitor.Name)</span><h3>@competitor.Name</h3></div>
-                    <strong class="zone-person__price">@Money.Format(competitor.Price)</strong>
-                    <span class="zone-person__bar" aria-hidden="true"><span style="width: @PriceShare(board.Market, competitor.Price)%"></span></span>
-                    <span class="zone-person__gap">@Gap(board.Market.Own, competitor.Price)</span>
-                    <span class="zone-muted">@OpportunityText.Seen(competitor)</span>
-                    @PostsOf(board, board.Posts.Where(p => p.CompetitorId == competitor.Id).ToList(), competitor.Id.ToString())
-                </article>
+                <ZoneRivalCard @key="rival.Id" Rival="rival" Position="index - 1" OnShowPosts="() => ShowAuthor(rival.Id?.ToString() ?? OwnAuthor)" OnAddPost="() => OpenPostAsync(rival.Id?.ToString() ?? OwnAuthor)" />
             }
         </CardSlider>
         @if (board.Market.Competitors.Count == 0)
@@ -154,7 +140,7 @@ else
     <section class="zone-section" id="zone-posts" aria-labelledby="zone-posts-title">
         <div class="zone-head">
             <div><h2 id="zone-posts-title">Lo que se publica en tu zona</h2><span class="zone-muted">Guarda lo que te llame la atención y tenlo junto.</span></div>
-            <button type="button" class="btn btn-primary" @onclick="() => OpenAsync(Dialog.Post)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Guardar publicación</button>
+            <button type="button" class="btn btn-primary" @onclick="@(() => OpenPostAsync(""))"><i class="ti ti-plus me-1" aria-hidden="true"></i>Guardar publicación</button>
         </div>
         @if (board.Posts.Count == 0)
         {
@@ -248,7 +234,7 @@ else
     }
     else if (_dialog == Dialog.Post)
     {
-        <ZonePostModal Board="board" OnClose="Close" OnSubmit="AddPostAsync" />
+        <ZonePostModal Board="board" Author="@_postAuthor" OnClose="Close" OnSubmit="AddPostAsync" />
     }
     else if (_dialog == Dialog.Competitors)
     {
@@ -282,6 +268,7 @@ else
     private int _take = Page;
     private ZonePostItem? _open;
     private Dialog _dialog;
+    private string _postAuthor = "";
     private bool _busy;
     private SocialNetwork _followNetwork;
     private string? _follow;
@@ -367,25 +354,6 @@ else
             && (string.IsNullOrEmpty(_network) || p.Network.ToString() == _network)
             && (string.IsNullOrEmpty(_author) || (_author == OwnAuthor ? p.IsOwn : p.CompetitorId?.ToString() == _author)))
     ];
-
-    private RenderFragment PostsOf(ZoneBoard board, IReadOnlyList<ZonePostItem> posts, string author) => @<text>
-        <span class="zone-muted">@PostsText(posts)</span>
-        @if (posts.Count > 0)
-        {
-            <a class="btn btn-light" href="/hospitality/opportunities/zone#zone-posts" @onclick="() => ShowAuthor(author)">@(author == OwnAuthor ? "Ver tus publicaciones" : "Ver sus publicaciones")</a>
-        }
-    </text>;
-
-    private static string PostsText(IReadOnlyList<ZonePostItem> posts)
-    {
-        var topic = posts.Where(p => p.Topic is not null).GroupBy(p => p.Topic!, StringComparer.CurrentCultureIgnoreCase).MaxBy(g => g.Count())?.Key;
-        return posts.Count switch
-        {
-            0 => "Sin publicaciones guardadas",
-            1 => "1 publicación guardada",
-            _ => $"{posts.Count} publicaciones guardadas"
-        } + (topic is null ? "" : $"{(posts.Count == 1 ? "," : ", sobre todo")} de {topic.ToLower(ZoneText.Culture)}");
-    }
 
     private void ShowAuthor(string author)
     {
@@ -500,6 +468,12 @@ else
             _dialog = dialog;
     }
 
+    private Task OpenPostAsync(string author)
+    {
+        _postAuthor = author;
+        return OpenAsync(Dialog.Post);
+    }
+
     private void Close() => _dialog = Dialog.None;
 
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.CurrentCultureIgnoreCase);
@@ -518,24 +492,7 @@ else
         return [.. board.Nights.Select(n => total += n.Percent)];
     }
 
-    /// <summary>El precio frente al más alto de la lista, para la barra.</summary>
-    private static int PriceShare(MarketView market, decimal? price)
-    {
-        var top = market.Competitors.Select(c => c.Price).Append(market.Own ?? 0m).Max();
-        return top == 0m ? 0 : (int)Math.Round(100m * (price ?? 0m) / top);
-    }
-
-    private static string Initials(string name)
-    {
-        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 3 && char.IsLetter(w[0])).Take(2).ToList();
-        return words.Count == 0 ? name[..1].ToUpper(ZoneText.Culture) : string.Concat(words.Select(w => char.ToUpper(w[0], ZoneText.Culture)));
-    }
-
     private static string PriceCaption(MarketView market) => market.Typical is { } typical
         ? $"El típico de tu zona es {Money.Format(typical)}"
         : $"Faltan {MarketView.Needed} precios recientes para comparar";
-
-    private static string Gap(decimal? own, decimal price) => own is not { } mine || mine == price
-        ? "Cobra lo mismo que tú"
-        : $"{Money.Format(Math.Abs(price - mine))} {(price > mine ? "más" : "menos")} que tú";
 }
