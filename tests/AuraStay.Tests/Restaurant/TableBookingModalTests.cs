@@ -20,7 +20,7 @@ namespace AuraStay.Tests.Restaurant;
 public sealed class TableBookingModalTests
 {
     private static readonly DateOnly Today = new(2026, 12, 17);
-    private static readonly Venue Restaurant = new(Guid.NewGuid(), "Brasa", "Parrilla", "Casual", 20, null, true, [], false);
+    private static readonly Venue Restaurant = new(Guid.NewGuid(), "Brasa", "Parrilla", "Casual", 20, null, true, [new(MealTags.Dinner, [DayOfWeek.Thursday, DayOfWeek.Friday], new(19, 0), new(20, 30))], false);
     private static readonly SlotCapacity Available = new(new(19, 0), MealTags.Dinner, 16, 20);
     private static TableBooking Booking => new(Guid.NewGuid(), Restaurant.Id, Today, Available.Slot, 2, "Camila Toledo", null, null, null, TableStatus.Pending, DateTime.UtcNow);
 
@@ -180,6 +180,82 @@ public sealed class TableBookingModalTests
         Assert.Contains("Elige una estancia vigente", await host.Html());
     }
 
+    /// <summary>Un minuto intermedio usa el cupo del horario en curso y se guarda tal cual.</summary>
+    [Fact]
+    public async Task An_arrival_between_seatings_is_saved_to_the_minute()
+    {
+        await using var host = new Host();
+        TableBooking? saved = null;
+        await host.Render(new()
+        {
+            ["Editing"] = Booking,
+            ["OnSubmit"] = (Func<TableBooking, Task<string?>>)(value => { saved = value; return Task.FromResult<string?>(null); })
+        });
+        await host.Invoke("OnTimeChanged", new TimeOnly(19, 17));
+        Assert.Contains("Quedan 4 de 20 lugares", await host.Html());
+        await host.Invoke("SubmitAsync");
+        Assert.Equal(new TimeOnly(19, 17), saved?.Slot);
+    }
+
+    /// <summary>Una hora fuera del servicio dice entre qué horas se recibe y no se guarda.</summary>
+    [Fact]
+    public async Task A_time_outside_the_service_explains_itself_and_is_not_saved()
+    {
+        await using var host = new Host();
+        var called = false;
+        await host.Render(new()
+        {
+            ["Editing"] = Booking,
+            ["OnSubmit"] = (Func<TableBooking, Task<string?>>)(_ => { called = true; return Task.FromResult<string?>(null); })
+        });
+        await host.Invoke("OnTimeChanged", new TimeOnly(19, 45));
+        Assert.Contains("Brasa recibe de 19:00 a 19:30.", await host.Html());
+        await host.Invoke("SubmitAsync");
+        Assert.False(called);
+    }
+
+    /// <summary>Un alta dice lo que falta, no pide estado y tiene el botón apagado hasta tenerlo todo.</summary>
+    [Fact]
+    public async Task A_new_booking_names_what_is_missing_and_keeps_the_button_off()
+    {
+        await using var host = new Host();
+        await host.Render([]);
+        Assert.Contains("Falta elegir la hora.", await host.Html());
+        Assert.DoesNotContain("tb-status", await host.Html());
+        await host.Invoke("OnTimeChanged", new TimeOnly(19, 10));
+        Assert.Contains("Escribe el nombre de quien llega.", await host.Html());
+        Assert.True(await host.IsSubmitDisabled());
+        await host.Invoke("OnNameChanged", "Camila Toledo");
+        Assert.False(await host.IsSubmitDisabled());
+        await host.Invoke("OnPhoneChanged", "123");
+        Assert.True(await host.IsSubmitDisabled());
+        await host.Invoke("OnPhoneChanged", "9841234567");
+        await host.Invoke("OnEmailChanged", "camila@");
+        Assert.True(await host.IsSubmitDisabled());
+        await host.Invoke("OnEmailChanged", "camila@ejemplo.com");
+        Assert.False(await host.IsSubmitDisabled());
+    }
+
+    /// <summary>Un día que no abre se marca y suelta la hora elegida.</summary>
+    [Fact]
+    public async Task A_closed_day_is_flagged_and_drops_the_time()
+    {
+        await using var host = new Host();
+        await host.Render(new() { ["DefaultDate"] = Today.AddDays(2), ["DefaultSlot"] = Available.Slot });
+        Assert.Contains("Brasa no abre los sábados. Elige otro día.", await host.Html());
+        Assert.Contains("Sin hora", await host.Html());
+        Assert.True(await host.IsSubmitDisabled());
+    }
+
+    /// <summary>«Reservar» en la hora en curso propone la siguiente marca, no una que ya pasó.</summary>
+    [Fact]
+    public async Task The_seating_under_way_opens_on_the_next_mark()
+    {
+        await using var host = new Host();
+        await host.Render(new() { ["DefaultSlot"] = Available.Slot, ["Now"] = Today.ToDateTime(new(19, 12)) });
+        Assert.Contains(">19:15</strong>", await host.Html());
+    }
+
     private sealed class Host : IAsyncDisposable, IComponentActivator
     {
         private readonly ServiceProvider _services;
@@ -209,9 +285,11 @@ public sealed class TableBookingModalTests
 
         public Task Invoke(string method, params object[] args) => _renderer.Dispatcher.InvokeAsync(async () =>
         {
-            await (Task)typeof(TableBookingModal).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_modal, args)!;
+            await (typeof(TableBookingModal).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_modal, args) as Task ?? Task.CompletedTask);
             typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_modal, null);
         });
+
+        public async Task<bool> IsSubmitDisabled() => (await Html()).Split("btn btn-primary\"")[^1].Split('>')[0].Contains("disabled");
 
         public Task<string> Html() => _renderer.Dispatcher.InvokeAsync(() => WebUtility.HtmlDecode(_root.ToHtmlString()));
         public async ValueTask DisposeAsync() { await _renderer.DisposeAsync(); await _services.DisposeAsync(); }

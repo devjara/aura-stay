@@ -101,10 +101,10 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         var dishes = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
             .Where(d => d.PropertyId == propertyId && d.RestaurantId == restaurantId)
             .OrderByDescending(d => d.IsAvailableToday).ThenBy(d => d.Category!.SortOrder).ThenBy(d => d.Subcategory!.SortOrder).ThenBy(d => d.Name)
-            .Select(d => new { d.Id, d.Name, d.Price, d.IsAvailableToday, Tags = d.Tags.Select(t => t.Tag).ToList() })
+            .Select(d => new { d.Id, d.Name, d.Price, d.IsAvailableToday, Tags = d.Tags.Select(t => t.Tag).ToList(), CustomTags = d.CustomTags.Select(t => t.Label).ToList() })
             .ToListAsync(ct);
 
-        return [.. dishes.Select(d => new DishOption(d.Id, d.Name, d.Price, d.IsAvailableToday, d.Tags))];
+        return [.. dishes.Select(d => new DishOption(d.Id, d.Name, d.Price, d.IsAvailableToday, d.Tags, d.CustomTags))];
     }
 
     /// <summary>Sienta una mesa reservada.</summary>

@@ -27,6 +27,7 @@ public sealed class PublicMenuReader(IDbContextFactory<AppDbContext> factory)
 
         var dishes = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
             .Include(d => d.Tags)
+            .Include(d => d.CustomTags)
             .Include(d => d.Category)
             .Include(d => d.Subcategory)
             .Where(d => d.RestaurantId == venueId && d.PropertyId == venue.PropertyId && d.IsAvailableToday)

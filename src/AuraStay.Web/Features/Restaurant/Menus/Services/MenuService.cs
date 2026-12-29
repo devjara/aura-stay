@@ -1,9 +1,11 @@
 using System.Security.Claims;
+using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Ui.Empty;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Ui.Categories;
+using AuraStay.Web.Features.Cms.Media.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
@@ -28,7 +30,8 @@ public sealed class MenuService(
     ITenantContext tenant,
     SessionUser session,
     PrincipalAccessor principal,
-    AccessGrantCache grants) : IMenuCatalog
+    AccessGrantCache grants,
+    IImageStore images) : IMenuCatalog
 {
     public const string NoEditMessage = "Tu perfil permite ver los restaurantes, pero no cambiarlos.";
 
@@ -48,6 +51,7 @@ public sealed class MenuService(
 
         var rows = await db.Dishes.AsNoTracking()
             .Include(d => d.Tags)
+            .Include(d => d.CustomTags)
             .Include(d => d.Category)
             .Include(d => d.Subcategory)
             .Where(d => d.RestaurantId == venueId)
@@ -62,6 +66,19 @@ public sealed class MenuService(
         await RequireViewAsync();
         await using var db = await factory.CreateDbContextAsync();
         return await CategoryLookup.OptionsAsync(db, CategoryCatalog.Dishes, tenant.PropertyId);
+    }
+
+    /// <summary>Las etiquetas propias que ya usa algún platillo, para no escribirlas otra vez.</summary>
+    public async Task<IReadOnlyList<string>> CustomTagsAsync()
+    {
+        await RequireViewAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Dishes.AsNoTracking()
+            .SelectMany(d => d.CustomTags)
+            .Select(t => t.Label)
+            .Distinct()
+            .OrderBy(label => label)
+            .ToListAsync();
     }
 
     /// <summary>Los servicios que se pueden dar en un turno.</summary>
@@ -294,13 +311,23 @@ public sealed class MenuService(
         return await SaveAsync(db, null);
     }
 
-    public async Task<string?> SaveDishAsync(Dish dish)
+    /// <summary>
+    /// Guarda un platillo. Con <paramref name="photo"/> sube la foto nueva; sin ella conserva la que había, o la quita si el platillo llega sin foto.
+    /// </summary>
+    public async Task<string?> SaveDishAsync(Dish dish, byte[]? photo = null)
     {
         if (await ActorAsync() is not { } actor)
             return NoEditMessage;
 
         if (MenuRules.ValidateDish(dish) is { } invalid)
             return invalid;
+
+        var (tags, customTags) = MenuRules.NormalizeTags(dish.Tags, dish.CustomTags);
+        if (customTags.Count > MenuRules.MaxCustomTags)
+            return $"Un platillo admite hasta {MenuRules.MaxCustomTags} etiquetas propias.";
+
+        if (photo is not null && ValidatePhoto(photo) is { } badPhoto)
+            return badPhoto;
 
         await using var db = await factory.CreateDbContextAsync();
 
@@ -326,7 +353,7 @@ public sealed class MenuService(
             return ex.Message;
         }
 
-        var row = await db.Dishes.Include(d => d.Tags).FirstOrDefaultAsync(d => d.Id == dish.Id);
+        var row = await db.Dishes.Include(d => d.Tags).Include(d => d.CustomTags).FirstOrDefaultAsync(d => d.Id == dish.Id);
         var created = row is null;
 
         if (row is null)
@@ -343,6 +370,7 @@ public sealed class MenuService(
         {
             db.DishDietTags.RemoveRange(row.Tags);
             row.Tags.Clear();
+            db.DishCustomTags.RemoveRange(row.CustomTags.Where(t => !customTags.Contains(t.Label)));
         }
 
         row.RestaurantId = dish.VenueId;
@@ -351,15 +379,53 @@ public sealed class MenuService(
         row.CategoryId = dish.Category.Id;
         row.SubcategoryId = dish.Category.SubcategoryId;
         row.Price = dish.Price;
-        row.PhotoUrl = string.IsNullOrWhiteSpace(dish.PhotoUrl) ? null : dish.PhotoUrl.Trim();
         row.IsAvailableToday = dish.IsAvailableToday;
 
-        foreach (var tag in dish.Tags.Distinct())
+        foreach (var tag in tags)
             db.DishDietTags.Add(new E.DishDietTag { DishId = row.Id, Tag = tag });
+
+        foreach (var label in customTags.Where(l => row.CustomTags.All(t => t.Label != l)))
+            db.DishCustomTags.Add(new E.DishCustomTag { DishId = row.Id, Label = label });
+
+        var previous = row.PhotoPublicId;
+        StoredImage? uploaded = null;
+
+        if (photo is not null)
+        {
+            try
+            {
+                uploaded = await images.UploadAsync(photo, actor.PropertyId, "dishes", ImageAccess.Public);
+            }
+            catch (ImageStoreException ex)
+            {
+                return ex.Message;
+            }
+
+            row.PhotoPublicId = uploaded.PublicId;
+            row.PhotoUrl = images.PublicUrl(uploaded.PublicId, uploaded.Version);
+        }
+        else if (!dish.HasPhoto)
+        {
+            row.PhotoPublicId = null;
+            row.PhotoUrl = null;
+        }
 
         Audit(db, actor, created ? $"Alta del platillo «{name}»" : $"Edición del platillo «{name}»");
 
-        return await SaveAsync(db, $"Ese restaurante ya tiene un platillo llamado «{name}».");
+        var saved = false;
+        try
+        {
+            var error = await SaveAsync(db, $"Ese restaurante ya tiene un platillo llamado «{name}».");
+            saved = error is null;
+            if (saved && previous != row.PhotoPublicId)
+                await ReleasePhotoAsync(db, previous);
+            return error;
+        }
+        finally
+        {
+            if (!saved && uploaded is not null)
+                await images.DeleteAsync(uploaded.PublicId, ImageAccess.Public);
+        }
     }
 
     public async Task<string?> ToggleDishAsync(Guid dishId, bool available)
@@ -390,7 +456,7 @@ public sealed class MenuService(
             return NoEditMessage;
 
         await using var db = await factory.CreateDbContextAsync();
-        var original = await db.Dishes.AsNoTracking().Include(d => d.Tags).FirstOrDefaultAsync(d => d.Id == dishId);
+        var original = await db.Dishes.AsNoTracking().Include(d => d.Tags).Include(d => d.CustomTags).FirstOrDefaultAsync(d => d.Id == dishId);
 
         if (original is null)
             return "Ese platillo ya no está en la carta.";
@@ -414,9 +480,11 @@ public sealed class MenuService(
             SubcategoryId = original.SubcategoryId,
             Price = original.Price,
             PhotoUrl = original.PhotoUrl,
+            PhotoPublicId = original.PhotoPublicId,
             IsAvailableToday = false,
             CreatedAtUtc = DateTime.UtcNow,
-            Tags = [.. original.Tags.Select(t => new E.DishDietTag { DishId = copyId, Tag = t.Tag })]
+            Tags = [.. original.Tags.Select(t => new E.DishDietTag { DishId = copyId, Tag = t.Tag })],
+            CustomTags = [.. original.CustomTags.Select(t => new E.DishCustomTag { DishId = copyId, Label = t.Label })]
         });
 
         Audit(db, actor, $"Duplicó «{original.Name}» como «{name}»");
@@ -438,7 +506,26 @@ public sealed class MenuService(
         db.Dishes.Remove(row);
         Audit(db, actor, $"Borró el platillo «{row.Name}»");
 
-        return await SaveAsync(db, null);
+        var error = await SaveAsync(db, null);
+        if (error is null)
+            await ReleasePhotoAsync(db, row.PhotoPublicId);
+        return error;
+    }
+
+    /// <summary>Lo que está mal en una foto, o <c>null</c>. El tipo sale del contenido, no del nombre.</summary>
+    private static string? ValidatePhoto(byte[] photo)
+    {
+        if (photo.Length > MenuRules.MaxPhotoBytes)
+            return "La foto pesa más de 5 MB. Elige una más ligera.";
+
+        return ImageHeader.Read(photo) is null ? "La foto tiene que ser JPG, PNG o WebP." : null;
+    }
+
+    /// <summary>Borra de Cloudinary una foto que ya no usa ningún platillo.</summary>
+    private async Task ReleasePhotoAsync(AppDbContext db, string? publicId)
+    {
+        if (publicId is not null && !await db.Dishes.IgnoreQueryFilters().AnyAsync(d => d.PhotoPublicId == publicId))
+            await images.DeleteAsync(publicId, ImageAccess.Public);
     }
 
     internal static async Task<IReadOnlyList<Venue>> LoadVenuesAsync(AppDbContext db)
@@ -487,7 +574,10 @@ public sealed class MenuService(
         row.Price,
         [.. row.Tags.Select(t => t.Tag).OrderBy(t => t)],
         row.PhotoUrl,
-        row.IsAvailableToday);
+        row.IsAvailableToday)
+    {
+        CustomTags = [.. row.CustomTags.Select(t => t.Label).Order()]
+    };
 
     private static async Task<string?> SaveAsync(AppDbContext db, string? duplicateMessage)
     {

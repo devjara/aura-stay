@@ -1,4 +1,5 @@
 @using AuraStay.Web.Common.Ui
+@inject ILogger<DishModal> Log
 
 @if (_overlay.IsMounted)
 {
@@ -102,25 +103,28 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label fs-12" for="dh-photo">
-                                Foto del platillo
-                                <span class="text-muted fw-normal">(opcional)</span>
-                            </label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-transparent">
-                                    <i class="ti ti-photo text-muted"></i>
-                                </span>
-                                <TextField id="dh-photo" class="form-control" MaxChars="300"
-                                           Placeholder="/assets/dishes/pulpo.jpg"
-                                           AriaLabel="Ruta o enlace de la foto"
-                                           Value="@_photo"
-                                           ValueChanged="OnPhotoChanged"
-                                           ValueExpression="() => _photo" />
+                            <span class="form-label fs-12 d-block">Foto del platillo <span class="text-muted fw-normal">(opcional)</span></span>
+                            <div class="dish-photo">
+                                @if (_photo is { } photo)
+                                {
+                                    <img src="@photo" alt="Foto del platillo" />
+                                }
+                                else
+                                {
+                                    <span class="dish-photo-empty" aria-hidden="true"><i class="ti ti-photo"></i></span>
+                                }
+                                <div>
+                                    <label class="btn btn-light dish-photo-pick" aria-disabled="@(_readingPhoto ? "true" : null)">
+                                        <InputFile class="visually-hidden" accept="image/jpeg,image/png,image/webp" disabled="@_readingPhoto" OnChange="PickPhotoAsync" />
+                                        <i class="ti ti-upload me-1" aria-hidden="true"></i>@(_readingPhoto ? "Preparando…" : _photo is null ? "Subir foto" : "Cambiar foto")
+                                    </label>
+                                    @if (_photo is not null)
+                                    {
+                                        <button type="button" class="btn btn-light" disabled="@_readingPhoto" @onclick="ClearPhoto">Quitar</button>
+                                    }
+                                    <span class="dish-photo-note" data-problem="@(_photoError is null ? null : "")" role="status">@(_photoError ?? "JPG, PNG o WebP")</span>
+                                </div>
                             </div>
-                            <span class="text-muted fs-11 d-block mt-1">
-                                <i class="ti ti-info-circle me-1"></i>
-                                La galería llega con el módulo de Multimedia.
-                            </span>
                         </div>
 
                         <div class="col-12">
@@ -138,13 +142,38 @@
                                         <i class="@tag.Icon() me-1"></i>@tag.Label()
                                     </button>
                                 }
+                                @foreach (var label in CustomOptions)
+                                {
+                                    var on = HasCustom(label);
+
+                                    <button type="button" @key="label" class="btn btn-sm @(on ? "btn-primary" : "btn-light")" aria-pressed="@(on ? "true" : "false")" @onclick="() => ToggleCustom(label)">
+                                        <i class="@DietTagText.CustomIcon me-1" aria-hidden="true"></i>@label
+                                    </button>
+                                }
+                                @if (!_addingTag)
+                                {
+                                    <button type="button" class="btn btn-sm btn-light" disabled="@(_customTags.Count >= MenuRules.MaxCustomTags)" @onclick="() => _addingTag = true"><i class="ti ti-plus me-1" aria-hidden="true"></i>Otra</button>
+                                }
                             </div>
+
+                            @if (_addingTag)
+                            {
+                                <form class="dish-new-tag" @onsubmit="AddCustomTag" @onsubmit:preventDefault>
+                                    <label class="form-label fs-12" for="dh-new-tag">Etiqueta nueva</label>
+                                    <div>
+                                        <input id="dh-new-tag" class="form-control" maxlength="@MenuRules.MaxCustomTagLength" autocomplete="off" placeholder="Picante, contiene soya…" @bind="_newTag" @bind:event="oninput" />
+                                        <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_newTag)">Agregar</button>
+                                        <button type="button" class="btn btn-light" @onclick="CancelTag">Cancelar</button>
+                                    </div>
+                                </form>
+                            }
 
                             <span class="text-muted fs-11 d-block mt-2">
                                 <i class="ti ti-alert-triangle text-danger me-1"></i>
                                 «Contiene nueces» y «Mariscos» son avisos de alérgeno, no
                                 dietas: se pintan en rojo en la carta y no se pueden filtrar
-                                a la inversa.
+                                a la inversa. Las que agregues con «Otra» se leen en la carta y en Servicio, pero
+                                no avisan solas si chocan con la alergia de un comensal.
                             </span>
                         </div>
 
@@ -172,7 +201,7 @@
                             Cancelar
                         </button>
                         <button type="button" class="btn btn-primary btn-sm"
-                                disabled="@_busy"
+                                disabled="@(_busy || _readingPhoto)"
                                 @onclick="SubmitAsync">
                             <i class="ti ti-check me-1"></i>Guardar
                         </button>
@@ -202,12 +231,21 @@
     [Parameter]
     public IReadOnlyList<CategoryOption> Categories { get; set; } = [];
 
+    /// <summary>Las etiquetas propias que ya usan otros platillos.</summary>
+    [Parameter]
+    public IReadOnlyList<string> KnownTags { get; set; } = [];
+
     [Parameter]
     public EventCallback OnClose { get; set; }
 
-    /// <summary>Devuelve el error, o <c>null</c> si entró.</summary>
+    /// <summary>Recibe el platillo y su foto nueva, si la hay. Devuelve el error, o <c>null</c> si entró.</summary>
     [Parameter]
-    public Func<Dish, Task<string?>>? OnSubmit { get; set; }
+    public Func<Dish, byte[]?, Task<string?>>? OnSubmit { get; set; }
+
+    /// <summary>Lo que pesa como máximo el archivo original, antes de reducirlo.</summary>
+    private const long MaxOriginalBytes = 20 * 1024 * 1024;
+
+    private const int PhotoSide = 1200;
 
     private OverlayAnimator _overlay = null!;
     private bool _busy;
@@ -222,6 +260,12 @@
     private decimal _price;
     private bool _isIncluded;
     private string? _photo;
+    private byte[]? _newPhoto;
+    private string? _photoError;
+    private bool _readingPhoto;
+    private readonly List<string> _customTags = [];
+    private bool _addingTag;
+    private string _newTag = "";
     private readonly List<DietTag> _tags = [];
     private bool _isAvailable = true;
 
@@ -256,6 +300,10 @@
         _error = null;
         _busy = false;
         _tags.Clear();
+        _customTags.Clear();
+        _newPhoto = null;
+        _photoError = null;
+        CancelTag();
 
         if (Editing is { } dish)
         {
@@ -271,6 +319,7 @@
             _photo = dish.PhotoUrl;
             _isAvailable = dish.IsAvailableToday;
             _tags.AddRange(dish.Tags);
+            _customTags.AddRange(dish.CustomTags);
         }
         else
         {
@@ -292,7 +341,79 @@
 
     private void OnDescriptionChanged(string? value) => _description = value ?? "";
 
-    private void OnPhotoChanged(string? value) => _photo = value;
+    /// <summary>Reduce la foto en el navegador y la deja lista para subirla al guardar.</summary>
+    private async Task PickPhotoAsync(InputFileChangeEventArgs e)
+    {
+        if (_readingPhoto) return;
+
+        _photoError = null;
+        if (e.File.ContentType is not ("image/jpeg" or "image/png" or "image/webp"))
+        {
+            _photoError = "Elige una foto JPG, PNG o WebP.";
+            return;
+        }
+        if (e.File.Size > MaxOriginalBytes)
+        {
+            _photoError = "La foto pesa más de 20 MB. Elige una más ligera.";
+            return;
+        }
+
+        _readingPhoto = true;
+        try
+        {
+            var reduced = await e.File.RequestImageFileAsync(e.File.ContentType, PhotoSide, PhotoSide).AsTask().WaitAsync(TimeSpan.FromSeconds(20));
+            await using var stream = reduced.OpenReadStream(MenuRules.MaxPhotoBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+
+            _newPhoto = buffer.ToArray();
+            _photo = $"data:{reduced.ContentType};base64,{Convert.ToBase64String(_newPhoto)}";
+        }
+        catch (Exception error)
+        {
+            Log.LogWarning(error, "No se pudo preparar la foto de un platillo.");
+            _photoError = "No se pudo abrir esa foto. Prueba con otra.";
+        }
+        finally
+        {
+            _readingPhoto = false;
+        }
+    }
+
+    private void ClearPhoto()
+    {
+        _photo = null;
+        _newPhoto = null;
+        _photoError = null;
+    }
+
+    private IEnumerable<string> CustomOptions => KnownTags.Concat(_customTags).Distinct(StringComparer.CurrentCultureIgnoreCase);
+
+    private bool HasCustom(string label) => _customTags.Contains(label, StringComparer.CurrentCultureIgnoreCase);
+
+    private void ToggleCustom(string label)
+    {
+        if (_customTags.RemoveAll(l => string.Equals(l, label, StringComparison.CurrentCultureIgnoreCase)) == 0 && _customTags.Count < MenuRules.MaxCustomTags)
+            _customTags.Add(label);
+    }
+
+    /// <summary>Agrega la etiqueta escrita. Si es una de siempre o ya existe, la marca.</summary>
+    private void AddCustomTag()
+    {
+        var typed = KnownTags.FirstOrDefault(l => string.Equals(l, _newTag.Trim(), StringComparison.CurrentCultureIgnoreCase)) ?? _newTag;
+        var (tags, custom) = MenuRules.NormalizeTags(_tags, [.. _customTags, typed]);
+        _tags.Clear();
+        _tags.AddRange(tags);
+        _customTags.Clear();
+        _customTags.AddRange(custom);
+        CancelTag();
+    }
+
+    private void CancelTag()
+    {
+        _addingTag = false;
+        _newTag = "";
+    }
 
     private void OnVenueChanged(ChangeEventArgs e)
     {
@@ -332,6 +453,9 @@
         if (OnSubmit is null)
             return;
 
+        if (_addingTag)
+            AddCustomTag();
+
         _busy = true;
         _error = null;
 
@@ -343,10 +467,10 @@
             Categories.FirstOrDefault(c => c.Id == _category.CategoryId)?.Tag(_category.SubcategoryId) ?? CategoryTag.None,
             _isIncluded ? 0m : _price,
             [.. DietTagText.All.Where(_tags.Contains)],
-            string.IsNullOrWhiteSpace(_photo) ? null : _photo.Trim(),
-            _isAvailable);
+            _photo,
+            _isAvailable) { CustomTags = [.. _customTags] };
 
-        _error = await OnSubmit(dish);
+        _error = await OnSubmit(dish, _newPhoto);
         _busy = false;
     }
 }

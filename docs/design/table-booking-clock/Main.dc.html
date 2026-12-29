@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nueva reserva de mesa</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#d9e0e6}
+button,select,input,textarea{font:inherit;color:inherit;box-sizing:border-box}
+button{cursor:pointer}button:disabled{cursor:not-allowed}
+:is(button,select,input,textarea):focus-visible{outline:2px solid #0f766e;outline-offset:2px}
+.in{width:100%;min-height:44px;border:1px solid #d5dde5;border-radius:8px;padding:8px 12px;background:#fff;font-size:14px}
+.in::placeholder{color:#667085}
+.card{border:1px solid #e2e8ee;border-radius:10px;padding:16px;box-sizing:border-box}
+.card h2{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:16px;font-weight:600}
+.lb{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.err{display:block;min-height:20px;margin-top:4px;font-size:13px;color:#b42318}
+.day{border:1px solid transparent;background:transparent;border-radius:5px;height:39px;padding:0;font-size:14px}
+.day:hover:enabled{background:#e7f1f0}
+.nav{width:40px;height:34px;border:0;background:transparent;color:#0f766e;padding:0}
+.nav:disabled{opacity:.3}
+.hour{position:absolute;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;font-size:15px;font-weight:600;transition:background .15s}
+.hour:hover:enabled{background:rgba(255,255,255,.7)}
+.seg{transition:fill .25s,stroke .25s}
+.hand{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.hour,.hand,.seg{transition:none}}</style>
+</helmet>
+<div style="font-family: 'Space Grotesk', system-ui, sans-serif; color: #011a42; padding: 24px; box-sizing: border-box">
+<section role="dialog" aria-labelledby="t" style="max-width: 1100px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: 0 16px 44px rgba(1,26,66,.2)">
+<header style="display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid #e2e8ee"><span style="display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #e7f1f0; color: #0f766e; flex: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M3 11h3v4h12v-4h3v7H3zM6 18v3M18 18v3"/></svg></span><div style="flex: 1"><h1 id="t" style="margin: 0; font-size: 18px; font-weight: 600">Nueva reserva de mesa</h1><p style="margin: 2px 0 0; font-size: 14px; color: #5d6576">Elige el día y la hora, y anota a quién se espera.</p></div><button type="button" aria-label="Cerrar" style="width: 44px; height: 44px; border: 0; background: transparent"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></header>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 20px">
+<div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="card" style="">
+<h2><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Restaurante y horario</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 18px">
+<div style="flex: 1 1 300px"><label class="lb" for="v">Restaurante</label><select id="v" class="in" onChange="{{pickVenue}}"><option value="brasa">Brasa &amp; Mar · Parrilla y mar</option><option value="koji">Kōji · Alta cocina asiática</option></select></div>
+<div style="flex: 0 0 170px"><span class="lb">Comensales</span><div style="display: flex; align-items: center; border: 1px solid #d5dde5; border-radius: 8px; overflow: hidden"><button type="button" aria-label="Quitar un comensal" onClick="{{less}}" style="width: 48px; height: 42px; border: 0; background: #f3f5f8; font-size: 18px">−</button><strong style="flex: 1; text-align: center; font-weight: 600">{{party}}</strong><button type="button" aria-label="Añadir un comensal" onClick="{{more}}" style="width: 48px; height: 42px; border: 0; background: #f3f5f8; font-size: 18px">+</button></div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 18px 24px; justify-content: space-between">
+<div style="flex: 0 0 308px">
+<span class="lb">Fecha</span>
+<div role="group" aria-label="Fecha" style="border: 1px solid {{calLine}}; border-radius: 6px; overflow: hidden; box-shadow: {{calGlow}}">
+<div style="background: #e7f1f0; color: #0f766e; font-weight: 600"><div style="display: flex; align-items: center; justify-content: space-between; height: 38px"><button type="button" class="nav" aria-label="Mes anterior" disabled="{{first}}" onClick="{{prev}}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7-5 5 5 5"/></svg></button><span style="font-size: 16px">{{month}}</span><button type="button" class="nav" aria-label="Mes siguiente" disabled="{{last}}" onClick="{{next}}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7 5 5-5 5"/></svg></button></div><div style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12.5px; padding: 4px 0 6px"><sc-for list="{{names}}" as="n" hint-placeholder-count="7"><span>{{n}}</span></sc-for></div></div>
+<div style="display: grid; grid-template-columns: repeat(7, 1fr); padding: 4px 0"><sc-for list="{{days}}" as="d" hint-placeholder-count="42"><button type="button" class="day" disabled="{{d.off}}" aria-label="{{d.label}}" aria-pressed="{{d.on}}" onClick="{{d.pick}}" style="background: {{d.bg}}; color: {{d.ink}}; font-weight: 500; border-color: {{d.line}}; text-decoration: {{d.deco}}">{{d.n}}</button></sc-for></div>
+</div>
+<span role="alert" class="err" style="color: {{dayInk}}">{{dayNote}}</span>
+</div>
+<div style="flex: 0 0 340px; max-width: 100%">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px"><span style="font-size: 14px; font-weight: 600">Hora de llegada</span><div role="group" aria-label="Servicio" style="display: flex; background: #f3f5f8; border-radius: 8px; padding: 3px"><sc-for list="{{services}}" as="s" hint-placeholder-count="2"><button type="button" aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="min-height: 38px; padding: 4px 16px; border: 0; border-radius: 6px; background: {{s.bg}}; color: {{s.ink}}; font-size: 14px; font-weight: 600; box-shadow: {{s.shadow}}">{{s.name}}</button></sc-for></div></div>
+<div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px"><button type="button" aria-label="Cambiar la hora" onClick="{{toHour}}" style="width: 72px; height: 52px; border: 2px solid {{hourLine}}; border-radius: 10px; background: {{hourBg}}; color: {{hourInk}}; font-size: 28px; font-weight: 600">{{hourText}}</button><strong aria-hidden="true" style="font-size: 26px">:</strong><input aria-label="Minutos" inputmode="numeric" maxlength="2" placeholder="--" disabled="{{noHour}}" value="{{minText}}" onFocus="{{toMin}}" onChange="{{typeMin}}" onBlur="{{fixMin}}" style="width: 72px; height: 52px; border: 2px solid {{minLine}}; border-radius: 10px; background: {{minBg}}; color: {{minInk}}; font-size: 28px; font-weight: 600; text-align: center; padding: 0"></div>
+<p role="status" style="margin: 6px 0 8px; text-align: center; font-size: 13px; color: {{clockInk}}">{{clockNote}}</p>
+<div role="group" aria-label="Reloj" style="position: relative; width: 340px; height: 324px">
+<svg aria-hidden="true" width="340" height="324" viewBox="0 0 340 324" style="position: absolute; inset: 0">
+<sc-for list="{{segs}}" as="g" hint-placeholder-count="12"><path d="{{g.d}}" fill="{{g.c}}" stroke="{{g.c}}" stroke-width="8" stroke-linejoin="round" class="seg"></path></sc-for>
+<circle cx="170" cy="162" r="94" fill="#ffffff" stroke="#e8edf2" style="filter: drop-shadow(0 3px 8px rgba(1,26,66,.10))"></circle>
+<sc-for list="{{ticks}}" as="k" hint-placeholder-count="60"><line x1="{{k.x1}}" y1="{{k.y1}}" x2="{{k.x2}}" y2="{{k.y2}}" stroke="{{k.c}}" stroke-width="{{k.w}}" stroke-linecap="round"></line></sc-for>
+<sc-for list="{{nums}}" as="q" hint-placeholder-count="4"><text x="{{q.x}}" y="{{q.y}}" text-anchor="middle" font-size="14" font-weight="500" fill="#5d6576">{{q.n}}</text></sc-for>
+<sc-if value="{{hasTime}}" hint-placeholder-val="{{true}}"><g><g class="hand" style="transform: rotate({{hourDeg}}deg); transform-origin: 170px 162px"><line x1="170" y1="162" x2="170" y2="118" stroke="#011a42" stroke-width="7" stroke-linecap="round"></line></g><g class="hand" style="transform: rotate({{minDeg}}deg); transform-origin: 170px 162px"><line x1="170" y1="162" x2="170" y2="{{minTip}}" stroke="#0f766e" stroke-width="3" stroke-linecap="round"></line></g></g></sc-if>
+<circle cx="170" cy="162" r="7" fill="#0f766e" stroke="#ffffff" stroke-width="3"></circle>
+</svg>
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="12"><button type="button" class="hour" disabled="{{m.off}}" aria-label="{{m.label}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="left: {{m.x}}px; top: {{m.y}}px; color: {{m.ink}}; text-decoration: {{m.deco}}">{{m.t}}</button></sc-for>
+<sc-if value="{{hasKnob}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position: absolute; left: {{knobX}}px; top: {{knobY}}px; width: 40px; height: 40px; margin: 6px; border-radius: 50%; background: {{knobBg}}; color: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 600; pointer-events: none">{{knobText}}</span></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: #4a5365; margin-top: 8px"><sc-for list="{{legend}}" as="l" hint-placeholder-count="4"><span style="display: inline-flex; align-items: center; gap: 6px"><i style="width: 11px; height: 11px; border-radius: 50%; background: {{l.c}}"></i>{{l.n}}</span></sc-for></div>
+</div>
+</div>
+</div>
+<div class="card">
+<h2><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg>Contacto del comensal</h2>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; font-weight: 500; margin-bottom: 8px"><input type="checkbox" style="width: 20px; height: 20px; accent-color: #0f766e">Huésped hospedado en la propiedad</label>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 14px"><div style="flex: 1 1 100%"><label class="lb" for="n">Nombre</label><input id="n" class="in" placeholder="A quién se busca en la puerta" value="{{name}}" onChange="{{setName}}" onBlur="{{touchName}}" style="border-color: {{nameLine}}"><span class="err">{{nameErr}}</span></div><div style="flex: 1 1 220px"><label class="lb" for="p">Teléfono / WhatsApp (opcional)</label><input id="p" class="in" type="tel" placeholder="Para avisar si se retrasa" value="{{phone}}" onChange="{{setPhone}}" onBlur="{{touchPhone}}" style="border-color: {{phoneLine}}"><span class="err">{{phoneErr}}</span></div><div style="flex: 1 1 220px"><label class="lb" for="e">Correo (opcional)</label><input id="e" class="in" type="email" placeholder="cliente@ejemplo.com" value="{{mail}}" onChange="{{setMail}}" onBlur="{{touchMail}}" style="border-color: {{mailLine}}"><span class="err">{{mailErr}}</span></div></div>
+</div>
+</div>
+<aside style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="card" role="status" style="background: #fafbfc"><h2><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M3 11h3v4h12v-4h3v7H3zM6 18v3M18 18v3"/></svg>Tu mesa</h2><p style="margin: 0; font-size: 14px; color: #4a5365">{{dayText}}</p><strong style="display: block; margin: 4px 0; font-size: 32px; line-height: 1.15; font-weight: 600">{{time}}</strong><p style="margin: 0; font-size: 14px; color: #4a5365">{{tableText}}</p><div style="height: 8px; margin: 14px 0 6px; border-radius: 4px; background: #e2e8ee; overflow: hidden"><div style="width: {{fill}}%; height: 8px; background: {{fillColor}}"></div></div><p style="margin: 0; font-size: 14px; font-weight: 600">{{left}}</p></div>
+<div class="card" style="background: #fafbfc"><h2><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg>Dietas y alergias</h2><div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px"><sc-for list="{{diets}}" as="t" hint-placeholder-count="7"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="min-height: 44px; padding: 6px 12px; border-radius: 8px; border: 1px solid {{t.line}}; background: {{t.bg}}; font-size: 14px">{{t.n}}</button></sc-for></div><label class="lb" for="d">Notas para cocina (opcional)</label><textarea id="d" class="in" rows="3" placeholder="Lo que cocina necesita saber de esta mesa"></textarea></div>
+</aside>
+</div>
+<footer style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-top: 1px solid #e2e8ee"><span role="status" style="font-size: 14px; color: #4a5365">{{missing}}</span><div style="display: flex; gap: 10px"><button type="button" style="min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 0; background: #f3f5f8; font-weight: 500">Cancelar</button><button type="button" disabled="{{blocked}}" style="min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 0; background: {{saveBg}}; color: {{saveInk}}; font-weight: 500">Crear reserva</button></div></footer>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1160,"height":1220}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { venue: 'brasa', m: 0, date: '2026-12-31', service: 1, time: '21:45', step: 'min', raw: null, party: 2, name: '', phone: '', mail: '', touched: {}, diets: {} }; }
+renderVals() {
+const st = this.state, set = o => this.setState(o), months = [[2026, 11], [2027, 0]], today = '2026-12-29', now = '15:20';
+const V = { brasa: { name: 'Brasa & Mar', max: 48, closed: [], s: [['Comida', '#f6d38f', '13:00', '16:30', ['13:00','14:00','15:00']], ['Cena', '#c9bdec', '18:30', '23:00', ['18:30','19:30','20:30','21:30']]] }, koji: { name: 'Kōji', max: 24, closed: [1, 2], s: [['Cena', '#c9bdec', '19:30', '23:00', ['19:30','20:30','21:30']]] } };
+const v = V[st.venue], pad = n => String(n).padStart(2, '0'), iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), at = s => new Date(s + 'T12:00');
+const long = d => d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }), cap = s => s[0].toUpperCase() + s.slice(1);
+const shut = d => v.closed.includes(d.getDay()), day = at(st.date), dayBad = shut(day);
+const service = v.s[Math.min(st.service, v.s.length - 1)];
+const turn = t => service[4].filter(x => x <= t).pop() || service[4][0];
+const lastTime = pad(Number(service[3].slice(0, 2)) - 1) + service[3].slice(2), inside = t => t >= service[2] && t <= lastTime;
+const slot = t => { const base = turn(t), i = day.getDate() * 7 + Number(base.slice(0, 2)) * 5, booked = Math.min(v.max, Math.round(v.max * [0.1, 0.35, 1, 0.2, 0.86, 0.05, 0.5][i % 7])), left = v.max - booked, past = st.date === today && t < now; return { left, past, small: left < st.party, near: left <= v.max * 0.2, out: !inside(t), off: dayBad || past || !inside(t) || left < st.party }; };
+const [Y, M] = months[st.m], lead = (new Date(Y, M, 1).getDay() + 6) % 7;
+const days = Array.from({ length: 42 }, (_, i) => { const d = new Date(Y, M, i - lead + 1, 12), id = iso(d), out = d.getMonth() !== M, off = id < today || shut(d), on = id === st.date; return { n: d.getDate(), on, off, label: long(d) + (id < today ? ', ya pasó' : shut(d) ? ', no abre' : ''), bg: on ? (dayBad ? '#fdecea' : '#0f766e') : 'transparent', ink: on ? (dayBad ? '#b42318' : '#fff') : off ? '#a8afbb' : out ? '#6b7688' : '#011a42', line: on && dayBad ? '#b42318' : id === today && !on ? '#0f766e' : 'transparent', deco: off ? 'line-through' : 'none', pick: () => set({ date: id, time: null, step: 'hour', raw: null }) }; });
+const deg = t => (Number(t.slice(0, 2)) % 12 + Number(t.slice(3)) / 60) * 30;
+const pt = (a, r) => { const x = (a - 90) * Math.PI / 180; return [170 + r * Math.cos(x), 162 + r * Math.sin(x)]; }, f = n => Number(n.toFixed(1));
+const mins = Array.from({ length: 12 }, (_, i) => pad(i * 5)), H = st.time ? st.time.slice(0, 2) : null, MM = st.time ? st.time.slice(3) : null;
+const h0 = Number(service[2].slice(0, 2)), hours = Array.from({ length: Number(lastTime.slice(0, 2)) - h0 + 1 }, (_, i) => pad(h0 + i));
+const best = h => { const all = mins.map(m => slot(h + ':' + m)).filter(x => !x.out); return all.find(x => !x.off && !x.near) || all.find(x => !x.off) || all[all.length - 1]; };
+const firstOk = h => mins.map(m => h + ':' + m).find(x => !slot(x).off) || null;
+const onMin = st.step === 'min' && !!H;
+const paint = s => { const no = dayBad || s.past || s.out; return { off: s.off, c: no ? '#eef1f5' : s.small ? '#f8d5cf' : s.near ? '#fae3b4' : '#cdebe5', ink: no ? '#7b8494' : s.small ? '#8a2c1e' : s.near ? '#5c3a00' : '#0b4741', deco: !no && s.small ? 'line-through' : 'none', why: dayBad ? ', no abre este día' : s.out ? ', fuera del horario' : s.past ? ', ya pasó' : s.small ? ', sin lugar para ' + st.party : ', quedan ' + s.left + ' lugares' }; };
+const R = 122, place = a => { const p = pt(a, R); return { x: f(p[0] - 26), y: f(p[1] - 26) }; };
+const seg = (a, c) => { const o = 142, n = 106, g = 12.6, q = [pt(a - g, o), pt(a + g, o), pt(a + g, n), pt(a - g, n)].map(p => f(p[0]) + ' ' + f(p[1])); return { c, d: 'M ' + q[0] + ' A ' + o + ' ' + o + ' 0 0 1 ' + q[1] + ' L ' + q[2] + ' A ' + n + ' ' + n + ' 0 0 0 ' + q[3] + ' Z' }; };
+const marks = onMin ? mins.map((m, i) => { const q = paint(slot(H + ':' + m)), hid = Math.abs(((Number(MM) - i * 5 + 90) % 60) - 30) < 3; return { ...q, ink: hid ? 'transparent' : q.ink, deco: hid ? 'none' : q.deco, on: MM === m, t: m, a: i * 30, label: H + ':' + m + q.why, ...place(i * 30), pick: () => set({ time: H + ':' + m, raw: null }) }; })
+: hours.map(h => { const q = paint(best(h)), on = H === h, a = deg(h + ':00'); return { ...q, ink: on ? 'transparent' : q.ink, on, t: h, a, label: 'Las ' + h + q.why, ...place(a), pick: () => set({ time: MM && !slot(h + ':' + MM).off ? h + ':' + MM : firstOk(h), step: 'min', raw: null }) }; });
+const segs = Array.from({ length: 12 }, (_, i) => { const m = marks.find(x => x.a === i * 30); return seg(i * 30, m ? m.c : '#eef1f5'); });
+const knobA = onMin ? Number(MM) * 6 : H ? deg(H + ':00') : 0, knob = place(knobA);
+const s0 = st.time ? slot(st.time) : null, cur = s0 && !s0.off ? { t: st.time } : null, s = cur && s0;
+const digits = st.phone.replace(/[^0-9]/g, ''), bad = { name: !st.name.trim(), phone: st.phone !== '' && digits.length < 10, mail: st.mail !== '' && !(st.mail.indexOf('@') > 0 && st.mail.lastIndexOf('.') > st.mail.indexOf('@') + 1) };
+const show = k => st.touched[k] && bad[k], line = k => show(k) ? '#b42318' : st[k] && !bad[k] ? '#0f766e' : '#d5dde5', touch = k => () => this.setState(p => ({ touched: { ...p.touched, [k]: true } }));
+const ready = !!cur && !bad.name && !bad.phone && !bad.mail;
+return { party: st.party, less: () => this.setState(p => ({ party: Math.max(1, p.party - 1) })), more: () => this.setState(p => ({ party: Math.min(v.max, p.party + 1) })), pickVenue: e => set({ venue: e.target.value, service: e.target.value === 'koji' ? 0 : 1, time: null, step: 'hour', raw: null }),
+names: ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'], days, month: cap(new Date(Y, M, 1).toLocaleDateString('es-MX', { month: 'long' })) + ' ' + Y, first: st.m === 0, last: st.m === 1, prev: () => set({ m: 0 }), next: () => set({ m: 1 }),
+calLine: dayBad ? '#b42318' : '#e2e8ee', calGlow: dayBad ? '0 0 0 3px #fdecea' : 'none', dayInk: dayBad ? '#b42318' : '#4a5365', dayNote: dayBad ? v.name + ' no abre los ' + day.toLocaleDateString('es-MX', { weekday: 'long' }) + '. Elige otro día.' : cap(long(day)),
+services: v.s.map((x, i) => { const on = x === service; return { name: x[0], on, bg: on ? '#fff' : 'transparent', ink: on ? '#0f766e' : '#4a5365', shadow: on ? '0 1px 3px rgba(1,26,66,.18)' : 'none', pick: () => set({ service: i, time: null, step: 'hour', raw: null }) }; }),
+segs, hasKnob: !!H, knobX: knob.x, knobY: knob.y, knobText: onMin ? MM : H, knobBg: st.time && slot(st.time).off ? '#b42318' : '#0f766e', minTip: onMin ? 60 : 84,
+ticks: Array.from({ length: 60 }, (_, i) => { const big = i % 5 === 0, a = pt(i * 6, 87), b = pt(i * 6, big ? 80 : 84); return { x1: f(a[0]), y1: f(a[1]), x2: f(b[0]), y2: f(b[1]), c: big ? '#5d6576' : '#c3cad4', w: big ? 2 : 1 }; }),
+nums: [12, 3, 6, 9].filter(n => !H || Math.abs(((Number(MM) - n * 5 % 60 + 90) % 60) - 30) > 2).map(n => { const p = pt(n * 30, 68); return { n, x: f(p[0]), y: f(p[1] + 5) }; }),
+hasTime: !!H, hourDeg: H ? deg(st.time) : 0, minDeg: H ? Number(MM) * 6 : 0, marks,
+hourText: H || '--', minText: st.raw !== null ? st.raw : MM || '', noHour: !H, toHour: () => set({ step: 'hour' }), toMin: () => set({ step: 'min' }), hourBg: onMin ? '#f3f5f8' : '#e7f1f0', hourInk: onMin ? '#011a42' : '#0f766e', hourLine: onMin ? 'transparent' : '#0f766e', minBg: onMin ? '#e7f1f0' : '#f3f5f8', minInk: onMin ? '#0f766e' : '#011a42', minLine: s0 && s0.off ? '#b42318' : onMin ? '#0f766e' : 'transparent',
+typeMin: e => { const x = e.target.value.replace(/[^0-9]/g, '').slice(0, 2); set(x !== '' && Number(x) < 60 && x.length === 2 ? { raw: null, time: H + ':' + x, step: 'min' } : { raw: x, step: 'min' }); },
+fixMin: () => this.setState(p => p.raw === null ? {} : { raw: null, time: p.raw !== '' && Number(p.raw) < 60 ? H + ':' + pad(Number(p.raw)) : p.time }),
+clockInk: s0 && s0.off ? '#b42318' : '#4a5365', clockNote: dayBad ? 'Primero elige un día en que abra.' : !H ? 'Toca la hora en el reloj.' : s0.out ? service[0] + ' recibe de ' + service[2] + ' a ' + lastTime + '.' : s0.past ? 'Esa hora ya pasó.' : s0.small ? 'No caben ' + st.party + ' a esa hora.' : onMin ? 'Toca los minutos o escríbelos.' : 'Toca la hora en el reloj.',
+legend: [['Hay lugar','#a9dcd2'],['Casi lleno','#f3ca7c'],['Sin lugar','#efb3a8']].map(x => ({ n: x[0], c: x[1] })),
+time: cur ? cur.t : 'Sin hora', dayText: dayBad ? 'Falta elegir el día' : cap(long(day)), tableText: v.name + ' · ' + service[0] + ' · ' + st.party + (st.party === 1 ? ' comensal' : ' comensales'), fill: cur ? Math.round((v.max - s.left) / v.max * 100) : 0, fillColor: cur && s.near ? '#eab54f' : '#57b8a8', left: cur ? 'Quedan ' + s.left + ' de ' + v.max + ' lugares' : 'Elige una hora para ver los lugares',
+diets: ['Sin gluten','Vegano','Vegetariano','Sin lactosa','Alergia a mariscos','Alergia a nueces','Celebración / Aniversario'].map(n => { const on = !!st.diets[n]; return { n, on, bg: on ? '#e7f1f0' : '#fff', line: on ? '#0f766e' : '#d5dde5', pick: () => this.setState(p => ({ diets: { ...p.diets, [n]: !p.diets[n] } })) }; }),
+name: st.name, phone: st.phone, mail: st.mail, setName: e => set({ name: e.target.value }), setPhone: e => set({ phone: e.target.value }), setMail: e => set({ mail: e.target.value }), touchName: touch('name'), touchPhone: touch('phone'), touchMail: touch('mail'), nameLine: line('name'), phoneLine: line('phone'), mailLine: line('mail'), nameErr: show('name') ? 'Escribe el nombre de quien llega.' : '', phoneErr: show('phone') ? 'Faltan dígitos: son 10.' : '', mailErr: show('mail') ? 'Revisa el correo.' : '',
+missing: dayBad ? 'Falta elegir el día.' : !cur ? 'Falta elegir la hora.' : bad.name ? 'Falta el nombre.' : bad.phone ? 'Revisa el teléfono.' : bad.mail ? 'Revisa el correo.' : 'Todo listo.', blocked: !ready, saveBg: ready ? '#0f766e' : '#dde3e9', saveInk: ready ? '#fff' : '#4a5365' };
+}
+}
+</script>
+</body>
+</html>

@@ -125,11 +125,6 @@ public sealed record SlotCapacity(TimeOnly Slot, CategoryTag Service, int Booked
         ? "Sin lugares"
         : Remaining == 1 ? "Queda 1 lugar" : $"Quedan {Remaining} lugares";
 
-    /// <summary>«19:30 · 16 disp.», para los chips del modal.</summary>
-    public string ChipLabel => IsFull
-        ? $"{Slot:HH\\:mm} · lleno"
-        : $"{Slot:HH\\:mm} · {Remaining} disp.";
-
     /// <summary>El nombre del color: <c>free</c>, <c>near</c> o <c>full</c>.</summary>
     public string Level => IsFull ? "full" : IsNearlyFull ? "near" : "free";
 }
@@ -241,6 +236,12 @@ public sealed record TableKpis(
     public static TableKpis Empty { get; } = new(0, 0, 0, 0, 0, 0);
 }
 
+/// <summary>Entre qué horas puede llegar una mesa a un servicio.</summary>
+public sealed record ArrivalWindow(CategoryTag Service, TimeOnly First, TimeOnly Last)
+{
+    public bool Contains(TimeOnly time) => time >= First && time <= Last;
+}
+
 /// <summary>
 /// Los horarios que ofrece un restaurante.
 /// </summary>
@@ -280,6 +281,19 @@ public static class SlotPlan
                 .OrderBy(x => x.Slot)
         ];
     }
+
+    /// <summary>Entre qué horas llega gente a cada servicio de esa fecha.</summary>
+    public static IReadOnlyList<ArrivalWindow> WindowsFor(Venue venue, DateOnly date) =>
+    [
+        .. venue.Schedules
+            .Where(s => s.OpensOn(date.DayOfWeek) && Of(s).Any())
+            .OrderBy(s => s.OpenTime)
+            .Select(s => new ArrivalWindow(s.Service, s.OpenTime, s.CloseTime.Add(-LastSeatingBeforeClose)))
+    ];
+
+    /// <summary>Los días de la semana en que no se sienta a nadie.</summary>
+    public static IReadOnlyList<DayOfWeek> ClosedDaysOf(Venue venue) =>
+        [.. Enum.GetValues<DayOfWeek>().Where(day => !venue.Schedules.Any(s => s.OpensOn(day) && Of(s).Any()))];
 
     /// <summary>
     /// El horario que ocupa una mesa: el último que ya empezó, si no hace más de una hora.

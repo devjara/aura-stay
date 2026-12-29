@@ -1162,6 +1162,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("PhotoPublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<string>("PhotoUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1194,6 +1198,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Dishes_Price", "[Price] >= 0");
                         });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.DishCustomTag", b =>
+                {
+                    b.Property<Guid>("DishId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("DishId", "Label");
+
+                    b.ToTable("DishCustomTags", "restaurant");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.DishDietTag", b =>
@@ -5677,6 +5695,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Subcategory");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.DishCustomTag", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Dish", null)
+                        .WithMany("CustomTags")
+                        .HasForeignKey("DishId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.DishDietTag", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Dish", null)
@@ -7055,6 +7082,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Dish", b =>
                 {
+                    b.Navigation("CustomTags");
+
                     b.Navigation("Tags");
                 });
 

@@ -132,6 +132,85 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
+    /// La foto se sube con el platillo. La copia comparte la suya, y solo se borra cuando ya nadie la usa.
+    /// </summary>
+    [Fact]
+    public async Task A_dish_photo_lives_until_no_dish_uses_it()
+    {
+        var images = new AuraStay.Tests.Support.FakeImageStore();
+        var menu = Menu(images: images);
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+        var dish = new Dish(Guid.NewGuid(), venue.Id, "Flan", "", DishTags.Starters, 90m, [], null, true);
+
+        Assert.Contains("JPG", await menu.SaveDishAsync(dish, [1, 2, 3]));
+        Assert.Empty(images.Stored);
+
+        Assert.Null(await menu.SaveDishAsync(dish, Png));
+        var first = Assert.Single(images.Stored).Key;
+        var saved = Assert.Single(await menu.DishesAsync(venue.Id));
+        Assert.Contains(first, saved.PhotoUrl);
+
+        Assert.Null(await menu.SaveDishAsync(saved with { Price = 95m }));
+        Assert.Null(await menu.DuplicateDishAsync(dish.Id));
+        Assert.Null(await menu.SaveDishAsync(saved, Png));
+        Assert.Empty(images.Deleted);
+
+        var copy = Assert.Single(await menu.DishesAsync(venue.Id), d => d.Id != dish.Id);
+        Assert.Contains(first, copy.PhotoUrl);
+        Assert.Null(await menu.DeleteDishAsync(copy.Id));
+        Assert.Equal(first, Assert.Single(images.Deleted));
+
+        Assert.Null(await menu.SaveDishAsync(saved with { PhotoUrl = null }));
+        Assert.Empty(images.Stored);
+        Assert.False(Assert.Single(await menu.DishesAsync(venue.Id)).HasPhoto);
+    }
+
+    /// <summary>Si el platillo no entra, su foto no queda huérfana en Cloudinary; y si Cloudinary falla, no se guarda nada.</summary>
+    [Fact]
+    public async Task A_failed_photo_upload_saves_nothing()
+    {
+        var images = new AuraStay.Tests.Support.FakeImageStore { Fails = true };
+        var menu = Menu(images: images);
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        Assert.NotNull(await menu.SaveDishAsync(new Dish(Guid.NewGuid(), venue.Id, "Flan", "", DishTags.Starters, 90m, [], null, true), Png));
+        Assert.Empty(await menu.DishesAsync(venue.Id));
+    }
+
+    /// <summary>
+    /// Las etiquetas propias se guardan, se copian, llegan a la carta pública y se ofrecen a los demás platillos.
+    /// </summary>
+    [Fact]
+    public async Task Custom_tags_travel_with_the_dish()
+    {
+        var menu = Menu();
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+        var dish = new Dish(Guid.NewGuid(), venue.Id, "Curry", "", DishTags.Starters, 90m, [], null, true) { CustomTags = ["Picante", " picante ", "Contiene  soya", "vegano"] };
+
+        Assert.Null(await menu.SaveDishAsync(dish));
+        Assert.Null(await menu.DuplicateDishAsync(dish.Id));
+
+        Assert.All(await menu.DishesAsync(venue.Id), d =>
+        {
+            Assert.Equal(["Contiene soya", "Picante"], d.CustomTags);
+            Assert.Equal([DietTag.Vegan], d.Tags);
+        });
+        Assert.Equal(["Contiene soya", "Picante"], Assert.Single((await new PublicMenuReader(new Factory(database)).ReadAsync(venue.Id))!.Dishes).CustomTags);
+        Assert.Superset(new HashSet<string> { "Contiene soya", "Picante" }, (await menu.CustomTagsAsync()).ToHashSet());
+
+        Assert.Null(await menu.SaveDishAsync(dish with { CustomTags = ["picante"] }));
+        Assert.Single(Assert.Single(await menu.DishesAsync(venue.Id), d => d.Id == dish.Id).CustomTags);
+
+        Assert.Contains("hasta 6", await menu.SaveDishAsync(dish with { CustomTags = ["a1", "a2", "a3", "a4", "a5", "a6", "a7"] }));
+    }
+
+    private static byte[] Png =>
+        Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    /// <summary>
     /// Un restaurante con reservas de mesa no se borra: se desactiva. Uno sin
     /// historial se retira y deja de aparecer.
     /// </summary>
@@ -244,6 +323,32 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
+    /// Una mesa a media hora ocupa el cupo del horario en curso, y el servidor rechaza la hora y el contacto que no sirven.
+    /// </summary>
+    [Fact]
+    public async Task An_arrival_between_seatings_takes_seats_and_bad_data_is_refused()
+    {
+        var menu = Menu();
+        var venue = NewVenue() with { MaxCapacityPerSlot = 6 };
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var tables = Tables();
+        var slot = (await tables.SlotsAsync(venue.Id, Tomorrow))[0].Slot;
+        var between = slot.AddMinutes(17);
+
+        Assert.Null(await tables.SaveAsync(Table(venue.Id, between, 4)));
+        Assert.Contains("Solo quedan 2 lugares", await tables.SaveAsync(Table(venue.Id, slot.AddMinutes(45), 3)));
+        Assert.Equal(4, (await tables.SlotsAsync(venue.Id, Tomorrow))[0].Booked);
+
+        Assert.Contains("recibe de", await tables.SaveAsync(Table(venue.Id, slot.AddMinutes(-1), 1)));
+        Assert.Contains("teléfono", await tables.SaveAsync(Table(venue.Id, slot, 1) with { GuestPhone = "123" }));
+        Assert.Contains("correo", await tables.SaveAsync(Table(venue.Id, slot, 1) with { GuestEmail = "camila@" }));
+
+        await using var db = database.CreateContext();
+        Assert.Equal(between, await db.RestaurantReservations.Where(r => r.RestaurantId == venue.Id).Select(r => r.TimeSlot).SingleAsync());
+    }
+
+    /// <summary>
     /// Una mesa sentada sin reserva a media hora también quita lugares a quien reserva ese horario.
     /// </summary>
     [Fact]
@@ -279,7 +384,7 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         var error = await tables.SaveAsync(Table(venue.Id, new TimeOnly(4, 0), 2));
 
         Assert.NotNull(error);
-        Assert.Contains("no abre", error);
+        Assert.Contains("recibe de", error);
     }
 
     /// <summary>
@@ -471,10 +576,10 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
 
     private static ClaimsPrincipal Anonymous => new(new ClaimsIdentity());
 
-    private MenuService Menu(ClaimsPrincipal? user = null)
+    private MenuService Menu(ClaimsPrincipal? user = null, AuraStay.Tests.Support.FakeImageStore? images = null)
     {
         var principal = Principal(user ?? Admin);
-        return new MenuService(new Factory(database), new FixedProperty(), new SessionUser(principal), principal, Grants());
+        return new MenuService(new Factory(database), new FixedProperty(), new SessionUser(principal), principal, Grants(), images ?? new AuraStay.Tests.Support.FakeImageStore());
     }
 
     private TableBookingService Tables(ClaimsPrincipal? user = null, AuraStay.Tests.Support.RecordedStaffAlerts? alerts = null)

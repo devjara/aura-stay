@@ -43,6 +43,10 @@ arriba.
 
 En `<div class="d-flex flex-wrap gap-2">`:
 
+**Foto, desde el 29 de diciembre de 2026.** Se elige aquí, sin pasar por Multimedia. El navegador la reduce a 1200 px antes de mandarla, así que una foto de teléfono de 10 MB viaja ligera. Se sube a Cloudinary al guardar, no al elegirla: cancelar no deja imágenes sueltas.
+
+**«Otra».** Una etiqueta escrita por el restaurante, con icono genérico. Si coincide con una de siempre («vegano»), se marca esa, porque solo las de siempre cruzan con las alergias de la mesa en `DietClash`. Las que ya usa otro platillo se ofrecen como botón, para no escribir «Picante» de tres maneras. Si queda una a medio agregar, se incluye al guardar.
+
 Chips y no un multiselect: son seis y se eligen
 de un vistazo, y el color aquí es el mismo que
 verá el huésped en la carta.

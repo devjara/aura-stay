@@ -1306,7 +1306,14 @@ html:has(.app-dialog[open]) { overflow: hidden; }
 .flatpickr-calendar.aurastay-date-popup { background: var(--custom-white); color: var(--default-text-color); border: 1px solid var(--default-border); max-width: calc(100vw - 16px); box-shadow: 0 8px 28px rgba(0,0,0,.12); }
 .flatpickr-calendar.aurastay-date-popup.open { animation: none; }
 .flatpickr-calendar .flatpickr-day.flatpickr-disabled, .flatpickr-calendar .flatpickr-day.flatpickr-disabled:hover { opacity: .35 !important; color: var(--text-muted) !important; background: transparent !important; border-color: transparent !important; text-decoration: line-through; cursor: not-allowed; }
-body:has(.tb-editor) .aurastay-date-popup .flatpickr-day.flatpickr-disabled { opacity: .3; pointer-events: none; }
+.app-date-inline > input { display: none; }
+.app-date-inline > .flatpickr-calendar.aurastay-date-popup { width: 100%; max-width: 310px; margin-inline: auto; overflow: hidden; box-shadow: none; }
+.app-date-inline .flatpickr-calendar :is(.flatpickr-rContainer, .flatpickr-days, .dayContainer) { width: 100%; min-width: 0; max-width: none; }
+.app-date-inline .flatpickr-day { flex-basis: 14.2857%; max-width: 14.2857%; }
+.app-date-inline .flatpickr-day:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.app-date-inline.is-disabled .flatpickr-calendar { opacity: .6; pointer-events: none; }
+.app-date-inline.is-invalid .flatpickr-calendar.aurastay-date-popup { border-color: rgb(var(--danger-rgb)); box-shadow: 0 0 0 3px rgba(var(--danger-rgb), .12); }
+.app-date-inline .flatpickr-day.flatpickr-disabled.aurastay-date-rejected { opacity: 1 !important; border-color: rgb(var(--danger-rgb)) !important; background: rgba(var(--danger-rgb), .1) !important; color: rgb(var(--danger-rgb)) !important; text-decoration: none; }
 body:has(.property-editor) .aurastay-date-popup .flatpickr-day.flatpickr-disabled { opacity: .3; pointer-events: none; }
 .aurastay-date-popup.aurastay-date-single-day .flatpickr-day.flatpickr-disabled { opacity: .35; cursor: default; pointer-events: none; }
 .aurastay-date-popup .numInputWrapper > .arrowUp, .aurastay-date-popup .numInputWrapper > .arrowDown { display: none; }

@@ -65,7 +65,7 @@
                                 </td>
 
                                 <td>
-                                    @if (dish.Tags.Count == 0)
+                                    @if (dish.Tags.Count + dish.CustomTags.Count == 0)
                                     {
                                         <span class="text-muted fs-11">—</span>
                                     }
@@ -78,6 +78,10 @@
                                                       @key="tag">
                                                     <i class="@tag.Icon() me-1"></i>@tag.Label()
                                                 </span>
+                                            }
+                                            @foreach (var label in dish.CustomTags)
+                                            {
+                                                <span class="badge bg-light text-default fw-normal fs-10" @key="label"><i class="@DietTagText.CustomIcon me-1"></i>@label</span>
                                             }
                                         </div>
                                     }

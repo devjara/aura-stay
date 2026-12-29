@@ -140,7 +140,7 @@
                 {
                     var clashes = Clashes(dish);
                     <div class="service-menu-item" data-clash="@(clashes.Count > 0 ? "true" : "false")" data-available="@(dish.Available ? "true" : "false")" @key="dish.Id">
-                        <div><strong>@dish.Name</strong>@if (!dish.Available) { <span>Agotado hoy</span> } else if (clashes.Count > 0) { <span class="service-menu-clash">Choca con su alergia (@string.Join(", ", clashes.Select(DietClash.Label)))</span> } else { <span>@string.Join(" · ", dish.Tags.Select(t => t.Label()))</span> }</div>
+                        <div><strong>@dish.Name</strong>@if (!dish.Available) { <span>Agotado hoy</span> } else if (clashes.Count > 0) { <span class="service-menu-clash">Choca con su alergia (@string.Join(", ", clashes.Select(DietClash.Label)))</span> } else { <span>@string.Join(" · ", dish.Tags.Select(t => t.Label()).Concat(dish.CustomTags))</span> }</div>
                         <strong class="service-price">@T.Money(dish.Price)</strong>
                         @if (CanEdit) { <button type="button" class="btn btn-outline-primary service-add" disabled="@(!dish.Available || !Seated || Busy)" aria-label="@($"Agregar {dish.Name} a Silla {CurrentSeat}")" @onclick="() => OnAdd.InvokeAsync(dish)"><i class="ti ti-plus" aria-hidden="true"></i></button> }
                     </div>

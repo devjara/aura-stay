@@ -15,7 +15,7 @@ Administrar restaurantes, horarios, platos y PDF; publicar una carta accesible s
 
 El PDF público se consulta en `/menu/{venueId:guid}/pdf`, registrado en [Program.cs](../../src/AuraStay.Web/Program.cs). No es una ruta de edición.
 
-restaurant.Restaurants, restaurant.RestaurantSchedules, restaurant.Dishes, restaurant.DishDietTags y restaurant.RestaurantMenuDocuments; PublicMenuReader sirve la carta pública.
+restaurant.Restaurants, restaurant.RestaurantSchedules, restaurant.Dishes, restaurant.DishDietTags, restaurant.DishCustomTags y restaurant.RestaurantMenuDocuments; PublicMenuReader sirve la carta pública.
 
 La carta pública no constituye un checkout de restaurante. El QR se descarga como SVG. La ruta histórica /r/... no es el destino de las cartas.
 
@@ -27,6 +27,8 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 |---|---|---|
 | 1 | Editar restaurante, horario y platos | Se validan y guardan los datos y su estado de publicación. |
 | 2 | Subir o retirar PDF | Se valida el archivo y se actualiza la carta disponible. |
+| 2b | Elegir el PDF en la ficha, también al crear | Se publica al guardar. Si solo falla el PDF, el restaurante queda guardado y se avisa. |
+| 2c | Subir la foto de un platillo o agregar «Otra» etiqueta | Se ven en la lista y en la carta pública. |
 | 3 | Abrir /menu/{id} | Se muestra la carta pública correspondiente con búsqueda, categorías y marca de la propiedad. |
 | 4 | Descargar QR SVG | El destino es /menu/{id}; logo y marco respetan el generador compartido. |
 

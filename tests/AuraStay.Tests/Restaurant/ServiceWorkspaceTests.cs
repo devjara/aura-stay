@@ -20,7 +20,7 @@ public sealed class ServiceWorkspaceTests
     private static TableLineView Line(int seat, string name, TableLineState state, params DietFlag[] clashes) =>
         new(Guid.NewGuid(), seat, null, name, 100m, 1, state, null, null, clashes, Created, state == TableLineState.InKitchen ? Created : null, null);
     private static TableView Table(TableStatus status = TableStatus.Seated) => new(Reservation, Guid.NewGuid(), "Brasa & Mar", new(13, 0), null, "Camila Gallardo", 2, status, null, new Dictionary<int, IReadOnlyList<DietFlag>> { [2] = [DietFlag.Shellfish] }, [Line(1, "Rib eye", TableLineState.Pending), Line(2, "Pulpo", TableLineState.InKitchen, DietFlag.Shellfish), Line(2, "Cancelado de prueba", TableLineState.Cancelled)], []);
-    private static readonly DishOption[] Menu = [new(Guid.NewGuid(), "Pulpo", 620m, true, [DietTag.Shellfish]), new(Guid.NewGuid(), "Pesca agotada", 1150m, false, [DietTag.GlutenFree]), new(Guid.NewGuid(), "Ensalada de maíz", 190m, true, [DietTag.Vegetarian])];
+    private static readonly DishOption[] Menu = [new(Guid.NewGuid(), "Pulpo", 620m, true, [DietTag.Shellfish], []), new(Guid.NewGuid(), "Pesca agotada", 1150m, false, [DietTag.GlutenFree], []), new(Guid.NewGuid(), "Ensalada de maíz", 190m, true, [DietTag.Vegetarian], [])];
 
     /// <summary>
     /// Quien solo puede ver lee la comanda entera, pero no encuentra botones

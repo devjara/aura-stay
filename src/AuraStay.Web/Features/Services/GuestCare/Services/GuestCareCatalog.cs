@@ -60,6 +60,7 @@ public sealed class PropertyMenuCatalog(IDbContextFactory<AppDbContext> factory,
 
         var rows = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
             .Include(d => d.Tags)
+            .Include(d => d.CustomTags)
             .Include(d => d.Category)
             .Include(d => d.Subcategory)
             .Where(d => d.PropertyId == propertyId && d.RestaurantId == venueId)

@@ -282,6 +282,9 @@ public class Dish
 
     public string? PhotoUrl { get; set; }
 
+    /// <summary>El <c>public_id</c> de la foto en Cloudinary. Una copia del platillo lo comparte.</summary>
+    public string? PhotoPublicId { get; set; }
+
     /// <summary>Falso = agotado hoy: sigue en la carta, pero no se ofrece.</summary>
     public bool IsAvailableToday { get; set; } = true;
 
@@ -290,6 +293,14 @@ public class Dish
     public Category? Category { get; set; }
     public Subcategory? Subcategory { get; set; }
     public ICollection<DishDietTag> Tags { get; set; } = [];
+    public ICollection<DishCustomTag> CustomTags { get; set; } = [];
+}
+
+/// <summary>Una etiqueta escrita por el restaurante, fuera de las de siempre.</summary>
+public class DishCustomTag
+{
+    public Guid DishId { get; set; }
+    public string Label { get; set; } = "";
 }
 
 /// <summary>Una etiqueta de dieta o alérgeno de un platillo.</summary>
