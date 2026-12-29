@@ -84,7 +84,8 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             ProtectedSecret = _protection.CreateProtector(NotificationCenterService.SecretPurpose).Protect("secreto-de-prueba-largo"),
             CreatedAtUtc = DateTime.UtcNow,
             Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received", "events.private_inquiry_created", "events.confirmed",
-                    DailyEventPublisher.Summary, DailyEventPublisher.EmptyNights }
+                    DailyEventPublisher.Summary, DailyEventPublisher.EmptyNights, DailyEventPublisher.StrongDates,
+                    ReminderPublisher.PrivateEvent, ReminderPublisher.StorageExpiring, "ops.luggage_updated" }
                 .Select(e => new E.WebhookSubscription { WebhookEndpointId = _endpoint, EventType = e })]
         });
         await db.SaveChangesAsync();
@@ -300,6 +301,212 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
         Assert.DoesNotContain(DailyEventPublisher.EmptyNights, _n8n.Events);
     }
 
+    /// <summary>El equipaje avisa al recibirse y al entregarse, una vez cada cosa y sin el teléfono del huésped.</summary>
+    [Fact]
+    public async Task Luggage_reaches_n8n_when_it_is_stored_and_when_it_is_delivered()
+    {
+        await PassAsync();
+        _time.Advance(TimeSpan.FromMinutes(5));
+        var id = Guid.CreateVersion7();
+        _bookings.Add(id);
+        await using (var db = database.CreateContext())
+        {
+            db.LuggageTickets.Add(new E.LuggageTicket
+            {
+                Id = id, PropertyId = SeedIds.Property, Code = "EQ-9901", GuestName = "Marta Salas", GuestPhone = "5550001122",
+                StorageRackId = (await db.StorageRacks.IgnoreQueryFilters().FirstAsync(r => r.PropertyId == SeedIds.Property)).Id, ReceivedAtUtc = Now,
+                Pieces = [new E.LuggagePiece { Id = Guid.CreateVersion7(), Tag = "TAG-99", Kind = LuggagePieceKind.Suitcase }]
+            });
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            await Task.WhenAll(PassAsync(), PassAsync());
+            Assert.Contains("\"stored\"", Assert.Single(_n8n.Bodies));
+
+            _time.Advance(TimeSpan.FromMinutes(5));
+            await using (var db = database.CreateContext())
+                await db.LuggageTickets.IgnoreQueryFilters().Where(t => t.Id == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.DeliveredAtUtc, Now));
+
+            await PassAsync();
+            await PassAsync();
+            Assert.Equal(["ops.luggage_updated", "ops.luggage_updated"], _n8n.Events);
+            Assert.Contains("\"delivered\"", _n8n.Bodies[1]);
+            Assert.Contains("\"pieces\": 1", _n8n.Bodies[1]);
+            Assert.All(_n8n.Bodies, b => Assert.DoesNotContain("5550001122", b));
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.LuggagePieces.IgnoreQueryFilters().Where(p => p.LuggageTicketId == id).ExecuteDeleteAsync();
+            await db.LuggageTickets.IgnoreQueryFilters().Where(t => t.Id == id).ExecuteDeleteAsync();
+        }
+    }
+
+    /// <summary>Un objeto avisa una vez cuando le quedan tres días, y no si ya se entregó o le falta más.</summary>
+    [Fact]
+    public async Task A_lost_item_about_to_expire_is_announced_once()
+    {
+        _time.SetUtcNow(new DateTimeOffset(2032, 5, 11, 9, 0, 0, TimeSpan.Zero));
+        var ids = new[] { Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7() };
+        _bookings.AddRange(ids);
+        await using (var db = database.CreateContext())
+        {
+            var category = (await db.Categories.IgnoreQueryFilters().FirstAsync(c => c.PropertyId == SeedIds.Property && c.Catalog == CategoryCatalog.LostItems)).Id;
+            E.LostItem Item(int i, int daysLeft) => new()
+            {
+                Id = ids[i], PropertyId = SeedIds.Property, Code = $"OP-990{i}", Description = "Lentes de sol", CategoryId = category, Area = "Alberca",
+                FoundBy = "Recepción", FoundAtUtc = Now.AddDays(daysLeft - 30), RetentionDays = 30, StorageLocation = "Estante B"
+            };
+            var claimed = Item(2, 2);
+            claimed.ClaimedAtUtc = Now;
+            claimed.DeliveryMethod = LostItemDelivery.InPerson;
+            claimed.ReceivedBy = "Marta";
+            claimed.ReceiverIdentification = "INE";
+            db.LostItems.AddRange(Item(0, 3), Item(1, 4), claimed);
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            await Task.WhenAll(MorningAsync(), MorningAsync());
+            await MorningAsync();
+            var body = Assert.Single(_n8n.Bodies, b => b.Contains($"\"{ReminderPublisher.StorageExpiring}\""));
+            Assert.Contains("OP-9900", body);
+            Assert.Contains("\"daysRemaining\": 3", body);
+
+            for (var day = 0; day < 9; day++)
+            {
+                _time.Advance(TimeSpan.FromDays(1));
+                await PassAsync();
+                await MorningAsync();
+            }
+
+            Assert.Equal(2, _n8n.Events.Count(e => e == ReminderPublisher.StorageExpiring));
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.LostItems.IgnoreQueryFilters().Where(i => ids.Contains(i.Id)).ExecuteDeleteAsync();
+        }
+    }
+
+    /// <summary>Una solicitud avisa tras 24 horas sin respuesta y, ya confirmada, a siete días de la fecha. El aviso dice lo que falta por cobrar y por hacer.</summary>
+    [Fact]
+    public async Task A_private_event_is_announced_while_it_waits_and_when_it_is_near()
+    {
+        _time.SetUtcNow(new DateTimeOffset(2032, 5, 11, 9, 0, 0, TimeSpan.Zero));
+        var id = Guid.CreateVersion7();
+        _bookings.Add(id);
+        await using (var db = database.CreateContext())
+        {
+            db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
+            {
+                Id = id, PropertyId = SeedIds.Property, EventType = PrivateEventType.Wedding, Title = "Boda de Marta", DesiredDate = new DateOnly(2032, 5, 20), Nights = 2,
+                EstimatedGuests = 60, ClientName = "Marta", ClientEmail = "marta@automation.test", ClientPhone = "5550001122", Status = InquiryStatus.New,
+                VenueFee = 1000m, TaxRatePercent = 16m, CreatedAtUtc = Now.AddHours(-23),
+                Tasks = [new E.InquiryTask { Id = Guid.CreateVersion7(), Name = "Menú definitivo", SortOrder = 1 },
+                    new E.InquiryTask { Id = Guid.CreateVersion7(), Name = "Lista de invitados", IsDone = true, SortOrder = 2 }]
+            });
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            await MorningAsync(new NoProperty());
+            Assert.DoesNotContain(ReminderPublisher.PrivateEvent, _n8n.Events);
+
+            _time.Advance(TimeSpan.FromHours(1));
+            await Task.WhenAll(MorningAsync(new NoProperty()), MorningAsync(new NoProperty()));
+            using (var waiting = System.Text.Json.JsonDocument.Parse(Assert.Single(_n8n.Bodies, b => b.Contains($"\"{ReminderPublisher.PrivateEvent}\""))))
+            {
+                var data = waiting.RootElement.GetProperty("data");
+                Assert.Equal("waiting", data.GetProperty("stage").GetString());
+                Assert.Equal(24, data.GetProperty("hoursWaiting").GetInt32());
+                Assert.Equal(data.GetProperty("totalUnits").GetInt32(), data.GetProperty("freeUnits").GetArrayLength());
+                Assert.All(data.GetProperty("freeUnits").EnumerateArray(), u => Assert.True(u.GetProperty("price").GetDecimal() > 0m));
+            }
+
+            await using (var db = database.CreateContext())
+                await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, InquiryStatus.Confirmed).SetProperty(i => i.ConfirmedAtUtc, Now));
+
+            _time.Advance(TimeSpan.FromDays(1));
+            await MorningAsync();
+            Assert.Single(_n8n.Events, e => e == ReminderPublisher.PrivateEvent);
+
+            for (var day = 0; day < 9; day++)
+            {
+                _time.Advance(TimeSpan.FromDays(1));
+                await PassAsync();
+                await MorningAsync();
+            }
+
+            var bodies = _n8n.Bodies.Where(b => b.Contains($"\"{ReminderPublisher.PrivateEvent}\"")).ToList();
+            Assert.Equal(2, bodies.Count);
+            using var near = System.Text.Json.JsonDocument.Parse(bodies[1]);
+            var upcoming = near.RootElement.GetProperty("data");
+            Assert.Equal("upcoming", upcoming.GetProperty("stage").GetString());
+            Assert.Equal(7, upcoming.GetProperty("daysLeft").GetInt32());
+            Assert.Equal(1160m, upcoming.GetProperty("balance").GetDecimal());
+            Assert.Equal("Menú definitivo", Assert.Single(upcoming.GetProperty("pending").EnumerateArray()).GetString());
+            Assert.All(bodies, b => Assert.DoesNotContain("@automation.test", b));
+            Assert.All(bodies, b => Assert.DoesNotContain("5550001122", b));
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.InquiryTasks.IgnoreQueryFilters().Where(t => t.InquiryId == id).ExecuteDeleteAsync();
+            await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == id).ExecuteDeleteAsync();
+        }
+    }
+
+    /// <summary>Las fechas fuertes salen una vez por semana con el precio que propone Oportunidades, sin pasar del máximo.</summary>
+    [Fact]
+    public async Task Strong_dates_go_out_once_a_week_within_the_maximum()
+    {
+        _time.SetUtcNow(new DateTimeOffset(2032, 5, 11, 9, 0, 0, TimeSpan.Zero));
+        var fair = Guid.CreateVersion7();
+        Guid unit;
+        string name;
+        decimal? before;
+        await using (var db = database.CreateContext())
+        {
+            var row = await UnitAsync(db);
+            (unit, name, before) = (row.Id, row.Name, row.MaxPrice);
+            var max = row.BasePrice * 1.2m;
+            await db.Units.IgnoreQueryFilters().Where(u => u.Id == unit).ExecuteUpdateAsync(s => s.SetProperty(u => u.MaxPrice, max));
+            db.LocalEvents.Add(new E.LocalEvent { Id = fair, PropertyId = SeedIds.Property, Name = "Feria de prueba", StartDate = new(2032, 6, 8), ThroughDate = new(2032, 6, 10), Demand = DemandLevel.High });
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            await Task.WhenAll(MorningAsync(new NoProperty()), MorningAsync(new NoProperty()));
+            _time.Advance(TimeSpan.FromDays(5));
+            await MorningAsync(new NoProperty());
+
+            var body = Assert.Single(_n8n.Bodies, b => b.Contains($"\"{DailyEventPublisher.StrongDates}\""));
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            var offer = Assert.Single(json.RootElement.GetProperty("data").GetProperty("offers").EnumerateArray(), o => o.GetProperty("name").GetString() == "Feria de prueba");
+            Assert.Equal(name, offer.GetProperty("unit").GetString());
+            Assert.Equal("2032-06-08", offer.GetProperty("from").GetString());
+            Assert.True(offer.GetProperty("offerPrice").GetDecimal() > offer.GetProperty("currentPrice").GetDecimal());
+            Assert.True(offer.GetProperty("offerPrice").GetDecimal() <= offer.GetProperty("maxPrice").GetDecimal());
+
+            _time.Advance(TimeSpan.FromDays(1));
+            await MorningAsync(new NoProperty());
+            Assert.Equal(2, _n8n.Events.Count(e => e == DailyEventPublisher.StrongDates));
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.LocalEvents.IgnoreQueryFilters().Where(e => e.Id == fair).ExecuteDeleteAsync();
+            await db.Units.IgnoreQueryFilters().Where(u => u.Id == unit).ExecuteUpdateAsync(s => s.SetProperty(u => u.MaxPrice, before));
+        }
+    }
+
     /// <summary>Una reserva parte el hueco en dos; una cancelada no.</summary>
     [Fact]
     public async Task Free_nights_leave_out_what_is_sold()
@@ -361,7 +568,8 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
     {
         var factory = new Factory(database, tenant);
         return new DailyEventPublisher(factory, Emitter(), Center(), Reader(),
-            new OpportunityService(factory, tenant ?? new FixedProperty(), TestGuard.Allow, StaffMailFixture.Session(), _time), _time,
+            new OpportunityService(factory, tenant ?? new FixedProperty(), TestGuard.Allow, StaffMailFixture.Session(), _time),
+            new ReminderPublisher(factory, Emitter(), _time), _time,
             NullLogger<DailyEventPublisher>.Instance).RunAsync(SeedIds.Property);
     }
 

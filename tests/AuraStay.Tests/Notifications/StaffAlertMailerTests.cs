@@ -37,6 +37,8 @@ public sealed class StaffEmailRulesTests
     [InlineData("restaurant.reservation_created", ModuleAccess.Restaurant)]
     [InlineData("ops.lost_item_found", ModuleAccess.LostProperty)]
     [InlineData("ops.unit_ready", ModuleAccess.Units)]
+    [InlineData("local.events", ModuleAccess.Pricing)]
+    [InlineData("events.private", ModuleAccess.Events)]
     [InlineData("ops.housekeeping_requested", ModuleAccess.Units)]
     [InlineData("ops.supply_low", ModuleAccess.Supplies)]
     [InlineData("guestcare.message_received", ModuleAccess.Bookings)]

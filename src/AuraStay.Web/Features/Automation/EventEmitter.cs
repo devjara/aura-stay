@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Notifications.Center.Services;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +38,23 @@ public sealed class EventEmitter(IDbContextFactory<AppDbContext> dbFactory, Noti
                 .ExecuteDeleteAsync(CancellationToken.None);
             return false;
         }
+    }
+
+    /// <summary>El mismo identificador para el mismo registro y la misma etapa.</summary>
+    public static Guid SourceOf(Guid id, string stage) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"{id:N}:{stage}")).AsSpan(0, 16));
+
+    /// <summary>Cuáles de estos orígenes ya salieron con ese evento.</summary>
+    public async Task<HashSet<Guid>> DoneAsync(string eventType, IEnumerable<Guid> sources, CancellationToken ct)
+    {
+        var ids = sources.ToArray();
+
+        if (ids.Length == 0)
+            return [];
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return [.. await db.PublishedEvents.IgnoreQueryFilters().AsNoTracking()
+            .Where(e => e.EventType == eventType && ids.Contains(e.SourceId)).Select(e => e.SourceId).ToListAsync(ct)];
     }
 
     /// <summary>Apunta el evento. Devuelve <c>false</c> si otra pasada ya lo tenía.</summary>

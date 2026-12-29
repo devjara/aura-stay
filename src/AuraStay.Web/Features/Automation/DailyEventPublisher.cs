@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Hospitality.Opportunities.Services;
@@ -11,12 +9,16 @@ namespace AuraStay.Web.Features.Automation;
 /// <summary>Una noche vacía con el precio que se propone. <c>To</c> es el día de salida.</summary>
 public sealed record EmptyNightOffer(string Unit, DateOnly From, DateOnly To, int Nights, decimal CurrentPrice, decimal OfferPrice, decimal MinPrice, string Reason);
 
-/// <summary>Emite una vez por la mañana el resumen del día y las noches vacías por ofrecer.</summary>
+/// <summary>Noches libres de una fecha fuerte con el precio que se propone. <c>To</c> es el día de salida.</summary>
+public sealed record StrongDateOffer(string Name, string Unit, DateOnly From, DateOnly To, int Nights, decimal CurrentPrice, decimal OfferPrice, decimal MaxPrice);
+
+/// <summary>Emite por la mañana el resumen del día, las noches vacías, las fechas fuertes de la semana y los avisos con plazo.</summary>
 public sealed class DailyEventPublisher(IDbContextFactory<AppDbContext> dbFactory, EventEmitter emitter, NotificationCenterService notifications,
-    AutomationReader reader, OpportunityService opportunities, TimeProvider clock, ILogger<DailyEventPublisher> log)
+    AutomationReader reader, OpportunityService opportunities, ReminderPublisher reminders, TimeProvider clock, ILogger<DailyEventPublisher> log)
 {
     public const string Summary = "daily.summary";
     public const string EmptyNights = "nights.empty";
+    public const string StrongDates = "local.events";
 
     /// <summary>La hora local desde la que salen.</summary>
     public const int FromHour = 8;
@@ -68,12 +70,18 @@ public sealed class DailyEventPublisher(IDbContextFactory<AppDbContext> dbFactor
         if (await emitter.OnceAsync(propertyId, EmptyNights, source, now, () => EmptyNightsAsync(propertyId, today, ct), ct))
             sent++;
 
-        return sent;
+        if (await emitter.OnceAsync(propertyId, StrongDates, SourceOf(propertyId, MondayOf(today)), now, () => StrongDatesAsync(propertyId, today, ct), ct))
+            sent++;
+
+        return sent + await reminders.RunAsync(propertyId, ct);
     }
+
+    /// <summary>El lunes de la semana de un día.</summary>
+    public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
     /// <summary>El mismo identificador para la misma propiedad y el mismo día.</summary>
     public static Guid SourceOf(Guid propertyId, DateOnly day) =>
-        new(SHA256.HashData(Encoding.UTF8.GetBytes($"{propertyId:N}:{day:yyyy-MM-dd}")).AsSpan(0, 16));
+        EventEmitter.SourceOf(propertyId, $"{day:yyyy-MM-dd}");
 
     private bool IsTime() => clock.GetLocalNow().Hour is >= FromHour and < UntilHour;
 
@@ -91,7 +99,7 @@ public sealed class DailyEventPublisher(IDbContextFactory<AppDbContext> dbFactor
 
     private async Task<bool> EmptyNightsAsync(Guid propertyId, DateOnly today, CancellationToken ct)
     {
-        var ideas = await opportunities.EmptyNightsAsync(propertyId, ct);
+        var ideas = await opportunities.IdeasAsync(propertyId, PriceIdeaKind.Gap, ct);
 
         if (ideas.Count == 0)
             return false;
@@ -107,6 +115,24 @@ public sealed class DailyEventPublisher(IDbContextFactory<AppDbContext> dbFactor
         await notifications.PublishAsync(propertyId, EmptyNights, $"{Count(nights, "noche vacía", "noches vacías")} por ofrecer",
             $"Si se venden al precio propuesto entran {amount:N2} {currency}.", null, null,
             new { date = today, property = property.Name, currency, totalNights = nights, totalAmount = amount, offers }, ct);
+        return true;
+    }
+
+    private async Task<bool> StrongDatesAsync(Guid propertyId, DateOnly today, CancellationToken ct)
+    {
+        var ideas = await opportunities.IdeasAsync(propertyId, PriceIdeaKind.Fair, ct);
+
+        if (ideas.Count == 0)
+            return false;
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var property = await db.Properties.IgnoreQueryFilters().Where(p => p.Id == propertyId).Select(p => new { p.Name, p.DefaultCurrency }).FirstAsync(ct);
+        var offers = ideas.Select(i => new StrongDateOffer(i.Title, i.UnitName, i.Key.From, i.Key.To, i.Nights, i.CurrentPerNight, i.Price, i.Ceiling)).ToList();
+        var names = offers.Select(o => o.Name).Distinct().ToList();
+
+        await notifications.PublishAsync(propertyId, StrongDates, $"{Count(names.Count, "fecha fuerte", "fechas fuertes")} con unidades libres",
+            $"{string.Join(", ", names.Take(3))}{(names.Count > 3 ? $" y {names.Count - 3} más" : "")}. Revisa los precios propuestos en Oportunidades.", null, null,
+            new { date = today, property = property.Name, currency = property.DefaultCurrency.Trim(), offers }, ct);
         return true;
     }
 
