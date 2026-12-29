@@ -1,0 +1,20 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+@using AuraStay.Web.Features.Hospitality.Cleaning.Models
+@using AuraStay.Web.Features.Hospitality.Cleaning.Services
+
+<AppDialog Id="cleaning-arrival" Title="@($"{UnitName} no está lista")" OnClose="OnClose">
+    <div class="modal-body">
+        <p class="mb-0">@CleaningRules.ArrivalWarning(State)</p>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-light" @onclick="OnClose">Volver</button>
+        <button type="button" class="btn btn-primary" @onclick="OnConfirm">Registrar llegada</button>
+    </div>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public string UnitName { get; set; } = "";
+    [Parameter, EditorRequired] public CleaningState State { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

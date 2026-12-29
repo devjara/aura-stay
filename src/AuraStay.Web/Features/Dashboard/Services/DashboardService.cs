@@ -92,7 +92,8 @@ public sealed class DashboardService(
         DashboardViews.Available(
             await CanAsync(ModuleAccess.ViewReports),
             await CanAsync(ModuleAccess.ViewBookings),
-            await CanAsync(ModuleAccess.ViewRestaurant));
+            await CanAsync(ModuleAccess.ViewRestaurant),
+            await CanAsync(ModuleAccess.ViewCleaning));
 
     private async Task<bool> CanAsync(string policy) =>
         principal.Current is { } user && (await authorization.AuthorizeAsync(user, policy)).Succeeded;

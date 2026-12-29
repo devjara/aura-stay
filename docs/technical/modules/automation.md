@@ -53,7 +53,7 @@ Avisos con plazo. Corre dentro de la pasada de la mañana, con el mismo horario.
 
 ## Unidad lista
 
-`ops.unit_ready` está en el catálogo y **nada lo emite**: la base no guarda cuándo queda lista una unidad. Hace falta antes una pantalla de Housekeeping que lo marque.
+`ops.unit_ready` sale cuando Limpieza marca una unidad como lista, un minuto después (`ReadyDelay`), para que Deshacer llegue a tiempo. Una vez por limpieza, y no sale si la unidad volvió a quedar pendiente. Lleva `unit`, `unitCode` (el nombre corto de la dirección, porque las unidades no tienen código) y `status`. No dice quién limpió. Ver [`cleaning.md`](cleaning.md).
 
 ## Flujos en n8n
 

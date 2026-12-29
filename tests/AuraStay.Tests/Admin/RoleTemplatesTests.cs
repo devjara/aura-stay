@@ -37,8 +37,9 @@ public sealed class RoleTemplatesTests
     {
         var grants = RoleTemplates.All.Single(t => t.Name == RoleTemplates.Housekeeping).ToRole(Guid.NewGuid(), DateTime.UtcNow).Grants;
 
-        Assert.Equal([ModuleAccess.LostProperty, ModuleAccess.Supplies, ModuleAccess.Units], grants.Select(g => g.Module).Order());
+        Assert.Equal([ModuleAccess.Cleaning, ModuleAccess.LostProperty, ModuleAccess.Supplies, ModuleAccess.Units], grants.Select(g => g.Module).Order());
         Assert.False(grants.Single(g => g.Module == ModuleAccess.Units).CanEdit);
+        Assert.True(grants.Single(g => g.Module == ModuleAccess.Cleaning).CanEdit);
     }
 
     /// <summary>

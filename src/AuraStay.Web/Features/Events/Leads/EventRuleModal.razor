@@ -13,8 +13,8 @@
                 <input id="er-guests" type="number" class="form-control" min="1" max="5000" @bind="_maxGuests" />
             </div>
             <div>
-                <label class="form-label" for="er-music">Música hasta las</label>
-                <input id="er-music" type="time" class="form-control" @bind="_musicUntil" />
+                <label class="form-label" for="er-music-display">Música hasta las</label>
+                <AppTimePicker Id="er-music" Label="Música hasta las" Placeholder="Sin límite" Value="_musicUntil" Disabled="_saving" ValueChanged="time => _musicUntil = time" OnClear="() => _musicUntil = null" />
             </div>
             <div>
                 <label class="form-label" for="er-deposit">Depósito por daños</label>

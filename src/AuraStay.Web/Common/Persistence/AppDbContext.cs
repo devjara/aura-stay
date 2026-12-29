@@ -103,6 +103,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<StorageRack> StorageRacks => Set<StorageRack>();
     public DbSet<LuggageTag> LuggageTags => Set<LuggageTag>();
     public DbSet<WristbandAssignment> WristbandAssignments => Set<WristbandAssignment>();
+    public DbSet<UnitCleaning> UnitCleanings => Set<UnitCleaning>();
     public DbSet<LuggageTicket> LuggageTickets => Set<LuggageTicket>();
     public DbSet<LuggagePiece> LuggagePieces => Set<LuggagePiece>();
     public DbSet<LostItem> LostItems => Set<LostItem>();
@@ -193,6 +194,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
         b.Entity<LuggageTag>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<WristbandAssignment>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<UnitCleaning>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<LuggageTicket>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         b.Entity<UnitAmenity>().HasQueryFilter(x =>

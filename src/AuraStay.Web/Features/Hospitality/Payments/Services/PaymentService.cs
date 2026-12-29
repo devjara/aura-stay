@@ -75,6 +75,11 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
     public const string NoRegisterMessage = "Tu perfil permite ver los pagos, pero no registrar cobros.";
     public const string NoRefundMessage = "Tu perfil permite ver los pagos, pero no pedir reembolsos.";
     public const string FutureDateMessage = "Un cobro no se registra con fecha futura.";
+    public const string BeforeBookingMessage = "Un cobro no puede ser anterior al día en que se hizo la reserva.";
+
+    /// <summary>El día local en que se hizo la reserva.</summary>
+    public static DateOnly BookedOn(DateTime createdAtUtc) =>
+        DateOnly.FromDateTime(DateTime.SpecifyKind(createdAtUtc, DateTimeKind.Utc).ToLocalTime());
 
     /// <summary>
     /// Qué pide la fecha de un cobro: hoy pasa sin más; un día anterior pasa con el permiso crítico de Pagos o con la autorización de dos PIN; una fecha futura no pasa.
@@ -212,7 +217,8 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
                 GuestLast = g != null ? g.LastName : null,
                 UnitName = u.Name,
                 b.TotalAmount,
-                b.PaidAmount
+                b.PaidAmount,
+                b.CreatedAtUtc
             }).ToListAsync(ct);
 
         return [.. rows.Select(r => new PayableBooking
@@ -222,7 +228,8 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
             GuestName = FullName(r.GuestFirst, r.GuestLast),
             UnitName = r.UnitName,
             Total = r.TotalAmount,
-            Paid = r.PaidAmount
+            Paid = r.PaidAmount,
+            BookedOn = BookedOn(r.CreatedAtUtc)
         })];
     }
 
@@ -302,6 +309,9 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
 
         if (dating == PaymentDating.Future)
             return PaymentResult.Fail(FutureDateMessage);
+
+        if (draft.PaidOn < BookedOn(booking.CreatedAtUtc))
+            return PaymentResult.Fail(BeforeBookingMessage);
 
         if (dating == PaymentDating.PastNeedsApproval)
         {

@@ -1185,6 +1185,8 @@ Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma
 | `StorageRacks` → `LuggageTickets` | `1 : N` | `Restrict` | Una bodega con folios no se borra: se cierra con `IsDeleted`. |
 | `Bookings` → `LuggageTickets` | `1 : N` *(opcional)* | `SetNull` | Por lo mismo que las reservas de mesa: borrar la reserva no puede borrar el registro de unas maletas que están en la bodega. |
 | `LuggageTickets` → `LuggagePieces` | `1 : N` | **`Cascade`** | Un bulto no significa nada sin su folio. |
+| `Units` → `UnitCleanings` | `1 : N` | `Cascade` | Una limpieza no significa nada sin su unidad. |
+| `Bookings` → `UnitCleanings` | `1 : N` *(opcional)* | `SetNull` | Borrar la reserva no borra quién limpió. |
 | `Bookings`, `LuggageTags` → `WristbandAssignments` | `1 : N` | `Restrict` | La asignación es el historial de quién llevó qué pulsera; no se borra con la reserva ni con el tag. |
 | `BookingGuests` → `WristbandAssignments` | `1 : N` *(opcional)* | `SetNull` | Borrar un acompañante deja la pulsera a nombre del titular, no la borra. |
 | `RestaurantReservations` → `TableOrderLines`, `TableChecks` | `1 : N` | `Restrict` | La comanda y las cuentas son historial de cobro: no se borran con la mesa. |
@@ -1359,6 +1361,22 @@ es un paso que se pueda olvidar**.
 
 Esta tabla existe para saber **qué etiquetas se grabaron** y poder dar una de
 baja cuando se rompa, no para llevar su estado momento a momento.
+
+### `ops.UnitCleanings` *(Limpiezas de una unidad; migración `UnitCleaningPermission`)* — 29 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `UnitId` | `Guid` | **FK** → `core.Units` (`Cascade`) | |
+| `BookingId` | `Guid?` | **FK** → `core.Bookings` (`SetNull`) | La estancia cuya salida la dejó pendiente. `NULL` = se pidió a mano |
+| `DirtyAtUtc` | `DateTime` | `DATETIME2(3)` | Desde cuándo está pendiente |
+| `StartedAtUtc`, `StartedByUserId` | `DateTime?`, `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién empezó. `NULL` si se marcó lista directamente |
+| `ReadyAtUtc`, `ReadyByUserId` | `DateTime?`, `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién terminó. `NULL` mientras siga abierta |
+| `RowVersion` | `byte[]` | `rowversion` | Para no pisar el cambio de otra persona |
+
+**UNIQUE filtrado** `IX_UnitCleanings_Open` (`UnitId`) `WHERE ReadyAtUtc IS NULL`: una unidad tiene como mucho una limpieza abierta.
+**CHECK** `CK_UnitCleanings_Order`: empezar y terminar no pueden ser antes de quedar pendiente.
+**El estado se deriva** de la última fila y de la estancia de hoy; `core.Units` no lo guarda.
 
 ### `ops.WristbandAssignments` *(Pulseras puestas a una estancia; migración `WristbandAssignments`)* — 10 de diciembre de 2026
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

@@ -9,7 +9,7 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Automation;
 
 /// <summary>
-/// Revisa las reservas, los cobros, los eventos privados y el equipaje recién guardados y emite su evento por los canales encendidos. Cada uno se apunta antes de emitirse: pasar dos veces no lo repite.
+/// Revisa las reservas, los cobros, los eventos privados, el equipaje y las limpiezas recién guardados y emite su evento por los canales encendidos. Cada uno se apunta antes de emitirse: pasar dos veces no lo repite.
 /// </summary>
 public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFactory, EventEmitter emitter, TimeProvider clock,
     ILogger<BookingEventPublisher> log)
@@ -25,6 +25,10 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
 
     private const string InquiryCreated = "events.private_inquiry_created";
     private const string InquiryConfirmed = "events.confirmed";
+    /// <summary>Lo que espera el aviso de unidad lista, para que Deshacer llegue a tiempo.</summary>
+    public static readonly TimeSpan ReadyDelay = TimeSpan.FromMinutes(1);
+
+    private const string UnitReady = "ops.unit_ready";
     private const string LuggageUpdated = "ops.luggage_updated";
 
     private sealed record Due(string EventKey, Guid SourceId, Guid BookingId, decimal Amount = 0m, string Currency = "", PaymentProvider? Provider = null);
@@ -89,6 +93,7 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
 
         sent += await InquiriesAsync(db, propertyId, from > now - CatchUp ? from : now - CatchUp, now, ct);
         sent += await LuggageAsync(db, propertyId, from > now - CatchUp ? from : now - CatchUp, now, ct);
+        sent += await ReadyUnitsAsync(db, propertyId, from > now - CatchUp ? from : now - CatchUp, now, ct);
 
         await db.PublishedEvents.IgnoreQueryFilters()
             .Where(e => e.PropertyId == propertyId && e.EventType != StartMark && e.PublishedAtUtc < now - Keep)
@@ -217,6 +222,29 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
 
             if (await emitter.EmitAsync(propertyId, LuggageUpdated, source, title, $"{row.GuestName} · {(row.Pieces == 1 ? "1 pieza" : $"{row.Pieces} piezas")}.",
                 row.Code, row.Id, new { ticketCode = row.Code, guestName = row.GuestName, pieces = row.Pieces, status }, now, ct))
+                sent++;
+        }
+
+        return sent;
+    }
+
+    /// <summary>Las unidades que quedaron listas hace un momento y siguen así.</summary>
+    private async Task<int> ReadyUnitsAsync(AppDbContext db, Guid propertyId, DateTime since, DateTime now, CancellationToken ct)
+    {
+        var until = now - ReadyDelay;
+        var rows = await db.UnitCleanings.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.PropertyId == propertyId && c.ReadyAtUtc > since && c.ReadyAtUtc <= until
+                && !db.UnitCleanings.IgnoreQueryFilters().Any(o => o.UnitId == c.UnitId && o.ReadyAtUtc == null))
+            .OrderBy(c => c.ReadyAtUtc)
+            .Join(db.Units.IgnoreQueryFilters(), c => c.UnitId, u => u.Id, (c, u) => new { c.Id, UnitId = u.Id, u.Name, u.Slug })
+            .ToListAsync(ct);
+        var done = await emitter.DoneAsync(UnitReady, rows.Select(r => r.Id), ct);
+        var sent = 0;
+
+        foreach (var row in rows.Where(r => !done.Contains(r.Id)))
+        {
+            if (await emitter.EmitAsync(propertyId, UnitReady, row.Id, $"{row.Name} está lista", "Limpieza terminada. Ya puede recibir huéspedes.",
+                null, row.UnitId, new { unitCode = row.Slug, unit = row.Name, status = "ready" }, now, ct))
                 sent++;
         }
 

@@ -134,3 +134,9 @@ Comparte entre editor y Normalize el rechazo de fecha vacía y futura. Conserva 
 ### Validación
 
 30/30 pruebas entre PropertyEditorTests (10 casos nuevos), LostPropertyRulesTests, LostPropertyTests y AppDatePickerTests. Cubren fecha vacía/futura, tolerancia, controles compartidos, preservación/validación de partes de fecha/hora, campos inválidos, doble envío, rechazo/reintento y cambio de lugar que limpia el vínculo. Chromium: diez combinaciones de ancho/tema (320–1440 px), popup de 320 px, edición, Ahora, plazo, alto valor, contacto, foto válida/inválida/eliminada y reintento. Capturas inspeccionadas; callbacks en memoria, sin SQL ni fotos persistidas. Evidencia temporal `aurastay-property-modal-qa`; vista local en el puerto 5190.
+
+## Folio al escanear · 29 de diciembre de 2026
+
+### `PropertyFolio.cs`
+
+`OP-` y de cuatro a ocho números. Lo tecleado pasa a mayúsculas; «Buscar» se enciende con el folio completo, y solo se marca en rojo lo que ya no puede acabar en un folio válido.

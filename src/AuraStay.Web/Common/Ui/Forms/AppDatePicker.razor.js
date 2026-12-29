@@ -30,6 +30,8 @@ function placeInDialog(picker) {
 // Reutiliza Flatpickr y su plugin de meses, cargados una sola vez por Vyzor.
 export function sync(root, receiver, options) {
     let entry = pickers.get(root);
+    const timeOnly = !!options.timeOnly;
+    const format = timeOnly ? 'H:i' : 'Y-m-d';
     if (entry && entry.monthOnly !== options.monthOnly) {
         disconnect(root);
         entry = null;
@@ -41,14 +43,18 @@ export function sync(root, receiver, options) {
         const picker = window.flatpickr(input, {
             ...(dialog ? { appendTo: dialog, position: placeInDialog } : {}),
             locale: 'es', disableMobile: true, allowInput: false,
-            dateFormat: 'Y-m-d', altInput: true, altFormat: options.monthOnly ? 'F Y' : 'd M Y',
+            dateFormat: format, altInput: true, altFormat: timeOnly ? 'h:i K' : options.monthOnly ? 'F Y' : 'd M Y',
+            ...(timeOnly ? { enableTime: true, noCalendar: true, time_24hr: false, minuteIncrement: options.minuteStep || 5 } : {}),
             plugins: options.monthOnly ? [new window.monthSelectPlugin({ shorthand: false, dateFormat: 'Y-m-d', altFormat: 'F Y' })] : [],
             minDate: options.min || undefined, maxDate: options.max || undefined,
             defaultDate: options.value || undefined,
             onOpen: (_, __, picker) => lockYear(picker),
             onYearChange: (_, __, picker) => clampYear(picker),
+            onClose: dates => {
+                if (timeOnly && dates.length && !entry?.disposed) receiver.invokeMethodAsync('SelectAsync', picker.formatDate(dates[0], format));
+            },
             onChange: dates => {
-                if (dates.length && !entry?.disposed) receiver.invokeMethodAsync('SelectAsync', picker.formatDate(dates[0], 'Y-m-d'));
+                if (!timeOnly && dates.length && !entry?.disposed) receiver.invokeMethodAsync('SelectAsync', picker.formatDate(dates[0], 'Y-m-d'));
             }
         });
         picker.altInput.setAttribute('aria-label', options.label);
@@ -61,6 +67,7 @@ export function sync(root, receiver, options) {
         };
         for (const type of ['beforeinput', 'paste', 'drop', 'keydown']) picker.calendarContainer.addEventListener(type, preventYearEdit, true);
         picker.calendarContainer.classList.add('aurastay-date-popup');
+        if (timeOnly) picker.calendarContainer.classList.add('aurastay-time-popup');
         picker.altInput.id = `${input.id}-display`;
         const keepDialogOpen = event => {
             if (event.key !== 'Escape' || !picker.isOpen) return;
@@ -84,9 +91,10 @@ export function sync(root, receiver, options) {
     entry.picker.altInput.setAttribute('aria-invalid', String(!!options.invalid));
     if (options.disabled) entry.picker.close();
     entry.picker.calendarContainer.classList.toggle('aurastay-date-single-day', !!options.min && options.min === options.max);
+    if (timeOnly && entry.picker.isOpen) return;
     clampYear(entry.picker);
     const current = entry.picker.selectedDates[0];
-    if ((current ? entry.picker.formatDate(current, 'Y-m-d') : null) !== (options.value ?? null)) entry.picker.setDate(options.value, false, 'Y-m-d');
+    if ((current ? entry.picker.formatDate(current, format) : null) !== (options.value ?? null)) entry.picker.setDate(options.value, false, format);
 }
 
 export function open(root) {

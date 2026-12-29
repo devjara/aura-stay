@@ -78,6 +78,29 @@ public class WristbandAssignment
     public BookingGuest? Guest { get; set; }
 }
 
+/// <summary>
+/// Una limpieza de una unidad, desde que queda pendiente hasta que está lista. Sin <see cref="ReadyAtUtc"/> sigue abierta.
+/// </summary>
+public class UnitCleaning
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid UnitId { get; set; }
+
+    /// <summary>La estancia cuya salida la dejó pendiente; <c>null</c> si se pidió a mano.</summary>
+    public Guid? BookingId { get; set; }
+
+    public DateTime DirtyAtUtc { get; set; }
+
+    public DateTime? StartedAtUtc { get; set; }
+    public Guid? StartedByUserId { get; set; }
+
+    public DateTime? ReadyAtUtc { get; set; }
+    public Guid? ReadyByUserId { get; set; }
+
+    public byte[]? RowVersion { get; set; }
+}
+
 /// <summary>Un folio de guardaequipaje: lo que un huésped dejó de una vez.</summary>
 public class LuggageTicket
 {

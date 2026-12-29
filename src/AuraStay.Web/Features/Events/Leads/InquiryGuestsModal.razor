@@ -93,7 +93,7 @@
                             </span>
 
                             <div class="row g-2 align-items-end">
-                                <div class="col-md-3">
+                                <div class="col-md-4">
                                     <label class="form-label fs-12" for="ig-name">Nombre</label>
                                     <input id="ig-name" class="form-control" type="text"
                                            maxlength="150" placeholder="Nombre y apellido"
@@ -118,7 +118,7 @@
                                     </select>
                                 </div>
 
-                                <div class="col-md-3">
+                                <div class="col-md-5">
                                     <label class="form-label fs-12" for="ig-notes">
                                         Nota <span class="text-muted fw-normal">(opcional)</span>
                                     </label>
@@ -130,9 +130,9 @@
                                            @onkeydown="OnNameKeyDown" />
                                 </div>
 
-                                <div class="col-md-3">
-                                    <div class="btn-list d-flex">
-                                        <button type="button" class="btn btn-primary flex-fill"
+                                <div class="col-12">
+                                    <div class="d-flex flex-wrap justify-content-end gap-2">
+                                        <button type="button" class="btn btn-primary"
                                                 disabled="@(_busy || string.IsNullOrWhiteSpace(_name))"
                                                 @onclick="SubmitAsync">
                                             <i class="@(_editingId is null ? "ti ti-user-plus" : "ti ti-check") me-1"></i>@(_editingId is null ? "Agregar" : "Guardar")

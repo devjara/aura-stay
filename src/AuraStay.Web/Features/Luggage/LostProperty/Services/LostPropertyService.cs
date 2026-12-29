@@ -34,7 +34,7 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
     public async Task<LostPropertyCard?> FindAsync(string code, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var clean = code.Trim();
+        var clean = code.Trim().ToUpperInvariant();
         var row = await Query(db, withPhoto: true).FirstOrDefaultAsync(x => x.Code == clean, ct);
         return row is null ? null : ToCard(row);
     }

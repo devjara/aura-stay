@@ -1,3 +1,4 @@
+using AuraStay.Web.Features.Hospitality.Cleaning.Models;
 using AuraStay.Web.Features.Hospitality.Reporting.Models;
 using D = AuraStay.Web.Common.Domain;
 
@@ -8,7 +9,8 @@ public enum DashboardView
 {
     Management,
     Reservations,
-    Restaurant
+    Restaurant,
+    Cleaning
 }
 
 /// <summary>La forma de la puerta de una unidad, según el precio de su categoría.</summary>
@@ -56,8 +58,9 @@ public sealed record DoorStay(
 /// <summary>Una puerta un día: su estado y, si la hay, la estancia.</summary>
 public sealed record DoorDay(DateOnly Date, DoorState State, DoorStay? Stay);
 
-/// <summary>Una unidad con su forma de puerta y sus días.</summary>
-public sealed record DoorUnit(Guid Id, string Name, string Category, DoorStyle Style, IReadOnlyList<DoorDay> Days, int CategoryOrder = 0);
+/// <summary>Una unidad con su forma de puerta, sus días y cómo va hoy su limpieza.</summary>
+public sealed record DoorUnit(Guid Id, string Name, string Category, DoorStyle Style, IReadOnlyList<DoorDay> Days, int CategoryOrder = 0,
+    CleaningState Cleaning = CleaningState.None);
 
 /// <summary>Las puertas de la propiedad en los próximos días, empezando hoy.</summary>
 public sealed record DashboardDoorMap(DateOnly From, IReadOnlyList<DoorUnit> Units, bool UsesWristbands = false)

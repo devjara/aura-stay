@@ -58,6 +58,10 @@
 .room-card-name { font-size: 1.375rem; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .room-card-category { font-size: .8125rem; color: var(--text-muted); line-height: 1.4; overflow-wrap: anywhere; }
 .room-state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem; border-radius: .5rem; padding: .3rem .55rem; font-size: .875rem; line-height: 1.3; font-weight: 600; background: color-mix(in srgb, var(--room-accent) 21%, var(--custom-white)); }
+.room-states { display: flex; flex-wrap: wrap; gap: .375rem; }
+[data-clean="dirty"] { --room-accent: #dd8142; }
+[data-clean="cleaning"] { --room-accent: #3c9ccb; }
+[data-clean="ready"] { --room-accent: #46a673; }
 .room-state .ti { font-size: .85rem; }
 .room-card-guest { overflow-wrap: anywhere; }
 .room-card-foot { display: flex; flex-wrap: wrap; gap: .35rem .75rem; min-height: 2rem; align-items: center; padding-top: .625rem; margin-top: .4rem; border-top: 1px solid color-mix(in srgb, #bfa777 20%, var(--default-border)); color: var(--text-muted); font-size: .875rem; }

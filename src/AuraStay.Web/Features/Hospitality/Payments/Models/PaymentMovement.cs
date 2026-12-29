@@ -105,6 +105,9 @@ public sealed record PayableBooking
     public required decimal Total { get; init; }
     public required decimal Paid { get; init; }
 
+    /// <summary>El día en que se hizo la reserva: antes de él no pudo haber un cobro.</summary>
+    public DateOnly? BookedOn { get; init; }
+
     /// <summary>Nunca negativo: un cobro de más es un error, no un saldo.</summary>
     public decimal Balance => Math.Max(0m, Total - Paid);
 

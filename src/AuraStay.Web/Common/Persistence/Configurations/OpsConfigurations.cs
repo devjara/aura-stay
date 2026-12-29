@@ -57,6 +57,37 @@ public sealed class WristbandAssignmentConfiguration : IEntityTypeConfiguration<
     }
 }
 
+public sealed class UnitCleaningConfiguration : IEntityTypeConfiguration<UnitCleaning>
+{
+    public void Configure(EntityTypeBuilder<UnitCleaning> b)
+    {
+        b.ToTable("UnitCleanings", "ops", t =>
+            t.HasCheckConstraint(
+                "CK_UnitCleanings_Order",
+                "([StartedAtUtc] IS NULL OR [StartedAtUtc] >= [DirtyAtUtc]) AND ([ReadyAtUtc] IS NULL OR [ReadyAtUtc] >= [DirtyAtUtc])"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.DirtyAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.StartedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.ReadyAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        b.HasIndex(x => x.UnitId, "IX_UnitCleanings_Open")
+            .IsUnique()
+            .HasFilter("[ReadyAtUtc] IS NULL");
+
+        b.HasIndex(x => new { x.PropertyId, x.ReadyAtUtc });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Booking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.SetNull);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.StartedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.ReadyByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class LuggageTagConfiguration : IEntityTypeConfiguration<LuggageTag>
 {
     public void Configure(EntityTypeBuilder<LuggageTag> b)

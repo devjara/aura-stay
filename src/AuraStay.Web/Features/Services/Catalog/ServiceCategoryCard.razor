@@ -91,13 +91,17 @@
     [Parameter, EditorRequired] public CategoryOption Category { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<ServiceItem> Items { get; set; } = [];
     [Parameter] public bool CanEdit { get; set; }
+
+    /// <summary>El servicio recién guardado: la tarjeta salta a la página donde quedó.</summary>
+    [Parameter] public Guid? Reveal { get; set; }
+
     [Parameter] public EventCallback<CategoryFilter> OnAdd { get; set; }
     [Parameter] public EventCallback<ServiceItem> OnEdit { get; set; }
     [Parameter] public EventCallback<(ServiceItem Item, bool Active)> OnToggle { get; set; }
     [Parameter] public EventCallback<ServiceItem> OnDelete { get; set; }
     private string _search = "";
     private int _page = 1, _pageSize = 3;
-    private Guid? _pendingDelete, _subcategory;
+    private Guid? _pendingDelete, _subcategory, _revealed;
     private IReadOnlyList<ServiceItem> _categoryItems = [];
     private PageSlice<ServiceItem> _slice = PageSlice<ServiceItem>.Empty;
     private string Title => Category.Name;
@@ -106,6 +110,12 @@
     protected override void OnParametersSet()
     {
         if (Category.Subcategories.All(s => s.Id != _subcategory)) _subcategory = null;
+        if (Reveal != _revealed)
+        {
+            _revealed = Reveal;
+            var index = Items.Where(i => i.Category.Id == Category.Id).ToList().FindIndex(i => i.Id == Reveal);
+            if (index >= 0) { _search = ""; _subcategory = null; _page = index / _pageSize + 1; }
+        }
         RefreshSlice();
     }
 

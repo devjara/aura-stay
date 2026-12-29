@@ -734,3 +734,12 @@ El evento `change` mantiene el saneado completo y elimina el espacio final.
 Es optativo; los usos existentes conservan su comportamiento y su debounce.
 Propiedad lo usa para actualizar el simulador sin esperar a perder el foco.
 
+### `Forms/AppTimePicker.razor` · 29 de diciembre de 2026
+
+El selector de hora compartido. Usa el Flatpickr que ya trae el template, con el mismo módulo que `AppDatePicker` (`timeOnly` en `sync`).
+
+- Sustituye a `<input type="time">`, que pinta el reloj del navegador. No se usa ninguno más.
+- Entrega la hora **al cerrar** el reloj, no con cada flecha: así un repintado del servidor no pisa lo que se está eligiendo.
+- El idioma español de Flatpickr fuerza 24 horas; por eso se pasa `time_24hr: false`.
+- Con `OnClear` la hora es opcional.
+- Los días fuera de rango se ven tachados en cualquier calendario (`aurastay.css`), también en los que aún usan `<Flatpickr>` directo.

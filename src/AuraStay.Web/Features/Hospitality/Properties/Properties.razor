@@ -150,19 +150,13 @@ else
                         <div class="row g-3">
 
                             <div class="col-md-3 col-6">
-                                <label class="form-label fs-12" for="pr-checkin">Hora de entrada</label>
-                                <input type="time" id="pr-checkin" class="form-control"
-                                       value="@_form.CheckInTime.ToString("HH:mm")"
-                                       @oninput="OnCheckInChanged"
-                                       @onchange="OnCheckInChanged" />
+                                <label class="form-label fs-12" for="pr-checkin-display">Hora de entrada</label>
+                                <AppTimePicker Id="pr-checkin" Label="Hora de entrada" Value="_form.CheckInTime" ValueChanged="time => _form!.CheckInTime = time" />
                             </div>
 
                             <div class="col-md-3 col-6">
-                                <label class="form-label fs-12" for="pr-checkout">Hora de salida</label>
-                                <input type="time" id="pr-checkout" class="form-control"
-                                       value="@_form.CheckOutTime.ToString("HH:mm")"
-                                       @oninput="OnCheckOutChanged"
-                                       @onchange="OnCheckOutChanged" />
+                                <label class="form-label fs-12" for="pr-checkout-display">Hora de salida</label>
+                                <AppTimePicker Id="pr-checkout" Label="Hora de salida" Value="_form.CheckOutTime" ValueChanged="time => _form!.CheckOutTime = time" />
                             </div>
 
                             <div class="col-md-3 col-6">
@@ -434,18 +428,6 @@ else
         {
             _copyUrlFeedback = "No se pudo copiar. Puedes seleccionar la dirección y copiarla manualmente.";
         }
-    }
-
-    private void OnCheckInChanged(ChangeEventArgs e)
-    {
-        if (TimeOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var time))
-            _form!.CheckInTime = time;
-    }
-
-    private void OnCheckOutChanged(ChangeEventArgs e)
-    {
-        if (TimeOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var time))
-            _form!.CheckOutTime = time;
     }
 
     private void OnTaxChanged(ChangeEventArgs e)

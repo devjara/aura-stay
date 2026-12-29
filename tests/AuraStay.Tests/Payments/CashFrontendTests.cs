@@ -335,6 +335,62 @@ public sealed class CashFrontendTests
         Assert.DoesNotContain(CashDisplay.Money(1234), html);
     }
 
+    /// <summary>
+    /// Lo escrito no se recorta en silencio: se avisa y no se puede guardar.
+    /// </summary>
+    [Theory]
+    [InlineData("100", true)]
+    [InlineData("99.50", true)]
+    [InlineData("100.01", false)]
+    [InlineData("1.234", false)]
+    [InlineData("0", false)]
+    [InlineData("abc", false)]
+    public async Task An_amount_over_the_balance_never_reaches_the_service(string typed, bool accepted)
+    {
+        await using var host = new RenderHost();
+        var sent = 0;
+        var booking = new PayableBooking { Id = Guid.NewGuid(), Code = "RES-1", GuestName = "Ana", UnitName = "Mar", Total = 150, Paid = 50 };
+        await host.Render<RegisterPaymentModal>(new()
+        {
+            ["IsOpen"] = true, ["Bookings"] = new[] { booking },
+            ["OnSubmit"] = new Func<PaymentDraft, Task<string?>>(_ => { sent++; return Task.FromResult<string?>(null); })
+        });
+        var modal = host.Get<RegisterPaymentModal>();
+        await host.Change(modal, "OnBookingChanged", booking.Id.ToString());
+        await host.Change(modal, "OnAmountInput", typed);
+        await host.Refresh(modal);
+        await host.Invoke(modal, "SubmitAsync");
+        Assert.Equal(accepted ? 1 : 0, sent);
+    }
+
+    [Fact]
+    public void The_booking_day_is_the_local_day()
+    {
+        var local = new DateTime(2026, 12, 20, 23, 30, 0, DateTimeKind.Local);
+        Assert.Equal(new DateOnly(2026, 12, 20), PaymentService.BookedOn(local.ToUniversalTime()));
+    }
+
+    /// <summary>
+    /// El cierre Z entrega dinero: sin quién lo recibe no se confirma. El corte X no lo pide.
+    /// </summary>
+    [Theory]
+    [InlineData(CashCutKind.Final, "", 0)]
+    [InlineData(CashCutKind.Final, "luis", 1)]
+    [InlineData(CashCutKind.Partial, "", 1)]
+    public async Task A_final_cut_without_a_receiver_is_not_submitted(CashCutKind kind, string receiver, int expected)
+    {
+        await using var host = new RenderHost();
+        var sent = 0;
+        var modal = new CashCutCloseModal
+        {
+            Draft = new CashCutDraft { Kind = kind, ReceiverId = receiver },
+            OnSubmit = EventCallback.Factory.Create<CashCutDraft>(this, () => { sent++; })
+        };
+        typeof(CashCutCloseModal).GetField("_section", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(modal, 2);
+        await host.Invoke(modal, "SubmitAsync");
+        Assert.Equal(expected, sent);
+    }
+
     private sealed class RenderHost : IAsyncDisposable, IComponentActivator
     {
         private readonly ServiceProvider _services;

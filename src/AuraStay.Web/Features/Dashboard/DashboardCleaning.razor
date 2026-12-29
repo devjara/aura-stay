@@ -1,0 +1,271 @@
+@using AuraStay.Web.Features.Hospitality.Cleaning.Models
+@using AuraStay.Web.Features.Hospitality.Cleaning.Services
+@inject CleaningService Cleaning
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject ILogger<DashboardCleaning> Log
+
+<section class="clean-panel" aria-labelledby="dashboard-cleaning-title">
+    <header class="clean-heading">
+        <span class="clean-eyebrow">Limpieza de hoy</span>
+        <h2 id="dashboard-cleaning-title">Tus cabañas</h2>
+        <p>@(CanEdit ? "Marca aquí cada cabaña cuando esté lista. Recepción lo ve al actualizarse." : "Consulta qué cabañas faltan por limpiar.")</p>
+    </header>
+    @if (_board.Units.Count == 0)
+    {
+        <DashboardEmpty Kind="EmptyKind.FirstUse" Art="EmptyArt.Units" Icon="ti-door-off" Title="Aún no hay unidades" Text="Cuando se den de alta, aparecerán aquí." Tall="true" />
+    }
+    else
+    {
+        <div class="clean-summary" aria-label="Resumen de hoy">
+            <span><strong>@_board.Units.Count</strong> @(_board.Units.Count == 1 ? "cabaña" : "cabañas")</span>
+            <span><strong>@_board.Arrivals</strong> @(_board.Arrivals == 1 ? "llegada" : "llegadas")</span>
+            @if (_board.Arrivals > 0)
+            {
+                <span><strong>@_board.ArrivalsReady de @_board.Arrivals</strong> listas para las llegadas de hoy</span>
+            }
+        </div>
+        <div class="clean-filters" role="group" aria-label="Estado de las cabañas">
+            @foreach (var filter in Enum.GetValues<Filter>())
+            {
+                <button type="button" class="clean-filter" aria-pressed="@(_filter == filter ? "true" : "false")" @onclick="() => ChangeFilter(filter)">@FilterLabel(filter) <span>@_board.Units.Count(u => Fits(u, filter))</span></button>
+            }
+        </div>
+        <div class="clean-explorer">
+            @if (_shown.Count == 0)
+            {
+                <div class="clean-none">
+                    <DashboardEmpty Icon="ti-sparkles" Tone="@(_filter == Filter.Pending ? "success" : "info")" Title="@EmptyTitle" Text="@EmptyText" />
+                </div>
+            }
+            else
+            {
+                <div class="clean-grid" aria-label="Cabañas">
+                    @foreach (var unit in _shown)
+                    {
+                        var busy = _busy == unit.Id;
+                        <article class="clean-card" data-selected="@(unit.Id == _selected ? "true" : null)" @key="unit.Id">
+                            <button type="button" class="clean-pick" aria-pressed="@(unit.Id == _selected ? "true" : "false")" aria-label="@($"Ver {unit.Name}")" @onclick="() => _selected = unit.Id">
+                                <img class="clean-art" src="@unit.Image" alt="" width="720" height="540" loading="lazy" />
+                                <span class="clean-info">
+                                    <span class="clean-name">@unit.Name</span>
+                                    @if (unit.Category.Length > 0)
+                                    {
+                                        <span class="clean-category">@unit.Category</span>
+                                    }
+                                    <span class="clean-chips">
+                                        <span class="clean-chip" data-door="@unit.Door.ToString().ToLowerInvariant()">@CleaningRules.DoorLabel(unit.Door)</span>
+                                        @if (unit.State != CleaningState.None)
+                                        {
+                                            <span class="clean-chip" data-clean="@CleaningRules.Tone(unit.State)">@CleaningRules.Label(unit.State)</span>
+                                        }
+                                    </span>
+                                </span>
+                            </button>
+                            @if (unit.Prepare is { } prepare)
+                            {
+                                <p class="clean-prepare"><strong>Preparar:</strong> @prepare</p>
+                            }
+                            <div class="clean-foot">
+                                <span>@Foot(unit)</span>
+                                @if (CanEdit && unit.State != CleaningState.None)
+                                {
+                                    <div class="clean-actions">
+                                        @if (unit.State == CleaningState.Dirty)
+                                        {
+                                            <button type="button" class="btn btn-light clean-touch" disabled="@(_busy is not null)" aria-label="@($"{unit.Name} ya está lista")" @onclick="() => FinishAsync(unit)">Ya está lista</button>
+                                            <button type="button" class="btn btn-primary" disabled="@(_busy is not null)" aria-label="@($"Empezar {unit.Name}")" @onclick="() => StartAsync(unit)">@(busy ? "Guardando…" : "Empezar")</button>
+                                        }
+                                        else if (unit.State == CleaningState.InProgress)
+                                        {
+                                            <button type="button" class="btn btn-primary" disabled="@(_busy is not null)" aria-label="@($"Marcar lista {unit.Name}")" @onclick="() => FinishAsync(unit)">@(busy ? "Guardando…" : "Marcar lista")</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-light clean-touch" disabled="@(_busy is not null)" aria-label="@($"Volver a limpiar {unit.Name}")" @onclick="() => ReopenAsync(unit)">Volver a limpiar</button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+            @if (Selected is { } picked)
+            {
+                <aside class="clean-detail" aria-label="Detalle de la cabaña seleccionada">
+                    <div class="clean-detail-head">
+                        <span>Cabaña seleccionada</span>
+                        <h3>@picked.Name</h3>
+                        <span>@picked.Category</span>
+                        <span class="clean-chip" data-door="@picked.Door.ToString().ToLowerInvariant()">@CleaningRules.DoorLabel(picked.Door)</span>
+                    </div>
+                    <img class="clean-detail-art" src="@picked.Image" alt="" width="720" height="540" />
+                    <dl class="clean-facts">
+                        @foreach (var (label, value) in Facts(picked))
+                        {
+                            <div><dt>@label</dt><dd>@value</dd></div>
+                        }
+                    </dl>
+                    @if (picked.State != CleaningState.None)
+                    {
+                        <div class="clean-state" data-clean="@CleaningRules.Tone(picked.State)">
+                            <strong>@CleaningRules.Label(picked.State)</strong>
+                            <span>@picked.Since</span>
+                            @if (CanEdit)
+                            {
+                                @if (picked.State == CleaningState.Dirty)
+                                {
+                                    <button type="button" class="btn btn-primary" disabled="@(_busy is not null)" @onclick="() => StartAsync(picked)">Empezar</button>
+                                }
+                                @if (picked.Pending)
+                                {
+                                    <button type="button" class="btn btn-light" disabled="@(_busy is not null)" @onclick="() => FinishAsync(picked)">Marcar lista</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-light" disabled="@(_busy is not null)" @onclick="() => ReopenAsync(picked)">Volver a limpiar</button>
+                                }
+                            }
+                        </div>
+                    }
+                </aside>
+            }
+        </div>
+    }
+    <div class="clean-last" role="status">
+        @if (_last is { } last)
+        {
+            <div>
+                <span>@CleaningRules.Done(last)</span>
+                <button type="button" class="btn btn-light" disabled="@(_busy is not null)" @onclick="UndoAsync">Deshacer</button>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    /// <summary>Las unidades leídas por el panel; se ignoran si son más viejas que las que ya se ven.</summary>
+    [Parameter, EditorRequired] public CleaningBoard Board { get; set; } = new(default, default, []);
+
+    /// <summary>Si puede marcar unidades; sin permiso solo consulta.</summary>
+    [Parameter] public bool CanEdit { get; set; }
+
+    private enum Filter { All, Pending, Arrivals, Ready }
+
+    private CleaningBoard _board = new(default, default, []);
+    private IReadOnlyList<CleaningUnit> _shown = [];
+    private Filter _filter;
+    private Guid? _selected;
+    private Guid? _busy;
+    private CleaningChange? _last;
+
+    private CleaningUnit? Selected => _shown.FirstOrDefault(u => u.Id == _selected);
+
+    protected override void OnParametersSet()
+    {
+        if (Board.ReadAtUtc >= _board.ReadAtUtc) _board = Board;
+        Show();
+    }
+
+    private void Show()
+    {
+        _shown = [.. _board.Units.Where(u => Fits(u, _filter))];
+        if (_shown.All(u => u.Id != _selected)) _selected = _shown.FirstOrDefault()?.Id;
+    }
+
+    private void ChangeFilter(Filter filter)
+    {
+        _filter = filter;
+        Show();
+    }
+
+    private Task StartAsync(CleaningUnit unit) => ActAsync(unit.Id, async () => _last = await Cleaning.StartAsync(unit.Id));
+
+    private Task FinishAsync(CleaningUnit unit) => ActAsync(unit.Id, async () => _last = await Cleaning.FinishAsync(unit.Id));
+
+    private Task ReopenAsync(CleaningUnit unit) => ActAsync(unit.Id, async () => _last = await Cleaning.ReopenAsync(unit.Id));
+
+    private Task UndoAsync() => _last is not { } last ? Task.CompletedTask : ActAsync(last.UnitId, async () =>
+    {
+        _last = null;
+        await Cleaning.UndoAsync(last);
+    });
+
+    /// <summary>Guarda y vuelve a leer las unidades, también si alguien se adelantó.</summary>
+    private async Task ActAsync(Guid unitId, Func<Task> action)
+    {
+        if (_busy is not null) return;
+        _busy = unitId;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _last = null;
+            Toasts.Error(Log.ReportAction(ex));
+        }
+
+        try
+        {
+            if (await Cleaning.GetAsync(_board.Day) is { } board) _board = board;
+            Show();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Error(Log.ReportAction(ex, "No se pudo actualizar la lista."));
+        }
+        finally
+        {
+            _busy = null;
+        }
+    }
+
+    private static bool Fits(CleaningUnit unit, Filter filter) => filter switch
+    {
+        Filter.Pending => unit.Pending,
+        Filter.Arrivals => unit.ArrivesToday,
+        Filter.Ready => unit.State == CleaningState.Ready,
+        _ => true
+    };
+
+    private static string FilterLabel(Filter filter) => filter switch
+    {
+        Filter.Pending => "Faltan por limpiar",
+        Filter.Arrivals => "Llegadas",
+        Filter.Ready => "Listas",
+        _ => "Todas"
+    };
+
+    private string EmptyTitle => _filter switch
+    {
+        Filter.Pending => "Todo listo",
+        Filter.Arrivals => "Hoy no llega nadie",
+        _ => "Todavía no hay ninguna lista"
+    };
+
+    private string EmptyText => _filter switch
+    {
+        Filter.Pending => "Cuando se registre otra salida, la cabaña aparecerá aquí.",
+        Filter.Arrivals => "Las cabañas con llegada saldrán aquí ese día.",
+        _ => "Al marcar una cabaña como lista, aparecerá aquí."
+    };
+
+    private static string Foot(CleaningUnit unit) => unit switch
+    {
+        { Arrival: { } arrival, People: { } people } => $"{arrival:HH:mm} · {DashboardText.Count(people, "persona", "personas")}",
+        { Pending: true } => unit.Since,
+        { Departure: { } departure } => $"Sale {DashboardText.Day(departure)}",
+        { State: CleaningState.Ready } => "Sin llegada hoy",
+        _ => ""
+    };
+
+    private static IEnumerable<(string Label, string Value)> Facts(CleaningUnit unit)
+    {
+        if (unit.People is { } people) yield return ("Personas", DashboardText.Count(people, "persona", "personas"));
+        if (unit.Arrival is { } arrival) yield return ("Llegada", $"Hoy, {arrival:HH:mm}");
+        if (unit.Departure is { } departure) yield return ("Salida", DashboardText.Day(departure));
+        if (unit.Prepare is { } prepare) yield return ("Preparar", prepare);
+        if (unit.People is null) yield return ("Hoy", "Sin llegada");
+    }
+}

@@ -24,7 +24,7 @@ No hay envío de invitación por correo. El PIN de personal no se devuelve en te
 |---|---|---|
 | Administrador | Todo, protegido | — |
 | Recepción | Reservas, Propiedad, Unidades, Insumos, Pagos, Equipaje, Objetos perdidos, Notificaciones, Apariencia | Tarifas, Reportes |
-| Housekeeping | Insumos, Objetos perdidos | Unidades |
+| Housekeeping | Limpieza, Insumos, Objetos perdidos | Unidades |
 | Bell Desk / Equipaje | Reservas, Equipaje, Objetos perdidos | Dispositivos |
 | Hostess / Restaurante | Reservas, Restaurante | — |
 | Meseros | Restaurante | Reservas |

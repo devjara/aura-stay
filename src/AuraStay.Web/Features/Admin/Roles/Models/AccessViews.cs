@@ -90,6 +90,7 @@ public static class AccessCatalog
         new("pricing", "Hospedaje", "Reglas de tarifa y cupones", "Tarifas"),
         new("properties", "Hospedaje", "Datos y horarios de la propiedad", "Propiedad"),
         new("units", "Hospedaje", "Unidades", "Unidades"),
+        new("cleaning", "Hospedaje", "Limpieza de unidades", "Limpieza"),
         new("supplies", "Hospedaje", "Insumos y almacén", "Insumos"),
         new("payments", "Operación", "Pagos y reembolsos", "Pagos"),
         new("ical", "Operación", "Sincronización iCal", "iCal"),

@@ -1,5 +1,3 @@
-@using FlatpickrBlazor
-@using FlatpickrBlazor.Components
 <HardwareDialog Title="Registrar pedido / llamada" Size="modal-lg" Busy="Busy" OnClose="CloseAsync"><ChildContent>
 <form id="care-order-form" @onsubmit="() => OnSave.InvokeAsync(Draft)" @onsubmit:preventDefault>
 <fieldset disabled="@Busy" class="border-0 p-0 m-0">
@@ -24,7 +22,7 @@
     </div>
     </section><section class="care-order-selection" aria-label="Detalle del pedido">
     <div class="mt-3 border rounded p-3"><h6 class="fs-13">Detalle del pedido</h6>@foreach (var item in Selected) { <div class="d-flex gap-2 align-items-center justify-content-between mb-2 care-cart-line" @key="item.Key"><span class="fs-12 flex-grow-1">@item.Name</span><label for="@($"care-qty-{Selected.ToList().IndexOf(item)}")" class="visually-hidden">Cantidad de @item.Name</label><input id="@($"care-qty-{Selected.ToList().IndexOf(item)}")" class="form-control form-control-sm care-quantity" type="number" min="1" max="20" value="@Draft.Quantities[item.Key]" @onchange="e => SetQuantity(item.Key, e.Value?.ToString())" /><span class="fs-12">@Money.Format(item.Price * Draft.Quantities[item.Key])</span><button type="button" class="btn btn-sm btn-danger-light" aria-label="@($"Quitar {item.Name}")" @onclick="() => Draft.Quantities.Remove(item.Key)"><i class="ri-close-line me-1" aria-hidden="true"></i>Quitar</button></div> }@if (!Selected.Any()) { <p class="fs-12 text-muted">Selecciona uno o más productos o servicios.</p> }<div class="border-top mt-2 pt-2 d-flex justify-content-between"><strong>Total</strong><strong class="text-primary">@Money.Format(Total)</strong></div></div>
-    <div class="row g-3 mt-1"><div class="col-md-6"><label for="care-order-billing" class="form-label">Forma de cobro</label><select id="care-order-billing" class="form-select" @bind="Draft.Billing"><option value="Room">Cargo a estancia</option><option value="OnDelivery">Al entregar</option><option value="Free">Sin costo</option></select><p class="fs-11 text-muted mt-1 mb-0">La asistencia gratuita no genera cargos. Los precios se toman del catálogo.</p></div><div class="col-md-6"><div class="form-check form-switch mt-1 mb-2"><input id="care-scheduled" class="form-check-input" type="checkbox" @bind="Draft.Scheduled" /><label for="care-scheduled" class="form-check-label fs-12">Entrega programada</label></div>@if (Draft.Scheduled) { <div class="row g-2"><div class="col-7"><label for="care-scheduled-date" class="form-label fs-12 mb-1">Día</label><Flatpickr @key="Draft.StayId" id="care-scheduled-date" class="form-control" placeholder="Elige el día" Options="DateOptions" OnChange="OnDateChanged" /></div><div class="col-5"><label for="care-scheduled-time" class="form-label fs-12 mb-1">Hora</label><input id="care-scheduled-time" type="time" class="form-control" value="@_time.ToString("HH\\:mm")" @onchange="OnTimeChanged" /></div></div><span class="fs-11 text-muted d-block mt-1">Entre hoy y la salida de la estancia.</span> } else { <span class="fs-12 text-muted">Entrega inmediata</span> }</div><div class="col-12"><label for="care-order-notes" class="form-label">Notas / indicaciones de llamada</label><textarea id="care-order-notes" class="form-control" rows="2" maxlength="1000" @bind="Draft.Notes"></textarea></div></div>
+    <div class="row g-3 mt-1"><div class="col-md-6"><label for="care-order-billing" class="form-label">Forma de cobro</label><select id="care-order-billing" class="form-select" @bind="Draft.Billing"><option value="Room">Cargo a estancia</option><option value="OnDelivery">Al entregar</option><option value="Free">Sin costo</option></select><p class="fs-11 text-muted mt-1 mb-0">La asistencia gratuita no genera cargos. Los precios se toman del catálogo.</p></div><div class="col-md-6"><div class="form-check form-switch mt-1 mb-2"><input id="care-scheduled" class="form-check-input" type="checkbox" @bind="Draft.Scheduled" /><label for="care-scheduled" class="form-check-label fs-12">Entrega programada</label></div>@if (Draft.Scheduled) { <div class="row g-2"><div class="col-7"><label for="care-scheduled-date-display" class="form-label fs-12 mb-1">Día</label><AppDatePicker Id="care-scheduled-date" Label="Día de la entrega" Value="ScheduledDay" Min="Today" Max="LastDay" Disabled="Busy" ValueChanged="OnDateChanged" /></div><div class="col-5"><label for="care-scheduled-time-display" class="form-label fs-12 mb-1">Hora</label><AppTimePicker Id="care-scheduled-time" Label="Hora de la entrega" Value="_time" Disabled="Busy" ValueChanged="OnTimeChanged" /></div></div><span class="fs-11 text-muted d-block mt-1">Entre hoy y la salida de la estancia.</span> } else { <span class="fs-12 text-muted">Entrega inmediata</span> }</div><div class="col-12"><label for="care-order-notes" class="form-label">Notas / indicaciones de llamada</label><textarea id="care-order-notes" class="form-control" rows="2" maxlength="1000" @bind="Draft.Notes"></textarea></div></div>
     </section></div>
     <div class="alert alert-primary fs-12 py-2 mt-3 mb-0"><i class="ri-notification-3-line me-1" aria-hidden="true"></i>Aviso interno al área responsable: @(Selected.Any() ? string.Join(" · ", Selected.Select(x => x.Area).Distinct()) : "selecciona los servicios").</div>
 </fieldset>
@@ -58,38 +56,31 @@
 
     private DateOnly? _date;
     private TimeOnly _time = new(12, 0);
-    private Guid _optionsFor;
-    private FlatpickrOptions _dateOptions = new();
+    private Guid _dateFor;
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly LastDay => CurrentStay?.Departure is { } departure && departure > Today ? departure : Today;
 
-    private FlatpickrOptions DateOptions
+    private DateOnly? ScheduledDay
     {
         get
         {
-            if (_optionsFor == Draft.StayId) return _dateOptions;
-            _optionsFor = Draft.StayId;
+            if (_dateFor == Draft.StayId) return _date;
+            _dateFor = Draft.StayId;
             _date = null;
             Compose();
-            _dateOptions = new FlatpickrOptions
-            {
-                DateFormat = "Y-m-d",
-                Locale = "es",
-                EnableTime = false,
-                MinDate = new DateTimeOffset(DateTime.Today),
-                MaxDate = new DateTimeOffset((CurrentStay?.Departure ?? DateOnly.FromDateTime(DateTime.Today)).ToDateTime(TimeOnly.MinValue))
-            };
-            return _dateOptions;
+            return _date;
         }
     }
 
-    private void OnDateChanged(List<DateTimeOffset> dates)
+    private void OnDateChanged(DateOnly day)
     {
-        _date = dates.Count == 0 ? null : DateOnly.FromDateTime(dates[0].Date);
+        _date = day;
         Compose();
     }
 
-    private void OnTimeChanged(ChangeEventArgs e)
+    private void OnTimeChanged(TimeOnly time)
     {
-        if (TimeOnly.TryParse(e.Value?.ToString(), out var time)) _time = time;
+        _time = time;
         Compose();
     }
 

@@ -249,7 +249,7 @@ La propuesta completa, con las cinco fases, está en [`dashboard-views-proposal.
 
 #### `DashboardViews.Available()`
 
-Reportes da la vista Dirección, Reservas da la vista Reservas y Restaurante da la vista Restaurante. Quien no tiene ninguno de los tres permisos se queda con Dirección, que es el panel general de los módulos que sí ve: así nadie se queda sin pantalla de inicio. La elección viaja en `?vista=` y no se guarda en la base.
+Reportes da la vista Dirección, Reservas da la vista Reservas, Restaurante da la vista Restaurante y Limpieza da la vista Limpieza ([`cleaning.md`](cleaning.md)). Quien no tiene ninguno de los cuatro permisos se queda con Dirección, que es el panel general de los módulos que sí ve: así nadie se queda sin pantalla de inicio. La elección viaja en `?vista=` y no se guarda en la base.
 
 #### `DashboardViews.Pick()`
 

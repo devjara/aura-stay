@@ -152,9 +152,16 @@
                                 <div role="group" aria-label="Propina" class="ts-chips">
                                     @foreach (var pct in TipRates)
                                     {
-                                        <button type="button" class="btn btn-light checks-choice" disabled="@_busy" aria-pressed="@(draft.Percent == pct ? "true" : "false")" @onclick="() => Update(check, draft with { Percent = pct })" @key="pct">@(pct == 0 ? "Sin propina" : $"{pct} %")</button>
+                                        <button type="button" class="btn btn-light checks-choice" disabled="@_busy" aria-pressed="@(!draft.CustomTip && draft.Percent == pct ? "true" : "false")" @onclick="() => Update(check, draft with { Percent = pct, CustomTip = false })" @key="pct">@(pct == 0 ? "Sin propina" : $"{pct} %")</button>
                                     }
+                                    <button type="button" class="btn btn-light checks-choice" disabled="@_busy" aria-pressed="@(draft.CustomTip ? "true" : "false")" @onclick="() => Update(check, draft with { Percent = 0, CustomTip = true })">Otro</button>
                                 </div>
+                                @if (draft.CustomTip)
+                                {
+                                    <label for="@($"ts-tip-{check.Id}")">Porcentaje de propina</label>
+                                    <div class="input-group"><input id="@($"ts-tip-{check.Id}")" type="number" class="form-control @(draft.Percent > 0 ? "" : "is-invalid")" min="1" max="100" step="0.5" disabled="@_busy" value="@(draft.Percent > 0 ? draft.Percent.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" @onchange="e => SetCustomTip(check, e)" /><span class="input-group-text">%</span></div>
+                                    @if (draft.Percent <= 0) { <span class="text-danger fs-12" role="status">Escribe un porcentaje entre 1 y 100.</span> }
+                                }
                                 @if (draft.Percent > 0)
                                 {
                                     <div role="group" aria-label="La propina llega" class="ts-chips">
@@ -195,7 +202,7 @@
                             {
                                 <span class="ts-muted">Falta servir @T.Count(unserved, "platillo", "platillos"): se cobra cuando todo esté en la mesa.</span>
                             }
-                            <button type="button" class="btn btn-primary" disabled="@(_busy || unserved > 0)" @onclick="() => PayAsync(check)">@PayLabel(check, draft, tip)</button>
+                            <button type="button" class="btn btn-primary" disabled="@(_busy || unserved > 0 || draft is { CustomTip: true, Percent: <= 0m })" @onclick="() => PayAsync(check)">@PayLabel(check, draft, tip)</button>
                         }
                     </section>
                 }
@@ -220,7 +227,7 @@
     private static readonly int[] TipRates = [0, 10, 15, 20];
     private static readonly string[] GroupNames = ["A", "B", "C"];
 
-    private sealed record Draft(TableCheckBilling Billing, int Percent, bool TipByCard, string? Reference);
+    private sealed record Draft(TableCheckBilling Billing, decimal Percent, bool TipByCard, string? Reference, bool CustomTip = false);
 
     private readonly Dictionary<Guid, Draft> _drafts = [];
     private readonly HashSet<int> _payNow = [];
@@ -306,6 +313,7 @@
     private Task PayAsync(TableCheckView check)
     {
         var draft = DraftOf(check);
+        if (draft is { CustomTip: true, Percent: <= 0m }) return Task.CompletedTask;
         var payment = new CheckPayment(draft.Billing, TipOf(check, draft), draft.TipByCard && draft.Billing == TableCheckBilling.Pos, draft.Reference);
         return RunAsync(() => Desk.PayAsync(check.Id, payment));
     }
@@ -335,6 +343,12 @@
             : new(_view?.BookingId is null && check.Billing == TableCheckBilling.Room ? TableCheckBilling.Pos : check.Billing, 0, false, null);
 
     private void Update(TableCheckView check, Draft draft) => _drafts[check.Id] = draft;
+
+    private void SetCustomTip(TableCheckView check, ChangeEventArgs e)
+    {
+        var valid = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var percent) && percent is >= 1m and <= 100m;
+        Update(check, DraftOf(check) with { Percent = valid ? percent : 0m });
+    }
 
     private void SetBilling(TableCheckView check, TableCheckBilling billing)
     {

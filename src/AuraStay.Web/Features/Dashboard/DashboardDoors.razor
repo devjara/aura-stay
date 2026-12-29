@@ -1,3 +1,6 @@
+@using AuraStay.Web.Features.Hospitality.Cleaning.Models
+@using AuraStay.Web.Features.Hospitality.Cleaning.Services
+
 <section class="rooms-panel" aria-labelledby="dashboard-doors-title">
     <header class="rooms-heading">
         <div>
@@ -85,7 +88,13 @@
                                         {
                                             <span class="room-card-category">@unit.Category</span>
                                         }
-                                        <span class="room-state"><i class="ti @StateIcon(door.State)" aria-hidden="true"></i>@(door.State == DoorState.Free ? "Disponible" : DoorRules.Label(door.State))</span>
+                                        <span class="room-states">
+                                            <span class="room-state"><i class="ti @StateIcon(door.State)" aria-hidden="true"></i>@(door.State == DoorState.Free ? "Disponible" : DoorRules.Label(door.State))</span>
+                                            @if (CleaningOf(unit) is var cleaning and not CleaningState.None)
+                                            {
+                                                <span class="room-state" data-clean="@CleaningRules.Tone(cleaning)">@CleaningRules.Label(cleaning)</span>
+                                            }
+                                        </span>
                                     </span>
                                 </span>
                                 <span class="room-card-foot">
@@ -97,7 +106,7 @@
                                     }
                                     else
                                     {
-                                        <span><i class="ti @(door.State == DoorState.Free ? "ti-calendar" : "ti-lock")" aria-hidden="true"></i>@(door.State == DoorState.Free ? "Lista para reservar" : FreeCaption(door.State))</span>
+                                        <span><i class="ti @(door.State == DoorState.Free ? "ti-calendar" : "ti-lock")" aria-hidden="true"></i>@FreeCaption(unit, door.State)</span>
                                     }
                                 </span>
                             </button>
@@ -210,10 +219,16 @@
         DoorState.Occupied => "ti-bed", DoorState.Maintenance => "ti-tool", _ => "ti-lock"
     };
     private string Art(DoorUnit unit) => _illustrations[unit.Id];
-    private static string FreeCaption(DoorState state) => state switch
+    /// <summary>La limpieza solo se conoce hoy.</summary>
+    private CleaningState CleaningOf(DoorUnit unit) => _day == 0 ? unit.Cleaning : CleaningState.None;
+    private string FreeCaption(DoorUnit unit, DoorState state) => state switch
     {
-        DoorState.Free => "Sin reserva este día", DoorState.Maintenance => "En mantenimiento", _ => "No disponible este día"
+        DoorState.Free => CleaningOf(unit) switch
+        {
+            CleaningState.Dirty => "Falta limpiarla", CleaningState.InProgress => "La están limpiando", _ => "Lista para reservar"
+        }, DoorState.Maintenance => "En mantenimiento", _ => "No disponible este día"
     };
     private string DoorAria(DoorUnit unit, DoorDay day) => $"{unit.Name}, {DoorRules.Label(day.State)}"
+        + (CleaningOf(unit) is var cleaning and not CleaningState.None ? $", {CleaningRules.Label(cleaning)}" : "")
         + (day.Stay is { } s ? $", {s.Guest}, {s.People} personas" : "") + (_selected == unit.Id ? ", seleccionada" : ", ver detalle");
 }

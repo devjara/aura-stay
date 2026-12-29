@@ -68,3 +68,9 @@ Cada prueba usa nombres únicos: la base es compartida y la semilla del catálog
 
 Síncrono a propósito: HttpContextAccessor guarda el contexto en un
 AsyncLocal, y fijado dentro de un método async no le llega a quien llama.
+
+## Servicio recién guardado · 29 de diciembre de 2026
+
+### `ServiceCategoryCard.Reveal`
+
+La tarjeta enseña tres servicios por página y el nuevo queda al final: parecía que no se había guardado. Ahora salta a la página donde quedó.

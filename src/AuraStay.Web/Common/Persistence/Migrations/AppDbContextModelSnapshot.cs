@@ -4759,6 +4759,60 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("UnitAmenities", "core");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitCleaning", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("DirtyAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReadyAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("ReadyByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("StartedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("ReadyByUserId");
+
+                    b.HasIndex("StartedByUserId");
+
+                    b.HasIndex("PropertyId", "ReadyAtUtc");
+
+                    b.HasIndex(new[] { "UnitId" }, "IX_UnitCleanings_Open")
+                        .IsUnique()
+                        .HasFilter("[ReadyAtUtc] IS NULL");
+
+                    b.ToTable("UnitCleanings", "ops", t =>
+                        {
+                            t.HasCheckConstraint("CK_UnitCleanings_Order", "([StartedAtUtc] IS NULL OR [StartedAtUtc] >= [DirtyAtUtc]) AND ([ReadyAtUtc] IS NULL OR [ReadyAtUtc] >= [DirtyAtUtc])");
+                        });
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitImage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6749,6 +6803,36 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Amenity");
 
                     b.Navigation("Unit");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitCleaning", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReadyByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StartedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.UnitImage", b =>

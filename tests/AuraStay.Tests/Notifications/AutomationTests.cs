@@ -85,7 +85,7 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             CreatedAtUtc = DateTime.UtcNow,
             Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received", "events.private_inquiry_created", "events.confirmed",
                     DailyEventPublisher.Summary, DailyEventPublisher.EmptyNights, DailyEventPublisher.StrongDates,
-                    ReminderPublisher.PrivateEvent, ReminderPublisher.StorageExpiring, "ops.luggage_updated" }
+                    ReminderPublisher.PrivateEvent, ReminderPublisher.StorageExpiring, "ops.luggage_updated", "ops.unit_ready" }
                 .Select(e => new E.WebhookSubscription { WebhookEndpointId = _endpoint, EventType = e })]
         });
         await db.SaveChangesAsync();
@@ -341,6 +341,54 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             await using var db = database.CreateContext();
             await db.LuggagePieces.IgnoreQueryFilters().Where(p => p.LuggageTicketId == id).ExecuteDeleteAsync();
             await db.LuggageTickets.IgnoreQueryFilters().Where(t => t.Id == id).ExecuteDeleteAsync();
+        }
+    }
+
+    /// <summary>
+    /// Una unidad lista avisa una sola vez, un minuto después, para que Deshacer llegue a tiempo. Si volvió a quedar pendiente, no avisa.
+    /// </summary>
+    [Fact]
+    public async Task A_ready_unit_is_announced_once_after_the_undo_window()
+    {
+        await PassAsync();
+        _time.Advance(TimeSpan.FromMinutes(5));
+        var id = Guid.CreateVersion7();
+        var again = Guid.CreateVersion7();
+        _bookings.Add(id);
+        Guid unit;
+        await using (var db = database.CreateContext())
+        {
+            unit = await db.Units.IgnoreQueryFilters().Where(u => u.PropertyId == SeedIds.Property && !u.IsDeleted).Select(u => u.Id).FirstAsync();
+            db.UnitCleanings.Add(new E.UnitCleaning { Id = id, PropertyId = SeedIds.Property, UnitId = unit, DirtyAtUtc = Now, ReadyAtUtc = Now });
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            await PassAsync();
+            Assert.Empty(_n8n.Events);
+
+            await using (var db = database.CreateContext())
+            {
+                db.UnitCleanings.Add(new E.UnitCleaning { Id = again, PropertyId = SeedIds.Property, UnitId = unit, DirtyAtUtc = Now });
+                await db.SaveChangesAsync();
+            }
+            _time.Advance(TimeSpan.FromMinutes(2));
+            await PassAsync();
+            Assert.Empty(_n8n.Events);
+
+            await using (var db = database.CreateContext())
+                await db.UnitCleanings.IgnoreQueryFilters().Where(c => c.Id == again).ExecuteDeleteAsync();
+            await Task.WhenAll(PassAsync(), PassAsync());
+            await PassAsync();
+            Assert.Equal("ops.unit_ready", Assert.Single(_n8n.Events));
+            Assert.Contains("\"ready\"", _n8n.Bodies[0]);
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.Notifications.IgnoreQueryFilters().Where(n => n.RelatedEntityId == unit).ExecuteDeleteAsync();
+            await db.UnitCleanings.IgnoreQueryFilters().Where(c => c.Id == id || c.Id == again).ExecuteDeleteAsync();
         }
     }
 

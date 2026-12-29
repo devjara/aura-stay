@@ -255,6 +255,9 @@ public sealed class BookingService : IBookingStore
             target,
             _user.Id?.ToString() ?? "sesion sin usuario");
 
+        if (target == BookingStatus.CheckedOut)
+            await RequestCleaningAsync(row, now, ct);
+
         if (target != BookingStatus.CheckedIn)
         {
             await RevokePortalAccessAsync(db, row, ct);
@@ -299,6 +302,32 @@ public sealed class BookingService : IBookingStore
         }
 
         return await SingleAsync(db, row, ct);
+    }
+
+    /// <summary>
+    /// Deja la unidad «Por limpiar» tras la salida. Si choca con alguien de Limpieza, lo intenta de nuevo; si no puede, la salida sigue registrada.
+    /// </summary>
+    private async Task RequestCleaningAsync(E.Booking row, DateTime now, CancellationToken ct)
+    {
+        const int attempts = 3;
+
+        for (var attempt = 1; attempt <= attempts; attempt++)
+        {
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(ct);
+                await Cleaning.Services.CleaningRecords.RequestAsync(db, row.PropertyId, row.UnitId, row.Id, now, ct);
+                return;
+            }
+            catch (DbUpdateException) when (attempt < attempts)
+            {
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log.LogError(ex, "Reserva {Codigo}: la salida quedó registrada, pero la unidad no pasó a «Por limpiar».", row.BookingCode);
+                return;
+            }
+        }
     }
 
     /// <summary>
