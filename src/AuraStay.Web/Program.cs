@@ -304,11 +304,18 @@ builder.Services.AddScoped<IcalSyncService>();
             });
             builder.Services.AddSingleton<AuraStay.Web.Common.Email.ResendClient>();
             builder.Services.AddSingleton<AuraStay.Web.Common.Email.LogEmailTransport>();
+            if (!builder.Environment.IsDevelopment())
+                builder.Services.PostConfigure<AuraStay.Web.Common.Email.EmailOptions>(o => o.TestInboxUrl = null);
+            builder.Services.AddHttpClient(AuraStay.Web.Common.Email.TestInboxTransport.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(5));
+            builder.Services.AddSingleton<AuraStay.Web.Common.Email.TestInboxTransport>();
             builder.Services.AddSingleton<AuraStay.Web.Common.Email.IEmailDomainRegistry>(sp => sp.GetRequiredService<AuraStay.Web.Common.Email.ResendClient>());
             builder.Services.AddSingleton<AuraStay.Web.Common.Email.IEmailTransport>(sp =>
-                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuraStay.Web.Common.Email.EmailOptions>>().Value.SendsForReal
-                    ? sp.GetRequiredService<AuraStay.Web.Common.Email.ResendClient>()
-                    : sp.GetRequiredService<AuraStay.Web.Common.Email.LogEmailTransport>());
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuraStay.Web.Common.Email.EmailOptions>>().Value switch
+                {
+                    { SendsForReal: true } => sp.GetRequiredService<AuraStay.Web.Common.Email.ResendClient>(),
+                    { TestInbox: not null } => sp.GetRequiredService<AuraStay.Web.Common.Email.TestInboxTransport>(),
+                    _ => sp.GetRequiredService<AuraStay.Web.Common.Email.LogEmailTransport>()
+                });
             builder.Services.AddScoped<AuraStay.Web.Common.Email.EmailOutbox>();
             builder.Services.AddScoped<AuraStay.Web.Common.Email.EmailDispatcher>();
             builder.Services.AddScoped<AuraStay.Web.Common.Email.EmailEventHandler>();

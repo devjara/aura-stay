@@ -182,8 +182,8 @@ jobs:
       install-path: ${{ vars.DEV_INSTALL_PATH }}
       urls: ${{ vars.DEV_URLS }}
       backup-path: ${{ vars.DEV_BACKUP_PATH }}
-      public-url: ${{ vars.DEV_PUBLIC_URL }}
-      email-domain: ${{ vars.EMAIL_PLATFORM_DOMAIN }}
+      public-url: ${{ vars.DEV_PUBLIC_URL || vars.DEV_URLS }}
+      email-domain: ${{ vars.EMAIL_PLATFORM_DOMAIN || 'correo.aurastay.test' }}
     secrets:
       connection: ${{ secrets.DEV_CONNECTION }}
       cloudinary: ${{ secrets.DEV_CLOUDINARY_URL }}

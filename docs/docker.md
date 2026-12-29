@@ -11,6 +11,7 @@ Una sola imagen de AuraStay para todos. Cada cliente tiene su contenedor, su bas
 | `client.yml` | Un cliente. El mismo archivo sirve para todos |
 | `clients/<cliente>.env` | Sus datos: dominio, versión, base, recursos y claves. **No va a git** |
 | `sites/<cliente>.caddy` | Su dominio en el proxy. Lo escribe el script |
+| `mailpit.yml` | El buzón de pruebas del equipo de desarrollo. No es para clientes: ver [email.md](technical/common/email.md) |
 | `aurastay.sh` | Las operaciones de abajo. En Windows, con Git Bash |
 
 ## Operaciones

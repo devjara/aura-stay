@@ -163,7 +163,7 @@ jobs:
             "Email__PublicBaseUrl=$env:PUBLIC_URL"
           )
           if (-not $env:CLOUDINARY_URL) { Write-Warning "Sin secreto de Cloudinary: el servidor no podrá subir imágenes." }
-          if (-not $env:RESEND_KEY) { Write-Warning "Sin clave de Resend: los correos se escriben en el log y no salen." }
+          if (-not $env:RESEND_KEY) { Write-Warning "Sin clave de Resend: los correos no salen. En DEV van al buzón de pruebas." }
           if (-not $env:EMAIL_DOMAIN) { Write-Warning "Sin dominio de correo de AuraStay: las propiedades sin dominio propio no pueden enviar." }
           if (-not $env:PUBLIC_URL) { Write-Warning "Sin URL pública: los correos no pueden llevar enlaces al panel." }
           Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$env:SERVICE_NAME" -Name Environment -Type MultiString -Value $variables

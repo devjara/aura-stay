@@ -5,6 +5,7 @@
 .ge-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
 .ge-actions > span { color: var(--text-muted); font-size: .8125rem; }
 .ge-notice { margin: 0; padding: .75rem 1rem; border-radius: .625rem; background: var(--menu-active-tint); color: var(--menu-active-ink); }
+.ge-notice a { color: inherit; font-weight: 600; text-decoration: underline; }
 .ge-notice.is-error { background: #fdeceb; color: #9a2f26; }
 .ge-board { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
 .ge-card { flex: 1 1 18.5rem; min-width: 0; display: flex; flex-direction: column; gap: .4375rem; padding: 1.25rem; border: 1px solid var(--default-border); border-radius: .875rem; background: var(--custom-white); }

@@ -396,7 +396,7 @@ pendiente.
 
 ### Correos al huésped · 26 de diciembre de 2026
 
-Carpeta `Features/Notifications/GuestEmails`. Pestaña «Correos al huésped» de Configuración › Avisos. Cinco correos en español, inglés, francés y alemán: reserva confirmada, pago recibido, llegada, cancelación y agradecimiento. La maqueta aprobada está en [docs/design/email](../../design/email/README.md).
+Carpeta `Features/Notifications/GuestEmails`. Pestaña «Correos al huésped» de Configuración › Avisos. Cinco correos en español, inglés, francés y alemán: reserva confirmada, pago recibido, llegada, cancelación y agradecimiento. El diseño vigente es «Postal»; ver `GuestEmailTemplate`.
 
 #### `GuestEmailSender` y `GuestEmailWorker`
 
@@ -421,8 +421,14 @@ La fecha de un cobro la elige quien lo captura y puede ser de otro día. La hora
 - Las líneas que invitan a responder solo salen si el alojamiento tiene dirección de respuesta, y el botón de WhatsApp, si tiene número.
 - El paso del Wi-Fi solo sale si hay red. Ni el PIN ni la clave del Wi-Fi viajan por correo.
 - Los importes solo van en el correo de pago, porque en los demás podrían quedar viejos.
-- Confirmación, llegada y agradecimiento usan la portada propia cuando está seleccionada en Apariencia. Sin portada propia se usa `GuestEmailTemplate.PlaceholderPath`, un JPEG neutro de 1120 × 336 y 19 KB, para que el correo no pese. `GuestEmailStore.PropertyAsync` pasa esa ruta por el mismo resolutor de enlaces que el logo: relativa en el panel y absoluta en los envíos. El correo se entiende aunque el cliente bloquee las imágenes.
-- El acabado visual aprobado el 26 de diciembre conserva `Inter, 'Segoe UI', Helvetica, Arial, sans-serif`, las tablas de presentación y los estilos inline. Incorpora cabecera con logo o inicial del alojamiento, fechas destacadas, mensaje propio en arena con borde lateral y pie separado. Los ajustes de hasta 360 px reducen márgenes y cifras sin ocultar contenido; los clientes que ignoren la media query conservan los estilos inline.
+- **Diseño «Postal»** (28 de diciembre de 2026), elegido por el usuario entre [tres propuestas](https://claude.ai/artifact/HzUM6qfg91c2YgwnfV198J). Sustituye al del 26 de diciembre. Cada correo tiene su escena y sus colores en `SceneOf()`: cielo, tinta y acento. El cielo es el color con el que empieza la imagen, para que el título y el dibujo se vean como una pieza.
+- **El color de Apariencia ya no pinta estos correos.** El logo sí se usa, sobre una placa blanca para que se lea en cualquier fondo. Los correos al equipo siguen usando el color.
+- **La portada propia** de Apariencia reemplaza la escena en confirmación, llegada y agradecimiento. El pago y la cancelación llevan siempre su escena.
+- **Las escenas** son PNG de 1120 px de ancho y menos de 100 KB, en `wwwroot/assets/images/email/`. No son SVG porque Gmail y Outlook no los enseñan. Las sirve la propia instalación: `GuestEmailStore.PropertyAsync` pasa `ScenesPath` por el mismo resolutor de enlaces que el logo.
+- **`Image()` acepta `http` solo si la dirección es la propia máquina.** Así se ven en el buzón de pruebas. Fuera de desarrollo se sigue exigiendo `https`.
+- **Con las imágenes bloqueadas** quedan el color, el título y todos los datos. En Outlook para Windows, las esquinas salen rectas.
+- **Las fechas son una tabla de tres filas** (etiqueta, número y detalle) para que «3 noches» quede a la altura de los números, haya o no horas debajo. El pie va centrado, como el botón.
+- Hasta 480 px la tarjeta ocupa todo el ancho; hasta 340 px bajan los márgenes y las cifras.
 
 #### `GuestEmailSettingsService`
 
@@ -444,7 +450,7 @@ Carpeta `Features/Notifications/History`, pestaña «Historial de correos». Lee
 
 La vista previa es el mismo HTML que se envía, dentro de un `iframe` con `sandbox`. El panel sigue montado al cambiar de pestaña para no perder lo que se está escribiendo.
 
-El diseño aprobado está en [guest-emails-proposal.html](../../design/email/guest-emails-proposal.html). Se conserva la distribución de las tres áreas y sus puntos de adaptación. El marco de computadora ajusta su alto al correo completo; el teléfono mantiene una pantalla de altura fija con desplazamiento interno y permite llegar al pie. Ambos muestran asunto y alojamiento. El editor mantiene los idiomas, permisos, guardado, descarte y prueba existentes, y añade contador del mensaje. El módulo JavaScript libera sus observadores al destruir el panel. En móvil pequeño se conserva una única previsualización adaptable. La interfaz hereda las fuentes y los colores de tema del panel; el correo mantiene su paleta clara dentro de los marcos.
+La disposición del panel viene de [guest-emails-proposal.html](../../design/email/guest-emails-proposal.html). Se conserva la distribución de las tres áreas y sus puntos de adaptación. El marco de computadora ajusta su alto al correo completo; el teléfono mantiene una pantalla de altura fija con desplazamiento interno y permite llegar al pie. Ambos muestran asunto y alojamiento. El editor mantiene los idiomas, permisos, guardado, descarte y prueba existentes, y añade contador del mensaje. El módulo JavaScript libera sus observadores al destruir el panel. En móvil pequeño se conserva una única previsualización adaptable. La interfaz hereda las fuentes y los colores de tema del panel; el correo mantiene su paleta clara dentro de los marcos.
 
 #### Pruebas
 

@@ -16,7 +16,10 @@ public enum EmailOutcome
     Problem,
 
     /// <summary>Se preparó mientras el envío estaba sin activar: nunca salió.</summary>
-    NotSent
+    NotSent,
+
+    /// <summary>Quedó en el buzón de pruebas: se puede leer, pero no le llegó a nadie.</summary>
+    TestInbox
 }
 
 /// <summary>A quién van los correos que se buscan.</summary>
@@ -77,6 +80,7 @@ public static class EmailHistoryLabels
         (EmailOutcome.Sent, "Enviados"),
         (EmailOutcome.Waiting, "En cola"),
         (EmailOutcome.Problem, "Con problema"),
+        (EmailOutcome.TestInbox, "Buzón de pruebas"),
         (EmailOutcome.NotSent, "Sin enviar")
     ];
 
@@ -95,13 +99,15 @@ public static class EmailHistoryLabels
         EmailOutcome.Sent => "is-blue",
         EmailOutcome.Waiting => "is-peach",
         EmailOutcome.Problem => "is-pink",
+        EmailOutcome.TestInbox => "is-lilac",
         _ => "is-gray"
     };
 
     /// <summary>El estado y su explicación. El mensaje del proveedor no se enseña: viene en inglés y habla de su sistema.</summary>
-    public static (EmailOutcome Outcome, string Status, string? Detail) Describe(EmailStatus status, bool simulated, int attempts, string? reason) => status switch
+    public static (EmailOutcome Outcome, string Status, string? Detail) Describe(EmailStatus status, bool simulated, bool trapped, int attempts, string? reason) => status switch
     {
         EmailStatus.Sent when simulated => (EmailOutcome.NotSent, "Sin enviar", "El envío de correos no estaba activado."),
+        EmailStatus.Sent when trapped => (EmailOutcome.TestInbox, "Buzón de pruebas", "No le llegó a nadie: es una prueba."),
         EmailStatus.Delivered => (EmailOutcome.Delivered, "Entregado", null),
         EmailStatus.Sent => (EmailOutcome.Sent, "Enviado", reason),
         EmailStatus.Queued => (EmailOutcome.Waiting, "En cola", attempts > 0 ? "No salió a la primera; se vuelve a intentar solo." : null),

@@ -50,6 +50,19 @@ public sealed class EmailHistorySqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.DoesNotContain(page.Slice.Items, r => r.Detail?.Contains("domain") == true);
     }
 
+    /// <summary>Lo que quedó en el buzón de pruebas tiene su propio estado: ni enviado ni perdido.</summary>
+    [Fact]
+    public async Task Mail_in_the_test_inbox_has_its_own_state()
+    {
+        await MailAsync(EmailStatus.Sent, provider: $"{TestInboxTransport.IdPrefix}{Guid.NewGuid():N}");
+        await MailAsync(EmailStatus.Sent, provider: $"{Guid.NewGuid()}");
+
+        var page = await PageAsync(new() { Outcome = EmailOutcome.TestInbox });
+
+        Assert.Equal((1, 1), (page.Counts[EmailOutcome.TestInbox], page.Counts[EmailOutcome.Sent]));
+        Assert.Equal("Buzón de pruebas", Assert.Single(page.Slice.Items).Status);
+    }
+
     /// <summary>Cada resultado filtra justo los correos que cuenta.</summary>
     [Fact]
     public async Task Every_filter_returns_what_it_counts()
@@ -57,6 +70,7 @@ public sealed class EmailHistorySqlTests(SqlTestDatabase database) : IAsyncLifet
         foreach (var status in Enum.GetValues<EmailStatus>())
             await MailAsync(status, provider: $"{Guid.NewGuid()}");
         await MailAsync(EmailStatus.Sent, provider: $"{LogEmailTransport.IdPrefix}{Guid.NewGuid():N}");
+        await MailAsync(EmailStatus.Sent, provider: $"{TestInboxTransport.IdPrefix}{Guid.NewGuid():N}");
 
         foreach (var outcome in Enum.GetValues<EmailOutcome>())
         {

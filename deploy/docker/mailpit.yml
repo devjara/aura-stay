@@ -1,0 +1,21 @@
+name: aurastay-mailpit
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: aurastay-mailpit
+    restart: unless-stopped
+    environment:
+      TZ: America/Mexico_City
+      MP_MAX_MESSAGES: "300"
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:8025:8025"
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 50
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }

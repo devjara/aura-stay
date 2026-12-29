@@ -941,6 +941,7 @@ body:has(.notification-modal) { overflow: hidden; }
 .history-status.is-blue { background: #dde9f8; color: #234f80; }
 .history-status.is-peach { background: #fbe7d3; color: #7a4413; }
 .history-status.is-gray { background: #e9edf2; color: #43526a; }
+.history-status.is-lilac { background: #e8e1f7; color: #4b3a7a; }
 .history-status.is-pink { background: #fbe0ea; color: #87284f; }
 
 @media (max-width: 767.98px) {

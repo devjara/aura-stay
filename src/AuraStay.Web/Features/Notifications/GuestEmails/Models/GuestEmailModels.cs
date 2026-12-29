@@ -54,9 +54,9 @@ public sealed record GuestEmailStay(
 /// <summary>Lo que el alojamiento aporta a todos sus correos.</summary>
 public sealed record GuestEmailProperty(
     string Name,
-    string Color,
     string? LogoUrl,
     string? PhotoUrl,
+    string? ScenesUrl,
     string? WhatsAppNumber,
     bool CanReply,
     bool HasWifi,
@@ -111,4 +111,5 @@ public sealed record GuestEmailStudio(
     GuestEmailStay Sample,
     string? TesterEmail,
     bool SendsForReal,
+    string? TestInboxUrl,
     bool CanEdit);

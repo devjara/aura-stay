@@ -1,6 +1,8 @@
 # Correo del alojamiento · propuesta visual
 
-> **Diseño vigente · Codex · 26 de diciembre de 2026:** [Correos al huésped, propuesta aprobada](guest-emails-proposal.html). Aprobada tras conservar las fuentes actuales y reemplazar las fotografías del demo por el [placeholder neutro generado](assets/email-placeholder.jpg). Aplicada a `GuestEmailsPanel` y `GuestEmailTemplate`: misma distribución, marcos de computadora/teléfono, tipografía existente, fechas y mensaje propio más claros. La aplicación respeta la portada propia de Apariencia; el placeholder es el respaldo. La maqueta es independiente, contiene datos de ejemplo y no envía mensajes.
+> **Diseño vigente de los correos · 28 de diciembre de 2026:** «Postal», elegido entre [tres propuestas](https://claude.ai/artifact/HzUM6qfg91c2YgwnfV198J). Lo de abajo es anterior; del 26 de diciembre solo sigue vigente la disposición del panel.
+
+> **Diseño anterior · Codex · 26 de diciembre de 2026:** [Correos al huésped, propuesta aprobada](guest-emails-proposal.html). Aprobada tras conservar las fuentes actuales y reemplazar las fotografías del demo por el [placeholder neutro generado](assets/email-placeholder.jpg). Aplicada a `GuestEmailsPanel` y `GuestEmailTemplate`: misma distribución, marcos de computadora/teléfono, tipografía existente, fechas y mensaje propio más claros. La aplicación respeta la portada propia de Apariencia; el placeholder es el respaldo. La maqueta es independiente, contiene datos de ejemplo y no envía mensajes.
 
 > **26 de diciembre de 2026:** los correos al huésped ya están programados con otra maqueta aprobada, [«Correos al huésped»](https://claude.ai/artifact/64Xs37prwjuMviR3SFPUUR). Lo que hacen está en [notifications.md](../../technical/modules/notifications.md). El **historial** también está hecho, a partir de esta propuesta.
 

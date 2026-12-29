@@ -43,7 +43,7 @@ public sealed class GuestEmailSettingsService(
         };
 
         return new GuestEmailStudio(draft, await GuestEmailStore.PropertyAsync(db, propertyId, path => path, ct),
-            await SampleAsync(db, propertyId, ct), await TesterAsync(db, propertyId, ct), transport.SendsForReal,
+            await SampleAsync(db, propertyId, ct), await TesterAsync(db, propertyId, ct), transport.SendsForReal, transport.TestInboxUrl,
             await guard.AllowsAsync(ModuleAccess.Notifications));
     }
 
