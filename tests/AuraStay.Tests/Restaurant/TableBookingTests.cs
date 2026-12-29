@@ -112,6 +112,20 @@ public class TableBookingTests
     }
 
     /// <summary>
+    /// Quien llega sin reserva se sienta a cualquier minuto, y ocupa lugar en el horario que ya empezó.
+    /// </summary>
+    [Fact]
+    public void A_walk_in_takes_the_seats_of_the_seating_under_way()
+    {
+        TimeOnly[] hours = [At(13, 0), At(14, 0), At(18, 30)];
+
+        Assert.Equal(At(13, 0), SlotPlan.SlotOf(hours, At(13, 59)));
+        Assert.Equal(At(14, 0), SlotPlan.SlotOf(hours, At(14, 0)));
+        Assert.Null(SlotPlan.SlotOf(hours, At(12, 59)));
+        Assert.Null(SlotPlan.SlotOf(hours, At(15, 0)));
+    }
+
+    /// <summary>
     /// Una hora que ningún turno cubre no pertenece a ninguno.
     /// </summary>
     [Fact]
@@ -174,117 +188,35 @@ public class TableBookingTests
     }
 
     /// <summary>
-    /// Un restaurante que no abre ese día no es lo mismo que uno vacío.
+    /// La tarjeta dice lo más urgente del día, y calla lo que ya pasó.
     /// </summary>
     [Fact]
-    public void A_closed_venue_is_not_the_same_as_an_empty_one()
+    public void The_state_names_the_tightest_hour_still_ahead()
     {
-        var closed = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
-        var empty = new VenueOccupancy(Guid.NewGuid(), "Olivo", 0, 0,
-            new SlotCapacity(At(13, 30), MealTags.Lunch, 0, 36));
+        SlotCapacity Slot(int hour, int booked) => new(At(hour, 0), MealTags.Dinner, booked, 10);
+        string State(TimeOnly? now, params SlotCapacity[] slots) => Occupied(slots).StateAt(now).Text;
 
-        Assert.True(closed.IsClosed);
-        Assert.False(empty.IsClosed);
+        Assert.Equal("No abre este día", State(null));
+        Assert.Equal("Hay lugar todo el día", State(null, Slot(19, 0), Slot(20, 7)));
+        Assert.Equal("Casi lleno a las 20:00", State(null, Slot(19, 0), Slot(20, 9)));
+        Assert.Equal("Lleno a las 21:00", State(null, Slot(20, 9), Slot(21, 10)));
+        Assert.Equal("Lleno en 2 horas", State(null, Slot(19, 0), Slot(20, 10), Slot(21, 10)));
+        Assert.Equal("Lleno todo el día", State(null, Slot(20, 10), Slot(21, 10)));
+        Assert.Equal("Hay lugar", State(At(20, 30), Slot(19, 10), Slot(20, 4)));
+        Assert.Equal("Terminó por hoy", State(At(22, 0), Slot(19, 10), Slot(20, 4)));
     }
 
-    /// <summary>
-    /// La tira distingue tres estados, no dos.
-    /// </summary>
-    [Fact]
-    public void An_open_but_empty_venue_is_its_own_state()
-    {
-        var closed = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
-        var empty = new VenueOccupancy(Guid.NewGuid(), "Olivo", 0, 0,
-            new SlotCapacity(At(13, 30), MealTags.Lunch, 0, 36));
-        var busy = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 7,
-            new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48));
-
-        Assert.False(closed.IsEmpty);
-        Assert.True(empty.IsEmpty);
-        Assert.False(busy.IsEmpty);
-    }
-
-    /// <summary>
-    /// El pie de cada bloque dice que la hora es el pico, no la apertura.
-    /// </summary>
-    [Fact]
-    public void The_meter_names_its_hour_as_the_peak()
-    {
-        var busy = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 7,
-            new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48));
-
-        Assert.Equal("Pico 20:30 · 11 / 48", busy.PeakLabel);
-        Assert.Equal("11 comensales", busy.GuestsLabel);
-        Assert.Equal("7 mesas", busy.ReservationsLabel);
-    }
+    private static VenueOccupancy Occupied(params SlotCapacity[] slots) =>
+        new(Guid.NewGuid(), "Brasa", "Parrilla", new("peach", "mesa.webp"), 1, 1, slots);
 
     /// <summary>Un restaurante con una sola mesa no tiene «1 mesas».</summary>
     [Fact]
     public void A_venue_with_one_table_reads_in_the_singular()
     {
-        var one = new VenueOccupancy(Guid.NewGuid(), "Alba", 1, 1,
-            new SlotCapacity(At(8, 0), MealTags.Breakfast, 1, 90));
+        var one = Occupied();
 
         Assert.Equal("1 comensal", one.GuestsLabel);
         Assert.Equal("1 mesa", one.ReservationsLabel);
-    }
-
-    /// <summary>
-    /// La mini-gráfica solo dibuja los horarios que tienen gente.
-    /// </summary>
-    [Fact]
-    public void The_mini_chart_only_draws_seatings_that_have_people()
-    {
-        var venue = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 4,
-            new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48),
-            Slots:
-            [
-                new SlotCapacity(At(18, 30), MealTags.Dinner, 6, 48),
-                new SlotCapacity(At(19, 30), MealTags.Dinner, 0, 48),
-                new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48),
-                new SlotCapacity(At(21, 30), MealTags.Dinner, 0, 48)
-            ]);
-
-        Assert.Equal([At(18, 30), At(20, 30)], venue.BookedSlots.Select(s => s.Slot));
-    }
-
-    /// <summary>
-    /// Las barritas salen en orden de reloj, no en el que vinieran.
-    /// </summary>
-    [Fact]
-    public void The_mini_chart_runs_in_clock_order()
-    {
-        var venue = new VenueOccupancy(Guid.NewGuid(), "Alba", 9, 3, null,
-            Slots:
-            [
-                new SlotCapacity(At(20, 30), MealTags.Dinner, 4, 90),
-                new SlotCapacity(At(7, 0), MealTags.Breakfast, 2, 90),
-                new SlotCapacity(At(13, 0), MealTags.Lunch, 3, 90)
-            ]);
-
-        Assert.Equal([At(7, 0), At(13, 0), At(20, 30)], venue.BookedSlots.Select(s => s.Slot));
-    }
-
-    /// <summary>
-    /// El detalle de una barrita se basta solo.
-    /// </summary>
-    [Fact]
-    public void A_bar_tooltip_stands_on_its_own()
-    {
-        var slot = new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48);
-
-        Assert.Equal("20:30 · 11 / 48 comensales (23 %)", slot.DetailLabel);
-    }
-
-    /// <summary>El techo de cada sentada, para la tarjeta.</summary>
-    [Fact]
-    public void The_card_states_the_seating_capacity()
-    {
-        var venue = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 4,
-            new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48));
-
-        Assert.Equal("Cap. 48/turno", venue.CapacityLabel);
-        Assert.Equal(23, venue.Percent);
     }
 
     /// <summary>
@@ -293,25 +225,8 @@ public class TableBookingTests
     [Fact]
     public void A_closed_card_promises_a_reopening_only_when_there_is_one()
     {
-        var reopens = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null,
-            NextOpening: new DateTime(2026, 12, 1, 18, 30, 0));
-
-        var dark = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
-
-        Assert.Contains("18:30", reopens.NextOpeningLabel);
-        Assert.StartsWith("Próxima apertura:", reopens.NextOpeningLabel);
-        Assert.Equal("", dark.NextOpeningLabel);
-    }
-
-    /// <summary>
-    /// Un restaurante cerrado no tiene pico que enseñar.
-    /// </summary>
-    [Fact]
-    public void A_closed_venue_has_no_peak_to_show()
-    {
-        var closed = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
-
-        Assert.Equal("", closed.PeakLabel);
+        Assert.Equal("Abre el martes a las 18:30", (Occupied() with { NextOpening = new DateTime(2026, 12, 1, 18, 30, 0) }).NextOpeningLabel);
+        Assert.Equal("Sin horarios esta semana", Occupied().NextOpeningLabel);
     }
 
     /// <summary>

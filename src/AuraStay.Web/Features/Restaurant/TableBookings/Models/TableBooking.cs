@@ -130,10 +130,8 @@ public sealed record SlotCapacity(TimeOnly Slot, CategoryTag Service, int Booked
         ? $"{Slot:HH\\:mm} · lleno"
         : $"{Slot:HH\\:mm} · {Remaining} disp.";
 
-    /// <summary>
-    /// «20:30 · 11 / 48 comensales (23 %)», el detalle de una barrita.
-    /// </summary>
-    public string DetailLabel => $"{Slot:HH\\:mm} · {Meter} ({Percent} %)";
+    /// <summary>El nombre del color: <c>free</c>, <c>near</c> o <c>full</c>.</summary>
+    public string Level => IsFull ? "full" : IsNearlyFull ? "near" : "free";
 }
 
 /// <summary>En qué momento del servicio está un horario.</summary>
@@ -176,26 +174,25 @@ public static class SlotTiming
     }
 }
 
-/// <summary>La ocupación del día de un restaurante, para la tira de aforo.</summary>
+/// <summary>Cómo está un restaurante ese día, en palabras y con su color.</summary>
+public sealed record OccupancyState(string Level, string Text);
+
+/// <summary>La ocupación del día de un restaurante. Sin horarios, ese día no abre.</summary>
 public sealed record VenueOccupancy(
     Guid VenueId,
     string Name,
+    string CuisineType,
+    VenueLook Look,
     int Guests,
     int Reservations,
-    SlotCapacity? Busiest,
-    string CuisineType = "",
-    IReadOnlyList<SlotCapacity>? Slots = null,
+    IReadOnlyList<SlotCapacity> Slots,
     DateTime? NextOpening = null)
 {
-    /// <summary>
-    /// El restaurante no abre ese día.
-    /// </summary>
-    public bool IsClosed => Busiest is null;
+    /// <summary>El restaurante no abre ese día.</summary>
+    public bool IsClosed => Slots.Count == 0;
 
-    /// <summary>
-    /// El restaurante abre pero no tiene ni una mesa.
-    /// </summary>
-    public bool IsEmpty => !IsClosed && Reservations == 0;
+    /// <summary>Las personas que caben en cada horario.</summary>
+    public int Capacity => IsClosed ? 0 : Slots[0].Max;
 
     /// <summary>«11 comensales», o «1 comensal».</summary>
     public string GuestsLabel => Guests == 1 ? "1 comensal" : $"{Guests} comensales";
@@ -203,31 +200,33 @@ public sealed record VenueOccupancy(
     /// <summary>«7 mesas», o «1 mesa».</summary>
     public string ReservationsLabel => Reservations == 1 ? "1 mesa" : $"{Reservations} mesas";
 
-    /// <summary>
-    /// «Pico 20:30 · 11 / 48», el turno que manda el color.
-    /// </summary>
-    public string PeakLabel => Busiest is { } peak
-        ? $"Pico {peak.Slot:HH\\:mm} · {peak.Booked} / {peak.Max}"
-        : "";
-
-    /// <summary>El porcentaje del turno pico, que es el que pinta el anillo.</summary>
-    public int Percent => Busiest?.Percent ?? 0;
-
-    /// <summary>«Cap. 48/turno», el techo de cada sentada.</summary>
-    public string CapacityLabel => Busiest is { } peak ? $"Cap. {peak.Max}/turno" : "";
-
-    /// <summary>
-    /// Los horarios que tienen al menos una mesa, en orden.
-    /// </summary>
-    public IReadOnlyList<SlotCapacity> BookedSlots =>
-        [.. (Slots ?? []).Where(s => s.Booked > 0).OrderBy(s => s.Slot)];
-
-    /// <summary>
-    /// «Próxima apertura: mar 18:30».
-    /// </summary>
+    /// <summary>«Abre el jueves a las 07:00».</summary>
     public string NextOpeningLabel => NextOpening is { } next
-        ? $"Próxima apertura: {next:ddd} {next:HH\\:mm}"
-        : "";
+        ? $"Abre el {WeekDays.Name(next.DayOfWeek)} a las {next:HH\\:mm}"
+        : "Sin horarios esta semana";
+
+    /// <summary>
+    /// Lo más urgente de lo que queda del día. Con <paramref name="now"/> no cuentan las horas que ya pasaron.
+    /// </summary>
+    public OccupancyState StateAt(TimeOnly? now)
+    {
+        if (IsClosed) return new("off", "No abre este día");
+
+        var ahead = Slots.Where(s => SlotTiming.PhaseOf(s.Slot, now) != SlotPhase.Past).ToList();
+        if (ahead.Count == 0) return new("off", "Terminó por hoy");
+
+        var full = ahead.Where(s => s.IsFull).ToList();
+        if (full.Count == ahead.Count) return new("full", now is null ? "Lleno todo el día" : "Lleno por hoy");
+        if (full.Count > 0) return new("full", At("Lleno", full));
+
+        var near = ahead.Where(s => s.IsNearlyFull).ToList();
+        if (near.Count > 0) return new("near", At("Casi lleno", near));
+
+        return new("free", now is null ? "Hay lugar todo el día" : "Hay lugar");
+    }
+
+    private static string At(string state, List<SlotCapacity> slots) =>
+        slots.Count == 1 ? $"{state} a las {slots[0].Slot:HH\\:mm}" : $"{state} en {slots.Count} horas";
 }
 
 /// <summary>Los cuatro indicadores de la cabecera, para la fecha elegida.</summary>
@@ -280,6 +279,15 @@ public static class SlotPlan
                 .SelectMany(s => Of(s).Select(slot => (s.Service, Slot: slot)))
                 .OrderBy(x => x.Slot)
         ];
+    }
+
+    /// <summary>
+    /// El horario que ocupa una mesa: el último que ya empezó, si no hace más de una hora.
+    /// </summary>
+    public static TimeOnly? SlotOf(IEnumerable<TimeOnly> slots, TimeOnly time)
+    {
+        var started = slots.Where(s => s <= time && time - s < Step).ToList();
+        return started.Count == 0 ? null : started.Max();
     }
 
     /// <summary>A qué servicio pertenece una hora en este restaurante.</summary>

@@ -1,233 +1,102 @@
-<div class="card custom-card mb-3">
-
-    <div class="card-header justify-content-between flex-wrap gap-2">
+<section class="occupancy" aria-labelledby="occupancy-title">
+    <header class="occupancy-head">
         <div>
-            <div class="card-title fs-14">
-                <i class="ti ti-chart-bar me-2"></i>Aforo por restaurante
-            </div>
-            <span class="text-muted fs-11 d-block">
-                Haz clic en un restaurante para filtrar la tabla · Porcentaje
-                basado en el turno pico
-            </span>
+            <h2 id="occupancy-title">Aforo por restaurante</h2>
+            <span>@DayText@(Occupancy.Count > 1 ? " · toca uno para ver solo sus mesas" : "")</span>
         </div>
+        <ul class="occupancy-legend">
+            <li data-level="free">Hay lugar</li>
+            <li data-level="near">Casi lleno</li>
+            <li data-level="full">Lleno</li>
+        </ul>
+    </header>
 
-        <div class="d-flex align-items-center flex-wrap gap-3">
-            <span class="d-inline-flex align-items-center gap-1 fs-11 text-muted">
-                <i class="occupancy-dot bg-success"></i>Disponible (&lt;80 %)
-            </span>
-            <span class="d-inline-flex align-items-center gap-1 fs-11 text-muted">
-                <i class="occupancy-dot bg-warning"></i>Casi lleno (80–99 %)
-            </span>
-            <span class="d-inline-flex align-items-center gap-1 fs-11 text-muted">
-                <i class="occupancy-dot bg-danger"></i>Lleno (100 %)
-            </span>
-        </div>
-    </div>
-
-    <div class="card-body">
-        @if (Loading && Occupancy.Count == 0) { <Skeleton Shape="SkeletonShape.Tiles" Label="Cargando el aforo…" Rows="4" Framed="false" /> }
-        <div class="row g-3">
+    @if (Loading && Occupancy.Count == 0)
+    {
+        <Skeleton Shape="SkeletonShape.Tiles" Label="Cargando el aforo…" Rows="4" Framed="false" />
+    }
+    else if (Occupancy.Count == 1)
+    {
+        <OccupancySheet Venue="Occupancy[0]" Now="Now" CanEdit="CanEdit" IsPast="Date < Today" OnReserve="OnReserve" />
+    }
+    else
+    {
+        <div class="occupancy-grid">
             @foreach (var venue in Occupancy)
             {
-                var isSelected = SelectedVenueId == venue.VenueId;
-
-                <div class="col-xl-3 col-md-6" @key="venue.VenueId">
-
-                    <button type="button"
-                            class="venue-card @VenueCardClass(venue, isSelected)"
-                            aria-pressed="@isSelected"
-                            aria-label="@AriaLabel(venue, isSelected)"
-                            @onclick="() => Toggle(venue.VenueId)">
-
-                        <div class="d-flex align-items-start justify-content-between gap-2">
-
-                            <div class="min-w-0">
-                                <span class="fw-semibold fs-14 d-block text-truncate"
-                                      title="@venue.Name">@venue.Name</span>
-
-                                @if (venue.CuisineType is { Length: > 0 } cuisine)
-                                {
-                                    <span class="text-muted fs-11 d-block text-truncate"
-                                          title="@cuisine">@cuisine</span>
-                                }
-
-                                <span class="badge @StateBadgeClass(venue) fs-11 mt-2">
-                                    @StateLabel(venue)
-                                </span>
-                            </div>
-
-                            <div class="occupancy-ring flex-shrink-0">
-                                <svg width="56" height="56" viewBox="0 0 56 56"
-                                     role="img" aria-label="@RingLabel(venue)">
-                                    <circle class="occupancy-ring-track"
-                                            cx="28" cy="28" r="@Radius"
-                                            fill="none" stroke-width="5" />
-
-                                    @if (!venue.IsClosed)
-                                    {
-                                        <circle class="@ArcClass(venue)"
-                                                cx="28" cy="28" r="@Radius"
-                                                fill="none" stroke-width="5"
-                                                stroke-linecap="round"
-                                                stroke-dasharray="@CircumferenceAttribute"
-                                                stroke-dashoffset="@Dashoffset(venue.Percent)"
-                                                transform="rotate(-90 28 28)" />
-                                    }
-                                </svg>
-
-                                <span class="occupancy-ring-center">
-                                    @if (venue.IsClosed)
-                                    {
-                                        <i class="ti ti-moon text-muted"></i>
-                                    }
-                                    else
-                                    {
-                                        <span class="fw-semibold fs-12">@venue.Percent&#8201;%</span>
-                                    }
-                                </span>
-                            </div>
-                        </div>
-
+                var selected = SelectedVenueId == venue.VenueId;
+                var state = venue.StateAt(Now);
+                <button type="button" class="occupancy-tile" @key="venue.VenueId" data-tone="@venue.Look.Tone"
+                        aria-pressed="@(selected ? "true" : "false")" aria-label="@($"Ver solo las mesas de {venue.Name}. {state.Text}")"
+                        @onclick="() => OnVenueSelected.InvokeAsync(selected ? null : venue.VenueId)">
+                    <span class="occupancy-tile-head">
+                        <span class="occupancy-title">
+                            <strong>@venue.Name</strong>
+                            <span>@venue.CuisineType</span>
+                            <span class="occupancy-state" data-level="@state.Level">@state.Text</span>
+                        </span>
+                        <img src="@venue.Look.Art" alt="" />
+                    </span>
+                    <span class="occupancy-tile-body">
                         @if (venue.IsClosed)
                         {
-                            <div class="venue-card-closed text-center mt-3">
-                                <i class="ti ti-calendar-off text-muted me-1"></i>
-                                <span class="text-muted fs-11">No opera este día</span>
-
-                                @if (venue.NextOpeningLabel is { Length: > 0 } next)
-                                {
-                                    <span class="text-muted fs-11 d-block mt-1">@next</span>
-                                }
-                            </div>
+                            <span class="occupancy-closed">Sin mesas para este día</span>
                         }
                         else
                         {
-                            <div class="d-flex align-items-center flex-wrap gap-3 mt-3">
-                                <span class="fs-12">
-                                    <i class="ti ti-users text-muted me-1"></i>
-                                    <span class="fw-semibold">@venue.Guests</span>
-                                    <span class="text-muted">comensales</span>
-                                </span>
-
-                                <span class="fs-12">
-                                    <i class="ti ti-tools-kitchen-2 text-muted me-1"></i>
-                                    <span class="fw-semibold">@venue.Reservations</span>
-                                    <span class="text-muted">mesas</span>
-                                </span>
-                            </div>
-
-                            <span class="text-muted fs-11 d-block mt-1">@venue.CapacityLabel</span>
-
-                            <div class="venue-bars mt-2">
-                                @foreach (var slot in venue.BookedSlots)
+                            <span class="occupancy-caption">Lugares libres por hora</span>
+                            <span class="occupancy-hours">
+                                @foreach (var slot in venue.Slots)
                                 {
-                                    var isPeak = venue.Busiest is { } peak && peak.Slot == slot.Slot;
-
-                                    <span class="venue-bar @(isPeak ? ArcClass(venue) : "venue-bar-quiet")"
-                                          style="height: @BarHeight(slot, venue)%"
-                                          title="@slot.DetailLabel"
-                                          @key="slot.Slot"></span>
+                                    <span class="occupancy-hour" data-level="@slot.Level" data-past="@(SlotTiming.PhaseOf(slot.Slot, Now) == SlotPhase.Past ? "" : null)" @key="slot.Slot">
+                                        <strong>@slot.Remaining</strong>
+                                        <span class="occupancy-meter"><span style="height: @slot.Percent%"></span></span>
+                                        <span>@slot.Slot.ToString("HH\\:mm")</span>
+                                    </span>
                                 }
-                            </div>
-
-                            <span class="text-muted fs-11 d-block mt-1">
-                                @(venue.IsEmpty ? "Abierto y sin reservas" : venue.PeakLabel)
                             </span>
                         }
-                    </button>
-                </div>
+                        <span class="occupancy-foot">
+                            <span>@(venue.IsClosed ? venue.NextOpeningLabel : $"{venue.GuestsLabel} · {venue.ReservationsLabel}")</span>
+                            <span class="occupancy-link">@(selected ? "Viendo solo sus mesas" : "Ver solo sus mesas")</span>
+                        </span>
+                    </span>
+                </button>
             }
         </div>
-    </div>
-</div>
+    }
+</section>
 
 @code {
     /// <summary>Mientras llega la primera carga, se dibujan huecos en gris.</summary>
     [Parameter] public bool Loading { get; set; }
 
-    /// <summary>El radio del anillo. Deja sitio al trazo de 5 px en un 56×56.</summary>
-    private const int Radius = 24;
+    [Parameter, EditorRequired] public IReadOnlyList<VenueOccupancy> Occupancy { get; set; } = [];
 
-    /// <summary>
-    /// La altura mínima de una barrita, en porcentaje de la caja.
-    /// </summary>
-    private const int MinBarHeight = 14;
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
 
-    [Parameter, EditorRequired]
-    public IReadOnlyList<VenueOccupancy> Occupancy { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    /// <summary>La hora que es, o <c>null</c> si la fecha mirada no es hoy.</summary>
+    [Parameter] public TimeOnly? Now { get; set; }
+
+    [Parameter] public bool CanEdit { get; set; }
 
     /// <summary>El restaurante que el filtro de la tabla tiene puesto.</summary>
-    [Parameter]
-    public Guid? SelectedVenueId { get; set; }
+    [Parameter] public Guid? SelectedVenueId { get; set; }
 
-    /// <summary>
-    /// Pide filtrar por un restaurante, o quitar el filtro con <c>null</c>.
-    /// </summary>
-    [Parameter]
-    public EventCallback<Guid?> OnVenueSelected { get; set; }
+    /// <summary>Pide filtrar por un restaurante, o quitar el filtro con <c>null</c>.</summary>
+    [Parameter] public EventCallback<Guid?> OnVenueSelected { get; set; }
 
-    private static readonly double Circumference = 2 * Math.PI * Radius;
+    /// <summary>Pide reservar en un restaurante a una hora.</summary>
+    [Parameter] public EventCallback<(Guid VenueId, TimeOnly Slot)> OnReserve { get; set; }
 
-    /// <summary>
-    /// La circunferencia tal y como va en el atributo.
-    /// </summary>
-    private static readonly string CircumferenceAttribute =
-        Circumference.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
-    /// <summary>Lo que queda sin pintar del anillo.</summary>
-    private static string Dashoffset(int percent) =>
-        (Circumference * (1 - Math.Clamp(percent, 0, 100) / 100.0))
-            .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
-    /// <summary>
-    /// La altura de una barrita, medida contra el pico del propio restaurante.
-    /// </summary>
-    private static int BarHeight(SlotCapacity slot, VenueOccupancy venue)
+    private string DayText
     {
-        var peak = venue.Busiest?.Booked ?? 0;
-
-        return peak <= 0
-            ? MinBarHeight
-            : Math.Max(MinBarHeight, slot.Booked * 100 / peak);
+        get
+        {
+            var text = Date.ToString("dddd d 'de' MMMM", System.Globalization.CultureInfo.GetCultureInfo("es-MX"));
+            return char.ToUpper(text[0]) + text[1..];
+        }
     }
-
-    /// <summary>
-    /// Pulsar el restaurante ya filtrado lo quita.
-    /// </summary>
-    private Task Toggle(Guid venueId) =>
-        OnVenueSelected.InvokeAsync(SelectedVenueId == venueId ? null : venueId);
-
-    private static string StateLabel(VenueOccupancy venue) =>
-        venue.IsClosed ? "Cerrado" : venue.Busiest!.Label;
-
-    private static string StateBadgeClass(VenueOccupancy venue) =>
-        venue.IsClosed ? "bg-dark-transparent text-muted" : venue.Busiest!.BadgeClass;
-
-    /// <summary>
-    /// El color del arco y de la barra del pico.
-    /// </summary>
-    private static string ArcClass(VenueOccupancy venue) =>
-        venue.IsClosed
-            ? "occupancy-arc-muted"
-            : $"occupancy-arc-{venue.Busiest!.BarClass.Replace("bg-", "")}";
-
-    /// <summary>
-    /// El filo, el fondo y el borde punteado del cerrado.
-    /// </summary>
-    private static string VenueCardClass(VenueOccupancy venue, bool isSelected)
-    {
-        var state = venue.IsClosed
-            ? "venue-card-closed-state"
-            : $"venue-card-{venue.Busiest!.BarClass.Replace("bg-", "")}";
-
-        return isSelected ? $"{state} venue-card-selected" : state;
-    }
-
-    private static string RingLabel(VenueOccupancy venue) => venue.IsClosed
-        ? $"{venue.Name} no abre este día"
-        : $"{venue.Name} al {venue.Percent} % en su turno más cargado";
-
-    private static string AriaLabel(VenueOccupancy venue, bool isSelected) => isSelected
-        ? $"Quitar el filtro de {venue.Name}"
-        : $"Filtrar la tabla por {venue.Name}";
 }

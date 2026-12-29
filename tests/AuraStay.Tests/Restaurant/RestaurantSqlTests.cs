@@ -243,6 +243,30 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.Equal(6, capacity.Booked);
     }
 
+    /// <summary>
+    /// Una mesa sentada sin reserva a media hora también quita lugares a quien reserva ese horario.
+    /// </summary>
+    [Fact]
+    public async Task A_walk_in_leaves_fewer_seats_for_its_hour()
+    {
+        var menu = Menu();
+        var venue = NewVenue() with { MaxCapacityPerSlot = 6 };
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var tables = Tables();
+        var slot = (await tables.SlotsAsync(venue.Id, Tomorrow))[0].Slot;
+        Assert.Null(await tables.SaveAsync(Table(venue.Id, slot, 4)));
+
+        await using (var db = database.CreateContext())
+            await db.RestaurantReservations.Where(r => r.RestaurantId == venue.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.TimeSlot, slot.AddMinutes(37)).SetProperty(r => r.Status, TableStatus.Seated));
+
+        var capacity = Assert.Single(await tables.SlotsAsync(venue.Id, Tomorrow), s => s.Slot == slot);
+        Assert.Equal(4, capacity.Booked);
+        Assert.Contains("Solo quedan 2 lugares", await tables.SaveAsync(Table(venue.Id, slot, 3)));
+        Assert.Null(await tables.SaveAsync(Table(venue.Id, slot, 2)));
+    }
+
     /// <summary>Un horario en que el restaurante no abre no se reserva.</summary>
     [Fact]
     public async Task A_time_outside_the_shifts_is_refused()
