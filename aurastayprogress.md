@@ -11904,7 +11904,7 @@ Pedido por el usuario, en `feature/table-booking-services` junto con el apartado
 - **Corregido:** «Sentar sin reserva» no miraba el cupo. Ahora enseña sentados, reservados por llegar y libres del horario en curso, y no deja sentar un grupo que no cabe. El servidor lo comprueba otra vez.
 - Fuera de horario avisa y deja sentar, como antes.
 - «Sentar sin reserva» en verde y «Propinas» en ámbar.
-- La comanda tiene fondo gris; «Por mandar a cocina», «En cocina» y «Servido» resaltan en blanco con el color de su estado.
+- Pantalla con tonos pastel en lugar de blanco: gris azulado de fondo, Carta en crema y cada grupo de la comanda en una franja de su color, con las fichas en blanco. Las tarjetas de arriba usan los mismos tonos.
 - «Elige una mesa para atenderla» tiene su ilustración (`table-service.svg`), también pedida en el apartado 200.
 
 **Comprobado:** la suite completa, 2903 pruebas correctas. En el navegador, los colores en claro y oscuro y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.

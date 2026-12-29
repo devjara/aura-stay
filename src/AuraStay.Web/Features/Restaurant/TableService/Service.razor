@@ -39,7 +39,7 @@
         }
         else
         {
-            <div class="service-placeholder @(VisibleTables.Count == 0 ? "is-alone" : null)">
+            <div class="service-placeholder @(VisibleTables.Count > 0 ? "is-choosing" : null) @(VisibleTables.Count == 0 ? "is-alone" : null)">
                 @if (VisibleTables.Count == 0)
                 {
                     <EmptyState Art="EmptyArt.TableBookings" Kind="EmptyKind.NoneInPeriod" Icon="ti ti-armchair" Title="@(_turn is { } turn ? $"No hay mesas en el turno de las {T.Time(turn)}" : "Todavía no hay mesas hoy")" Text="@(_turn is not null && _tables.Count > 0 ? $"Hoy hay {T.Count(_tables.Count, "mesa", "mesas")} en otros turnos de {VenueName}." : $"Cuando llegue una reserva de {VenueName} o se siente una mesa sin reserva, aparecerá aquí con su comanda.")">
@@ -287,12 +287,12 @@
         _ => "ti ti-alert-triangle"
     };
 
-    private static KpiTone PulseTone(PulseFigure figure) => figure.Value == 0 ? KpiTone.Neutral : figure.Key switch
+    private static KpiTone PulseTone(PulseFigure figure) => figure.Key switch
     {
         "seated" => KpiTone.Primary,
         "pending" => KpiTone.Warning,
         "kitchen" => KpiTone.Info,
-        _ => KpiTone.Danger
+        _ => figure.Value == 0 ? KpiTone.Success : KpiTone.Danger
     };
 
     private static string TableOrigin(TableSummary table) =>

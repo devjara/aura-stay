@@ -1,5 +1,9 @@
-.service-page { display: flex; flex-direction: column; gap: 1.25rem; padding: 1rem 0 2rem; color: var(--default-text-color); container: service-page / inline-size; }
+.service-page { --service-calm: color-mix(in srgb, #7f9aa8 10%, var(--custom-white)); --service-brand: color-mix(in srgb, var(--primary-color) 9%, var(--custom-white)); --service-cream: color-mix(in srgb, #f2d9a8 19%, var(--custom-white)); display: flex; flex-direction: column; gap: 1.25rem; padding: 1rem 0 2rem; color: var(--default-text-color); container: service-page / inline-size; }
+[data-theme-mode="dark"] .service-page { --service-cream: color-mix(in srgb, #f2d9a8 7%, var(--custom-white)); }
+[data-theme-mode="dark"] .service-page .service-tips { color: var(--default-text-color) !important; }
 .service-page ::deep .kpi-grid { margin-bottom: 0; }
+.service-page ::deep .kpi-card { border-color: rgba(var(--kpi-tone), .35); background: color-mix(in srgb, rgb(var(--kpi-tone)) 13%, var(--custom-white)); }
+.service-placeholder.is-choosing ::deep > .empty-state { border: 1px solid var(--default-border); border-radius: .875rem; background: var(--service-calm); }
 .service-layout { display: grid; grid-template-columns: clamp(18rem, 17%, 25rem) minmax(0, 1fr); align-items: start; gap: 1rem; }
 .service-directory-column { display: flex; flex-direction: column; }
 .service-main { min-width: 0; }
@@ -26,7 +30,7 @@
 .service-turn:disabled { cursor: default; opacity: .6; }
 .service-placeholder { display: grid; grid-template-columns: minmax(0, 1fr) clamp(21.25rem, 34%, 46rem); align-items: start; gap: 1rem; }
 :is(.service-layout, .service-placeholder).is-alone { grid-template-columns: minmax(0, 1fr); }
-.service-empty.service-placeholder-menu { align-items: flex-start; text-align: left; padding: 1rem; }
+.service-empty.service-placeholder-menu { background: var(--service-cream); align-items: flex-start; text-align: left; padding: 1rem; }
 .service-empty.service-placeholder-menu h2 { font-size: .9375rem; font-weight: 600; }
 .service-empty { display: flex; flex-direction: column; align-items: center; gap: .75rem; padding: 3rem 1.25rem; text-align: center; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); color: var(--text-muted); }
 .service-empty > .ti { font-size: 2rem; }
