@@ -11886,3 +11886,13 @@ El usuario aprobó la maqueta (`docs/design/table-booking-clock/`) y pidió prog
 **Corregido al probar:** salir de un campo de contacto tumbaba la pantalla. `TextField` no admite ese evento; va en su contenedor.
 
 **Comprobado:** la suite completa, 2898 pruebas correctas. En el navegador: alta guardada a las 20:17, minutos escritos, Kōji cerrado en martes, contacto mal escrito, edición de una mesa ya sentada, modo oscuro y 390 px de ancho simulados. La reserva de prueba y su aviso se borraron. No se probó en un teléfono real.
+
+## 207. Reservar mesa: servicios completos y espacio repartido · Claude · 29 de diciembre de 2026
+
+El apartado 206 está en `develop` desde el PR #61. El usuario pidió añadir Desayuno y repartir bien los espacios.
+
+- Desayuno no salía porque Brasa & Mar solo tiene Comida y Cena. Ahora se ven todos los servicios; el que el restaurante no da sale apagado y dice dónde se agrega. No se inventaron horas.
+- Los servicios ocupan todo el ancho y Comensales va bajo el calendario, donde había un hueco.
+- Hoy se marca solo con borde, para no confundirlo con el día elegido.
+
+**Comprobado:** la suite completa, 2899 pruebas correctas, y en el navegador con Brasa & Mar y Terraza Alba.

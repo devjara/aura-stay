@@ -1311,6 +1311,7 @@ html:has(.app-dialog[open]) { overflow: hidden; }
 .app-date-inline .flatpickr-calendar :is(.flatpickr-rContainer, .flatpickr-days, .dayContainer) { width: 100%; min-width: 0; max-width: none; }
 .app-date-inline .flatpickr-day { flex-basis: 14.2857%; max-width: 14.2857%; }
 .app-date-inline .flatpickr-day:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.app-date-inline .flatpickr-day.today:not(.selected, .aurastay-date-rejected) { border-color: var(--primary-color) !important; background: transparent !important; color: var(--primary-color) !important; }
 .app-date-inline.is-disabled .flatpickr-calendar { opacity: .6; pointer-events: none; }
 .app-date-inline.is-invalid .flatpickr-calendar.aurastay-date-popup { border-color: rgb(var(--danger-rgb)); box-shadow: 0 0 0 3px rgba(var(--danger-rgb), .12); }
 .app-date-inline .flatpickr-day.flatpickr-disabled.aurastay-date-rejected { opacity: 1 !important; border-color: rgb(var(--danger-rgb)) !important; background: rgba(var(--danger-rgb), .1) !important; color: rgb(var(--danger-rgb)) !important; text-decoration: none; }

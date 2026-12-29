@@ -8,12 +8,12 @@
 <div class="seating-clock" aria-busy="@(Disabled ? "true" : "false")">
     <div class="seating-clock-head">
         <span class="form-label" id="@($"{Id}-label")">Hora de llegada</span>
-        @if (Faces.Count > 0)
+        @if (Tabs.Count > 0)
         {
             <div class="seating-clock-services" role="group" aria-label="Servicio">
-                @foreach (var option in Faces)
+                @foreach (var tab in Tabs)
                 {
-                    <button type="button" @key="option.Key" disabled="@Disabled" aria-pressed="@(option == face ? "true" : "false")" @onclick="() => PickFaceAsync(option)">@option.Name</button>
+                    <button type="button" @key="tab.Key" disabled="@Disabled" aria-pressed="@(tab.Face is not null && tab.Face == face ? "true" : "false")" aria-disabled="@(tab.Face is null ? "true" : null)" @onclick="() => PickTabAsync(tab)">@tab.Name</button>
                 }
             </div>
         }
@@ -26,7 +26,7 @@
                data-active="@(IsMinuteStep ? "" : null)" data-invalid="@(problem is null ? null : "")" disabled="@(Disabled || Time is null)"
                @bind:get="MinuteText" @bind:set="TypeMinutesAsync" @bind:event="oninput" @onfocus="() => _minutes = true" @onblur="FinishMinutesAsync" />
     </div>
-    <p class="seating-clock-note" role="status" data-invalid="@(problem is null ? null : "")">@(problem ?? Guide)</p>
+    <p class="seating-clock-note" role="status" data-invalid="@(problem is null ? null : "")">@(problem ?? _absence ?? Guide)</p>
 
     <div class="seating-clock-dial" role="group" aria-labelledby="@($"{Id}-label")" data-off="@(Disabled ? "" : null)">
         <svg viewBox="0 0 300 300" aria-hidden="true">
@@ -79,6 +79,14 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<ArrivalWindow> Windows { get; set; } = [];
 
+    /// <summary>Todos los servicios que se enseñan; el que hoy no se da sale apagado.</summary>
+    [Parameter]
+    public IReadOnlyList<CategoryTag> Services { get; set; } = [];
+
+    /// <summary>Por qué un servicio apagado no se puede elegir.</summary>
+    [Parameter]
+    public Func<CategoryTag, string> WhyAbsent { get; set; } = service => $"{service.Name} no se da este día.";
+
     /// <summary>La hora elegida, o <c>null</c> si falta.</summary>
     [Parameter]
     public TimeOnly? Time { get; set; }
@@ -94,6 +102,7 @@
     public bool Disabled { get; set; }
 
     private sealed record Mark(string Text, string Label, int Angle, TimeOnly? Target, ClockReading Reading, bool IsChosen);
+    private sealed record Tab(string Key, string Name, ClockFace? Face, CategoryTag Service);
     private sealed record Tick(string X1, string Y1, string X2, string Y2, bool IsBig);
 
     private static readonly string[] Segments = [.. Enumerable.Range(0, 12).Select(i => Segment(i * 30))];
@@ -101,12 +110,18 @@
     private static readonly int[] Numbers = [12, 3, 6, 9];
 
     private bool _minutes;
+    private IReadOnlyList<ArrivalWindow> _shown = [];
     private string? _faceKey;
 
     /// <summary>Lo tecleado en los minutos mientras no forma una hora.</summary>
     private string? _typed;
 
+    /// <summary>El aviso del servicio apagado que se acaba de tocar.</summary>
+    private string? _absence;
+
     private IReadOnlyList<ClockFace> Faces { get; set; } = [];
+
+    private IReadOnlyList<Tab> Tabs { get; set; } = [];
 
     private bool IsMinuteStep => _minutes && Time is not null;
 
@@ -129,7 +144,18 @@
 
     protected override void OnParametersSet()
     {
+        if (!Windows.SequenceEqual(_shown))
+        {
+            _shown = Windows;
+            _absence = null;
+        }
+
         Faces = ClockFace.Of(Windows);
+        Tabs = [.. Services.UnionBy(Windows.Select(w => w.Service), s => s.Id)
+            .OrderBy(s => s.SortOrder).ThenBy(s => s.Name)
+            .SelectMany(service => Faces.Where(f => f.Service.Id == service.Id)
+                .Select(f => new Tab(f.Key, f.Name, f, service))
+                .DefaultIfEmpty(new Tab($"{service.Id:N}", service.Name, null, service)))];
 
         if (Time is null)
         {
@@ -151,8 +177,17 @@
     /// <summary>Lo mejor que ofrece una hora entre todas sus marcas.</summary>
     private ClockReading BestOf(int hour) => ClockFace.MarksOf(hour).Select(ReadingOf).MinBy(r => r.Level)!;
 
+    private Task PickTabAsync(Tab tab)
+    {
+        if (tab.Face is { } face) return PickFaceAsync(face);
+
+        _absence = WhyAbsent(tab.Service);
+        return Task.CompletedTask;
+    }
+
     private Task PickFaceAsync(ClockFace face)
     {
+        _absence = null;
         _faceKey = face.Key;
         _minutes = false;
         _typed = null;
@@ -165,6 +200,7 @@
 
         _faceKey = Face?.Key;
         _typed = null;
+        _absence = null;
 
         if (mark.Target is { } exact) return TimeChanged.InvokeAsync(exact);
 

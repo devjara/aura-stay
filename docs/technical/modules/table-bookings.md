@@ -444,6 +444,7 @@ El reloj de la hora de llegada. No conoce reglas: `ReadingOf` le dice el color d
 
 - Primero la hora y después los minutos, de cinco en cinco o escritos. Una hora se ve del color de su mejor marca.
 - Enseña un servicio a la vez, porque las 07:00 y las 19:00 caen en el mismo punto. Uno de más de doce horas se parte en dos (`ClockFace.Of`).
+- Los servicios ocupan todo el ancho. Salen los que da cualquier restaurante (`Venue.ServicesOf`); el que este no da, o no da ese día, sale apagado y al tocarlo dice por qué (`WhyAbsent`).
 - Los números del anillo son botones colocados en porcentaje: el reloj se achica entero en un teléfono.
 - Los números de la carátula son `<span>` y no `<text>` de SVG: Razor reserva esa etiqueta y no admite atributos en ella.
 
