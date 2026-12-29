@@ -129,6 +129,8 @@ public partial class GuestEmailsPanel
         var address = await Store.SendTestAsync(_kind, _language, _draft);
         if (_studio!.SendsForReal)
             Toasts.Success($"Prueba en camino a {address}.");
+        else if (_studio.TestInboxUrl is not null)
+            Toasts.Success("Prueba en camino al buzón de pruebas. Tarda unos segundos.");
         else
             Toasts.Success("La prueba quedó registrada, pero no llegará: el envío de correos aún no está activado.");
     }, "No se pudo enviar la prueba. Vuelve a intentarlo.");

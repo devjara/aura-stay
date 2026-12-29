@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 28 de diciembre de 2026 · apartado 196, n8n conectado y espera visible al probar un webhook.
-**Base integrada:** `develop` hasta el PR #53, con el resumen del día y las noches vacías hacia n8n. Nada a UAT ni a producción.
-**Trabajo en curso:** rama `feature/webhook-connecting-timer` (apartado 196), sin integrar. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2637 pruebas correctas en local (28 de diciembre), en tres partes a la vez.
-**Dónde empezar:** apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 29 de diciembre de 2026 · apartado 197, buzón de pruebas y diseño nuevo de los correos al huésped, probado en el navegador e integrado.
+**Base integrada:** `develop` con el apartado 197, tras el PR #54. Nada a UAT ni a producción.
+**Trabajo en curso:** ninguno. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2653 pruebas correctas en local (29 de diciembre), en cuatro partes a la vez.
+**Dónde empezar:** «Para continuar» del apartado 197; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -162,7 +162,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 25 de diciembre de 2026 | 166 · Menú homologado, «Mi actividad» y ficha por actividad | PR #30, del día 26 |
 | 26 de diciembre de 2026 | 167 – 181 · Categorías, excepciones, sin dobles cobros, nomenclatura, Apariencia y correos al huésped | PR #30 a #42; el 181 entra con el #43 |
 | 27 de diciembre de 2026 | 182 – 193 · Cabañas, Docker, eventos a n8n, Solicitudes de eventos, Oportunidades y «Tu zona» · 2600 pruebas | PR #43 a #52 |
-| 28 de diciembre de 2026 | 194 · Bitácora al día y pendientes en una sola lista · 195 · Resumen del día y noches vacías hacia n8n · 196 · n8n conectado y espera visible al probar | PR #53; el 196, en la rama `feature/webhook-connecting-timer` |
+| 28 de diciembre de 2026 | 194 · Bitácora al día y pendientes en una sola lista · 195 · Resumen del día y noches vacías hacia n8n · 196 · n8n conectado, validación de webhooks e historial de envíos · 197 · Buzón de pruebas y diseño nuevo de los correos al huésped · 2653 pruebas | PR #53 y #54; el 197, integrado el día 29 desde `feature/test-inbox` |
 
 ---
 
@@ -11579,7 +11579,7 @@ Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acep
 1. Emitir las ferias y los eventos por vencer. El resumen del día y las noches vacías ya salen (apartado 195).
 2. Emitir unidad lista, equipaje y resguardo por vencer: están en el catálogo de avisos, pero nada los envía.
 3. Hecho: n8n descarta repetidos por la firma (apartado 195).
-4. Hecho: destino suscrito, secreto puesto y tres flujos publicados (apartado 196). Falta ver llegar el primer resumen del día.
+4. Hecho: destino suscrito, secreto puesto y tres flujos publicados (apartado 196). El primer resumen del día llegó el 29 de diciembre, tras volver a publicar dos flujos (apartado 197).
 5. Guardar si el huésped acepta recibir ofertas, antes de ofrecerle noches vacías.
 
 **2. Meta**
@@ -11595,7 +11595,9 @@ Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acep
 **4. Correos al huésped**
 
 1. Quitar de DEV las reservas de ejemplo; después, activar Resend y verificar el dominio.
-2. Que alguien que hable francés y alemán revise los textos.
+2. Que alguien que hable francés y alemán revise los textos, incluidas las frases nuevas del apartado 197.
+3. Hecho: buzón de pruebas y diseño «Postal» integrados (apartado 197).
+4. Ver los correos en Gmail, Outlook y un teléfono real, con Resend activo.
 
 **5. Producto**
 
@@ -11607,7 +11609,7 @@ Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acep
 
 **6. Arquitectura, al final**
 
-Docker, servidores, respaldos y el aviso de días para pagar: [`aurastayinfrastructure.md`](aurastayinfrastructure.md), apartado 8.
+Docker, servidores, respaldos y el aviso de días para pagar: [`aurastayinfrastructure.md`](aurastayinfrastructure.md), apartado 9.
 
 **En espera:** etiquetas e impresora, hasta que se compre el equipo.
 
@@ -11638,7 +11640,7 @@ Rama `feature/n8n-daily-events`, integrada el mismo día con el PR #53 y despleg
 
 ## 196. n8n conectado y espera visible al probar un webhook · Claude · 28 de diciembre de 2026
 
-Rama `feature/webhook-connecting-timer`, sin integrar.
+Rama `feature/webhook-connecting-timer`, integrada el mismo día con el PR #54 y desplegada en DEV (`0.2.0-dev.230`).
 
 **n8n conectado con DEV**
 
@@ -11670,3 +11672,45 @@ Rama `feature/webhook-connecting-timer`, sin integrar.
 **Comprobado:** 2637 pruebas correctas en tres partes a la vez, 34 de ellas nuevas, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con un borrador sin guardar: formulario vacío, caracteres raros, bloqueo durante la prueba y «Sin respuesta en 5 s». También las reglas, el paginador y el buscador del historial de envíos, y el historial de correos, que no cambió. Sin probar en un celular.
 
 **Para continuar:** «Pendientes vigentes» del apartado 194.
+
+## 197. Buzón de pruebas y diseño nuevo de los correos al huésped · Claude · 28 de diciembre de 2026
+
+Rama `feature/test-inbox`. Se terminó en local el 28 de diciembre y se integró el 29, con el permiso del usuario.
+
+**Buzón de pruebas**
+
+- **Pedido:** un servidor de correo de prueba para la demo, sin gastar muchos recursos.
+- **Qué hay:** Mailpit 1.35.1 en Docker (`deploy/docker/mailpit.yml`), con un tope de 96 MB y un cuarto de núcleo. Usa unos 7 MB.
+- **Qué cambia:** en DEV los correos llegan completos a `http://localhost:8025` y no le llegan a nadie. En el historial salen como «Buzón de pruebas».
+- **Protección:** solo funciona en desarrollo, en la propia máquina y sin clave de Resend.
+- **Corregido de paso:** DEV no tenía dominio de correo ni dirección pública, así que el remitente quedaba incompleto y la recuperación de contraseña no salía. Ahora toma valores de prueba si faltan.
+- **Sin migración nueva.** El detalle técnico, en `docs/technical/common/email.md`.
+
+**Comprobado:** 2650 pruebas correctas en tres partes a la vez, 13 de ellas nuevas, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador: «Enviarme una prueba» llegó al buzón y quedó en el historial. **Sin probar:** en el servicio de DEV, hasta integrar.
+
+**Diseño nuevo de los correos al huésped**
+
+- Al ver las cinco plantillas en el buzón, el usuario no quedó conforme. Se le dieron [tres propuestas](https://claude.ai/artifact/HzUM6qfg91c2YgwnfV198J) y eligió la A, «Postal».
+- **Cada correo tiene su escena y sus colores:** la cabaña de día, el recibo y la llave, la cabaña de noche, la niebla y el lago.
+- El logo sigue saliendo de Apariencia; el color ya no se usa en estos correos. Una portada propia reemplaza la escena, salvo en el pago y la cancelación.
+- El agradecimiento lleva una frase nueva y la llegada dice cuántos días faltan. Un hablante debe revisar el francés y el alemán.
+
+**Alineación, corregida tras la revisión del usuario**
+
+- «3 noches» quedaba entre 11 y 22 px más abajo que los números de las fechas. Ahora comparten fila.
+- El pie iba a la izquierda, debajo de un botón centrado. Ahora va centrado en los cinco.
+- Título, nombre del alojamiento y textos siguen a la izquierda, como en la maqueta. **Falta que el usuario confirme** que era eso lo que veía descentrado.
+
+**Comprobado con el diseño nuevo:** la suite completa, con 2653 pruebas correctas; después de los retoques, incluida la alineación, se repitieron las 337 de avisos, correo y arquitectura. La alineación se midió en los cinco correos en español, a 320, 390 y 620 px. Los cinco correos en los cuatro idiomas llegaron al buzón, y se miraron a 320 y 390 px sin nada cortado. Se usaron datos de ejemplo: el envío por una reserva real lo cubren las pruebas automáticas. **Sin probar:** en Gmail, Outlook ni un teléfono de verdad.
+
+**Hasta integrar:** DEV comparte la base y corre la versión anterior, así que puede quedarse con algún correo de prueba, que entonces no llega al buzón. Si falta uno, se envía otra vez.
+
+**Comprobado el 29 de diciembre, antes de integrar:** la suite completa, 2653 pruebas correctas en cuatro partes a la vez, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con la versión de la rama: los cinco correos en español llegaron al buzón con su escena, «3 noches» en la fila de las fechas y el pie centrado, y quedaron en el historial como «Buzón de pruebas».
+
+**Primer resumen del día en n8n: llegó al reintentarlo.** AuraStay lo envió a su hora junto con las noches vacías, pero «Avisos» respondió 404 en cuatro intentos de cada uno: «Avisos» y «Noches vacías» habían dejado de estar publicados en n8n después de las 16:35 del día 28, sin que se sepa por qué. Con el permiso del usuario se publicaron otra vez y se reintentaron los dos envíos: 200 en ambos, y los tres flujos terminaron bien. Los correos de n8n siguen apagados.
+
+**Para continuar**
+
+1. El 30 de diciembre, comprobar que el resumen del día llega solo y que los flujos siguen publicados.
+2. En DEV, enviar un correo y comprobar que llega al buzón con su escena.
+3. Lo demás, en «Pendientes vigentes» del apartado 194.

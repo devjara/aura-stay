@@ -41,14 +41,16 @@ Sección `Email`:
 | `WebhookSecret` | **Secreto.** El `whsec_…` del webhook en Resend. Vacío = todo aviso se rechaza con 401 |
 | `PlatformDomain` | El dominio de AuraStay, verificado en Resend: `correo.aurastay.com`. Ninguna propiedad lo puede reclamar como suyo |
 | `PublicBaseUrl` | La raíz del panel en ese ambiente, para los enlaces. Vacía = no se mandan correos con enlace |
+| `TestInboxUrl` | El buzón de pruebas de la propia máquina: `http://localhost:8025`. Solo en desarrollo y sin clave de Resend |
 | `PollInterval` | Cada cuánto mira el worker la bandeja. Por omisión, 15 s |
 
 Dónde se pone:
 
 - **Local:** `appsettings.Development.json` trae `PlatformDomain =
-  correo.aurastay.test` y `PublicBaseUrl = https://localhost:7201`. Sin clave,
-  el correo se escribe en el log **con su cuerpo**, enlace incluido, para poder
-  abrirlo. Para enviar de verdad:
+  correo.aurastay.test`, `PublicBaseUrl = https://localhost:7201` y
+  `TestInboxUrl = http://localhost:8025`. Sin clave, el correo va al buzón de
+  pruebas. Si además se vacía `TestInboxUrl`, se escribe en el log **con su
+  cuerpo**, enlace incluido. Para enviar de verdad:
   `dotnet user-secrets set "Email:ResendApiKey" "re_…" --project src/AuraStay.Web`.
 - **Dev y UAT:** `deploy-service.yml` los pasa al servicio como
   `Email__ResendApiKey`, `Email__WebhookSecret`, `Email__PlatformDomain` y
@@ -57,7 +59,9 @@ Dónde se pone:
     `UAT_RESEND_API_KEY` y `UAT_RESEND_WEBHOOK_SECRET`;
   - variables `DEV_PUBLIC_URL`, `UAT_PUBLIC_URL` y `EMAIL_PLATFORM_DOMAIN`.
 
-  Si falta alguno, el despliegue avisa con un *warning* y sigue.
+  En dev, sin esas variables, la dirección pública es la de `DEV_URLS` y el
+  dominio, `correo.aurastay.test`: así el buzón de pruebas funciona sin
+  configurar nada. Si falta algún otro, el despliegue avisa con un *warning* y sigue.
 - **Producción (IIS):** como con Cloudinary, se ponen a mano en las variables
   del sitio.
 
@@ -67,6 +71,22 @@ siempre se pasa desde el despliegue (si no, los enlaces apuntarían a
 `localhost`). Por eso también `LogEmailTransport` decide si escribe el cuerpo
 según la URL pública (`IsLocal`) y no según el ambiente: en un servidor, el
 cuerpo lleva enlaces para fijar contraseñas y no debe quedar en el log.
+
+## Buzón de pruebas (Mailpit) · 28 de diciembre de 2026
+
+Recibe los correos completos, con su diseño y sus enlaces, y no se los entrega a nadie. Sirve para la demo y para revisar plantillas antes de tener Resend.
+
+```bash
+docker compose -f deploy/docker/mailpit.yml up -d
+docker compose -f deploy/docker/mailpit.yml down
+```
+
+Se lee en `http://localhost:8025`, o desde Avisos › Correos al huésped, «Abrir el buzón de pruebas».
+
+- **Recursos:** hasta 96 MB de memoria y un cuarto de núcleo. En reposo usa unos 7 MB.
+- **Guarda** los últimos 300 correos. Al reiniciar el contenedor se vacía; el historial de AuraStay se conserva.
+- **Con Docker cerrado,** los correos esperan en la bandeja con los reintentos normales. Al quinto intento, unas dos horas y media después, quedan como fallidos.
+- **Una sola base, varias aplicaciones:** si DEV y una copia local corren a la vez, cualquiera de las dos puede entregar el correo.
 
 ## Puesta en marcha en Resend (una vez)
 
@@ -115,6 +135,16 @@ dependencia. Es a la vez `IEmailTransport` e `IEmailDomainRegistry`.
   **No se reintenta** un 4xx (dominio sin verificar, dirección mala):
   fallaría igual.
 - La etiqueta `kind` deja filtrar en el panel de Resend por tipo de correo.
+
+## [`Common/Email/TestInboxTransport.cs`](../../../src/AuraStay.Web/Common/Email/TestInboxTransport.cs)
+
+### `TestInboxTransport`
+
+Usa la API HTTP de Mailpit (`POST /api/v1/send`) y no SMTP: basta un puerto y no entra otra dependencia. El id que guarda empieza por `inbox-`; con él, el historial enseña «Buzón de pruebas» y no «Enviado».
+
+### `EmailOptions.TestInbox`
+
+Los correos llevan enlaces para fijar contraseñas y el buzón no pide clave. Por eso solo vale una dirección de la propia máquina (`IsLoopback`), el contenedor publica el puerto únicamente en `127.0.0.1` y `Program.cs` borra la dirección fuera de `Development`. Con clave de Resend, el buzón no se usa.
 
 ## [`Common/Email/EmailOutbox.cs`](../../../src/AuraStay.Web/Common/Email/EmailOutbox.cs)
 
@@ -206,6 +236,8 @@ En `tests/AuraStay.Tests/Email/`:
   reglas puras.
 - `ResendClientTests`: el cliente contra un `HttpMessageHandler` falso. Qué
   manda, cuándo reintenta y cómo lee los registros DNS.
+- `TestInboxTransportTests`: el buzón de pruebas contra un servidor falso, y
+  cuándo se puede usar.
 - `EmailDeliverySqlTests`: la bandeja, el worker con `FakeTimeProvider`, los
   avisos de entrega y el dominio propio de la propiedad, contra SQL Server.
   Usa direcciones con un sufijo propio de la corrida y lo borra al terminar.

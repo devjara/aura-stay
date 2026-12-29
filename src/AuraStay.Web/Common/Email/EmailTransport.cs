@@ -25,11 +25,14 @@ public sealed record EmailSendResult(bool Ok, string? ProviderMessageId, string?
     public static EmailSendResult Permanent(string error) => new(false, null, error, false);
 }
 
-/// <summary>Quien entrega los correos: Resend en los ambientes, el log en local sin clave.</summary>
+/// <summary>Quien entrega los correos: Resend con clave, el buzón de pruebas en desarrollo o el log.</summary>
 public interface IEmailTransport
 {
     /// <summary>Si los correos salen de verdad o solo se escriben en el log.</summary>
     bool SendsForReal { get; }
+
+    /// <summary>Dónde se leen los correos si van al buzón de pruebas.</summary>
+    string? TestInboxUrl => null;
 
     Task<EmailSendResult> SendAsync(OutgoingEmail email, CancellationToken ct = default);
 }

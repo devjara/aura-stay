@@ -93,7 +93,13 @@ Falta para que «personalizado» sea completo: sacar a configuración los textos
 - **Flujos:** siete creados. Publicados «Avisos», «Tu negocio en un mensaje» y «Noches vacías»; los otros cuatro, sin publicar. Los correos, apagados en todos (apartado 196 de la bitácora).
 - **Hace falta para ofrecer algo a un huésped:** guardar si aceptó recibir ofertas. Hoy no existe ese dato.
 
-## 8. Pendientes, en orden
+## 8. Correo
+
+- **Hoy, en DEV:** buzón de pruebas con Mailpit en Docker, con un tope de 96 MB. Guarda los correos y no se los entrega a nadie.
+- **Con el primer cliente real:** Resend. Basta poner su clave; el buzón deja de usarse solo.
+- **n8n no usa este buzón:** está en internet y no alcanza el equipo de desarrollo. Sus correos siguen apagados.
+
+## 9. Pendientes, en orden
 
 **Van al final, por decisión del usuario (28 de diciembre de 2026):** primero, los pendientes de producto del apartado 194 de la bitácora.
 

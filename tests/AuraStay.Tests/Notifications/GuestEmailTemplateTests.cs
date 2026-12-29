@@ -8,8 +8,8 @@ namespace AuraStay.Tests.Notifications;
 /// <summary>Los correos al huésped ya redactados, sin base de datos.</summary>
 public sealed class GuestEmailTemplateTests
 {
-    private static readonly GuestEmailProperty Property = new("Aura Cabañas", "#0F766E", "https://img.test/logo.png",
-        "https://img.test/photo.jpg", "5215512345678", CanReply: true, HasWifi: true, "es");
+    private static readonly GuestEmailProperty Property = new("Aura Cabañas", "https://img.test/logo.png",
+        "https://img.test/photo.jpg", "https://img.test/scenes/", "5215512345678", CanReply: true, HasWifi: true, "es");
 
     private static readonly GuestEmailStay Stay = new("AUR-2027-0012", "Ana Torres", "Cabaña Marea", new(2027, 1, 14), new(2027, 1, 17),
         new(15, 0), new(12, 0), 2, 1, "MXN", 6000m, 3000m)
@@ -111,9 +111,45 @@ public sealed class GuestEmailTemplateTests
     public void Images_need_a_safe_address()
     {
         var mail = GuestEmailTemplate.Build(GuestEmailKinds.Confirmed, "es",
-            Property with { LogoUrl = "http://localhost/logo.png", PhotoUrl = "//evil.test/x.png" }, Stay, new());
+            Property with { LogoUrl = "http://img.test/logo.png", PhotoUrl = "//evil.test/x.png", ScenesUrl = "http://img.test/scenes/" }, Stay, new());
 
         Assert.DoesNotContain("<img", mail.Html);
+    }
+
+    /// <summary>La portada propia reemplaza la escena, salvo en el pago y la cancelación.</summary>
+    [Fact]
+    public void The_own_cover_replaces_the_scene_except_in_payment_and_cancellation()
+    {
+        foreach (var kind in GuestEmailKinds.All.Select(k => k.Kind))
+        {
+            var scene = $"https://img.test/scenes/{GuestEmailTemplate.SceneOf(kind).File}";
+            var keepsScene = kind is GuestEmailKinds.Payment or GuestEmailKinds.Cancelled;
+
+            Assert.Equal(keepsScene, Build(kind, "es").Html.Contains(scene));
+            Assert.Contains(scene, GuestEmailTemplate.Build(kind, "es", Property with { PhotoUrl = null }, Stay, new()).Html);
+        }
+    }
+
+    /// <summary>En desarrollo la imagen sale de la propia máquina, sin <c>https</c>.</summary>
+    [Fact]
+    public void Images_from_the_own_machine_are_allowed() =>
+        Assert.Contains("http://localhost:5152/assets/images/email/payment.png", GuestEmailTemplate.Build(GuestEmailKinds.Payment, "es",
+            Property with { ScenesUrl = "http://localhost:5152" + GuestEmailTemplate.ScenesPath }, Stay, new()).Html);
+
+    /// <summary>Todas las escenas existen en el panel y no pesan de más.</summary>
+    [Fact]
+    public void Every_scene_ships_with_the_panel()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "AuraStay.sln")))
+            root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("No se encontró la solución.");
+
+        foreach (var kind in GuestEmailKinds.All)
+        {
+            var file = new FileInfo(Path.Combine(root, "src", "AuraStay.Web", "wwwroot", "assets", "images", "email", GuestEmailTemplate.SceneOf(kind.Kind).File));
+            Assert.True(file.Exists, file.Name);
+            Assert.InRange(file.Length, 1_000, 150_000);
+        }
     }
 
     /// <summary>Una cuenta pagada de más no enseña un pendiente negativo.</summary>

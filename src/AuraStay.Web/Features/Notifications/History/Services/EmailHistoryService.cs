@@ -26,10 +26,15 @@ public sealed class EmailHistoryService(IDbContextFactory<AppDbContext> dbFactor
         var scope = Scope(db, propertyId, filter);
 
         var counts = (await scope
-                .GroupBy(m => new { m.Status, Simulated = m.ProviderMessageId != null && m.ProviderMessageId.StartsWith(LogEmailTransport.IdPrefix) })
-                .Select(g => new { g.Key.Status, g.Key.Simulated, Count = g.Count() })
+                .GroupBy(m => new
+                {
+                    m.Status,
+                    Simulated = m.ProviderMessageId != null && m.ProviderMessageId.StartsWith(LogEmailTransport.IdPrefix),
+                    Trapped = m.ProviderMessageId != null && m.ProviderMessageId.StartsWith(TestInboxTransport.IdPrefix)
+                })
+                .Select(g => new { g.Key.Status, g.Key.Simulated, g.Key.Trapped, Count = g.Count() })
                 .ToListAsync(ct))
-            .GroupBy(g => EmailHistoryLabels.Describe(g.Status, g.Simulated, 0, null).Outcome)
+            .GroupBy(g => EmailHistoryLabels.Describe(g.Status, g.Simulated, g.Trapped, 0, null).Outcome)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Count));
 
         if (filter.Outcome is { } outcome)
@@ -55,6 +60,7 @@ public sealed class EmailHistoryService(IDbContextFactory<AppDbContext> dbFactor
                 m.LastError,
                 m.CreatedAtUtc,
                 Simulated = m.ProviderMessageId != null && m.ProviderMessageId.StartsWith(LogEmailTransport.IdPrefix),
+                Trapped = m.ProviderMessageId != null && m.ProviderMessageId.StartsWith(TestInboxTransport.IdPrefix),
                 Code = db.Bookings.IgnoreQueryFilters()
                     .Where(b => b.Id == m.RelatedEntityId && b.PropertyId == propertyId)
                     .Select(b => b.BookingCode).FirstOrDefault()
@@ -63,7 +69,7 @@ public sealed class EmailHistoryService(IDbContextFactory<AppDbContext> dbFactor
 
         var items = rows.Select(m =>
         {
-            var (result, status, detail) = EmailHistoryLabels.Describe(m.Status, m.Simulated, m.Attempts, m.LastError);
+            var (result, status, detail) = EmailHistoryLabels.Describe(m.Status, m.Simulated, m.Trapped, m.Attempts, m.LastError);
             var at = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(m.CreatedAtUtc, DateTimeKind.Utc), clock.LocalTimeZone);
             return new EmailHistoryRow(m.Id, m.Kind, m.ToAddress, m.ToName, m.Subject, result, status, detail, at, m.Code);
         }).ToArray();
@@ -101,8 +107,9 @@ public sealed class EmailHistoryService(IDbContextFactory<AppDbContext> dbFactor
     {
         EmailOutcome.Waiting => m => m.Status == EmailStatus.Queued,
         EmailOutcome.Delivered => m => m.Status == EmailStatus.Delivered,
-        EmailOutcome.Sent => m => m.Status == EmailStatus.Sent && (m.ProviderMessageId == null || !m.ProviderMessageId.StartsWith(LogEmailTransport.IdPrefix)),
+        EmailOutcome.Sent => m => m.Status == EmailStatus.Sent && (m.ProviderMessageId == null || (!m.ProviderMessageId.StartsWith(LogEmailTransport.IdPrefix) && !m.ProviderMessageId.StartsWith(TestInboxTransport.IdPrefix))),
         EmailOutcome.NotSent => m => m.Status == EmailStatus.Sent && m.ProviderMessageId != null && m.ProviderMessageId.StartsWith(LogEmailTransport.IdPrefix),
+        EmailOutcome.TestInbox => m => m.Status == EmailStatus.Sent && m.ProviderMessageId != null && m.ProviderMessageId.StartsWith(TestInboxTransport.IdPrefix),
         _ => m => m.Status == EmailStatus.Bounced || m.Status == EmailStatus.Complained || m.Status == EmailStatus.Failed || m.Status == EmailStatus.Suppressed
     };
 }

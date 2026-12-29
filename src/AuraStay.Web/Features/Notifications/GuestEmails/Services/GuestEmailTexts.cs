@@ -3,7 +3,7 @@ using System.Globalization;
 namespace AuraStay.Web.Features.Notifications.GuestEmails.Services;
 
 /// <summary>El asunto, el título y el texto de un correo en un idioma.</summary>
-public sealed record GuestEmailCopy(Func<string, string, string> Subject, Func<string, string> Heading, Func<string, string> Body, string Chip = "");
+public sealed record GuestEmailCopy(Func<string, string, string> Subject, Func<string, string> Heading, Func<string, string> Body);
 
 /// <summary>Los textos fijos de los correos en un idioma, con su forma de escribir fechas, horas e importes.</summary>
 public sealed record GuestEmailTexts
@@ -13,6 +13,7 @@ public sealed record GuestEmailTexts
     public required bool CurrencyFirst { get; init; }
     public required Func<TimeOnly, string> From { get; init; }
     public required Func<TimeOnly, string> Until { get; init; }
+    public required Func<TimeOnly, string> Hour { get; init; }
     public required string Arrival { get; init; }
     public required string Departure { get; init; }
     public required string Accommodation { get; init; }
@@ -36,6 +37,7 @@ public sealed record GuestEmailTexts
     public required Func<int, string> Adults { get; init; }
     public required Func<int, string> Children { get; init; }
     public required Func<int, string> DaysLeft { get; init; }
+    public required Func<string, string> Memory { get; init; }
     public required GuestEmailCopy Confirmed { get; init; }
     public required GuestEmailCopy Payment { get; init; }
     public required GuestEmailCopy Upcoming { get; init; }
@@ -78,6 +80,7 @@ public sealed record GuestEmailTexts
         CurrencyFirst = true,
         From = t => $"Desde las {Plain24(t)}",
         Until = t => $"Hasta las {Plain24(t)}",
+        Hour = Plain24,
         Arrival = "Llegada",
         Departure = "Salida",
         Accommodation = "Alojamiento",
@@ -100,11 +103,12 @@ public sealed record GuestEmailTexts
         Nights = Count("noche", "noches"),
         Adults = Count("adulto", "adultos"),
         Children = Count("niño", "niños"),
-        DaysLeft = n => n == 1 ? "Falta 1 día" : $"Faltan {n} días",
-        Confirmed = new((p, _) => $"Tu reserva en {p} está confirmada", Greet("Te esperamos"), _ => "Tu reserva está confirmada. Estos son los datos de tu estancia.", "Confirmada"),
-        Payment = new((_, c) => $"Recibimos tu pago · {c}", Greet("Gracias por tu pago"), _ => "Ya lo registramos en tu reserva.", "Pago registrado"),
+        DaysLeft = n => n == 1 ? "Falta 1 día para tu estancia." : $"Faltan {n} días para tu estancia.",
+        Memory = u => $"Guardamos un buen recuerdo de tu estancia en {u}. Vuelve cuando quieras.",
+        Confirmed = new((p, _) => $"Tu reserva en {p} está confirmada", Greet("Te esperamos"), _ => "Tu reserva está confirmada. Estos son los datos de tu estancia."),
+        Payment = new((_, c) => $"Recibimos tu pago · {c}", Greet("Gracias por tu pago"), _ => "Ya lo registramos en tu reserva."),
         Upcoming = new((p, _) => $"Tu estancia en {p} empieza pronto", Greet("Ya casi llegas"), _ => "Tu estancia empieza pronto y te esperamos."),
-        Cancelled = new((p, _) => $"Tu reserva en {p} fue cancelada", Greet("Cancelamos tu reserva"), c => $"La reserva {c} ya no está activa.", "Cancelada"),
+        Cancelled = new((p, _) => $"Tu reserva en {p} fue cancelada", Greet("Cancelamos tu reserva"), c => $"La reserva {c} ya no está activa."),
         Thanks = new((p, _) => $"Gracias por tu estancia en {p}", Greet("Gracias por visitarnos"), _ => "Fue un gusto recibirte.")
     };
 
@@ -115,6 +119,7 @@ public sealed record GuestEmailTexts
         CurrencyFirst = true,
         From = t => $"From {English12(t)}",
         Until = t => $"By {English12(t)}",
+        Hour = English12,
         Arrival = "Check-in",
         Departure = "Check-out",
         Accommodation = "Accommodation",
@@ -137,11 +142,12 @@ public sealed record GuestEmailTexts
         Nights = Count("night", "nights"),
         Adults = Count("adult", "adults"),
         Children = Count("child", "children"),
-        DaysLeft = n => n == 1 ? "1 day to go" : $"{n} days to go",
-        Confirmed = new((p, _) => $"Your booking at {p} is confirmed", Greet("We look forward to seeing you"), _ => "Your booking is confirmed. Here are the details of your stay.", "Confirmed"),
-        Payment = new((_, c) => $"We received your payment · {c}", Greet("Thank you for your payment"), _ => "It has been added to your booking.", "Payment recorded"),
+        DaysLeft = n => n == 1 ? "Your stay is 1 day away." : $"Your stay is {n} days away.",
+        Memory = u => $"We have fond memories of your stay in {u}. Come back any time.",
+        Confirmed = new((p, _) => $"Your booking at {p} is confirmed", Greet("We look forward to seeing you"), _ => "Your booking is confirmed. Here are the details of your stay."),
+        Payment = new((_, c) => $"We received your payment · {c}", Greet("Thank you for your payment"), _ => "It has been added to your booking."),
         Upcoming = new((p, _) => $"Your stay at {p} starts soon", Greet("See you soon"), _ => "Your stay starts soon and we are ready to welcome you."),
-        Cancelled = new((p, _) => $"Your booking at {p} has been cancelled", Greet("Your booking is cancelled"), c => $"Booking {c} is no longer active.", "Cancelled"),
+        Cancelled = new((p, _) => $"Your booking at {p} has been cancelled", Greet("Your booking is cancelled"), c => $"Booking {c} is no longer active."),
         Thanks = new((p, _) => $"Thank you for staying at {p}", Greet("Thank you for visiting us"), _ => "It was a pleasure to have you.")
     };
 
@@ -152,6 +158,7 @@ public sealed record GuestEmailTexts
         CurrencyFirst = false,
         From = t => $"À partir de {French24(t)}",
         Until = t => $"Avant {French24(t)}",
+        Hour = French24,
         Arrival = "Arrivée",
         Departure = "Départ",
         Accommodation = "Hébergement",
@@ -174,11 +181,12 @@ public sealed record GuestEmailTexts
         Nights = Count("nuit", "nuits"),
         Adults = Count("adulte", "adultes"),
         Children = Count("enfant", "enfants"),
-        DaysLeft = n => n == 1 ? "Dans 1 jour" : $"Dans {n} jours",
-        Confirmed = new((p, _) => $"Votre réservation est confirmée · {p}", Greet("Au plaisir de vous accueillir"), _ => "Votre réservation est confirmée. Voici les détails de votre séjour.", "Confirmée"),
-        Payment = new((_, c) => $"Nous avons bien reçu votre paiement · {c}", Greet("Merci pour votre paiement"), _ => "Il a été ajouté à votre réservation.", "Paiement enregistré"),
+        DaysLeft = n => n == 1 ? "Votre séjour commence dans 1 jour." : $"Votre séjour commence dans {n} jours.",
+        Memory = u => $"Nous gardons un bon souvenir de votre séjour : {u}. Revenez quand vous voulez.",
+        Confirmed = new((p, _) => $"Votre réservation est confirmée · {p}", Greet("Au plaisir de vous accueillir"), _ => "Votre réservation est confirmée. Voici les détails de votre séjour."),
+        Payment = new((_, c) => $"Nous avons bien reçu votre paiement · {c}", Greet("Merci pour votre paiement"), _ => "Il a été ajouté à votre réservation."),
         Upcoming = new((p, _) => $"Votre séjour commence bientôt · {p}", Greet("À très bientôt"), _ => "Votre séjour commence bientôt et nous sommes prêts à vous accueillir."),
-        Cancelled = new((p, _) => $"Votre réservation a été annulée · {p}", Greet("Votre réservation est annulée"), c => $"La réservation {c} n’est plus active.", "Annulée"),
+        Cancelled = new((p, _) => $"Votre réservation a été annulée · {p}", Greet("Votre réservation est annulée"), c => $"La réservation {c} n’est plus active."),
         Thanks = new((p, _) => $"Merci pour votre séjour · {p}", Greet("Merci de votre visite"), _ => "Ce fut un plaisir de vous accueillir.")
     };
 
@@ -189,6 +197,7 @@ public sealed record GuestEmailTexts
         CurrencyFirst = false,
         From = t => $"Ab {Plain24(t)} Uhr",
         Until = t => $"Bis {Plain24(t)} Uhr",
+        Hour = Plain24,
         Arrival = "Anreise",
         Departure = "Abreise",
         Accommodation = "Unterkunft",
@@ -211,11 +220,12 @@ public sealed record GuestEmailTexts
         Nights = Count("Nacht", "Nächte"),
         Adults = Count("Erwachsener", "Erwachsene"),
         Children = Count("Kind", "Kinder"),
-        DaysLeft = n => n == 1 ? "In 1 Tag" : $"In {n} Tagen",
-        Confirmed = new((p, _) => $"Ihre Buchung ist bestätigt · {p}", Greet("Wir freuen uns auf Sie"), _ => "Ihre Buchung ist bestätigt. Hier finden Sie die Angaben zu Ihrem Aufenthalt.", "Bestätigt"),
-        Payment = new((_, c) => $"Wir haben Ihre Zahlung erhalten · {c}", Greet("Vielen Dank für Ihre Zahlung"), _ => "Sie wurde Ihrer Buchung gutgeschrieben.", "Zahlung erfasst"),
+        DaysLeft = n => n == 1 ? "Ihr Aufenthalt beginnt in 1 Tag." : $"Ihr Aufenthalt beginnt in {n} Tagen.",
+        Memory = u => $"Wir erinnern uns gern an Ihren Aufenthalt: {u}. Kommen Sie jederzeit wieder.",
+        Confirmed = new((p, _) => $"Ihre Buchung ist bestätigt · {p}", Greet("Wir freuen uns auf Sie"), _ => "Ihre Buchung ist bestätigt. Hier finden Sie die Angaben zu Ihrem Aufenthalt."),
+        Payment = new((_, c) => $"Wir haben Ihre Zahlung erhalten · {c}", Greet("Vielen Dank für Ihre Zahlung"), _ => "Sie wurde Ihrer Buchung gutgeschrieben."),
         Upcoming = new((p, _) => $"Ihr Aufenthalt beginnt bald · {p}", Greet("Bis bald"), _ => "Ihr Aufenthalt beginnt bald und wir sind bereit, Sie zu empfangen."),
-        Cancelled = new((p, _) => $"Ihre Buchung wurde storniert · {p}", Greet("Ihre Buchung ist storniert"), c => $"Die Buchung {c} ist nicht mehr aktiv.", "Storniert"),
+        Cancelled = new((p, _) => $"Ihre Buchung wurde storniert · {p}", Greet("Ihre Buchung ist storniert"), c => $"Die Buchung {c} ist nicht mehr aktiv."),
         Thanks = new((p, _) => $"Vielen Dank für Ihren Aufenthalt · {p}", Greet("Danke für Ihren Besuch"), _ => "Es war uns eine Freude, Sie zu Gast zu haben.")
     };
 }

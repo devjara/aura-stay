@@ -9,7 +9,7 @@
     <header>
         <div>
             <h2 id="ge-title">Correos al huésped</h2>
-            <p>Salen solos con el logo, el color y la foto de Apariencia.</p>
+            <p>Salen solos, con el logo de tu alojamiento y una escena para cada momento.</p>
         </div>
         @if (_studio is { CanEdit: true })
         {
@@ -29,7 +29,8 @@
     else
     {
         @if (!_studio.CanEdit) { <p class="ge-notice" role="status">Tu perfil permite consultar estos correos. Para cambiarlos necesitas el permiso de editar Notificaciones.</p> }
-        @if (!_studio.SendsForReal) { <p class="ge-notice" role="status">El envío de correos todavía no está activado en esta instalación. Puedes dejarlos listos; no le llegará nada a nadie.</p> }
+        @if (_studio.TestInboxUrl is { } inbox) { <p class="ge-notice" role="status">Los correos van al buzón de pruebas; no le llegan a nadie. <a href="@inbox" target="_blank" rel="noopener">Abrir el buzón de pruebas</a></p> }
+        else if (!_studio.SendsForReal) { <p class="ge-notice" role="status">El envío de correos todavía no está activado en esta instalación. Puedes dejarlos listos; no le llegará nada a nadie.</p> }
         @if (_error is not null) { <p class="ge-notice is-error" role="alert">@_error</p> }
 
         <div class="ge-board">
@@ -46,7 +47,7 @@
                         <button type="button" class="ge-switch" role="switch" aria-checked="@(on ? "true" : "false")" aria-label="@($"Enviar {item.Name}")" disabled="@Locked" @onclick="() => _draft.Enabled[item.Kind] = !on"><span aria-hidden="true"></span></button>
                     </div>
                 }
-                <p class="ge-brand-hint">Cada correo toma el logo, el color y la imagen de tu alojamiento.</p>
+                <p class="ge-brand-hint">Cada correo tiene su propia escena y sus colores. El logo es el de tu alojamiento.</p>
             </section>
 
             <section class="ge-stage" aria-label="Vista previa">
@@ -107,7 +108,7 @@
                     <span class="ge-message-count">@(_draft.MessageOf(_kind, _language).Length) / @GuestEmailDraft.MessageMax</span>
                     <span id="ge-message-state" class="ge-help">@MessageState</span>
                 </div>
-                <div class="ge-brand-note"><i class="ri-palette-line" aria-hidden="true"></i><p><strong>Con la marca de tu alojamiento</strong>Logo, imagen y color vienen de Apariencia. Sin foto propia, se muestra una imagen de ejemplo.</p></div>
+                <div class="ge-brand-note"><i class="ri-palette-line" aria-hidden="true"></i><p><strong>Con la marca de tu alojamiento</strong>El logo viene de Apariencia. Si ahí tienes una portada propia, reemplaza la escena en la confirmación, la llegada y el agradecimiento.</p></div>
                 <div class="ge-field">
                     <span class="ge-label">Idioma del huésped</span>
                     <span class="ge-help">Se elige al hacer la reserva. Si no se elige, el correo sale en @PropertyLanguages.LabelFor(_studio.Property.Language).ToLowerInvariant(), el idioma de tu alojamiento.</span>
