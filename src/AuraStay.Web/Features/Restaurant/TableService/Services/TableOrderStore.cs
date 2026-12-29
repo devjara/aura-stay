@@ -2,6 +2,7 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
+using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Restaurant.TableService.Models;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
@@ -122,8 +123,32 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         return (await ReadAsync(db, propertyId, reservationId, ct))!;
     }
 
+    /// <summary>Los lugares que quedan ahora en un restaurante.</summary>
+    public async Task<SeatingRoom> RoomAsync(Guid propertyId, Guid restaurantId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return await RoomAsync(db, propertyId, restaurantId, clock.GetLocalNow().DateTime, ct);
+    }
+
+    private static async Task<SeatingRoom> RoomAsync(AppDbContext db, Guid propertyId, Guid restaurantId, DateTime now, CancellationToken ct)
+    {
+        var restaurant = await db.Restaurants.IgnoreQueryFilters().AsNoTracking()
+            .Include(r => r.Schedules).ThenInclude(s => s.Category)
+            .FirstOrDefaultAsync(r => r.Id == restaurantId && r.PropertyId == propertyId && !r.IsDeleted && r.IsActive, ct)
+            ?? throw new InvalidOperationException("Ese restaurante no existe o está cerrado.");
+
+        var today = DateOnly.FromDateTime(now);
+        var day = await db.RestaurantReservations.AsNoTracking()
+            .Where(r => r.RestaurantId == restaurantId && r.ReservationDate == today
+                && (r.Status == TableStatus.Pending || r.Status == TableStatus.Confirmed || r.Status == TableStatus.Seated))
+            .Select(r => new SeatedParty(r.TimeSlot, r.PartySize, r.Status))
+            .ToListAsync(ct);
+
+        return SeatingRoom.At(MenuService.ToModel(restaurant, true), now, day);
+    }
+
     /// <summary>
-    /// Sienta a quien llega sin reserva: se le crea su reserva de mesa, ya
+    /// Sienta a quien llega sin reserva, si hay lugar: se le crea su reserva de mesa, ya
     /// sentada, para el turno de ahora.
     /// </summary>
     public async Task<TableView> WalkInAsync(Guid propertyId, Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
@@ -131,14 +156,13 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         if (partySize is < 1 or > 40)
             throw new InvalidOperationException("Indica cuántas personas llegan, entre 1 y 40.");
 
-        await using var db = await factory.CreateDbContextAsync(ct);
-        var restaurant = await db.Restaurants.IgnoreQueryFilters().AsNoTracking()
-            .AnyAsync(r => r.Id == restaurantId && r.PropertyId == propertyId && !r.IsDeleted && r.IsActive, ct);
-
-        if (!restaurant)
-            throw new InvalidOperationException("Ese restaurante no existe o está cerrado.");
-
         var now = clock.GetLocalNow();
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Seats(restaurantId, DateOnly.FromDateTime(now.DateTime)), ct);
+
+        if ((await RoomAsync(db, propertyId, restaurantId, now.DateTime, ct)).Refuse(partySize) is { } refusal)
+            throw new InvalidOperationException(refusal);
+
         var table = new E.RestaurantReservation
         {
             Id = Guid.CreateVersion7(),
@@ -153,6 +177,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
 
         db.RestaurantReservations.Add(table);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
         log.LogInformation("Mesa sin reserva de {Party} sentada en el restaurante {RestaurantId}.", partySize, restaurantId);
         return (await ReadAsync(db, propertyId, table.Id, ct))!;

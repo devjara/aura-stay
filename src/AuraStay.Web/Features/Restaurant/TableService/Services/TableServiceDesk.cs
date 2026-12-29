@@ -82,6 +82,13 @@ public sealed class TableServiceDesk(
         return await orders.SeatAsync(PropertyId, reservationId, ct);
     }
 
+    /// <summary>Los lugares que quedan ahora, para sentar sin reserva.</summary>
+    public async Task<SeatingRoom> RoomAsync(Guid restaurantId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await orders.RoomAsync(PropertyId, restaurantId, ct);
+    }
+
     public async Task<TableView> WalkInAsync(Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);

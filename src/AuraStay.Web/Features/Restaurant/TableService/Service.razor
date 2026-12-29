@@ -12,8 +12,8 @@
     <header class="service-heading"><div><span>Restaurante · Servicio</span><h1>Servicio</h1></div>@if (_venues.Count > 0) { <div class="service-venue-turn"><label class="service-venue-select"><span class="visually-hidden">Restaurante</span><select class="form-select" value="@_venue" disabled="@_busy" @onchange="PickVenueAsync">@foreach (var venue in _venues) { <option value="@venue.Id">@venue.Name</option> }</select></label>
                 <div role="group" aria-label="Turno" class="service-turns"><button type="button" class="service-turn" disabled="@_busy" aria-pressed="@(_turn is null ? "true" : "false")" @onclick="() => PickTurn(null)">Todo el día</button>@foreach (var turn in Turns) { <button type="button" class="service-turn" disabled="@_busy" aria-label="@($"Turno de las {T.Time(turn)}")" aria-pressed="@(_turn == turn ? "true" : "false")" @onclick="() => PickTurn(turn)" @key="turn">@T.Time(turn)</button> }</div>
             </div> }<div class="service-heading-actions">
-        @if (_access.Edit && _venues.Count > 0) { <button type="button" class="btn btn-outline-primary" disabled="@_busy" aria-expanded="@(_walkIn ? "true" : "false")" @onclick="() => _walkIn = !_walkIn">Sentar sin reserva</button> }
-        <a class="btn btn-outline-primary" href="/restaurant/tips"><i class="ti ti-coins me-2" aria-hidden="true"></i>Propinas</a>
+        @if (_access.Edit && _venues.Count > 0) { <button type="button" class="btn btn-primary" disabled="@_busy" aria-expanded="@(_walkIn ? "true" : "false")" @onclick="ToggleWalkInAsync"><i class="ti ti-armchair me-2" aria-hidden="true"></i>Sentar sin reserva</button> }
+        <a class="btn service-tips" href="/restaurant/tips"><i class="ti ti-coins me-2" aria-hidden="true"></i>Propinas</a>
     </div></header>
     @if (_error is { } error) { <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert"><span>@error</span><button type="button" class="btn-close" aria-label="Cerrar el aviso" @onclick="() => _error = null"></button></div> }
     @if (_loading) { <Skeleton Shape="SkeletonShape.List" Label="Cargando el servicio…" Kpis="4" /> }
@@ -23,7 +23,7 @@
     {
         @if (_walkIn && _access.Edit)
         {
-            <form class="service-walkin" aria-label="Sentar sin reserva" @onsubmit="WalkInAsync" @onsubmit:preventDefault><label>Nombre (opcional)<input class="form-control" maxlength="150" @bind="_walkInName" /></label><label>Personas<input class="form-control" type="number" min="1" max="40" @bind="_walkInParty" /></label><button type="submit" class="btn btn-primary" disabled="@_busy">Sentar</button><button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => _walkIn = false">Cancelar</button></form>
+            <WalkInPanel Room="_room" Busy="_busy" OnSeat="WalkInAsync" OnCancel="() => _walkIn = false" />
         }
         <KpiGrid Label="Pulso del turno">
             @foreach (var figure in ShiftPulse.From(VisibleTables, Desk.UtcNow))
@@ -44,7 +44,7 @@
                 {
                     <EmptyState Art="EmptyArt.TableBookings" Kind="EmptyKind.NoneInPeriod" Icon="ti ti-armchair" Title="@(_turn is { } turn ? $"No hay mesas en el turno de las {T.Time(turn)}" : "Todavía no hay mesas hoy")" Text="@(_turn is not null && _tables.Count > 0 ? $"Hoy hay {T.Count(_tables.Count, "mesa", "mesas")} en otros turnos de {VenueName}." : $"Cuando llegue una reserva de {VenueName} o se siente una mesa sin reserva, aparecerá aquí con su comanda.")">
                         @if (_turn is not null && _tables.Count > 0) { <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => PickTurn(null)">Ver todo el día</button> }
-                        @if (_access.Edit && !_walkIn) { <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => _walkIn = true">Sentar sin reserva</button> }
+                        @if (_access.Edit && !_walkIn) { <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="ToggleWalkInAsync">Sentar sin reserva</button> }
                     </EmptyState>
                 }
                 else
@@ -76,8 +76,7 @@
     private int? _flagsSeat;
     private Guid? _confirm;
     private bool _walkIn;
-    private string? _walkInName;
-    private int _walkInParty = 2;
+    private SeatingRoom? _room;
     private bool _loading = true;
     private bool _busy;
     private string? _error;
@@ -179,6 +178,7 @@
         {
             await LoadVenueAsync();
             _turn = CurrentTurn();
+            await LoadRoomAsync();
         });
         Nav.NavigateTo($"/restaurant/service?restaurante={id}", replace: true);
     }
@@ -192,16 +192,39 @@
         Nav.NavigateTo($"/restaurant/service?mesa={id}", replace: true);
     }
 
-    private async Task WalkInAsync()
+    private Task ToggleWalkInAsync()
     {
-        await RunAsync(() => Desk.WalkInAsync(_venue, _walkInParty, _walkInName));
-        if (_error is null && _view is { } view)
+        _walkIn = !_walkIn;
+        return _walkIn ? GuardAsync(LoadRoomAsync) : Task.CompletedTask;
+    }
+
+    /// <summary>Los lugares de ahora, solo con el panel abierto.</summary>
+    private async Task LoadRoomAsync()
+    {
+        _room = null;
+        if (_walkIn) _room = await Desk.RoomAsync(_venue);
+    }
+
+    private async Task WalkInAsync((int People, string? Name) party)
+    {
+        var seated = false;
+        await RunAsync(async () =>
+        {
+            var view = await Desk.WalkInAsync(_venue, party.People, party.Name);
+            seated = true;
+            return view;
+        });
+
+        if (seated)
         {
             _walkIn = false;
-            _walkInName = null;
-            _walkInParty = 2;
-            _turn = view.Time;
+            _turn = _view?.Time ?? _turn;
+            return;
         }
+
+        var refusal = _error;
+        await GuardAsync(LoadRoomAsync);
+        _error = refusal ?? _error;
     }
 
     private Task AddAsync(DishOption dish) =>

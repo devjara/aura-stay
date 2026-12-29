@@ -1,0 +1,77 @@
+<form class="walkin" aria-label="Sentar sin reserva" @onsubmit="SeatAsync" @onsubmit:preventDefault>
+    <div class="walkin-fields">
+        <div>
+            <label class="form-label" for="walkin-name">Nombre <span>Opcional</span></label>
+            <input id="walkin-name" class="form-control" maxlength="150" autocomplete="off" placeholder="A quién se atiende" disabled="@Busy" @bind="_name" />
+        </div>
+        <div>
+            <label class="form-label" for="walkin-people">Personas</label>
+            <div class="walkin-people">
+                <button type="button" class="btn btn-light" aria-label="Quitar una persona" disabled="@(Busy || _people <= 1)" @onclick="() => _people--"><i class="ti ti-minus" aria-hidden="true"></i></button>
+                <input id="walkin-people" class="form-control @(Problem is null ? "" : "is-invalid")" type="number" inputmode="numeric" min="1" max="@MaxPeople" aria-describedby="walkin-problem" disabled="@Busy" @bind="_people" @bind:event="oninput" />
+                <button type="button" class="btn btn-light" aria-label="Añadir una persona" disabled="@(Busy || _people >= MaxPeople)" @onclick="() => _people++"><i class="ti ti-plus" aria-hidden="true"></i></button>
+            </div>
+        </div>
+    </div>
+    <div class="walkin-room" role="status" data-level="@Level">
+        @if (Room is not { } room)
+        {
+            <span>Consultando los lugares…</span>
+        }
+        else if (!room.IsOpen)
+        {
+            <strong>Fuera de horario</strong>
+            <span>@(room.Opens is { } opens ? $"{room.Venue} abre a las {opens:HH\\:mm}." : $"{room.Venue} ya no recibe mesas hoy.") Puedes sentar la mesa, pero no descuenta lugares.</span>
+        }
+        else
+        {
+            <span>Ahora en @room.Venue · horario de las @room.Seating?.ToString("HH\\:mm")</span>
+            <strong>@(room.Free == 0 ? "Sin lugares" : $"{(room.Free == 1 ? "Queda" : "Quedan")} {room.Free} de {room.Max} lugares")</strong>
+            <div class="walkin-bar" aria-hidden="true"><span data-part="seated" style="width: @Share(room.Seated)%"></span><span data-part="expected" style="width: @Share(room.Expected)%"></span></div>
+            <ul>
+                <li data-part="seated">Sentados <b>@room.Seated</b></li>
+                <li data-part="expected">Reservados por llegar <b>@room.Expected</b></li>
+                <li data-part="free">Libres <b>@room.Free</b></li>
+            </ul>
+        }
+    </div>
+    <div class="walkin-actions">
+        <p id="walkin-problem" role="status">@Problem</p>
+        <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" disabled="@(Busy || Room is null || Problem is not null)"><i class="ti ti-armchair me-2" aria-hidden="true"></i>Sentar</button>
+    </div>
+</form>
+
+@code {
+    /// <summary>El grupo más grande que se sienta de una vez.</summary>
+    public const int MaxPeople = 40;
+
+    /// <summary>Los lugares de ahora; <c>null</c> mientras se consultan.</summary>
+    [Parameter]
+    public SeatingRoom? Room { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback<(int People, string? Name)> OnSeat { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private string? _name;
+    private int _people = 2;
+
+    private string? Problem => _people is < 1 or > MaxPeople
+        ? $"Indica cuántas personas llegan, entre 1 y {MaxPeople}."
+        : Room?.Refuse(_people);
+
+    private string Level => Room is not { } room ? "loading"
+        : !room.IsOpen ? "closed"
+        : room.Free == 0 ? "full"
+        : new SlotCapacity(room.Seating!.Value, CategoryTag.None, room.Seated + room.Expected, room.Max).Level;
+
+    private int Share(int people) => Room is { Max: > 0 } room ? Math.Min(100, people * 100 / room.Max) : 0;
+
+    private Task SeatAsync() => Busy || Room is null || Problem is not null ? Task.CompletedTask : OnSeat.InvokeAsync((_people, _name));
+}

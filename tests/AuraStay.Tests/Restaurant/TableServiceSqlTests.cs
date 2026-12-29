@@ -9,6 +9,7 @@ using AuraStay.Web.Features.Restaurant.TableService.Models;
 using AuraStay.Web.Features.Restaurant.TableService.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using E = AuraStay.Web.Common.Persistence.Entities;
 
@@ -148,6 +149,39 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         view = await Orders.AddLineAsync(Property, table.ReservationId, 2, dish, 1, null, null);
         await Orders.SendToKitchenAsync(Property, table.ReservationId);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.RemoveLineAsync(Property, view.Lines[0].Id));
+    }
+
+    /// <summary>
+    /// Sin reserva también se respeta el cupo: cuentan los sentados y los reservados del horario en curso, no los de otra hora.
+    /// </summary>
+    [Fact]
+    public async Task A_walk_in_only_takes_the_seats_that_are_left()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 3, 4, 20, 10, 0, TimeSpan.Zero));
+        var orders = new TableOrderStore(new Factory(database), clock, NullLogger<TableOrderStore>.Instance);
+        await using (var db = database.CreateContext())
+        {
+            db.Add(new E.RestaurantSchedule { Id = Guid.CreateVersion7(), RestaurantId = _restaurant, DayOfWeek = (byte)DayOfWeek.Thursday, CategoryId = MealTags.Dinner.Id, OpenTime = new(19, 0), CloseTime = new(23, 0) });
+            db.Add(Reserved(new(21, 0), 30));
+            db.Add(Reserved(new(20, 0), 25));
+            db.Add(Reserved(new(20, 0), 9, TableStatus.Cancelled));
+            await db.SaveChangesAsync();
+        }
+
+        await orders.WalkInAsync(Property, _restaurant, 5, null);
+        var room = await orders.RoomAsync(Property, _restaurant);
+        Assert.Equal((new TimeOnly(20, 0), 5, 25, 10), (room.Seating, room.Seated, room.Expected, room.Free));
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WalkInAsync(Property, _restaurant, 11, null));
+        Assert.Equal("Quedan 10 lugares y son 11.", refusal.Message);
+        await orders.WalkInAsync(Property, _restaurant, 10, null);
+        Assert.Equal(0, (await orders.RoomAsync(Property, _restaurant)).Free);
+
+        E.RestaurantReservation Reserved(TimeOnly time, int people, TableStatus status = TableStatus.Confirmed) => new()
+        {
+            Id = Guid.CreateVersion7(), RestaurantId = _restaurant, ReservationDate = new(2027, 3, 4), TimeSlot = time,
+            PartySize = people, GuestName = "Prueba", Status = status, CreatedAtUtc = clock.GetUtcNow().UtcDateTime
+        };
     }
 
     /// <summary>

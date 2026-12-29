@@ -42,6 +42,12 @@ Todos están en [`Features/Restaurant/TableService/Services/`](../../../src/Aura
 
 ### `TableOrderStore`
 
+#### `RoomAsync()` y `WalkInAsync()`
+
+Los lugares son los del restaurante por horario (`MaxCapacityPerSlot`) menos las mesas pendientes, confirmadas y sentadas del horario en curso, con la misma regla de Reservas de mesa (`SlotPlan.SlotOf`). `WalkInAsync` lo vuelve a contar con el turno `DbLocks.Seats` tomado: hasta el 29 de diciembre de 2026 sentaba sin mirar el cupo.
+
+Fuera de horario no hay cupo que contar: se avisa y se deja sentar. No descuenta la mesa sentada en una hora anterior que siga ocupada, porque el cupo del restaurante es por horario.
+
 #### `ReadAsync()`
 
 Es `internal` y la comparten la comanda y las cuentas, para que las dos pantallas calculen igual los choques, los totales y las sillas. Los choques no se guardan: corregir las etiquetas de un platillo en la carta corrige los avisos.
@@ -110,6 +116,7 @@ Todas están en [`Features/Restaurant/TableService/`](../../../src/AuraStay.Web/
 - **Contexto:** lista «Mesas del turno» con búsqueda sin acentos por huésped o cabaña, filtros Todas / Sentadas / Por llegar y paginación de ocho mesas. Cada fila dice hora, estado, personas, origen («Externa» u «Hospedada · cabaña») y lo pendiente en fichas: choques de alergia, por mandar, en cocina o «Todo servido». En anchos menores de 1050 px de contenido se usa el selector compacto de reserva. Cambiar restaurante o seleccionar una mesa limpia silla/selector de alergias/confirmación. Cambiar a un turno que no contiene la mesa elimina la ficha anterior y su parámetro de mesa, para no comandar una reserva fuera del contexto visible.
 - **Operaciones:** los callbacks de `ServiceWorkspace` llegan a los mismos métodos de `TableServiceDesk`. La página mantiene `GuardAsync`, permisos, errores y el segundo toque de `ServeAsync`. `TableServiceDesk.UtcNow` da la hora para medir la espera en cocina.
 - **Sin reserva:** formulario desplegable con nombre opcional y personas; cancelar no escribe datos. La mesa pendiente se presenta con explicación y «Sentar» para quien puede editar; la carta sigue consultable, con pedidos deshabilitados hasta sentarla.
+- **Lugares al sentar sin reserva (`WalkInPanel`, 29 dic 2026):** al abrir el panel se consulta `RoomAsync` y se ven sentados, reservados por llegar y libres del horario en curso. Si el grupo no cabe, lo dice y «Sentar» queda apagado; si el servidor lo rechaza, los lugares se vuelven a consultar.
 
 ### `ServiceTableDirectory.razor`
 
@@ -122,7 +129,7 @@ Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permi
 - **Encabezado:** restaurante y turno, nombre, personas y origen; a la derecha el estado y «Alergias de la mesa». Las alergias de toda la mesa salen en una fila debajo solo si hay alguna o si el selector está abierto.
 - **Pestañas de sillas:** «Toda la mesa» y una por silla, con su número de platillos y sus alergias. Son botones con `aria-pressed` en un grupo, no `role="tab"`: así no hace falta el manejo de flechas de un tablist. Elegir una silla también la vuelve la silla que pide en la carta. «Toda la mesa» no cambia la silla que pide.
 - **Fila de la silla (de la opción B):** con una silla elegida se ven sus alergias y el botón «+ Alergia», que abre el mismo `FlagPicker`. Si otra silla tiene un platillo que choca, se avisa «Revisa también las otras sillas», porque la pestaña lo esconde.
-- **Comanda por estado:** tres grupos, «Por mandar a cocina», «En cocina» y «Servido», cada uno con su vacío explicado. Cada platillo lleva su silla (S1, S2…), nota, precio y su acción a la vista: «Quitar» si no se ha mandado, «Servido» si está en cocina, con el segundo toque «Ya confirmé, servir» cuando choca. Lo que está en cocina dice «Mandado hace N min». El aviso de choque nombra la alergia y la silla.
+- **Comanda por estado:** tres grupos, «Por mandar a cocina», «En cocina» y «Servido», cada uno con su vacío explicado. Cada platillo lleva su silla (S1, S2…), nota, precio y su acción a la vista: «Quitar» si no se ha mandado, «Servido» si está en cocina, con el segundo toque «Ya confirmé, servir» cuando choca. Lo que está en cocina dice «Mandado hace N min». El aviso de choque nombra la alergia y la silla. El panel tiene fondo gris y cada grupo, fichas blancas con el color de su estado al borde (`--state`).
 - **Carta:** la ficha «Pidiendo: Silla N» reemplaza al selector «Para Silla N». Búsqueda sin acentos, filtros de dieta (Toda la carta, Sin mariscos, Sin gluten, Vegetariano) y, si la silla tiene alergias, la casilla «Ocultar lo que choca con sus alergias» (de la opción B), encendida de entrada. El contador dice cuántos platillos ocultó. Apagarla muestra los que chocan con su aviso. Cambiar de mesa limpia búsqueda, filtro, casilla, pestaña y vista móvil.
 - **Anchos:** por encima de 760 px del contenedor, comanda y carta (21.25 rem) conviven; por debajo se alternan con «Comanda» y «Carta · Silla N». Debajo de 480 px las pestañas van en un renglón con desplazamiento horizontal y la acción del platillo baja de renglón. El pulso usa la rejilla de `KpiGrid`, igual que las demás pantallas.
 - **Estados:** los filtros son rectángulos de esquinas de 8 px y 36 px de alto, no píldoras, con el número en su propia ficha. Los buscadores usan el foco nativo de `form-control`; el contorno de 3 px es solo para botones y enlaces. Un botón de contorno enfocado conserva su contorno; con el ratón encima, al pulsarlo o con `aria-expanded="true"` se rellena de verde con texto blanco. Antes se quedaba verde con el texto oscuro, porque la regla del color llevaba `!important`.

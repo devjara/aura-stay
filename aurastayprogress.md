@@ -11896,3 +11896,14 @@ El apartado 206 está en `develop` desde el PR #61. El usuario pidió añadir De
 - Hoy se marca solo con borde, para no confundirlo con el día elegido.
 
 **Comprobado:** la suite completa, 2899 pruebas correctas, y en el navegador con Brasa & Mar y Terraza Alba.
+
+## 208. Servicio: cupo al sentar sin reserva y colores · Claude · 29 de diciembre de 2026
+
+Pedido por el usuario, en `feature/table-booking-services` junto con el apartado 207.
+
+- **Corregido:** «Sentar sin reserva» no miraba el cupo. Ahora enseña sentados, reservados por llegar y libres del horario en curso, y no deja sentar un grupo que no cabe. El servidor lo comprueba otra vez.
+- Fuera de horario avisa y deja sentar, como antes.
+- «Sentar sin reserva» en verde y «Propinas» en ámbar.
+- La comanda tiene fondo gris; «Por mandar a cocina», «En cocina» y «Servido» resaltan en blanco con el color de su estado.
+
+**Comprobado:** la suite completa, 2903 pruebas correctas. En el navegador, los colores en claro y oscuro y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.

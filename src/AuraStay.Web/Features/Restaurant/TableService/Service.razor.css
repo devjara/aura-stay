@@ -12,6 +12,8 @@
 .service-page .btn-outline-primary { color: color-mix(in srgb, var(--primary-color) 35%, var(--default-text-color)) !important; }
 .service-page .btn-outline-primary:focus:not(:hover):not(:active):not([aria-expanded="true"]) { background: transparent !important; box-shadow: none; }
 .service-page .btn-outline-primary:is(:hover, :active, [aria-expanded="true"]):not(:disabled) { color: #fff !important; background: var(--primary-color) !important; border-color: var(--primary-color); }
+.service-page .service-tips { border-color: color-mix(in srgb, #f2be6e 75%, var(--default-border)) !important; background: color-mix(in srgb, #f2be6e 38%, var(--custom-white)) !important; color: color-mix(in srgb, #8a5310 15%, var(--default-text-color)) !important; }
+.service-page .service-tips:hover { background: color-mix(in srgb, #f2be6e 62%, var(--custom-white)) !important; }
 .service-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .service-table-select { display: flex; align-items: center; gap: .75rem; margin: 0; flex: 0 1 27rem; min-width: 0; font-size: .875rem; }
 .service-table-select > span { font-weight: 600; }
@@ -26,9 +28,6 @@
 :is(.service-layout, .service-placeholder).is-alone { grid-template-columns: minmax(0, 1fr); }
 .service-empty.service-placeholder-menu { align-items: flex-start; text-align: left; padding: 1rem; }
 .service-empty.service-placeholder-menu h2 { font-size: .9375rem; font-weight: 600; }
-.service-walkin { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; padding: 1.25rem; border: 1px solid var(--default-border); border-radius: .875rem; background: var(--custom-white); }
-.service-walkin label { display: flex; flex: 1 1 12rem; flex-direction: column; gap: .4rem; margin: 0; font-size: .8125rem; }
-.service-walkin label:nth-child(2) { flex: 0 1 7rem; }
 .service-empty { display: flex; flex-direction: column; align-items: center; gap: .75rem; padding: 3rem 1.25rem; text-align: center; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); color: var(--text-muted); }
 .service-empty > .ti { font-size: 2rem; }
 .service-empty h2 { margin: 0; color: var(--default-text-color); font-size: 1.125rem; }
@@ -47,7 +46,6 @@
     .service-table-select, .service-venue-turn { width: 100%; flex-basis: 100%; }
     .service-venue-select { max-width: 100%; width: 100%; }
     .service-turns { width: 100%; }
-    .service-walkin { padding: 1rem; }
     .service-placeholder { grid-template-columns: minmax(0, 1fr); }
     .service-mobile-table-select { flex-direction: column; align-items: stretch; }
 }
