@@ -1,4 +1,5 @@
 @using AuraStay.Web.Common.Ui
+@inject ILogger<VenueModal> Log
 
 @if (_overlay.IsMounted)
 {
@@ -118,7 +119,7 @@
                             <div class="venue-editor-schedule-heading">
                                 <div>
                                     <h3>Horarios de atención</h3>
-                                    <p class="venue-editor-help">Un turno por servicio. Elige los días y las horas de apertura y cierre.</p>
+                                    <p class="venue-editor-help">Un turno por servicio, con sus días y sus horas de apertura y cierre.</p>
                                 </div>
                                 <button type="button" class="btn btn-light" @onclick="AddShift">
                                     <i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar turno
@@ -133,17 +134,36 @@
                             <div class="venue-editor-shifts">
                                 @foreach (var shift in _shifts)
                                 {
-                                    <section class="venue-editor-section" @key="shift.Key" aria-label="@($"Turno de {shift.Period.Label().ToLowerInvariant()}")">
+                                    <section class="venue-editor-section" @key="shift.Key" aria-label="@(ServiceName(shift) is { } name ? $"Turno de {name.ToLowerInvariant()}" : "Turno sin servicio")">
                                         <div class="venue-editor-shift-heading">
                                             <div class="venue-editor-shift-period">
-                                                <label class="form-label" for="@($"vn-period-{shift.Key}")">Servicio</label>
-                                                <select id="@($"vn-period-{shift.Key}")" class="form-select" aria-label="Turno"
-                                                        value="@shift.Period" @onchange="e => OnPeriodChanged(shift, e)">
-                                                    @foreach (var period in MealPeriodText.All)
-                                                    {
-                                                        <option value="@period" @key="period">@period.Label()</option>
-                                                    }
-                                                </select>
+                                                @if (_addingTo == shift.Key)
+                                                {
+                                                    <form class="venue-editor-new-service" @onsubmit="() => AddServiceAsync(shift)" @onsubmit:preventDefault>
+                                                        <label class="form-label" for="vn-new-service">Servicio nuevo</label>
+                                                        <div>
+                                                            <input id="vn-new-service" class="form-control" maxlength="80" autocomplete="off" placeholder="Brunch, comida corrida…"
+                                                                   aria-describedby="vn-new-service-note" aria-invalid="@(_serviceError is null ? "false" : "true")" @bind="_newService" @bind:event="oninput" />
+                                                            <button type="submit" class="btn btn-primary" disabled="@(_addingBusy || string.IsNullOrWhiteSpace(_newService))">Agregar</button>
+                                                            <button type="button" class="btn btn-light" @onclick="CancelService">Cancelar</button>
+                                                        </div>
+                                                        <p id="vn-new-service-note" class="venue-editor-help" data-problem="@(_serviceError is null ? null : "")" role="status">@(_serviceError ?? "Quedará en Categorías para todos tus restaurantes.")</p>
+                                                    </form>
+                                                }
+                                                else
+                                                {
+                                                    <label class="form-label" for="@($"vn-service-{shift.Key}")">Servicio</label>
+                                                    <div class="venue-editor-service">
+                                                        <select id="@($"vn-service-{shift.Key}")" class="form-select" value="@(shift.ServiceId?.ToString() ?? "")" @onchange="e => OnServiceChanged(shift, e)">
+                                                            <option value="" disabled>Elige el servicio</option>
+                                                            @foreach (var option in Services)
+                                                            {
+                                                                <option value="@option.Id" @key="option.Id" disabled="@TakenElsewhere(shift, option.Id)">@option.Name</option>
+                                                            }
+                                                        </select>
+                                                        <button type="button" class="btn btn-light" @onclick="() => StartService(shift)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar servicio</button>
+                                                    </div>
+                                                }
                                             </div>
                                             <button type="button" class="btn btn-danger-light" aria-label="Quitar turno" @onclick="() => _shifts.Remove(shift)">
                                                 <i class="ti ti-trash me-1" aria-hidden="true"></i>Quitar
@@ -169,16 +189,16 @@
                                             <div class="venue-editor-time-pair">
                                                 <div>
                                                     <label class="form-label" for="@($"vn-open-{shift.Key}-display")">Apertura</label>
-                                                    <AppTimePicker Id="@($"vn-open-{shift.Key}")" Label="Hora de apertura" Value="shift.Open" Invalid="@(shift.Close <= shift.Open)" ValueChanged="time => shift.Open = time" />
+                                                    <AppTimePicker Id="@($"vn-open-{shift.Key}")" Label="Hora de apertura" Value="shift.Open" Invalid="Backwards(shift)" ValueChanged="time => shift.Open = time" />
                                                 </div>
                                                 <div>
                                                     <label class="form-label" for="@($"vn-close-{shift.Key}-display")">Cierre</label>
-                                                    <AppTimePicker Id="@($"vn-close-{shift.Key}")" Label="Hora de cierre" Value="shift.Close" Invalid="@(shift.Close <= shift.Open)" ValueChanged="time => shift.Close = time" />
+                                                    <AppTimePicker Id="@($"vn-close-{shift.Key}")" Label="Hora de cierre" Value="shift.Close" Invalid="Backwards(shift)" ValueChanged="time => shift.Close = time" />
                                                 </div>
                                             </div>
                                         </div>
 
-                                        @if (shift.Close <= shift.Open)
+                                        @if (Backwards(shift))
                                         {
                                             <p class="venue-editor-validation text-danger" role="status"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>La hora de cierre tiene que ser posterior a la de apertura.</p>
                                         }
@@ -194,9 +214,9 @@
                 </div>
 
                 <div class="modal-footer">
-                    <span class="venue-editor-footer-note">Los datos y horarios se guardan juntos.</span>
+                    <span class="venue-editor-footer-note" role="status" data-problem="@(Missing is null ? null : "")">@(Missing ?? "Los datos y horarios se guardan juntos.")</span>
                     <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
-                    <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="SubmitAsync">
+                    <button type="button" class="btn btn-primary" disabled="@(_busy || Missing is not null)" @onclick="SubmitAsync">
                         @if (_busy)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"><span class="visually-hidden">Guardando…</span></span>
@@ -230,10 +250,10 @@
     private sealed class ShiftDraft
     {
         public Guid Key { get; init; } = Guid.NewGuid();
-        public MealPeriod Period { get; set; }
-        public List<DayOfWeek> Days { get; set; } = [];
-        public TimeOnly Open { get; set; }
-        public TimeOnly Close { get; set; }
+        public Guid? ServiceId { get; set; }
+        public List<DayOfWeek> Days { get; set; } = [.. WeekDays.MondayFirst];
+        public TimeOnly? Open { get; set; }
+        public TimeOnly? Close { get; set; }
     }
 
     [Parameter]
@@ -246,6 +266,14 @@
     /// <summary>Abre directamente en la pestaña de horarios.</summary>
     [Parameter]
     public bool StartOnSchedules { get; set; }
+
+    /// <summary>Los servicios de Categorías.</summary>
+    [Parameter]
+    public IReadOnlyList<CategoryOption> Services { get; set; } = [];
+
+    /// <summary>Da de alta un servicio y devuelve su id.</summary>
+    [Parameter]
+    public Func<string, Task<Guid>>? OnAddService { get; set; }
 
     [Parameter]
     public EventCallback OnClose { get; set; }
@@ -269,6 +297,11 @@
     private bool _isActive = true;
     private bool _hasTableHistory;
     private List<ShiftDraft> _shifts = [];
+
+    private Guid? _addingTo;
+    private string _newService = "";
+    private string? _serviceError;
+    private bool _addingBusy;
 
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
@@ -295,6 +328,7 @@
     {
         _error = null;
         _busy = false;
+        CancelService();
         _tab = StartOnSchedules ? VenueTab.Schedules : VenueTab.General;
 
         if (Editing is { } venue)
@@ -313,7 +347,7 @@
             [
                 .. venue.OrderedSchedules.Select(s => new ShiftDraft
                 {
-                    Period = s.Period,
+                    ServiceId = s.Service.Id,
                     Days = [.. s.Days],
                     Open = s.OpenTime,
                     Close = s.CloseTime
@@ -332,36 +366,87 @@
             _isActive = true;
             _hasTableHistory = false;
 
-            _shifts = [NewShift(MealPeriod.Dinner)];
+            _shifts = [];
         }
     }
 
-    private static ShiftDraft NewShift(MealPeriod period) => new()
+    /// <summary>Lo primero que falta para poder guardar, o <c>null</c>.</summary>
+    private string? Missing
     {
-        Period = period,
-        Days = [.. WeekDays.MondayFirst],
-        Open = period switch
+        get
         {
-            MealPeriod.Breakfast => new TimeOnly(7, 0),
-            MealPeriod.Lunch => new TimeOnly(13, 0),
-            _ => new TimeOnly(19, 0)
-        },
-        Close = period switch
-        {
-            MealPeriod.Breakfast => new TimeOnly(11, 30),
-            MealPeriod.Lunch => new TimeOnly(17, 0),
-            _ => new TimeOnly(23, 0)
+            if (string.IsNullOrWhiteSpace(_name)) return "Escribe el nombre del restaurante.";
+            if (_shifts.Count == 0) return "Agrega al menos un turno en «Horarios por turno».";
+
+            foreach (var shift in _shifts)
+            {
+                if (ServiceName(shift) is not { } service) return "Elige el servicio de cada turno.";
+                if (shift.Days.Count == 0) return $"Marca los días de «{service}».";
+                if (shift.Open is null) return $"Pon la hora de apertura de «{service}».";
+                if (shift.Close is null) return $"Pon la hora de cierre de «{service}».";
+                if (Backwards(shift)) return $"Revisa las horas de «{service}».";
+            }
+
+            return null;
         }
-    };
+    }
 
-    /// <summary>Añade el primer turno que todavía no esté puesto.</summary>
-    private void AddShift()
+    private static bool Backwards(ShiftDraft shift) => shift.Close <= shift.Open;
+
+    private string? ServiceName(ShiftDraft shift) => Services.FirstOrDefault(s => s.Id == shift.ServiceId)?.Name;
+
+    private bool TakenElsewhere(ShiftDraft shift, Guid serviceId) => _shifts.Any(s => s != shift && s.ServiceId == serviceId);
+
+    private void AddShift() => _shifts.Add(new ShiftDraft());
+
+    private void StartService(ShiftDraft shift)
     {
-        var free = MealPeriodText.All.FirstOrDefault(
-            p => _shifts.All(s => s.Period != p),
-            MealPeriod.Dinner);
+        CancelService();
+        _addingTo = shift.Key;
+    }
 
-        _shifts.Add(NewShift(free));
+    private void CancelService()
+    {
+        _addingTo = null;
+        _newService = "";
+        _serviceError = null;
+    }
+
+    /// <summary>Da de alta el servicio y lo deja elegido. Si ya existía, solo lo elige.</summary>
+    private async Task AddServiceAsync(ShiftDraft shift)
+    {
+        var name = _newService.Trim();
+        if (_addingBusy || name.Length == 0 || OnAddService is null)
+            return;
+
+        _serviceError = null;
+        if (Services.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.CurrentCultureIgnoreCase)) is { } existing)
+        {
+            if (TakenElsewhere(shift, existing.Id))
+            {
+                _serviceError = $"«{existing.Name}» ya está en otro turno.";
+                return;
+            }
+
+            shift.ServiceId = existing.Id;
+            CancelService();
+            return;
+        }
+
+        _addingBusy = true;
+        try
+        {
+            shift.ServiceId = await OnAddService(name);
+            CancelService();
+        }
+        catch (Exception error)
+        {
+            _serviceError = Log.ReportAction(error);
+        }
+        finally
+        {
+            _addingBusy = false;
+        }
     }
 
     private void ToggleDay(ShiftDraft shift, DayOfWeek day)
@@ -373,10 +458,10 @@
     private static void SetEveryDay(ShiftDraft shift) =>
         shift.Days = [.. WeekDays.MondayFirst];
 
-    private static void OnPeriodChanged(ShiftDraft shift, ChangeEventArgs e)
+    private static void OnServiceChanged(ShiftDraft shift, ChangeEventArgs e)
     {
-        if (Enum.TryParse<MealPeriod>(e.Value?.ToString(), out var period))
-            shift.Period = period;
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+            shift.ServiceId = id;
     }
 
     private void OnNameChanged(string? value) => _name = value ?? "";
@@ -392,7 +477,7 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null)
+        if (OnSubmit is null || Missing is not null)
             return;
 
         _busy = true;
@@ -408,10 +493,10 @@
             _isActive,
             [
                 .. _shifts.Select(s => new VenueSchedule(
-                    s.Period,
+                    Services.First(x => x.Id == s.ServiceId).Tag(),
                     [.. WeekDays.MondayFirst.Where(s.Days.Contains)],
-                    s.Open,
-                    s.Close))
+                    s.Open!.Value,
+                    s.Close!.Value))
             ],
             _hasTableHistory);
 
@@ -425,6 +510,7 @@
 
     private static bool MentionsSchedule(string error) =>
         error.Contains("turno", StringComparison.OrdinalIgnoreCase)
+        || error.Contains("servicio", StringComparison.OrdinalIgnoreCase)
         || error.Contains("hora", StringComparison.OrdinalIgnoreCase)
         || error.Contains("día", StringComparison.OrdinalIgnoreCase);
 }

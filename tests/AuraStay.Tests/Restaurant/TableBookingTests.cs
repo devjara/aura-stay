@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.TableBookings;
@@ -30,7 +31,7 @@ public class TableBookingTests
     [Fact]
     public void Seatings_start_when_the_shift_opens_and_not_on_the_hour()
     {
-        var dinner = new VenueSchedule(MealPeriod.Dinner, EveryDay, At(18, 30), At(23, 0));
+        var dinner = new VenueSchedule(MealTags.Dinner, EveryDay, At(18, 30), At(23, 0));
 
         Assert.Equal(
             [At(18, 30), At(19, 30), At(20, 30), At(21, 30)],
@@ -43,7 +44,7 @@ public class TableBookingTests
     [Fact]
     public void The_last_seating_leaves_an_hour_before_closing()
     {
-        var lunch = new VenueSchedule(MealPeriod.Lunch, EveryDay, At(13, 0), At(16, 30));
+        var lunch = new VenueSchedule(MealTags.Lunch, EveryDay, At(13, 0), At(16, 30));
 
         Assert.Equal([At(13, 0), At(14, 0), At(15, 0)], SlotPlan.Of(lunch));
     }
@@ -55,7 +56,7 @@ public class TableBookingTests
     [Fact]
     public void A_shift_shorter_than_one_seating_offers_nothing()
     {
-        var sliver = new VenueSchedule(MealPeriod.Breakfast, EveryDay, At(7, 0), At(7, 30));
+        var sliver = new VenueSchedule(MealTags.Breakfast, EveryDay, At(7, 0), At(7, 30));
 
         Assert.Empty(SlotPlan.Of(sliver));
     }
@@ -66,7 +67,7 @@ public class TableBookingTests
     [Fact]
     public void An_invalid_shift_offers_nothing()
     {
-        var backwards = new VenueSchedule(MealPeriod.Dinner, EveryDay, At(22, 0), At(19, 0));
+        var backwards = new VenueSchedule(MealTags.Dinner, EveryDay, At(22, 0), At(19, 0));
 
         Assert.Empty(SlotPlan.Of(backwards));
     }
@@ -79,7 +80,7 @@ public class TableBookingTests
     public void A_shift_that_does_not_open_that_weekday_offers_no_slots()
     {
         var venue = VenueWith(24, new VenueSchedule(
-            MealPeriod.Dinner,
+            MealTags.Dinner,
             [DayOfWeek.Saturday, DayOfWeek.Sunday],
             At(19, 30),
             At(23, 0)));
@@ -100,14 +101,14 @@ public class TableBookingTests
     {
         var venue = VenueWith(
             48,
-            new VenueSchedule(MealPeriod.Dinner, EveryDay, At(19, 0), At(22, 0)),
-            new VenueSchedule(MealPeriod.Breakfast, EveryDay, At(7, 0), At(9, 0)));
+            new VenueSchedule(MealTags.Dinner, EveryDay, At(19, 0), At(22, 0)),
+            new VenueSchedule(MealTags.Breakfast, EveryDay, At(7, 0), At(9, 0)));
 
         var slots = SlotPlan.For(venue, new DateOnly(2026, 11, 30));
 
         Assert.Equal([At(7, 0), At(8, 0), At(19, 0), At(20, 0), At(21, 0)], slots.Select(s => s.Slot));
-        Assert.Equal(MealPeriod.Breakfast, slots[0].Period);
-        Assert.Equal(MealPeriod.Dinner, slots[^1].Period);
+        Assert.Equal(MealTags.Breakfast, slots[0].Service);
+        Assert.Equal(MealTags.Dinner, slots[^1].Service);
     }
 
     /// <summary>
@@ -116,10 +117,10 @@ public class TableBookingTests
     [Fact]
     public void An_hour_outside_every_shift_belongs_to_no_period()
     {
-        var venue = VenueWith(48, new VenueSchedule(MealPeriod.Dinner, EveryDay, At(19, 0), At(23, 0)));
+        var venue = VenueWith(48, new VenueSchedule(MealTags.Dinner, EveryDay, At(19, 0), At(23, 0)));
 
-        Assert.Equal(MealPeriod.Dinner, SlotPlan.PeriodAt(venue, At(20, 0)));
-        Assert.Null(SlotPlan.PeriodAt(venue, At(17, 0)));
+        Assert.Equal(MealTags.Dinner, SlotPlan.ServiceAt(venue, At(20, 0)));
+        Assert.Null(SlotPlan.ServiceAt(venue, At(17, 0)));
     }
 
     /// <summary>
@@ -133,7 +134,7 @@ public class TableBookingTests
     public void Capacity_crosses_from_available_to_nearly_full_at_eighty_per_cent(
         int booked, int max, string expected)
     {
-        var slot = new SlotCapacity(At(20, 30), MealPeriod.Dinner, booked, max);
+        var slot = new SlotCapacity(At(20, 30), MealTags.Dinner, booked, max);
 
         Assert.Equal(expected, slot.Label);
     }
@@ -144,7 +145,7 @@ public class TableBookingTests
     [Fact]
     public void An_overbooked_slot_never_reports_negative_seats()
     {
-        var slot = new SlotCapacity(At(20, 30), MealPeriod.Dinner, 54, 48);
+        var slot = new SlotCapacity(At(20, 30), MealTags.Dinner, 54, 48);
 
         Assert.Equal(0, slot.Remaining);
         Assert.Equal(100, slot.Percent);
@@ -158,7 +159,7 @@ public class TableBookingTests
     [Fact]
     public void A_venue_without_capacity_does_not_divide_by_zero()
     {
-        var slot = new SlotCapacity(At(13, 0), MealPeriod.Lunch, 0, 0);
+        var slot = new SlotCapacity(At(13, 0), MealTags.Lunch, 0, 0);
 
         Assert.Equal(0, slot.Percent);
         Assert.False(slot.IsFull);
@@ -168,8 +169,8 @@ public class TableBookingTests
     [Fact]
     public void The_slot_chip_shows_the_seats_that_are_left()
     {
-        Assert.Equal("19:30 · 16 disp.", new SlotCapacity(At(19, 30), MealPeriod.Dinner, 32, 48).ChipLabel);
-        Assert.Equal("19:30 · lleno", new SlotCapacity(At(19, 30), MealPeriod.Dinner, 48, 48).ChipLabel);
+        Assert.Equal("19:30 · 16 disp.", new SlotCapacity(At(19, 30), MealTags.Dinner, 32, 48).ChipLabel);
+        Assert.Equal("19:30 · lleno", new SlotCapacity(At(19, 30), MealTags.Dinner, 48, 48).ChipLabel);
     }
 
     /// <summary>
@@ -180,7 +181,7 @@ public class TableBookingTests
     {
         var closed = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
         var empty = new VenueOccupancy(Guid.NewGuid(), "Olivo", 0, 0,
-            new SlotCapacity(At(13, 30), MealPeriod.Lunch, 0, 36));
+            new SlotCapacity(At(13, 30), MealTags.Lunch, 0, 36));
 
         Assert.True(closed.IsClosed);
         Assert.False(empty.IsClosed);
@@ -194,9 +195,9 @@ public class TableBookingTests
     {
         var closed = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
         var empty = new VenueOccupancy(Guid.NewGuid(), "Olivo", 0, 0,
-            new SlotCapacity(At(13, 30), MealPeriod.Lunch, 0, 36));
+            new SlotCapacity(At(13, 30), MealTags.Lunch, 0, 36));
         var busy = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 7,
-            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48));
+            new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48));
 
         Assert.False(closed.IsEmpty);
         Assert.True(empty.IsEmpty);
@@ -210,7 +211,7 @@ public class TableBookingTests
     public void The_meter_names_its_hour_as_the_peak()
     {
         var busy = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 7,
-            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48));
+            new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48));
 
         Assert.Equal("Pico 20:30 · 11 / 48", busy.PeakLabel);
         Assert.Equal("11 comensales", busy.GuestsLabel);
@@ -222,7 +223,7 @@ public class TableBookingTests
     public void A_venue_with_one_table_reads_in_the_singular()
     {
         var one = new VenueOccupancy(Guid.NewGuid(), "Alba", 1, 1,
-            new SlotCapacity(At(8, 0), MealPeriod.Breakfast, 1, 90));
+            new SlotCapacity(At(8, 0), MealTags.Breakfast, 1, 90));
 
         Assert.Equal("1 comensal", one.GuestsLabel);
         Assert.Equal("1 mesa", one.ReservationsLabel);
@@ -235,13 +236,13 @@ public class TableBookingTests
     public void The_mini_chart_only_draws_seatings_that_have_people()
     {
         var venue = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 4,
-            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48),
+            new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48),
             Slots:
             [
-                new SlotCapacity(At(18, 30), MealPeriod.Dinner, 6, 48),
-                new SlotCapacity(At(19, 30), MealPeriod.Dinner, 0, 48),
-                new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48),
-                new SlotCapacity(At(21, 30), MealPeriod.Dinner, 0, 48)
+                new SlotCapacity(At(18, 30), MealTags.Dinner, 6, 48),
+                new SlotCapacity(At(19, 30), MealTags.Dinner, 0, 48),
+                new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48),
+                new SlotCapacity(At(21, 30), MealTags.Dinner, 0, 48)
             ]);
 
         Assert.Equal([At(18, 30), At(20, 30)], venue.BookedSlots.Select(s => s.Slot));
@@ -256,9 +257,9 @@ public class TableBookingTests
         var venue = new VenueOccupancy(Guid.NewGuid(), "Alba", 9, 3, null,
             Slots:
             [
-                new SlotCapacity(At(20, 30), MealPeriod.Dinner, 4, 90),
-                new SlotCapacity(At(7, 0), MealPeriod.Breakfast, 2, 90),
-                new SlotCapacity(At(13, 0), MealPeriod.Lunch, 3, 90)
+                new SlotCapacity(At(20, 30), MealTags.Dinner, 4, 90),
+                new SlotCapacity(At(7, 0), MealTags.Breakfast, 2, 90),
+                new SlotCapacity(At(13, 0), MealTags.Lunch, 3, 90)
             ]);
 
         Assert.Equal([At(7, 0), At(13, 0), At(20, 30)], venue.BookedSlots.Select(s => s.Slot));
@@ -270,7 +271,7 @@ public class TableBookingTests
     [Fact]
     public void A_bar_tooltip_stands_on_its_own()
     {
-        var slot = new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48);
+        var slot = new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48);
 
         Assert.Equal("20:30 · 11 / 48 comensales (23 %)", slot.DetailLabel);
     }
@@ -280,7 +281,7 @@ public class TableBookingTests
     public void The_card_states_the_seating_capacity()
     {
         var venue = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 4,
-            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48));
+            new SlotCapacity(At(20, 30), MealTags.Dinner, 11, 48));
 
         Assert.Equal("Cap. 48/turno", venue.CapacityLabel);
         Assert.Equal(23, venue.Percent);
@@ -323,7 +324,7 @@ public class TableBookingTests
     [InlineData(54, 48, "Sin lugares")]
     public void The_agenda_headlines_the_seats_that_are_left(int booked, int max, string expected)
     {
-        var slot = new SlotCapacity(At(20, 30), MealPeriod.Dinner, booked, max);
+        var slot = new SlotCapacity(At(20, 30), MealTags.Dinner, booked, max);
 
         Assert.Equal(expected, slot.RemainingLabel);
     }
@@ -337,7 +338,7 @@ public class TableBookingTests
     [InlineData(48, 48, "danger")]
     public void Every_capacity_cue_agrees_on_the_colour(int booked, int max, string colour)
     {
-        var slot = new SlotCapacity(At(20, 30), MealPeriod.Dinner, booked, max);
+        var slot = new SlotCapacity(At(20, 30), MealTags.Dinner, booked, max);
 
         Assert.Contains(colour, slot.BadgeClass);
         Assert.Equal($"bg-{colour}", slot.BarClass);
@@ -528,7 +529,7 @@ public class TableBookingTests
             Date = date,
             Search = "Toledo",
             Status = TableStatusFilter.NoShow,
-            Period = MealPeriod.Dinner,
+            ServiceId = MealTags.Dinner.Id,
             VenueId = Guid.NewGuid()
         }.Cleared();
 
@@ -581,7 +582,7 @@ public class TableBookingTests
     public void The_seating_summary_counts_live_tables_only()
     {
         var group = new SlotAgenda.SlotGroup(
-            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 9, 48),
+            new SlotCapacity(At(20, 30), MealTags.Dinner, 9, 48),
             [
                 BookingWith(TableStatus.Pending, party: 2),
                 BookingWith(TableStatus.Confirmed, party: 3),
@@ -603,7 +604,7 @@ public class TableBookingTests
     public void A_cancelled_table_raises_no_kitchen_alert()
     {
         var group = new SlotAgenda.SlotGroup(
-            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 2, 48),
+            new SlotCapacity(At(20, 30), MealTags.Dinner, 2, 48),
             [
                 BookingWith(TableStatus.Cancelled, notes: "Alergia a mariscos"),
                 BookingWith(TableStatus.Confirmed, notes: "Sin gluten")
@@ -620,11 +621,11 @@ public class TableBookingTests
     public void A_venue_header_adds_up_its_own_seatings()
     {
         var lunch = new SlotAgenda.SlotGroup(
-            new SlotCapacity(At(13, 30), MealPeriod.Lunch, 4, 36),
+            new SlotCapacity(At(13, 30), MealTags.Lunch, 4, 36),
             [BookingWith(TableStatus.Confirmed, party: 4)]);
 
         var dinner = new SlotAgenda.SlotGroup(
-            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 2, 36),
+            new SlotCapacity(At(20, 30), MealTags.Dinner, 2, 36),
             [
                 BookingWith(TableStatus.Pending, party: 2),
                 BookingWith(TableStatus.Cancelled, party: 9)
@@ -644,7 +645,7 @@ public class TableBookingTests
     public void A_single_diner_reads_in_the_singular_in_the_agenda()
     {
         var group = new SlotAgenda.SlotGroup(
-            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 1, 48),
+            new SlotCapacity(At(20, 30), MealTags.Dinner, 1, 48),
             [BookingWith(TableStatus.Confirmed, party: 1)]);
 
         Assert.Equal("1 mesa", group.TablesLabel);

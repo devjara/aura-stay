@@ -48,6 +48,15 @@ public static class LostTags
     public static CategoryTag Named(string name) => All.Single(x => x.Name == name);
 }
 
+/// <summary>Los servicios del restaurante de la base de pruebas.</summary>
+public static class MealTags
+{
+    public static readonly CategoryTag Breakfast = SeedCategories.Tag(41, "Desayuno", CategoryTone.Sand);
+    public static readonly CategoryTag Lunch = SeedCategories.Tag(42, "Comida", CategoryTone.Green);
+    public static readonly CategoryTag Dinner = SeedCategories.Tag(43, "Cena", CategoryTone.Lilac);
+    public static IReadOnlyList<CategoryTag> All => [Breakfast, Lunch, Dinner];
+}
+
 /// <summary>Las filas que respaldan a las categorías de arriba.</summary>
 public static class SeedCategories
 {
@@ -60,7 +69,8 @@ public static class SeedCategories
             (CategoryCatalog.Dishes, DishTags.All),
             (CategoryCatalog.Services, ServiceTags.All),
             (CategoryCatalog.Supplies, SupplyTags.All),
-            (CategoryCatalog.LostItems, LostTags.All)
+            (CategoryCatalog.LostItems, LostTags.All),
+            (CategoryCatalog.MealServices, MealTags.All)
         }.SelectMany(group => group.Tags.Select(tag => new E.Category
         {
             Id = tag.Id,

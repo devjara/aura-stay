@@ -11808,3 +11808,45 @@ En la misma rama `feature/unit-cleaning`, sin commit. El usuario revisó Limpiez
 **Sin probar en el navegador:** el cierre Z y el corte X, la propina «Otro» y el reloj del portal del huésped.
 
 **«Host desconocido» al reservar mesa:** no es la reserva. El webhook de ejemplo «n8n Producción» sigue activo y apunta a un servidor inexistente; la aplicación lo captura, pero Visual Studio se detiene. Se resuelve apagándolo. El webhook «Avisos» respondió 404 en su último envío: revisar que el flujo siga publicado.
+
+## 201. Observaciones: Caja y Reportes · Claude · 29 de diciembre de 2026
+
+Segundo lote del apartado 200. Limpieza y el primer lote van en el PR #58.
+
+- **Caja:** buscador y paginador en Salidas del turno y Mis cortes; Excel y PDF de los cortes. El corte tampoco se confirma si el fondo que queda supera lo contado.
+- **Reportes:** el resumen financiero está encima de las pestañas; Canales y Operación diaria usan la misma tabla que Reservas.
+
+**Comprobado:** la suite completa, 2727 pruebas correctas. En el navegador, con la caja abierta y sin guardar nada: buscador, cierre Z sin responsable, aviso del corte X y las tres pestañas de Reportes. El último retoque de color y del fondo, el orden de «En casa» y la descarga del Excel y el PDF no se vieron en pantalla.
+
+**Decisión pendiente:** redes sociales en KPI y Metas. No hay datos de Meta conectados: o se espera a la conexión o se capturan a mano.
+
+**Para continuar:** los demás puntos sin maqueta del apartado 200 y, después, las maquetas.
+
+## 202. Tarjetas de restaurantes · Claude · 29 de diciembre de 2026
+
+El usuario pidió empezar por aquí: con un solo restaurante la tarjeta ocupaba media pantalla. Maqueta aprobada el mismo día («me gusta»), en `docs/design/venue-cards/`.
+
+- Un solo restaurante: ficha a todo el ancho, con el horario de la semana y sin filtros.
+- Varios: tarjetas con mesa ilustrada, si está abierto ahora y los días de cada turno.
+- Desde las tarjetas ya se puede cambiar el horario, desactivar y eliminar.
+
+**Comprobado:** en el navegador, la ficha única con una compilación de prueba que cargaba solo el primero, porque la base tiene cuatro.
+
+**Para continuar:** Caja y Reportes (apartado 201) y estas tarjetas están en `feature/cash-reports`, sin commit.
+
+## 203. Servicios del restaurante en Categorías · Claude · 29 de diciembre de 2026
+
+El usuario preguntó de dónde salían Desayuno, Comida y Cena: eran una lista fija en el código. Aprobó pasarla a Categorías.
+
+- Categorías tiene una sexta lista, «Servicios del restaurante». Se renombran, se ordenan, se quitan y llevan color propio.
+- El modal ofrece esa lista y «Agregar servicio» ahí mismo. Las horas empiezan vacías y no se guarda hasta ponerlas.
+- Tarjetas, tabla, filtros, reservas de mesa y carta pública usan el nombre y el color del servicio.
+- La migración `RestaurantServices` está aplicada en `AuraStay`: los 45 horarios siguen con su día, servicio y horas.
+
+**Cuidado:** DEV usa la misma base con el código anterior. Restaurante, Mesas y la carta fallan allí hasta que esta rama llegue a `develop`.
+
+**Comprobado:** la suite completa, 2871 pruebas correctas. En el navegador, alta de «Brunch» desde el modal, Categorías, tarjetas y Mesas; el servicio de prueba se borró.
+
+**Por aprobar:** la maqueta de «Aforo por restaurante», en `docs/design/venue-occupancy/`.
+
+**Para continuar:** los apartados 201, 202 y este están en `feature/cash-reports`, sin commit.

@@ -55,9 +55,7 @@
                                     @slot.Capacity.Slot.ToString("HH\\:mm")
                                 </span>
 
-                                <span class="badge @slot.Capacity.Period.BadgeClass() fs-10">
-                                    <i class="@slot.Capacity.Period.Icon() me-1"></i>@slot.Capacity.Period.Label()
-                                </span>
+                                <CategoryChip Label="slot.Capacity.Service.Label" />
 
                                 @if (slot.Phase is SlotPhase.Current)
                                 {

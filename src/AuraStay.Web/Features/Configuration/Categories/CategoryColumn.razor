@@ -74,6 +74,8 @@
                                         }
                                     </div>
                                 </div>
+                                @if (Info.Subdivided)
+                                {
                                 <div class="cat-field cat-field--wide" role="group" aria-labelledby="@Id("subs")">
                                     <span id="@Id("subs")" class="cat-label">Subcategorías <span>(opcional)</span></span>
                                     <div class="cat-subs">
@@ -91,6 +93,7 @@
                                         </div>
                                     </div>
                                 </div>
+                                }
                             </fieldset>
                     @if (_leave is not null)
                     {

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Un solo restaurante</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.btn{font:inherit;cursor:pointer;border-radius:10px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.btn:disabled{color:#5b6878;background:#f1f5f9;cursor:not-allowed}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+button:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #0f2440; padding: clamp(12px, 2vw, 24px); box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px">
+<div><h1 style="margin: 0; font-size: 24px; font-weight: 600">Restaurantes y menús</h1><span style="font-size: 14px; color: #526073">Martes 29 de diciembre, 14:10</span></div>
+<button type="button" class="btn main">Nuevo restaurante</button>
+</header>
+<div role="group" aria-label="Pestañas" style="display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #fff"><button type="button" class="btn" aria-pressed="true" style="border-color: transparent; background: #d9eeeb; color: #0b5a54">Restaurantes</button><button type="button" class="btn" aria-pressed="false" style="border-color: transparent">Carta digital</button></div>
+<article style="background: #fff; border-radius: 16px; overflow: hidden; display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 320px; background: {{one.tint}}; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<img src="tables/table-square.webp" alt="" style="width: 100%; max-width: 330px; height: auto; align-self: center">
+<div><h2 style="margin: 0; font-size: 28px; font-weight: 600">{{one.name}}</h2><span style="font-size: 16px; color: #475569">{{one.kind}}</span></div>
+<span style="align-self: flex-start; padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; background: {{one.stBg}}; color: {{one.stInk}}">{{one.now}}</span>
+</div>
+<div style="flex: 999 1 600px; min-width: 0; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 24px">
+<section style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px"><h3 style="margin: 0; font-size: 18px; font-weight: 600">Horario de la semana</h3><button type="button" class="btn">Cambiar horarios</button></div>
+<div style="overflow-x: auto"><div style="min-width: 600px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: grid; grid-template-columns: 96px repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end"><span></span><sc-for list="{{week}}" as="w" hint-placeholder-count="7"><span style="text-align: center; font-size: 14px; color: {{w.ink}}; font-weight: {{w.weight}}"><span style="display: block; font-size: 12px; min-height: 16px">{{w.tag}}</span>{{w.d}}</span></sc-for></div>
+<sc-for list="{{one.shifts}}" as="s" hint-placeholder-count="2"><div style="display: grid; grid-template-columns: 96px repeat(7, minmax(0, 1fr)); gap: 6px; align-items: stretch"><strong style="align-self: center; font-size: 15px; color: {{s.ink}}">{{s.label}}</strong>
+<sc-for list="{{s.days}}" as="d" hint-placeholder-count="7"><div style="border-radius: 10px; padding: 14px 4px; text-align: center; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; background: {{d.bg}}; color: {{d.ink}}; border: 1.5px {{d.dash}} {{d.line}}"><sc-if value="{{d.on}}" hint-placeholder-val="{{true}}"><strong style="display: block; font-weight: 600">{{s.from}}</strong>{{s.to}}</sc-if><sc-if value="{{d.off}}" hint-placeholder-val="{{false}}">Cierra</sc-if></div></sc-for></div></sc-for>
+</div></div>
+</section>
+<dl style="margin: 0; padding: 18px 0; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 2px"><dt style="font-size: 13px; color: #526073">Capacidad por turno</dt><dd style="margin: 0; font-size: 16px; font-weight: 600">48 personas</dd></div><div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 2px"><dt style="font-size: 13px; color: #526073">Vestimenta</dt><dd style="margin: 0; font-size: 16px; font-weight: 600">Resort elegante</dd></div><div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 2px"><dt style="font-size: 13px; color: #526073">Carta</dt><dd style="margin: 0; font-size: 16px; font-weight: 600">14 platillos</dd></div><div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 2px"><dt style="font-size: 13px; color: #526073">Menú en PDF</dt><dd style="margin: 0; font-size: 16px; font-weight: 600">Cargado</dd></div>
+</dl>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><button type="button" class="btn main">Ver carta</button><button type="button" class="btn">Ver PDF</button><button type="button" class="btn">Editar restaurante</button></div>
+</div>
+</article>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":650}}'>
+class Component extends DCLogic {
+renderVals() {
+const all = [0,1,2,3,4,5,6], names = ['L','M','X','J','V','S','D'], full = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'], today = 1;
+const B = ['Desayuno','#fdf0d5','#7a4b00'], C = ['Comida','#d9eeeb','#0b5a54'], N = ['Cena','#e6e3f7','#433a8a'];
+const green = ['#dcf3e4','#14603a'], gray = ['#ffffff','#475569'];
+const shift = (p, from, to, open, note) => ({ label: p[0], bg: p[1], ink: p[2], from, to, note,
+days: all.map(i => { const on = open.includes(i); return { on, off: !on, n: names[i], say: full[i] + (on ? ', abierto' : ', cerrado'), bg: on ? p[1] : '#ffffff', ink: on ? p[2] : '#5b6878', line: on ? p[1] : '#cbd5e1', dash: on ? 'solid' : 'dashed', cut: on ? 'none' : 'line-through', ring: i === today ? '0 0 0 2px #ffffff, 0 0 0 4px #0f766e' : 'none' }; }) });
+const v = (name, kind, art, tint, st, now, facts, pdf, shifts) => ({ name, kind, art: 'tables/table-' + art + '.webp', tint, stBg: st[0], stInk: st[1], now, facts, pdf, noPdf: !pdf, shifts });
+const list = [
+v('Brasa & Mar', 'Parrilla y mar', 'square', '#fbeee3', green, 'Abierto: comida hasta las 16:30', '48 personas por turno · Resort elegante · 14 platillos', true, [shift(C,'13:00','16:30',all,'Todos los días'), shift(N,'18:30','23:00',all,'Todos los días')]),
+v('Olivo', 'Mediterránea', 'round', '#e8f1e4', green, 'Abierto: comida hasta las 17:00', '36 personas por turno · Casual elegante · 10 platillos', false, [shift(C,'13:30','17:00',all,'Todos los días'), shift(N,'19:00','23:30',[2,3,4,5,6],'Cierra lunes y martes')]),
+v('Koji', 'Alta cocina asiática', 'round', '#ece9f8', gray, 'Hoy no abre. Mañana, desde las 19:30', '24 personas por turno · Resort elegante · 9 platillos', false, [shift(N,'19:30','23:00',[2,3,4,5,6],'Cierra lunes y martes')]),
+v('Terraza Alba', 'Desayunos y panadería', 'long', '#fdf3dc', green, 'Abierto: comida hasta las 17:30', '60 personas por turno · Casual · 11 platillos', false, [shift(B,'07:00','11:30',all,'Todos los días'), shift(C,'12:30','17:30',all,'Todos los días')])
+];
+const n = Number(this.props.count ?? '1');
+return { one: list[0], venues: list.slice(0, n), basis: n === 3 ? '400px' : '520px', week: full.map((d, i) => ({ d: d.slice(0, 3), ink: i === today ? '#0b5a54' : '#526073', weight: i === today ? 700 : 500, tag: i === today ? 'Hoy' : '' })) };
+}
+}
+</script>
+</body>
+</html>

@@ -143,7 +143,7 @@ Una hora. Es lo que impide ofrecer una sentada a las 22:45 en una cocina que cie
 
 Solo de los turnos que abren ese día de la semana: un martes no se puede reservar en un turno que solo opera de miércoles a domingo.
 
-#### `SlotPlan.PeriodAt()`
+#### `SlotPlan.ServiceAt()`
 
 
 Devuelve `null` si ningún turno la cubre, que es lo que pasa con una reserva vieja cuyo horario cambió después. La fila la enseña igual: la mesa existió aunque el turno ya no.
@@ -532,7 +532,7 @@ siguen protegidos por el calendario compartido. Los días deshabilitados
 se atenúan con una regla global acotada a la presencia de `.tb-editor`,
 porque Flatpickr monta el popup fuera del componente.
 
-Los horarios se agrupan por `MealPeriod`, ordenados por hora. Cada grupo
+Los horarios se agrupan por servicio, ordenados por hora. Cada grupo
 indica cuántos horarios tienen cupo para el tamaño de la mesa; cada opción
 muestra hora, lugares restantes y si cabe el grupo o cuántos lugares faltan.
 Los horarios insuficientes no seleccionados se deshabilitan. Si una mesa
@@ -783,9 +783,9 @@ En `@using AuraStay.Web.Features.Restaurant.Menus.Models`:
 
 Los centros los sirve la carta: una sola lista de restaurantes.
 
-En `@using MealPeriod = AuraStay.Web.Common.Domain.MealPeriod`:
+En `@using TableStatus = AuraStay.Web.Common.Domain.TableStatus`:
 
-MealPeriod y TableStatus son del dominio y se importan sueltos, no el
+TableStatus es del dominio y se importa suelto, no el
 namespace entero: Common.Domain trae BookingStatus y BookingSource con
 nombres que también existen en Bookings.Models, y las dos importaciones
 juntas dejarían varios nombres ambiguos. Misma precaución que en la carta.

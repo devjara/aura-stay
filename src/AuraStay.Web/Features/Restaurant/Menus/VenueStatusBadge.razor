@@ -1,0 +1,7 @@
+<span class="venue-status" data-open="@(Status.IsOpen ? "" : null)">@Status.Text</span>
+
+@code {
+    [Parameter, EditorRequired] public Venue Venue { get; set; } = default!;
+    [Parameter, EditorRequired] public DateTime Now { get; set; }
+    private VenueStatus Status => VenueHours.StatusAt(Venue, Now);
+}

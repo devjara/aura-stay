@@ -66,7 +66,7 @@ public static class TableBookingRules
         [
             .. SlotPlan.For(venue, date).Select(s => new SlotCapacity(
                 s.Slot,
-                s.Period,
+                s.Service,
                 taken.Where(r => r.Slot == s.Slot).Sum(r => r.PartySize),
                 venue.MaxCapacityPerSlot))
         ];

@@ -114,7 +114,7 @@ public partial class CategoryColumn
         _newName = "";
         try
         {
-            await Store.SaveAsync(new(null, Info.Catalog, name, CategoryRules.NextTone(_cards.Count), []));
+            await Store.SaveAsync(new(null, Info.Catalog, name, CategoryRules.NextTone(_cards.Select(c => c.Option.Tone)), []));
             _added = $"Se agregó «{name}». Puedes escribir otra.";
             _search = "";
             await RefreshAsync();
@@ -286,6 +286,7 @@ public partial class CategoryColumn
     {
         CategoryCatalog.Units => EmptyArt.Units,
         CategoryCatalog.Dishes => EmptyArt.Dishes,
+        CategoryCatalog.MealServices => EmptyArt.Venues,
         CategoryCatalog.Services => EmptyArt.Services,
         CategoryCatalog.Supplies => EmptyArt.Supplies,
         _ => EmptyArt.LostProperty

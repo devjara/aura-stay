@@ -3,9 +3,9 @@ using AuraStay.Web.Common.Security;
 
 namespace AuraStay.Web.Features.Configuration.Categories.Models;
 
-/// <summary>Cómo se presenta un catálogo y qué permisos pide.</summary>
+/// <summary>Cómo se presenta un catálogo, qué permisos pide y si admite subcategorías.</summary>
 public sealed record CatalogInfo(CategoryCatalog Catalog, string Key, string Name, string Section, string Meaning, string Hint,
-    string Singular, string Plural, string ViewModule, string EditModule, string EditLabel, string Example)
+    string Singular, string Plural, string ViewModule, string EditModule, string EditLabel, string Example, bool Subdivided = true)
 {
     /// <summary>«4 platillos», «1 platillo» o «Sin usar».</summary>
     public string Uses(int count) => count == 0 ? "Sin usar" : Counted(count);
@@ -13,7 +13,7 @@ public sealed record CatalogInfo(CategoryCatalog Catalog, string Key, string Nam
     public string Counted(int count) => $"{count:N0} {(count == 1 ? Singular : Plural)}";
 }
 
-/// <summary>Los cinco catálogos, en el orden en que los enseña la pantalla.</summary>
+/// <summary>Los seis catálogos, en el orden en que los enseña la pantalla.</summary>
 public static class CategoryCatalogs
 {
     public static readonly IReadOnlyList<CatalogInfo> All =
@@ -27,6 +27,9 @@ public static class CategoryCatalogs
         new(CategoryCatalog.Dishes, "dishes", "Platillos", "Restaurante",
             "Las secciones de tu carta. Se ven en Menús, Comandas y la carta pública.", "Será una sección de la carta que ve el comensal.",
             "platillo", "platillos", ModuleAccess.Restaurant, ModuleAccess.Restaurant, "Restaurante", "entradas, postres, bebidas…"),
+        new(CategoryCatalog.MealServices, "meal-services", "Servicios del restaurante", "Restaurante",
+            "Los turnos que ofreces. Se ven en los horarios, las reservas de mesa y la carta pública.", "Será un turno que cada restaurante puede ofrecer.",
+            "horario", "horarios", ModuleAccess.Restaurant, ModuleAccess.Restaurant, "Restaurante", "desayuno, brunch, cena…", Subdivided: false),
         new(CategoryCatalog.Services, "services", "Servicios", "Módulos",
             "Lo que el huésped puede pedir. Se ven en el catálogo y en su portal.", "Será un grupo de servicios en el portal del huésped.",
             "servicio", "servicios", ModuleAccess.Bookings, ModuleAccess.Pricing, "Tarifas", "spa, asistencia, mantenimiento…"),
@@ -65,8 +68,12 @@ public static class CategoryRules
         (CategoryTone.Lilac, "Lila"), (CategoryTone.Sand, "Arena"), (CategoryTone.Pink, "Rosa")
     ];
 
-    /// <summary>El color que toca a la siguiente categoría de un catálogo que ya tiene <paramref name="count"/>.</summary>
-    public static CategoryTone NextTone(int count) => Tones[count % Tones.Count].Tone;
+    /// <summary>El color menos usado de un catálogo, para la siguiente categoría.</summary>
+    public static CategoryTone NextTone(IEnumerable<CategoryTone> used)
+    {
+        var taken = used.ToList();
+        return Tones.MinBy(t => taken.Count(x => x == t.Tone)).Tone;
+    }
 
     /// <summary>El primer motivo por el que no se puede guardar, o <c>null</c>.</summary>
     public static string? Validate(CategoryDraft draft)
@@ -87,6 +94,9 @@ public static class CategoryRules
 
         if (names.Distinct(StringComparer.CurrentCultureIgnoreCase).Count() != names.Count)
             return "Hay dos subcategorías con el mismo nombre.";
+
+        if (names.Count > 0 && !CategoryCatalogs.For(draft.Catalog).Subdivided)
+            return "Los servicios del restaurante no llevan subcategorías.";
 
         return null;
     }

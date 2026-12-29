@@ -77,7 +77,7 @@ public sealed record TableBooking(
 /// <summary>
 /// El cupo de un horario concreto en un restaurante.
 /// </summary>
-public sealed record SlotCapacity(TimeOnly Slot, MealPeriod Period, int Booked, int Max)
+public sealed record SlotCapacity(TimeOnly Slot, CategoryTag Service, int Booked, int Max)
 {
     /// <summary>Lugares que quedan. Nunca negativo.</summary>
     public int Remaining => Math.Max(0, Max - Booked);
@@ -269,7 +269,7 @@ public static class SlotPlan
     /// <summary>
     /// Todos los horarios de un restaurante en una fecha, en orden.
     /// </summary>
-    public static IReadOnlyList<(MealPeriod Period, TimeOnly Slot)> For(Venue venue, DateOnly date)
+    public static IReadOnlyList<(CategoryTag Service, TimeOnly Slot)> For(Venue venue, DateOnly date)
     {
         var day = date.DayOfWeek;
 
@@ -277,14 +277,14 @@ public static class SlotPlan
         [
             .. venue.Schedules
                 .Where(s => s.OpensOn(day))
-                .SelectMany(s => Of(s).Select(slot => (s.Period, Slot: slot)))
+                .SelectMany(s => Of(s).Select(slot => (s.Service, Slot: slot)))
                 .OrderBy(x => x.Slot)
         ];
     }
 
-    /// <summary>A qué turno pertenece una hora en este restaurante.</summary>
-    public static MealPeriod? PeriodAt(Venue venue, TimeOnly slot) =>
-        venue.Schedules.FirstOrDefault(s => slot >= s.OpenTime && slot < s.CloseTime)?.Period;
+    /// <summary>A qué servicio pertenece una hora en este restaurante.</summary>
+    public static CategoryTag? ServiceAt(Venue venue, TimeOnly slot) =>
+        venue.Schedules.FirstOrDefault(s => slot >= s.OpenTime && slot < s.CloseTime)?.Service;
 }
 
 /// <summary>

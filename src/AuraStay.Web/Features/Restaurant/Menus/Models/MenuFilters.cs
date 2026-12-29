@@ -10,15 +10,6 @@ public enum VenueScope
     All
 }
 
-/// <summary>Filtro por turno, con un «todos» delante.</summary>
-public enum MealPeriodFilter
-{
-    All,
-    Breakfast,
-    Lunch,
-    Dinner
-}
-
 /// <summary>Cómo se enseña la lista de centros.</summary>
 public enum VenueLayout
 {
@@ -33,7 +24,8 @@ public sealed record VenueFilter
 
     public VenueScope Scope { get; init; } = VenueScope.Active;
 
-    public MealPeriodFilter Period { get; init; } = MealPeriodFilter.All;
+    /// <summary><c>null</c> = todos los servicios.</summary>
+    public Guid? ServiceId { get; init; }
 
     /// <summary>
     /// Tabla o tarjetas.
@@ -44,11 +36,11 @@ public sealed record VenueFilter
     public bool HasAnyFilter =>
         !string.IsNullOrWhiteSpace(Search)
         || Scope != VenueScope.Active
-        || Period != MealPeriodFilter.All;
+        || ServiceId is not null;
 
     public bool Matches(Venue venue)
     {
-        if (!MatchesSearch(venue) || !MatchesPeriod(venue))
+        if (!MatchesSearch(venue) || (ServiceId is { } service && !venue.Offers(service)))
             return false;
 
         return Scope switch
@@ -70,14 +62,6 @@ public sealed record VenueFilter
         return venue.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
             || venue.CuisineType.Contains(needle, StringComparison.OrdinalIgnoreCase);
     }
-
-    private bool MatchesPeriod(Venue venue) => Period switch
-    {
-        MealPeriodFilter.Breakfast => venue.ServesPeriod(MealPeriod.Breakfast),
-        MealPeriodFilter.Lunch => venue.ServesPeriod(MealPeriod.Lunch),
-        MealPeriodFilter.Dinner => venue.ServesPeriod(MealPeriod.Dinner),
-        _ => true
-    };
 }
 
 /// <summary>Filtro por dieta.</summary>
@@ -159,14 +143,6 @@ public static class MenuFilterText
         VenueScope.Active => "Activos",
         VenueScope.Inactive => "Inactivos",
         _ => "Todos"
-    };
-
-    public static string Label(this MealPeriodFilter period) => period switch
-    {
-        MealPeriodFilter.Breakfast => "Desayuno",
-        MealPeriodFilter.Lunch => "Comida",
-        MealPeriodFilter.Dinner => "Cena",
-        _ => "Todos los turnos"
     };
 
     public static string Label(this DietFilter diet) => diet switch

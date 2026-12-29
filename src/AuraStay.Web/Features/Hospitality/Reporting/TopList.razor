@@ -1,44 +1,41 @@
-<div class="card-body pb-0" style="height: 10.5rem; overflow-y: auto;">
-    @if (Items.Count == 0)
-    {
-        <EmptyState Kind="EmptyKind.NoneInPeriod" Title="@Empty" Size="EmptySize.Line" />
-    }
-    else
-    {
-        <ul class="list-unstyled mb-0">
-            @foreach (var (item, index) in _slice.Items.Select((item, index) => (item, index)))
-            {
-                <li class="d-flex align-items-center gap-2 @(index == 0 ? "" : "mt-3")"
-                    @key="item.Name">
-
-                    <span class="avatar avatar-sm bg-light text-default avatar-rounded fs-12 fw-semibold">
-                        @(_slice.FirstIndex + index + 1)
-                    </span>
-
-                    <div class="flex-fill" style="min-width: 0;">
-                        <span class="d-block fs-12 fw-semibold text-truncate" title="@item.Name">
-                            @item.Name
-                        </span>
-                        <span class="text-muted fs-11">@item.Detail</span>
-                    </div>
-
-                    <span class="fs-12 fw-semibold">@Money.Format(item.Amount)</span>
-                </li>
-            }
-        </ul>
-    }
-</div>
+@if (Items.Count == 0)
+{
+    <EmptyState Kind="EmptyKind.NoneInPeriod" Title="@Empty" Size="EmptySize.Line" />
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table text-nowrap table-hover align-middle mb-0">
+            <thead><tr><th scope="col">#</th><th scope="col">@NameHeader</th><th scope="col">Detalle</th><th scope="col" class="text-end">Importe</th></tr></thead>
+            <tbody>
+                @foreach (var (item, index) in _slice.Items.Select((item, index) => (item, index)))
+                {
+                    <tr @key="item.Name">
+                        <td class="text-muted">@(_slice.FirstIndex + index + 1)</td>
+                        <td class="fw-semibold">@item.Name</td>
+                        <td class="text-muted">@item.Detail</td>
+                        <td class="text-end fw-semibold">@Money.Format(item.Amount)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
 
 <TablePager TItem="TopItem" Slice="_slice" Label="@Label" PageChanged="GoTo" />
 
 @code {
     /// <summary>
-    /// Tres por página.
+    /// Cinco por página.
     /// </summary>
-    private const int PageSize = 3;
+    private const int PageSize = 5;
 
     [Parameter, EditorRequired]
     public IReadOnlyList<TopItem> Items { get; set; } = [];
+
+    /// <summary>El título de la columna del nombre.</summary>
+    [Parameter, EditorRequired]
+    public string NameHeader { get; set; } = "";
 
     /// <summary>Qué decir cuando no hay nada que listar.</summary>
     [Parameter, EditorRequired]

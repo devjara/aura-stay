@@ -130,6 +130,39 @@ public sealed class InstallationSetupSqlTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Los turnos que eran un código fijo pasan a la lista de Categorías con sus días y sus horas, y vuelven igual si se deshace.
+    /// </summary>
+    [Fact]
+    public async Task Upgrading_links_each_shift_to_its_service()
+    {
+        var venue = Guid.CreateVersion7();
+        await using (var db = CreateContext())
+        {
+            await InstallationSetup.RunAsync(db, "Cabañas El Mirador", "admin@mirador.test", TimeProvider.System);
+            var property = await db.Properties.SingleAsync();
+            db.Add(new AuraStay.Web.Common.Persistence.Entities.Restaurant { Id = venue, PropertyId = property.Id, Name = "Fogón", CuisineType = "", MaxCapacityPerSlot = 20 });
+            await db.SaveChangesAsync();
+
+            await db.GetService<IMigrator>().MigrateAsync("UnitCleaningPermission");
+            foreach (var (day, code, open, close) in new[] { (1, "breakfast", "07:00", "11:00"), (1, "lunch", "13:00", "16:30"), (2, "dinner", "19:00", "23:00") })
+                await db.Database.ExecuteSqlAsync($"INSERT INTO restaurant.RestaurantSchedules (Id, RestaurantId, DayOfWeek, MealPeriod, OpenTime, CloseTime) VALUES (NEWID(), {venue}, {day}, {code}, {open}, {close})");
+        }
+
+        await using (var db = CreateContext())
+        {
+            await db.Database.MigrateAsync();
+            var shifts = await db.RestaurantSchedules.AsNoTracking().Include(s => s.Category).OrderBy(s => s.OpenTime).ToListAsync();
+            Assert.Equal([("Desayuno", 1, new TimeOnly(7, 0)), ("Comida", 1, new TimeOnly(13, 0)), ("Cena", 2, new TimeOnly(19, 0))],
+                shifts.Select(s => (s.Category!.Name, (int)s.DayOfWeek, s.OpenTime)));
+
+            await db.GetService<IMigrator>().MigrateAsync("UnitCleaningPermission");
+            Assert.Equal(["breakfast", "dinner", "lunch"],
+                await db.Database.SqlQuery<string>($"SELECT MealPeriod AS Value FROM restaurant.RestaurantSchedules").OrderBy(x => x).ToListAsync());
+            await db.Database.MigrateAsync();
+        }
+    }
+
+    /// <summary>
     /// Correrlo otra vez sobre una base en uso no toca nada: ni crea una
     /// segunda propiedad ni cambia el administrador.
     /// </summary>

@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using Xunit;
 
 namespace AuraStay.Tests.Restaurant;
@@ -50,12 +51,74 @@ public sealed class RestaurantReadOnlyRenderingTests
     {
         var html = await RenderAsync<VenueCards>(new()
         {
-            ["Venues"] = new[] { Restaurant }, ["CanEdit"] = canEdit
+            ["Venues"] = new[] { Restaurant }, ["CanEdit"] = canEdit, ["Now"] = new DateTime(2026, 12, 29, 14, 10, 0)
         });
-        Assert.Contains("Ver carta", html);
-        var edit = Regex.Match(html, "<button[^>]*>\\s*<i[^>]*></i>Editar\\s*</button>").Value;
-        Assert.NotEmpty(edit);
-        Assert.Equal(!canEdit, edit.Contains("disabled"));
+        AssertVenueActions(html, canEdit);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Venue_sheet_offers_every_action_and_gates_writes(bool canEdit)
+    {
+        var html = await RenderAsync<VenueSheet>(new()
+        {
+            ["Venue"] = Restaurant, ["CanEdit"] = canEdit, ["Now"] = new DateTime(2026, 12, 29, 14, 10, 0)
+        });
+        AssertVenueActions(html, canEdit);
+    }
+
+    /// <summary>Un restaurante nuevo no trae turnos ni horas inventadas, y el botón dice por qué no guarda.</summary>
+    [Fact]
+    public async Task A_new_venue_starts_without_invented_hours()
+    {
+        var html = await RenderAsync<VenueModal>(new() { ["IsOpen"] = true, ["StartOnSchedules"] = true, ["Services"] = MealOptions });
+
+        Assert.Contains("Aún no hay turnos", html);
+        Assert.Contains("Escribe el nombre del restaurante.", html);
+        Assert.Matches(@"disabled[^>]*>\s*Crear restaurante", html);
+    }
+
+    /// <summary>El selector enseña la lista de Categorías, también lo que dio de alta el negocio.</summary>
+    [Fact]
+    public async Task The_shift_offers_the_services_of_the_business()
+    {
+        var venue = Restaurant with { Schedules = [new(MealTags.Lunch, WeekDays.MondayFirst, new(13, 0), new(16, 0))] };
+        var html = await RenderAsync<VenueModal>(new() { ["IsOpen"] = true, ["StartOnSchedules"] = true, ["Editing"] = venue, ["Services"] = MealOptions });
+
+        Assert.Contains(">Brunch</option>", html);
+        Assert.Matches(@"selected[^>]*>Comida</option>", html);
+        Assert.Contains("Agregar servicio", html);
+        Assert.DoesNotMatch(@"disabled[^>]*>\s*Guardar cambios", html);
+    }
+
+    /// <summary>Las tarjetas y la ficha toman el nombre y el color de la categoría, en el orden del día.</summary>
+    [Fact]
+    public async Task Cards_and_sheet_use_the_name_and_tone_of_the_service()
+    {
+        var brunch = new CategoryTag(Guid.NewGuid(), "Brunch", CategoryTone.Pink, 99);
+        var venue = Restaurant with { Schedules = [new(MealTags.Dinner, WeekDays.MondayFirst, new(19, 0), new(23, 0)), new(brunch, WeekDays.MondayFirst, new(10, 0), new(13, 0))] };
+        var now = new DateTime(2026, 12, 29, 14, 10, 0);
+
+        foreach (var html in new[]
+        {
+            await RenderAsync<VenueCards>(new() { ["Venues"] = new[] { venue }, ["Now"] = now }),
+            await RenderAsync<VenueSheet>(new() { ["Venue"] = venue, ["Now"] = now })
+        })
+        {
+            Assert.Contains("category-tone--pink", html);
+            Assert.True(html.IndexOf("Brunch", StringComparison.Ordinal) < html.IndexOf("Cena", StringComparison.Ordinal));
+        }
+    }
+
+    private static readonly IReadOnlyList<CategoryOption> MealOptions =
+        [.. MealTags.All.Append(new(Guid.NewGuid(), "Brunch", CategoryTone.Pink, 99)).Select(t => new CategoryOption(t.Id, t.Name, t.Tone, t.SortOrder, []))];
+
+    private static void AssertVenueActions(string html, bool canEdit)
+    {
+        AssertButton(html, "Ver la carta de Brasa", true);
+        foreach (var action in new[] { "Editar Brasa", "Editar los horarios de Brasa", "Desactivar Brasa", "Eliminar Brasa" })
+            AssertButton(html, action, canEdit);
     }
 
     [Theory]
@@ -92,7 +155,7 @@ public sealed class RestaurantReadOnlyRenderingTests
     [InlineData(true)]
     public async Task Agenda_gates_quick_add_and_table_actions(bool canEdit)
     {
-        var slots = new[] { new SlotAgenda.SlotGroup(new(Table.Slot, MealPeriod.Dinner, 2, 30), [Table]) };
+        var slots = new[] { new SlotAgenda.SlotGroup(new(Table.Slot, MealTags.Dinner, 2, 30), [Table]) };
         var html = await RenderAsync<SlotAgenda>(new()
         {
             ["Groups"] = new[] { new SlotAgenda.VenueGroup(Restaurant, slots) }, ["CanEdit"] = canEdit
@@ -112,9 +175,15 @@ public sealed class RestaurantReadOnlyRenderingTests
         return match.Value;
     }
 
+    private sealed class SilentScript : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => default;
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => default;
+    }
+
     private static async Task<string> RenderAsync<T>(Dictionary<string, object?> parameters) where T : IComponent
     {
-        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime>(new SilentScript()).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {

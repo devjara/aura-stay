@@ -79,7 +79,11 @@ else
     [Parameter]
     public string MenuLabel { get; set; } = "Más acciones";
 
-    private bool FitsInline => Visible.Count <= InlineLimit;
+    /// <summary>Solo el botón de tres puntos, aunque quepan en línea.</summary>
+    [Parameter]
+    public bool MenuOnly { get; set; }
+
+    private bool FitsInline => !MenuOnly && Visible.Count <= InlineLimit;
 
     private IReadOnlyList<RowAction> Visible => Actions.OfType<RowAction>().ToArray();
 }

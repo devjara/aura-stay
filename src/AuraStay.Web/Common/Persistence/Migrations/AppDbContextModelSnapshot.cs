@@ -3585,16 +3585,14 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<TimeOnly>("CloseTime")
                         .HasColumnType("time");
 
                     b.Property<byte>("DayOfWeek")
                         .HasColumnType("tinyint");
-
-                    b.Property<string>("MealPeriod")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
 
                     b.Property<TimeOnly>("OpenTime")
                         .HasColumnType("time");
@@ -3604,7 +3602,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RestaurantId", "DayOfWeek", "MealPeriod")
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("RestaurantId", "DayOfWeek", "CategoryId")
                         .IsUnique();
 
                     b.ToTable("RestaurantSchedules", "restaurant", t =>
@@ -6390,11 +6390,19 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.RestaurantSchedule", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Restaurant", null)
                         .WithMany("Schedules")
                         .HasForeignKey("RestaurantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Category");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceCatalogItem", b =>

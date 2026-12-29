@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Aforo con varios restaurantes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.btn{font:inherit;cursor:pointer;border-radius:10px;padding:8px 14px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.btn:disabled{color:#5b6878;background:#f1f5f9;cursor:not-allowed}
+.card{font:inherit;color:inherit;text-align:left;cursor:pointer;padding:0;background:#fff;border-radius:16px;overflow:hidden}
+.card:hover{box-shadow:0 6px 18px rgba(15,36,64,.1)}
+button:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #0f2440; padding: clamp(12px, 2vw, 24px); box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px">
+<div><h1 style="margin: 0; font-size: 24px; font-weight: 600">Aforo por restaurante</h1><span style="font-size: 14px; color: #526073">Miércoles 30 de diciembre · datos de ejemplo · toca uno para ver solo sus mesas</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: #334155"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #8fcabf"></span>Hay lugar</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #e8b04b"></span>Casi lleno</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #d9705f"></span>Lleno</span></div>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<sc-for list="{{venues}}" as="v" hint-placeholder-count="4"><button type="button" class="card" onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="flex: 1 1 300px; min-width: 0; border: 2px solid {{v.line}}; display: flex; flex-direction: column">
+<span style="align-self: stretch; background: {{v.tint}}; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px"><span style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span><strong style="display: block; font-size: 19px; font-weight: 600">{{v.name}}</strong><span style="font-size: 14px; color: #475569">{{v.kind}}</span></span><span style="align-self: flex-start; padding: 5px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; background: {{v.stBg}}; color: {{v.stInk}}">{{v.stat}}</span></span><img src="{{v.art}}" alt="" style="width: 92px; height: 92px; object-fit: contain; flex: none"></span>
+<span style="align-self: stretch; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1">
+<sc-if value="{{v.open}}" hint-placeholder-val="{{true}}"><span style="display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; color: #526073">Lugares libres por hora</span><span style="display: flex; gap: 6px"><sc-for list="{{v.slots}}" as="s" hint-placeholder-count="6"><span style="flex: 1; max-width: 72px; display: flex; flex-direction: column; gap: 4px; text-align: center; font-variant-numeric: tabular-nums"><strong style="font-size: 14px; font-weight: 600; color: {{s.ink}}">{{s.free}}</strong><span aria-hidden="true" style="height: 64px; border-radius: 7px; background: #eef2f6; display: flex; align-items: flex-end; overflow: hidden"><span style="width: 100%; height: {{s.h}}; background: {{s.c}}"></span></span><span style="font-size: 12px; color: #526073">{{s.t}}</span></span></sc-for></span></span></sc-if>
+<sc-if value="{{v.closed}}" hint-placeholder-val="{{false}}"><span style="flex: 1; min-height: 110px; display: grid; place-items: center; border: 1.5px dashed #cbd5e1; border-radius: 12px; font-size: 14px; color: #475569">Sin mesas para este día</span></sc-if>
+<span style="margin-top: auto; padding-top: 12px; border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px"><span style="color: #334155">{{v.foot}}</span><span style="font-weight: 600; color: #0b5a54">{{v.hint}}</span></span>
+</span></button></sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"count":{"editor":"enum","options":["2","3","4"],"default":"4"},"$preview":{"width":1440,"height":440}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { sel: null }; }
+renderVals() {
+const slot = (max, tall) => ([t, b]) => { const p = Math.round(b * 100 / max), full = b >= max, near = !full && p >= 80; return { t, b, max, free: max - b, full, open: !full, say: full ? 'Lleno' : 'Quedan ' + (max - b), used: b + ' de ' + max, h: Math.round(tall * b / max) + 'px', c: full ? '#d9705f' : near ? '#e8b04b' : '#8fcabf', ink: full ? '#8f2d1e' : near ? '#7a4b00' : '#0b5a54' }; };
+const v = (id, name, kind, art, tint, max, slots, stat, foot, st) => ({ id, name, kind, art: 'tables/table-' + art + '.webp', tint, slots: slots.map(slot(max, 64)), stat, foot, stBg: st[0], stInk: st[1], open: slots.length > 0, closed: slots.length === 0, on: this.state.sel === id, line: this.state.sel === id ? '#0f766e' : '#e2e8f0', hint: this.state.sel === id ? 'Viendo solo sus mesas' : 'Ver solo sus mesas', pick: () => this.setState(s => ({ sel: s.sel === id ? null : id })) });
+const ok = ['#dcf3e4','#14603a'], near = ['#fbe7bf','#6b4200'], full = ['#f9dcd6','#8f2d1e'], off = ['#ffffff','#475569'];
+const all = [
+v(1, 'Brasa & Mar', 'Parrilla y mar', 'square', '#fbeee3', 48, [['13:00',4],['14:00',12],['15:00',0],['18:30',6],['19:30',18],['20:30',30],['21:30',8]], 'Hay lugar todo el día', '78 comensales · 19 mesas', ok),
+v(2, 'Kōji', 'Alta cocina asiática', 'round', '#e8f1e4', 24, [['19:30',14],['20:30',24],['21:30',6]], 'Lleno a las 20:30', '44 comensales · 13 mesas', full),
+v(3, 'Olivo', 'Mediterránea', 'long', '#ece9f8', 36, [['13:30',10],['14:30',31],['15:30',12],['19:00',4],['20:00',16],['21:00',9],['22:00',0]], 'Casi lleno a las 14:30', '82 comensales · 22 mesas', near),
+v(4, 'Terraza Alba', 'Desayunos y panadería', 'square', '#fdf3dc', 60, [], 'No abre este día', 'Abre el jueves a las 07:00', off)
+];
+const big = (name, bg, ink, slots) => ({ name, bg, ink, slots: slots.map(slot(48, 160)) });
+return { venues: all.slice(0, Number(this.props.count ?? '4')), services: [big('Comida', '#eef7f5', '#0b5a54', [['13:00',4],['14:00',40],['15:00',0]]), big('Cena', '#f3f1fb', '#433a8a', [['18:30',6],['19:30',18],['20:30',48],['21:30',8]])] };
+}
+}
+</script>
+</body>
+</html>

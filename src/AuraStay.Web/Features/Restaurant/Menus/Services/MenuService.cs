@@ -64,6 +64,14 @@ public sealed class MenuService(
         return await CategoryLookup.OptionsAsync(db, CategoryCatalog.Dishes, tenant.PropertyId);
     }
 
+    /// <summary>Los servicios que se pueden dar en un turno.</summary>
+    public async Task<IReadOnlyList<CategoryOption>> ServicesAsync()
+    {
+        await RequireViewAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        return await CategoryLookup.OptionsAsync(db, CategoryCatalog.MealServices, tenant.PropertyId);
+    }
+
     /// <summary>
     /// Los indicadores de la cabecera.
     /// </summary>
@@ -112,6 +120,10 @@ public sealed class MenuService(
         if (clash is not null)
             return $"Ya hay un restaurante llamado «{clash}».";
 
+        var known = (await CategoryLookup.OptionsAsync(db, CategoryCatalog.MealServices, actor.PropertyId)).Select(o => o.Id).ToHashSet();
+        if (venue.Schedules.FirstOrDefault(s => !known.Contains(s.Service.Id)) is { } gone)
+            return $"El servicio «{gone.Service.Name}» ya no existe. Elige otro en ese turno.";
+
         var row = await db.Restaurants.Include(r => r.Schedules).FirstOrDefaultAsync(r => r.Id == venue.Id);
         var created = row is null;
 
@@ -141,7 +153,7 @@ public sealed class MenuService(
                     Id = Guid.CreateVersion7(),
                     RestaurantId = row.Id,
                     DayOfWeek = (byte)day,
-                    MealPeriod = schedule.Period,
+                    CategoryId = schedule.Service.Id,
                     OpenTime = schedule.OpenTime,
                     CloseTime = schedule.CloseTime
                 });
@@ -432,7 +444,7 @@ public sealed class MenuService(
     internal static async Task<IReadOnlyList<Venue>> LoadVenuesAsync(AppDbContext db)
     {
         var rows = await db.Restaurants.AsNoTracking()
-            .Include(r => r.Schedules)
+            .Include(r => r.Schedules).ThenInclude(s => s.Category)
             .OrderBy(r => r.Name)
             .ToListAsync();
 
@@ -457,9 +469,9 @@ public sealed class MenuService(
         row.IsActive,
         [
             .. row.Schedules
-                .GroupBy(s => (s.MealPeriod, s.OpenTime, s.CloseTime))
+                .GroupBy(s => (s.CategoryId, s.OpenTime, s.CloseTime))
                 .Select(g => new VenueSchedule(
-                    g.Key.MealPeriod,
+                    CategoryLookup.Tag(g.First().Category, null),
                     [.. g.Select(s => (DayOfWeek)s.DayOfWeek).OrderBy(d => Array.IndexOf(WeekDays.MondayFirst, d))],
                     g.Key.OpenTime,
                     g.Key.CloseTime))

@@ -60,13 +60,13 @@
 
             <div class="col-xl-2 col-md-4">
                 <select class="form-select form-select-sm"
-                        aria-label="Filtrar por turno"
-                        value="@(Filter.Period?.ToString() ?? "")"
-                        @onchange="OnPeriodChanged">
-                    <option value="">Todos los turnos</option>
-                    @foreach (var period in MealPeriodText.All)
+                        aria-label="Filtrar por servicio"
+                        value="@(Filter.ServiceId?.ToString() ?? "")"
+                        @onchange="OnServiceChanged">
+                    <option value="">Todos los servicios</option>
+                    @foreach (var service in Venue.ServicesOf(Venues))
                     {
-                        <option value="@period" @key="period">@period.Label()</option>
+                        <option value="@service.Id" @key="service.Id">@service.Name</option>
                     }
                 </select>
             </div>
@@ -165,10 +165,10 @@
             VenueId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null
         });
 
-    private Task OnPeriodChanged(ChangeEventArgs e) =>
+    private Task OnServiceChanged(ChangeEventArgs e) =>
         Emit(Filter with
         {
-            Period = Enum.TryParse<MealPeriod>(e.Value?.ToString(), out var period) ? period : null
+            ServiceId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null
         });
 
     private Task OnStatusChanged(ChangeEventArgs e) =>

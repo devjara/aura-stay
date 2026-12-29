@@ -1,0 +1,84 @@
+<div class="venue-sheet-box">
+    <article class="venue-sheet" data-off="@(Venue.IsActive ? null : "")" aria-label="@Venue.Name">
+        <div class="venue-cover">
+            <img class="venue-art" src="/assets/images/restaurant/table-square.webp" alt="" />
+            <div>
+                <h2>@Venue.Name</h2>
+                <span class="venue-kind">@Venue.CuisineType</span>
+            </div>
+            <VenueStatusBadge Venue="Venue" Now="Now" />
+        </div>
+        <div class="venue-detail">
+            <section>
+                <div class="venue-detail-head">
+                    <h3>Horario de la semana</h3>
+                    <button type="button" class="btn btn-light" disabled="@(!CanEdit)" title="@(CanEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar")" @onclick="() => OnEditSchedules.InvokeAsync(Venue)"><i class="ti ti-clock-hour-4 me-1" aria-hidden="true"></i>Cambiar horarios</button>
+                </div>
+                @if (Venue.Schedules.Count == 0)
+                {
+                    <EmptyState Kind="EmptyKind.Notice" Size="EmptySize.Line" Title="Sin horarios" Text="Agrega sus turnos para recibir reservas." />
+                }
+                else
+                {
+                    <div class="venue-week-scroll" tabindex="0" role="region" aria-label="Horario de la semana de @Venue.Name">
+                        <table class="venue-week">
+                            <thead>
+                                <tr>
+                                    <th scope="col"><span class="visually-hidden">Turno</span></th>
+                                    @foreach (var day in WeekDays.MondayFirst)
+                                    {
+                                        <th scope="col" data-today="@(IsToday(day) ? "" : null)">@if (IsToday(day)) { <small>Hoy</small> }@ShortName(day)</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var service in Venue.OrderedSchedules.GroupBy(s => s.Service))
+                                {
+                                    <tr @key="service.Key.Id" class="@service.Key.Tone.Css()">
+                                        <th scope="row">@service.Key.Name</th>
+                                        @foreach (var day in WeekDays.MondayFirst)
+                                        {
+                                            var shift = service.FirstOrDefault(s => s.OpensOn(day));
+                                            <td data-opens="@(shift is null ? null : "")">
+                                                @if (shift is null) { <text>Cierra</text> }
+                                                else { <strong>@shift.OpenTime.ToString("HH:mm")</strong> <span>@shift.CloseTime.ToString("HH:mm")</span> }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+            <dl class="venue-sheet-facts">
+                <div><dt>Capacidad por turno</dt><dd>@Venue.MaxCapacityPerSlot personas</dd></div>
+                <div><dt>Vestimenta</dt><dd>@(string.IsNullOrWhiteSpace(Venue.DressCode) ? "Sin indicar" : Venue.DressCode)</dd></div>
+                <div><dt>Carta</dt><dd>@Dishes @(Dishes == 1 ? "platillo" : "platillos")</dd></div>
+                <div><dt>Menú en PDF</dt><dd>@(Venue.HasMenuPdf ? "Cargado" : "Sin cargar")</dd></div>
+            </dl>
+            <VenueActions Venue="Venue" CanEdit="CanEdit" OnEdit="OnEdit" OnEditSchedules="OnEditSchedules" OnViewMenu="OnViewMenu" OnDelete="OnDelete" OnToggleActive="OnToggleActive" />
+        </div>
+    </article>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Venue Venue { get; set; } = default!;
+    [Parameter, EditorRequired] public DateTime Now { get; set; }
+    [Parameter] public IReadOnlyDictionary<Guid, int> DishCounts { get; set; } = new Dictionary<Guid, int>();
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback<Venue> OnEdit { get; set; }
+    [Parameter] public EventCallback<Venue> OnEditSchedules { get; set; }
+    [Parameter] public EventCallback<Venue> OnViewMenu { get; set; }
+    [Parameter] public EventCallback<Venue> OnDelete { get; set; }
+    [Parameter] public EventCallback<(Venue Venue, bool Active)> OnToggleActive { get; set; }
+
+    private int Dishes => DishCounts.GetValueOrDefault(Venue.Id);
+    private bool IsToday(DayOfWeek day) => day == Now.DayOfWeek;
+
+    private static string ShortName(DayOfWeek day)
+    {
+        var name = WeekDays.Name(day);
+        return char.ToUpperInvariant(name[0]) + name[1..3];
+    }
+}

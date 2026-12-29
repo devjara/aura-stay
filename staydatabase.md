@@ -236,7 +236,7 @@ ninguno. Subir la portada pone `LoginCover = 'custom'`; quitarla la devuelve.
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | Identificador |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
-| `Catalog` | `CategoryCatalog` → `string(20)` | NOT NULL, **UNIQUE** (`PropertyId`, `Catalog`, `Name`) | `units`, `dishes`, `services`, `supplies`, `lost_items` |
+| `Catalog` | `CategoryCatalog` → `string(20)` | NOT NULL, **UNIQUE** (`PropertyId`, `Catalog`, `Name`) | `units`, `dishes`, `services`, `supplies`, `lost_items`, `meal_services` |
 | `Name` | `string(80)` | NOT NULL | Ej. `Suite`, `Entradas`, `Blancos` |
 | `Tone` | `CategoryTone` → `string(10)` | NOT NULL | `blue`, `peach`, `green`, `lilac`, `sand`, `pink` |
 | `SortOrder` | `int` | NOT NULL | Orden en formularios, filtros, carta y portal |
@@ -840,7 +840,7 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `Id` | `Guid` | **PK** | Identificador |
 | `RestaurantId` | `Guid` | **FK** → `restaurant.Restaurants` | Restaurante |
 | `DayOfWeek` | `byte` | NOT NULL | `0` (Dom) a `6` (Sáb) |
-| `MealPeriod` | `string(20)` | NOT NULL | `breakfast`, `lunch`, `dinner` |
+| `CategoryId` | `Guid` | **FK** → `core.Categories` · único con restaurante y día | Servicio del turno, del catálogo `meal_services` |
 | `OpenTime` | `TimeOnly` | NOT NULL | Hora apertura |
 | `CloseTime` | `TimeOnly` | NOT NULL | Hora cierre |
 
@@ -1251,7 +1251,6 @@ Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma
 | `EventType` | `PrivateEventInquiries.EventType`, `EventTypeRules.EventType` | `wedding`, `honeymoon`, `private_dinner`, `corporate`, `quinceanera`, `birthday`, `gathering`, `other` |
 | `InquiryStatus` | `PrivateEventInquiries.Status` | `new`, `in_review`, `confirmed`, `discarded` |
 | `EventGuestKind` | `InquiryGuests.Kind` | `adult`, `minor` |
-| `MealPeriod` | `RestaurantSchedules.MealPeriod` | `breakfast`, `lunch`, `dinner` |
 | `TableStatus` | `RestaurantReservations.Status` | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
 | `DietTag` | `DishDietTags.Tag` | `gluten_free`, `vegan`, `vegetarian`, `lactose_free`, `contains_nuts`, `shellfish` |
 | `NotifyChannel` | `Notifications.Channel`, `NotificationTemplates.Channel` | `email`, `whatsapp`, `in_app` |
@@ -1267,7 +1266,7 @@ Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma
 | `GoalPriority` | `StaffGoals.Priority` | `normal` (×1), `high` (×2) |
 | `ServiceOrderChannel` | `ServiceOrders.Channel` | `portal`, `phone` |
 | `ServiceOrderBilling` | `ServiceOrders.Billing` | `room`, `on_delivery`, `free` |
-| `CategoryCatalog` | `Categories.Catalog` | `units`, `dishes`, `services`, `supplies`, `lost_items` |
+| `CategoryCatalog` | `Categories.Catalog` | `units`, `dishes`, `services`, `supplies`, `lost_items`, `meal_services` |
 | `CategoryTone` | `Categories.Tone`, `SupplyMovements.ItemCategoryTone`, `ServiceOrderLines.CategoryTone` | `blue`, `peach`, `green`, `lilac`, `sand`, `pink` |
 
 **Los valores numéricos de los enums en C# dejan de importar.** Al persistir como cadena, renumerar un enum ya no reinterpreta datos guardados — que era el motivo por el que los tres `BlockKind` originales tenían sus números congelados. Lo que ahora no se puede romper son **estas cadenas**.

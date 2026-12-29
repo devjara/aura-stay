@@ -18,6 +18,9 @@
 .cash-shift-summary-content { display: grid; grid-template-columns: 2.3rem 1fr; column-gap: .75rem; align-items: center; }
 .cash-shift-summary-content > i { grid-row: span 2; display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: .6rem; background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); font-size: 21px; }
 .cash-shift-summary-content strong { font-size: 16px; font-weight: 500; margin-top: .15rem; }
+.cash-list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+.cash-list-tools--bar { margin: 0; padding: .85rem 1.25rem; border-bottom: 1px solid var(--tariff-card-border); }
+.cash-list-search { flex: 0 1 24rem; min-width: min(100%, 14rem); }
 .cash-shift-panel h3 { font-size: 16px !important; font-weight: 600; margin-bottom: .75rem; }
 .cash-history .card-header { background: var(--tariff-card-surface); }
 .cash-closed { background: var(--tariff-card-surface); }

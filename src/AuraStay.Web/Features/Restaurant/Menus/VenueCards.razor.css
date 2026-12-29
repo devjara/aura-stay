@@ -1,0 +1,36 @@
+.venue-cards { container: venues / inline-size; margin-bottom: 1.5rem; }
+.venue-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+
+@container venues (min-width: 52rem) {
+    .venue-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .venue-grid:not([data-trio]) > .venue-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .venue-grid[data-trio] > .venue-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+@container venues (min-width: 80rem) {
+    .venue-grid[data-trio] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .venue-grid[data-trio] > .venue-tile:last-child:nth-child(odd) { grid-column: auto; }
+}
+
+.venue-tile { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); color: var(--default-text-color); }
+[data-tone="peach"] { --venue-tone: #e0935c; }
+[data-tone="sage"] { --venue-tone: #7fae6b; }
+[data-tone="lilac"] { --venue-tone: #8f7fd0; }
+[data-tone="honey"] { --venue-tone: #e0b34a; }
+.venue-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 1.25rem; border-radius: 1rem 1rem 0 0; background: color-mix(in srgb, var(--venue-tone) 17%, var(--custom-white)); }
+.venue-title { display: flex; flex-direction: column; min-width: 0; }
+.venue-title h2 { margin: 0; font-size: 1.3125rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.venue-kind { margin-bottom: .5rem; color: var(--default-text-color); font-size: .875rem; opacity: .8; }
+.venue-art { flex: none; width: clamp(6rem, 28%, 9.25rem); aspect-ratio: 1; object-fit: contain; }
+.venue-tile[data-off] .venue-art { filter: grayscale(1); opacity: .6; }
+
+.venue-body { display: flex; flex: 1; flex-direction: column; gap: 1rem; padding: 1.125rem 1.25rem 1.25rem; }
+.venue-shift { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .625rem 1rem; }
+.venue-hours { display: block; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.venue-hours strong { color: var(--category-ink); font-weight: 600; }
+.venue-days-text { color: var(--text-muted); font-size: .8125rem; }
+.venue-days { display: flex; gap: .375rem; }
+.venue-day { display: grid; place-items: center; width: 1.875rem; height: 1.875rem; border: 1px dashed var(--default-border); border-radius: .5rem; color: var(--text-muted); font-size: .8125rem; font-weight: 600; text-decoration: line-through; }
+.venue-day[data-opens] { border: 0; background: var(--category-tint); color: var(--category-ink); text-decoration: none; }
+.venue-day[data-today] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.venue-facts { margin: auto 0 0; padding-top: .875rem; border-top: 1px solid var(--default-border); color: var(--text-muted); font-size: .875rem; }

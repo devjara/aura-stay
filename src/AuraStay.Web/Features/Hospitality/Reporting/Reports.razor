@@ -72,6 +72,11 @@
                  FilterChanged="OnFilterChangedAsync" />
 
 <ReportKpiRow Kpis="_data.Kpis" Range="_data.Range" Loading="_loading" />
+
+@if (!_loading)
+{
+    <FinanceSummaryCard Finance="_data.Finance" />
+}
 }
 
 <AppTabs TValue="ReportTab" Id="report-tabs" Label="Secciones de reportes" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
@@ -87,6 +92,7 @@ else
         @switch (_tab)
         {
             case ReportTab.Finance:
+                @if (_printing) { <FinanceSummaryCard Finance="_data.Finance" /> }
                 <FinanceTab Data="_data" />
                 break;
 

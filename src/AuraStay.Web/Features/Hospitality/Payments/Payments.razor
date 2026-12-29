@@ -103,7 +103,7 @@ else
 else if (_paymentTab == 1)
 {
     <section id="payment-shifts-panel" role="tabpanel" aria-labelledby="payment-shifts-tab">
-        <CashShiftPanel CanEdit="_canEditCash" Busy="_cashBusy" OnOpen="OpenShiftDialogAsync" OnOutflow="OpenOutflowDialogAsync" Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" />
+        <CashShiftPanel CanEdit="_canEditCash" Busy="_cashBusy" OnOpen="OpenShiftDialogAsync" OnOutflow="OpenOutflowDialogAsync" Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" OnExport="ExportCashCutsAsync" OnPrint="PrintCashCutsAsync" />
     </section>
 }
 else if (_boxFailure is not null)
@@ -357,6 +357,16 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         finally { _cashBusy = false; }
     }
     private void ShowCashTicket(CashCutRow cut) { _cashDetail = null; _cashTicket = cut; }
+    private Task PrintCashCutsAsync() => Js.InvokeVoidAsync("auraStayPrint", "cash-history-print").AsTask();
+
+    private async Task ExportCashCutsAsync(IReadOnlyList<CashCutRow> cuts)
+    {
+        var name = $"cortes-de-caja-{DateTime.Now:yyyy-MM-dd-HHmm}.xlsx";
+        await Js.InvokeVoidAsync("auraStayDownloadBytes", name, Convert.ToBase64String(CashCutWorkbook.Build(cuts)),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        Toasts.Success($"Cortes descargados como {name}.");
+    }
+
     private Task PrintCashTicketAsync() => Js.InvokeVoidAsync("auraStayPrint", "cash-cut-ticket").AsTask();
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

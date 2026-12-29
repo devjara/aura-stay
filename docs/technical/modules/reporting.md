@@ -844,3 +844,13 @@ Quien actúa es Admin si la cuenta lo es; se resuelve al crearla.
 
 
 Lo que toca la base —duplicados, versiones, plantillas, notas— está en `StaffGoalStoreSqlTests`.
+
+## Resumen arriba y tablas iguales · 29 de diciembre de 2026
+
+### `FinanceSummaryCard.razor`
+
+El resumen financiero salió de Finanzas y está encima de las pestañas. Al imprimir Finanzas se vuelve a pintar dentro del reporte, porque el papel solo lleva `aurastay-report`.
+
+### `TopList.razor` y `DailySheetTab.razor`
+
+Usan la misma tabla que Reservas. En Operación diaria las tres empiezan por Código, Huésped y Unidad.

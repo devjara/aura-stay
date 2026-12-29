@@ -27,17 +27,22 @@ public sealed record Venue(
 
     /// <summary>Los turnos en el orden en que transcurre el día.</summary>
     public IReadOnlyList<VenueSchedule> OrderedSchedules =>
-        [.. Schedules.OrderBy(s => s.Period).ThenBy(s => s.OpenTime)];
+        [.. Schedules
+            .OrderBy(s => Schedules.Where(x => x.Service.Id == s.Service.Id).Min(x => x.OpenTime))
+            .ThenBy(s => s.Service.SortOrder).ThenBy(s => s.OpenTime)];
 
-    public bool ServesPeriod(MealPeriod period) =>
-        Schedules.Any(s => s.Period == period);
+    /// <summary>Los servicios que ofrecen estos restaurantes, en el orden de Categorías.</summary>
+    public static IReadOnlyList<CategoryTag> ServicesOf(IEnumerable<Venue> venues) =>
+        [.. venues.SelectMany(v => v.Schedules).Select(s => s.Service).DistinctBy(s => s.Id).OrderBy(s => s.SortOrder).ThenBy(s => s.Name)];
+
+    public bool Offers(Guid serviceId) => Schedules.Any(s => s.Service.Id == serviceId);
 }
 
 /// <summary>
-/// Un turno: qué días y entre qué horas abre.
+/// Un turno: de qué servicio es, qué días y entre qué horas abre.
 /// </summary>
 public sealed record VenueSchedule(
-    MealPeriod Period,
+    CategoryTag Service,
     IReadOnlyList<DayOfWeek> Days,
     TimeOnly OpenTime,
     TimeOnly CloseTime)
@@ -134,33 +139,6 @@ public static class DietTagText
         DietTag.LactoseFree => "ti ti-milk-off",
         DietTag.ContainsNuts => "ti ti-alert-triangle",
         _ => "ti ti-fish"
-    };
-}
-
-/// <summary>Cómo se enseña cada turno.</summary>
-public static class MealPeriodText
-{
-    public static readonly MealPeriod[] All = Enum.GetValues<MealPeriod>();
-
-    public static string Label(this MealPeriod period) => period switch
-    {
-        MealPeriod.Breakfast => "Desayuno",
-        MealPeriod.Lunch => "Comida",
-        _ => "Cena"
-    };
-
-    public static string BadgeClass(this MealPeriod period) => period switch
-    {
-        MealPeriod.Breakfast => "bg-warning-transparent text-warning",
-        MealPeriod.Lunch => "bg-info-transparent text-info",
-        _ => "bg-primary-transparent text-primary"
-    };
-
-    public static string Icon(this MealPeriod period) => period switch
-    {
-        MealPeriod.Breakfast => "ti ti-sunrise",
-        MealPeriod.Lunch => "ti ti-sun",
-        _ => "ti ti-moon"
     };
 }
 

@@ -22,12 +22,13 @@
             </div>
 
             <div class="col-xl-3 col-lg-3 col-md-6">
-                <select class="form-select" aria-label="Turno de servicio"
-                        value="@Filter.Period"
-                        @onchange="OnPeriodChanged">
-                    @foreach (var period in Periods)
+                <select class="form-select" aria-label="Servicio del restaurante"
+                        value="@(Filter.ServiceId?.ToString() ?? "")"
+                        @onchange="OnServiceChanged">
+                    <option value="">Todos los servicios</option>
+                    @foreach (var service in Services)
                     {
-                        <option value="@period" @key="period">@period.Label()</option>
+                        <option value="@service.Id" @key="service.Id">@service.Name</option>
                     }
                 </select>
             </div>
@@ -67,10 +68,13 @@
 
 @code {
     private static readonly VenueScope[] Scopes = Enum.GetValues<VenueScope>();
-    private static readonly MealPeriodFilter[] Periods = Enum.GetValues<MealPeriodFilter>();
 
     [Parameter, EditorRequired]
     public VenueFilter Filter { get; set; } = new();
+
+    /// <summary>Los servicios que ofrece algún restaurante.</summary>
+    [Parameter]
+    public IReadOnlyList<CategoryTag> Services { get; set; } = [];
 
     /// <summary>Permite usar el componente como <c>@bind-Filter</c>.</summary>
     [Parameter]
@@ -88,10 +92,8 @@
             ? EmitAsync(Filter with { Scope = scope })
             : Task.CompletedTask;
 
-    private Task OnPeriodChanged(ChangeEventArgs e) =>
-        Enum.TryParse<MealPeriodFilter>(e.Value?.ToString(), out var period)
-            ? EmitAsync(Filter with { Period = period })
-            : Task.CompletedTask;
+    private Task OnServiceChanged(ChangeEventArgs e) =>
+        EmitAsync(Filter with { ServiceId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null });
 
     private Task SetLayoutAsync(VenueLayout layout) =>
         layout == Filter.Layout

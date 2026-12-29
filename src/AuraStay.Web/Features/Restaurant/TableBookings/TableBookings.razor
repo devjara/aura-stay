@@ -119,7 +119,7 @@ else
         }
         else if (_filter.HasFilters)
         {
-            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna reserva coincide" Text="Prueba a quitar el restaurante, el turno o el estado." OnAction="() => OnFilterChanged(_filter.Cleared())" />
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna reserva coincide" Text="Prueba a quitar el restaurante, el servicio o el estado." OnAction="() => OnFilterChanged(_filter.Cleared())" />
         }
         else if (_canEdit)
         {
@@ -214,7 +214,7 @@ else
             var slots = await Store.SlotsAsync(venue.Id, _filter.Date);
 
             var kept = slots
-                .Where(s => _filter.Period is null || s.Period == _filter.Period)
+                .Where(s => _filter.ServiceId is null || s.Service.Id == _filter.ServiceId)
                 .Select(s => new SlotAgenda.SlotGroup(
                     s,
                     [.. _bookings.Where(b => b.VenueId == venue.Id && b.Slot == s.Slot)])

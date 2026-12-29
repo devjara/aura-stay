@@ -5,7 +5,11 @@
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/restaurant/menus"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
+@using AuraStay.Web.Features.Configuration.Categories.Models
 @inject MenuService Store
+@inject AuraStay.Web.Features.Configuration.Categories.Services.CategoryService Categories
+@inject TimeProvider Clock
+@implements IDisposable
 @using AuraStay.Web.Common.Security
 @inject AccessGrantCache Grants
 @inject PrincipalAccessor Principal
@@ -51,7 +55,7 @@
 {
     @if (_tab == MenuTab.Venues && _venueFilter.Layout == VenueLayout.Table)
     {
-        <VenueFilterBar Filter="_venueFilter" FilterChanged="OnVenueFilterChanged" />
+        <VenueFilterBar Services="Venue.ServicesOf(_venues)" Filter="_venueFilter" FilterChanged="OnVenueFilterChanged" />
         <Skeleton Shape="SkeletonShape.Table" Label="Cargando restaurantes…" Title="Centros de consumo" Columns="@(["Restaurante", "Dress code", "Turnos y horarios", "Capacidad / turno", "Menú", "Activo", "Acciones"])" />
     }
     else
@@ -60,9 +64,19 @@
     }
 }
 
+else if (_tab == MenuTab.Venues && _venues.Count == 1)
+{
+    <VenueSheet Venue="_venues[0]" CanEdit="_canEdit" Now="Clock.GetLocalNow().DateTime"
+                    DishCounts="_dishCounts"
+                    OnEdit="OpenEditVenue"
+                    OnEditSchedules="OpenVenueSchedules"
+                    OnViewMenu="OpenMenuOf"
+                    OnDelete="DeleteVenueAsync"
+                    OnToggleActive="ToggleVenueAsync" />
+}
 else if (_tab == MenuTab.Venues)
 {
-    <VenueFilterBar Filter="_venueFilter" FilterChanged="OnVenueFilterChanged" />
+    <VenueFilterBar Services="Venue.ServicesOf(_venues)" Filter="_venueFilter" FilterChanged="OnVenueFilterChanged" />
 
     @if (_venueFilter.Layout == VenueLayout.Table)
     {
@@ -76,10 +90,13 @@ else if (_tab == MenuTab.Venues)
     }
     else
     {
-        <VenueCards Empty="EmptyView" Venues="VisibleVenues" CanEdit="_canEdit"
+        <VenueCards Empty="EmptyView" Venues="VisibleVenues" Catalog="_venues" CanEdit="_canEdit" Now="Clock.GetLocalNow().DateTime"
                     DishCounts="_dishCounts"
                     OnEdit="OpenEditVenue"
-                    OnViewMenu="OpenMenuOf" />
+                    OnEditSchedules="OpenVenueSchedules"
+                    OnViewMenu="OpenMenuOf"
+                    OnDelete="DeleteVenueAsync"
+                    OnToggleActive="ToggleVenueAsync" />
     }
 }
 
@@ -176,6 +193,8 @@ else
 
 </div>
 <VenueModal IsOpen="_showVenueModal"
+            Services="_services"
+            OnAddService="AddServiceAsync"
             Editing="_editingVenue"
             StartOnSchedules="_venueModalOnSchedules"
             OnClose="CloseVenueModal"
@@ -235,7 +254,7 @@ else
         }
         else if (_venueFilter.HasAnyFilter)
         {
-            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún restaurante coincide" Text="Prueba con otro estado o turno." OnAction="() => OnVenueFilterChanged(new VenueFilter { Layout = _venueFilter.Layout })" />
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún restaurante coincide" Text="Prueba con otro estado o servicio." OnAction="() => OnVenueFilterChanged(new VenueFilter { Layout = _venueFilter.Layout })" />
         }
         else
         {
@@ -272,6 +291,7 @@ else
     private VenueFilter _venueFilter = new();
     private DishFilter _dishFilter = new();
     private IReadOnlyList<CategoryOption> _categories = [];
+    private IReadOnlyList<CategoryOption> _services = [];
 
     private Guid _selectedVenueId;
 
@@ -300,6 +320,32 @@ else
         await ReloadAsync();
     }
 
+    private readonly CancellationTokenSource _closed = new();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) _ = RefreshStatusAsync();
+    }
+
+    /// <summary>
+    /// Cada minuto vuelve a pintar «Abierto» o «Abre a las…». No consulta la base.
+    /// </summary>
+    private async Task RefreshStatusAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token)) await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException) { }
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+
     /// <summary>
     /// Vuelve a leerlo todo: centros, carta del seleccionado e indicadores.
     /// </summary>
@@ -307,6 +353,7 @@ else
     {
         _venues = await Store.VenuesAsync();
         _categories = await Store.CategoriesAsync();
+        _services = await Store.ServicesAsync();
 
         if (_venues.All(v => v.Id != _selectedVenueId))
             _selectedVenueId = _venues.Count > 0 ? _venues[0].Id : Guid.Empty;
@@ -323,6 +370,15 @@ else
         _dishCounts = counts;
         _kpis = await Store.KpisAsync();
         _loading = false;
+    }
+
+    /// <summary>Da de alta un servicio sin salir del restaurante; queda también en Categorías.</summary>
+    private async Task<Guid> AddServiceAsync(string name)
+    {
+        var id = await Categories.SaveAsync(new(null, CategoryCatalog.MealServices, name, CategoryRules.NextTone(_services.Select(s => s.Tone)), []));
+        _services = await Store.ServicesAsync();
+        StateHasChanged();
+        return id;
     }
 
     /// <summary>Recarga y avisa, o deja el error a la vista.</summary>
