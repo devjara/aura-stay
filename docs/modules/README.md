@@ -18,6 +18,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 | [Propiedad y configuración](properties.md) | `Features/Hospitality/Properties` | Implementado; ver límites y dependencias del módulo |
 | [Unidades y galerías](units.md) | `Features/Hospitality/Units` | Implementado; ver límites y dependencias del módulo |
 | [Reservaciones y padrón activo](bookings.md) | `Features/Hospitality/Bookings` | Implementado; ver límites y dependencias del módulo |
+| [Limpieza](cleaning.md) | `Features/Hospitality/Cleaning` | Implementado; pestaña de Inicio |
 | [Pulseras de estancia](wristbands.md) | `Features/Hospitality/Wristbands` | Implementado; una por persona, menores incluidos |
 | [Disponibilidad y calendario](availability.md) | `Features/Hospitality/Availability` | Implementado; ver límites y dependencias del módulo |
 | [Oportunidades](opportunities.md) | `Features/Hospitality/Opportunities` | Implementado; los precios de la zona se anotan a mano |

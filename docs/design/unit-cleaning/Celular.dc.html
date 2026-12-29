@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Limpieza en el celular</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.btn{font:inherit;cursor:pointer;border-radius:14px;padding:8px 14px;font-size:16px;font-weight:600;min-height:52px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}
+button:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #eef2f6; font-family: Inter, system-ui, sans-serif; color: #1e293b; overflow: hidden">
+<header style="flex: none; background: #fff; padding: 20px 16px 14px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid #e2e8f0">
+<div style="display: flex; flex-direction: column; gap: 3px"><h1 style="margin: 0; font-size: 24px">Limpieza</h1><span style="font-size: 15px; color: #475569">{{headline}}</span></div>
+<div role="group" aria-label="Qué mostrar" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{tabs}}" as="f" hint-placeholder-count="2"><button type="button" class="btn" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="font-size: 15px; min-height: 46px; background: {{f.bg}}; color: {{f.ink}}; border-color: {{f.line}}">{{f.label}}</button></sc-for>
+</div>
+</header>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{rows}}" as="u" hint-placeholder-count="3"><article style="flex: none; background: #faf7f2; border: 1px solid #e6dfd3; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px">
+<img src="{{u.art}}" alt="" width="720" height="540" style="flex: none; width: 112px; height: 84px; object-fit: contain">
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 5px; align-items: flex-start"><h2 style="margin: 0; font-size: 19px">{{u.name}}</h2><span style="font-size: 14px; color: #475569">{{u.arrive}}</span><span style="padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; background: {{u.bg}}; color: {{u.ink}}">{{u.stateLabel}}</span></div>
+</div>
+<sc-if value="{{u.hasPrep}}" hint-placeholder-val="{{false}}"><div style="padding: 10px 12px; border-radius: 12px; background: #efe9fa; color: #4a2f86; font-size: 15px; font-weight: 600">Preparar: {{u.prep}}</div></sc-if>
+<sc-if value="{{u.dirty}}" hint-placeholder-val="{{true}}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><button type="button" class="btn" onClick="{{u.finish}}" aria-label="{{u.name}} ya está lista">Ya está lista</button><button type="button" class="btn main" onClick="{{u.start}}" aria-label="Empezar {{u.name}}">Empezar</button></div></sc-if>
+<sc-if value="{{u.cleaning}}" hint-placeholder-val="{{false}}"><button type="button" class="btn main" onClick="{{u.finish}}" aria-label="Marcar lista {{u.name}}">Marcar lista</button></sc-if>
+<sc-if value="{{u.ready}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" onClick="{{u.again}}" aria-label="Volver a limpiar {{u.name}}">Volver a limpiar</button></sc-if>
+</article></sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding: 56px 20px; text-align: center; display: flex; flex-direction: column; gap: 6px"><strong style="font-size: 19px">Todo listo</strong><span style="font-size: 15px; color: #475569">Cuando se registre otra salida, la unidad aparecerá aquí.</span></div></sc-if>
+</div>
+<sc-if value="{{hasLast}}" hint-placeholder-val="{{false}}"><div role="status" style="flex: none; background: #fff; border-top: 1px solid #cbd5e1; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="font-size: 15px">{{lastText}}</span><button type="button" class="btn" onClick="{{undo}}" style="flex: none; font-size: 15px">Deshacer</button></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.kinds = { dirty: ['Por limpiar', '#fdeee2', '#8f4312'], cleaning: ['Limpiando', '#e3f1fa', '#005c80'], ready: ['Lista', '#e2f3ea', '#1a6b47'] };
+this.data = [
+{ id: 6, name: 'Suite Aura', art: 'cabins/cabin-porch.webp', state: 'cleaning', arrive: 'Hoy, 16:00 · 2 personas', prep: '2 almohadas más' },
+{ id: 8, name: 'Villa Arena', art: 'cabins/cabin-pergola.webp', state: 'dirty', arrive: 'Hoy, 15:00 · 6 personas', prep: 'Cuna' },
+{ id: 2, name: 'Cabaña Coral', art: 'cabins/cabin-pergola.webp', state: 'dirty', arrive: 'Hoy, 15:00 · 2 personas' },
+{ id: 3, name: 'Cabaña Marea', art: 'cabins/cabin-timber.webp', state: 'dirty', arrive: 'Sin llegada hoy' },
+{ id: 4, name: 'Cabaña Dunas', art: 'cabins/cabin-stone.webp', state: 'ready', arrive: 'Hoy, 15:00 · 4 personas' },
+{ id: 1, name: 'Loft Salina', art: 'cabins/cabin-stone.webp', state: 'ready', arrive: 'Sin llegada hoy' }
+];
+this.state = { tab: 'todo', now: {}, last: null };
+}
+renderVals() {
+const s = this.state, all = this.data.map(u => ({ ...u, state: s.now[u.id] ?? u.state }));
+const done = all.filter(u => u.state === 'ready'), todo = all.filter(u => u.state !== 'ready');
+const go = (u, state, text) => () => this.setState(p => ({ now: { ...p.now, [u.id]: state }, last: { id: u.id, before: u.state, text } }));
+const shown = s.tab === 'todo' ? todo : done;
+return {
+headline: todo.length === 0 ? 'No queda nada por limpiar' : todo.length === 1 ? 'Te queda 1 unidad' : 'Te quedan ' + todo.length + ' unidades',
+tabs: [['todo', 'Pendientes ' + todo.length], ['done', 'Listas ' + done.length]].map(([id, label]) => ({ label, on: s.tab === id, pick: () => this.setState({ tab: id }), bg: s.tab === id ? '#d9eeeb' : '#ffffff', ink: s.tab === id ? '#0b5a54' : '#475569', line: s.tab === id ? '#48a69b' : '#cbd5e1' })),
+rows: shown.map(u => { const k = this.kinds[u.state]; return { ...u, stateLabel: k[0], bg: k[1], ink: k[2], hasPrep: !!u.prep, dirty: u.state === 'dirty', cleaning: u.state === 'cleaning', ready: u.state === 'ready', start: go(u, 'cleaning', 'Empezaste ' + u.name), finish: go(u, 'ready', u.name + ' está lista'), again: go(u, 'dirty', u.name + ' vuelve a pendientes') }; }),
+empty: shown.length === 0, hasLast: !!s.last, lastText: s.last ? s.last.text : '',
+undo: () => this.setState(p => ({ now: { ...p.now, [p.last.id]: p.last.before }, last: null }))
+};
+}
+}
+</script>
+</body>
+</html>

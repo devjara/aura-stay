@@ -2,6 +2,8 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Dashboard.Models;
+using AuraStay.Web.Features.Hospitality.Cleaning.Models;
+using AuraStay.Web.Features.Hospitality.Cleaning.Services;
 using AuraStay.Web.Features.Hospitality.Reporting.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,9 +36,14 @@ public sealed class ReceptionBoardService(
         await using var db = await factory.CreateDbContextAsync(ct);
         var board = await BoardAsync(db, propertyId, today, today.AddDays(DoorDays), ct);
 
-        var units = board.Units.Select(u => new DoorUnit(u.Id, u.Name, u.Category, u.Style,
-                Enumerable.Range(0, DoorDays).Select(i => board.Day(u, today.AddDays(i), today)).ToList(), u.CategoryOrder))
-            .ToList();
+        var cleanings = await CleaningRecords.InUseAsync(db, propertyId, ct) ? await CleaningRecords.LatestAsync(db, propertyId, ct) : null;
+
+        var units = board.Units.Select(u =>
+        {
+            var days = Enumerable.Range(0, DoorDays).Select(i => board.Day(u, today.AddDays(i), today)).ToList();
+            return new DoorUnit(u.Id, u.Name, u.Category, u.Style, days, u.CategoryOrder,
+                cleanings is null ? CleaningState.None : CleaningRules.State(days[0].State, cleanings.GetValueOrDefault(u.Id)));
+        }).ToList();
 
         var access = await AccessAsync(db, propertyId, today, units, ct);
         var doors = new DashboardDoorMap(today, units, access.UsesWristbands);

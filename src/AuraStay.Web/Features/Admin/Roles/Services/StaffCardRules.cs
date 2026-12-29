@@ -43,6 +43,7 @@ public static class StaffCardRules
         ModuleAccess.Pricing => "ti ti-tag",
         ModuleAccess.Properties => "ti ti-building-community",
         ModuleAccess.Units => "ti ti-bed",
+        ModuleAccess.Cleaning => "ti ti-sparkles",
         ModuleAccess.Supplies => "ti ti-box",
         ModuleAccess.Payments => "ti ti-credit-card",
         ModuleAccess.Ical => "ti ti-refresh",

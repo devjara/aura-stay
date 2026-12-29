@@ -8,6 +8,7 @@ using AuraStay.Web.Features.Events.Agenda.Services;
 using AuraStay.Web.Features.Events.Leads.Services;
 using AuraStay.Web.Features.Hospitality.Addons.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using AuraStay.Web.Features.Hospitality.Cleaning.Services;
 using AuraStay.Web.Features.Hospitality.Coupons.Services;
 using AuraStay.Web.Features.Hospitality.IcalSync.Services;
 using AuraStay.Web.Features.Hospitality.Opportunities.Services;
@@ -30,7 +31,7 @@ public sealed class EditGuardTests
 {
     private static readonly string[] WritePrefixes =
         ["Save", "Create", "Update", "Delete", "Set", "Transition", "Register", "Duplicate", "Assign", "Add", "Remove", "Release", "Change",
-         "Notify", "Claim", "Dispose", "Verify", "Unverify", "Deliver", "Sync", "RetryFailed", "Regenerate", "Connect", "CheckDomain"];
+         "Notify", "Claim", "Dispose", "Verify", "Unverify", "Deliver", "Sync", "RetryFailed", "Regenerate", "Connect", "CheckDomain", "Start", "Finish", "Reopen", "Undo"];
 
     private static readonly string[] OwnAlerts = ["SetReadAsync", "MarkAllReadAsync"];
 
@@ -38,7 +39,7 @@ public sealed class EditGuardTests
     {
         Type[] services =
         [
-            typeof(HardwareService), typeof(AgendaService), typeof(LeadService), typeof(EventPlanService), typeof(AddonService), typeof(BookingService), typeof(CouponService),
+            typeof(HardwareService), typeof(AgendaService), typeof(LeadService), typeof(EventPlanService), typeof(AddonService), typeof(BookingService), typeof(CleaningService), typeof(CouponService),
             typeof(IcalSyncService), typeof(RateRuleService), typeof(OpportunityService), typeof(ZoneService), typeof(PlanService), typeof(LostPropertyService), typeof(LuggageService), typeof(NotificationCenterService), typeof(PropertyEmailService)
         ];
 

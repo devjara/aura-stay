@@ -12,7 +12,7 @@ public static class ModulesInUse
     /// <summary>Los que se pueden apagar sin dejar a medias a los demás.</summary>
     public static readonly IReadOnlySet<string> Optional = new HashSet<string>(StringComparer.Ordinal)
     {
-        ModuleAccess.Supplies, ModuleAccess.Ical, ModuleAccess.Reports, ModuleAccess.Events,
+        ModuleAccess.Cleaning, ModuleAccess.Supplies, ModuleAccess.Ical, ModuleAccess.Reports, ModuleAccess.Events,
         ModuleAccess.Restaurant, ModuleAccess.Luggage, ModuleAccess.LostProperty, ModuleAccess.Devices,
         ModuleAccess.Cms
     };

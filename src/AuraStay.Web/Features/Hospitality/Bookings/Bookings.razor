@@ -9,7 +9,10 @@
 @inject BookingService ServiceCharges
 @inject ActiveBookingsExport Register
 @inject IJSRuntime Js
+@using AuraStay.Web.Features.Hospitality.Cleaning.Models
+@using AuraStay.Web.Features.Hospitality.Cleaning.Services
 @inject AuraStay.Web.Features.Hospitality.Wristbands.Services.WristbandService Wristbands
+@inject CleaningService Cleaning
 
 <PageTitle>Reservaciones · AuraStay</PageTitle>
 
@@ -81,6 +84,12 @@ else
                               OnClose="() => _cancellationBooking = null" />
 }
 
+@if (_cleaningStep is { } arrival)
+{
+    <AuraStay.Web.Features.Hospitality.Cleaning.CleaningArrivalDialog @key="arrival.Booking.Id" UnitName="@arrival.Booking.UnitName" State="_cleaningPending"
+                                                                       OnConfirm="ConfirmCleaningStepAsync" OnClose="() => _cleaningStep = null" />
+}
+
 @if (_wristbandStep is { } step)
 {
     <AuraStay.Web.Features.Hospitality.Wristbands.WristbandStepModal @key="step.Booking.Id" Booking="step.Booking" Target="step.Target"
@@ -150,6 +159,8 @@ else
     private Booking? _cancellationBooking;
     private (Booking Booking, BookingStatus Target)? _wristbandStep;
     private bool _usesWristbands;
+    private (Booking Booking, BookingStatus Target)? _cleaningStep;
+    private CleaningState _cleaningPending;
     private bool _showNewBooking;
     private bool _openingNewBooking;
     private bool _loading = true;
@@ -355,6 +366,38 @@ else
             _cancellationBooking = args.Booking;
             return;
         }
+        if (args.Target == BookingStatus.CheckedIn && await UnitPendingAsync(args.Booking.Id) is var pending and not CleaningState.None)
+        {
+            _cleaningPending = pending;
+            _cleaningStep = args;
+            return;
+        }
+        await AfterCleaningCheckAsync(args);
+    }
+
+    /// <summary>Si la limpieza no se puede consultar, la llegada no se detiene.</summary>
+    private async Task<CleaningState> UnitPendingAsync(Guid bookingId)
+    {
+        try
+        {
+            return await Cleaning.PendingAsync(bookingId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.LogWarning(ex, "No se pudo consultar la limpieza de la reserva {BookingId}.", bookingId);
+            return CleaningState.None;
+        }
+    }
+
+    private async Task ConfirmCleaningStepAsync()
+    {
+        if (_cleaningStep is not { } step) return;
+        _cleaningStep = null;
+        await AfterCleaningCheckAsync(step);
+    }
+
+    private async Task AfterCleaningCheckAsync((Booking Booking, BookingStatus Target) args)
+    {
         if (args.Target is BookingStatus.CheckedIn or BookingStatus.CheckedOut
             && await Wristbands.NeedsStepAsync(args.Booking.Id, args.Target == BookingStatus.CheckedOut))
         {

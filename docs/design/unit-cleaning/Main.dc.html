@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio, pestaña Limpieza</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.btn{font:inherit;cursor:pointer;border-radius:10px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.pick{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left;width:100%}
+.chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:8px;font-size:13px;font-weight:600}
+button:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #0f2440; padding: 24px; box-sizing: border-box">
+<div style="background: #fff; border-radius: 16px; padding: 16px 24px; margin-bottom: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #526073">Martes 29 de diciembre · Aura Cabañas · datos de ejemplo</span><strong style="font-size: 24px; font-weight: 600">Buenos días</strong></div>
+<div role="group" aria-label="Pestañas de Inicio" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 16px; background: #eef2f6">
+<sc-for list="{{tabs}}" as="p" hint-placeholder-count="4"><button type="button" class="btn" onClick="{{p.go}}" aria-pressed="{{p.on}}" style="border-color: transparent; border-radius: 12px; background: {{p.bg}}; color: {{p.ink}}">{{p.label}}</button></sc-for>
+</div>
+</div>
+<sc-if value="{{other}}" hint-placeholder-val="{{false}}"><section style="background: #fff; border-radius: 16px; padding: 64px 24px; text-align: center; font-size: 16px; color: #475569">Esta pestaña se queda igual que hoy.</section></sc-if>
+<sc-if value="{{cabins}}" hint-placeholder-val="{{true}}"><section aria-labelledby="t" style="background: #fff; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 600; color: #0f5e57">{{eyebrow}}</span>
+<h1 id="t" style="margin: 0; font-size: 32px; letter-spacing: -.02em">Tus cabañas</h1>
+<span style="font-size: 14px; color: #526073">{{lead}}</span>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 22px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0; font-size: 14px">
+<span><strong>8</strong> cabañas</span><span><strong>4</strong> llegadas</span><span><strong>{{readyToday}} de 4</strong> listas para las llegadas de hoy</span>
+</div>
+<div role="group" aria-label="Estado de las cabañas" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button type="button" class="btn" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="background: {{f.bg}}; color: {{f.ink}}; border-color: {{f.line}}">{{f.label}}</button></sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div style="flex: 999 1 620px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px">
+<sc-for list="{{rows}}" as="u" hint-placeholder-count="8"><article style="background: #faf7f2; border: 1.5px solid {{u.edge}}; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<button type="button" class="pick" onClick="{{u.select}}" aria-pressed="{{u.selected}}" aria-label="Ver {{u.name}}">
+<img src="{{u.art}}" alt="" width="720" height="540" style="display: block; width: 100%; height: 150px; object-fit: contain">
+<span style="display: block; margin-top: 8px; font-size: 19px; font-weight: 700">{{u.name}}</span>
+<span style="display: block; margin-top: 2px; font-size: 13px; color: #526073">{{u.kind}}</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px"><span class="chip" style="background: {{u.stayBg}}; color: {{u.stayInk}}">{{u.stay}}</span><sc-if value="{{u.hasClean}}" hint-placeholder-val="{{true}}"><span class="chip" style="background: {{u.bg}}; color: {{u.ink}}">{{u.cleanLabel}}</span></sc-if></span>
+</button>
+<div style="margin-top: auto; padding-top: 10px; border-top: 1px solid #e6dfd3; min-height: 44px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px">
+<span style="font-size: 13px; color: #526073">{{u.foot}}</span>
+<sc-if value="{{u.dirty}}" hint-placeholder-val="{{false}}"><button type="button" class="btn main" onClick="{{u.start}}" aria-label="Empezar {{u.name}}">Empezar</button></sc-if>
+<sc-if value="{{u.cleaning}}" hint-placeholder-val="{{false}}"><button type="button" class="btn main" onClick="{{u.finish}}" aria-label="Marcar lista {{u.name}}">Marcar lista</button></sc-if>
+</div>
+</article></sc-for>
+</div>
+
+<aside aria-label="Detalle de la cabaña seleccionada" style="flex: 1 1 280px; min-width: 0; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #f0f7f6; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start">
+<span style="font-size: 13px; color: #526073">Cabaña seleccionada</span>
+<h2 style="margin: 0; font-size: 24px">{{sel.name}}</h2>
+<span style="font-size: 13px; color: #526073">{{sel.kind}}</span>
+<span class="chip" style="margin-top: 4px; background: {{sel.stayBg}}; color: {{sel.stayInk}}">{{sel.stay}}</span>
+</div>
+<img src="{{sel.art}}" alt="" width="720" height="540" style="display: block; width: 100%; height: 170px; object-fit: contain">
+<sc-for list="{{facts}}" as="d" hint-placeholder-count="4"><div style="display: flex; gap: 12px; font-size: 14px; padding-bottom: 12px; border-bottom: 1px solid #edf1f5"><span style="flex: 0 0 84px; color: #526073">{{d.k}}</span><strong style="min-width: 0; font-weight: 600">{{d.v}}</strong></div></sc-for>
+<sc-if value="{{sel.hasClean}}" hint-placeholder-val="{{true}}"><div style="background: {{sel.bg}}; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px; color: {{sel.ink}}"><strong style="font-size: 16px">{{sel.cleanLabel}}</strong><span style="font-size: 13px">{{sel.since}}</span></div>
+<sc-if value="{{sel.dirty}}" hint-placeholder-val="{{true}}"><button type="button" class="btn main" onClick="{{sel.start}}">Empezar</button></sc-if>
+<sc-if value="{{sel.open}}" hint-placeholder-val="{{true}}"><button type="button" class="btn" onClick="{{sel.finish}}">Marcar lista</button></sc-if>
+<sc-if value="{{sel.ready}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" onClick="{{sel.again}}">Volver a limpiar</button></sc-if>
+</div></sc-if>
+</aside>
+</div>
+</section></sc-if>
+<sc-if value="{{hasLast}}" hint-placeholder-val="{{false}}"><div role="status" style="margin: 16px auto 0; width: fit-content; max-width: 100%; background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 12px 10px 20px; box-sizing: border-box"><span style="font-size: 14px">{{lastText}}</span><button type="button" class="btn" onClick="{{undo}}">Deshacer</button></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1440}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.cleans = { dirty: ['Por limpiar', '#fdeee2', '#8f4312'], cleaning: ['Limpiando', '#e3f1fa', '#005c80'], ready: ['Lista', '#e2f3ea', '#1a6b47'], none: ['', '#fff', '#334155'] };
+this.stays = { free: ['Disponible', '#dcefeb', '#0b5a54'], arriving: ['Llega hoy', '#efe9fa', '#5b3aa0'], busy: ['Ocupada', '#e4ecf8', '#27497d'] };
+this.data = [
+{ id: 1, name: 'Loft Salina', kind: 'Loft', art: 'stone', st: 'free', clean: 'ready', since: 'Luis, a las 9:30' },
+{ id: 2, name: 'Cabaña Coral', kind: 'Cabaña frente al mar', art: 'pergola', st: 'arriving', clean: 'dirty', since: 'Salieron a las 11:05', guest: 'Elena Ruiz', people: '2 personas', when: '15:00' },
+{ id: 3, name: 'Cabaña Marea', kind: 'Cabaña frente al mar', art: 'timber', st: 'free', clean: 'dirty', since: 'Salieron ayer' },
+{ id: 4, name: 'Cabaña Dunas', kind: 'Cabaña jardín', art: 'stone', st: 'arriving', clean: 'ready', since: 'Rosa, a las 9:45', guest: 'Pablo Soto', people: '4 personas', when: '15:00' },
+{ id: 5, name: 'Suite Amanecer', kind: 'Suite estándar', art: 'timber', st: 'busy', clean: 'none', since: '', guest: 'Marta Gil', people: '2 personas', leave: 'Sale mañana' },
+{ id: 6, name: 'Suite Aura', kind: 'Suite premium', art: 'porch', st: 'arriving', clean: 'cleaning', since: 'Rosa, desde las 10:50', guest: 'Iván Lara', people: '2 personas', when: '16:00', prep: '2 almohadas más' },
+{ id: 7, name: 'Suite Poniente', kind: 'Suite premium', art: 'vine', st: 'busy', clean: 'none', since: '', guest: 'Sara Vela', people: '3 personas', leave: 'Sale el 31' },
+{ id: 8, name: 'Villa Arena', kind: 'Villa privada', art: 'pergola', st: 'arriving', clean: 'dirty', since: 'Salieron a las 10:40', guest: 'Hugo Mena', people: '6 personas', when: '15:00', prep: 'Cuna' }
+];
+this.state = { tab: 'clean', filter: 'all', sel: 8, now: {}, last: null };
+}
+renderVals() {
+const s = this.state, hk = s.tab === 'clean';
+const go = (u, clean, since, text) => () => this.setState(p => ({ sel: u.id, now: { ...p.now, [u.id]: { clean, since } }, last: { id: u.id, before: p.now[u.id], text } }));
+const all = this.data.map(d => {
+const u = { ...d, ...(s.now[d.id] ?? {}) }, c = this.cleans[u.clean], t = this.stays[u.st];
+return { ...u, art: 'cabins/cabin-' + u.art + '.webp', cleanLabel: c[0], bg: c[1], ink: c[2], hasClean: u.clean !== 'none', stay: t[0], stayBg: t[1], stayInk: t[2],
+pending: u.clean === 'dirty' || u.clean === 'cleaning', done: u.clean === 'ready', dirty: hk && u.clean === 'dirty', cleaning: hk && u.clean === 'cleaning', ready: hk && u.clean === 'ready', open: hk && (u.clean === 'dirty' || u.clean === 'cleaning'),
+foot: u.st === 'arriving' ? u.when + ' · ' + u.people : u.st === 'busy' ? u.leave : u.clean === 'ready' ? 'Lista para reservar' : u.since,
+edge: s.sel === u.id ? '#0f766e' : '#ece5d9', selected: s.sel === u.id, select: () => this.setState({ sel: u.id }),
+start: go(u, 'cleaning', 'Tú, desde las 11:20', 'Empezaste ' + u.name + '.'), finish: go(u, 'ready', 'Tú, a las 11:20', u.name + ' está lista. Se avisó a Recepción.'), again: go(u, 'dirty', 'Desde las 11:20', u.name + ' vuelve a «Por limpiar».') };
+});
+const tests = { done: u => u.done, all: () => true, free: u => u.st === 'free', arriving: u => u.st === 'arriving', busy: u => u.st === 'busy', dirty: u => u.pending };
+const rank = u => { const o = this.data.find(d => d.id === u.id); return (o.st === 'arriving' ? 0 : 2) + (o.clean === 'dirty' || o.clean === 'cleaning' ? 0 : o.clean === 'ready' ? 3 : 6); };
+const sel = all.find(u => u.id === s.sel);
+return {
+readyToday: all.filter(u => u.st === 'arriving' && u.done).length,
+cabins: hk || s.tab === 'stay', other: !hk && s.tab !== 'stay',
+eyebrow: hk ? 'Limpieza de hoy' : 'Disponibilidad y estancias', lead: hk ? 'Marca aquí cada cabaña cuando esté lista. Recepción lo ve al momento.' : 'Encuentra una cabaña y consulta su reserva.',
+tabs: [['main', 'Dirección'], ['stay', 'Reservas'], ['food', 'Restaurante'], ['clean', 'Limpieza']].map(([id, label]) => ({ label, on: s.tab === id, go: () => this.setState({ tab: id, filter: 'all', last: null }), bg: s.tab === id ? '#ffffff' : 'transparent', ink: s.tab === id ? '#0b5a54' : '#475569' })),
+filters: (hk ? [['all', 'Todas'], ['dirty', 'Faltan por limpiar'], ['arriving', 'Llegadas'], ['done', 'Listas']] : [['all', 'Todas'], ['free', 'Disponibles'], ['arriving', 'Llegadas'], ['busy', 'Ocupadas']]).map(([id, label]) => ({ label: label + ' ' + all.filter(tests[id]).length, on: s.filter === id, pick: () => this.setState({ filter: id }), bg: s.filter === id ? '#d9eeeb' : '#ffffff', ink: s.filter === id ? '#0b5a54' : '#475569', line: s.filter === id ? '#48a69b' : '#cbd5e1' })),
+rows: all.filter(tests[s.filter]).sort((a, b) => hk ? rank(a) - rank(b) : 0), sel,
+facts: [['Huésped', hk ? null : sel.guest ?? 'Sin reserva hoy'], ['Personas', sel.people], ['Llegada', sel.when && 'Hoy, ' + sel.when], ['Salida', sel.leave], ['Preparar', sel.prep]].filter(f => f[1]).map(([k, v]) => ({ k, v })),
+hasLast: !!s.last, lastText: s.last ? s.last.text : '',
+undo: () => this.setState(p => { const now = { ...p.now }; if (p.last.before) now[p.last.id] = p.last.before; else delete now[p.last.id]; return { now, last: null }; })
+};
+}
+}
+</script>
+</body>
+</html>

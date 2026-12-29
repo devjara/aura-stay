@@ -7,6 +7,7 @@
 @inject DashboardService Store
 @inject ReceptionBoardService Board
 @inject RestaurantBoardService Dining
+@inject AuraStay.Web.Features.Hospitality.Cleaning.Services.CleaningService Cleaning
 @inject AuraStay.Web.Features.Restaurant.TableService.Services.TableServiceDesk TableDesk
 @inject AuraStay.Web.Common.Security.IEditGuard Guard
 @inject TimeProvider Clock
@@ -42,7 +43,7 @@
             <button type="button" class="btn btn-light" disabled="@_loading" @onclick="RefreshAsync" aria-label="Actualizar el panel">
                 <i class="ti ti-refresh @(_loading ? "" : "me-1")" aria-hidden="true"></i>@(_loading ? "Actualizando…" : "Actualizar")
             </button>
-            @if (!IsDetail && _view != DashboardView.Restaurant && _canBook && _snapshot?.FrontDesk is not null)
+            @if (!IsDetail && _view is not (DashboardView.Restaurant or DashboardView.Cleaning) && _canBook && _snapshot?.FrontDesk is not null)
             {
                 <a class="btn btn-primary" href="/hospitality/bookings?nueva=1">
                     <i class="ti ti-plus me-1" aria-hidden="true"></i>Nueva reserva
@@ -101,6 +102,10 @@
             {
                 <DashboardRestaurantContent View="_dining" Now="LocalTime" />
             }
+            else if (_view == DashboardView.Cleaning && _cleaning is not null && _snapshot.HasProperty)
+            {
+                <DashboardCleaning Board="_cleaning" CanEdit="_canClean" />
+            }
             else
             {
                 <CascadingValue Name="CanBook" Value="_canBook"><DashboardContent Snapshot="_snapshot" /></CascadingValue>
@@ -126,6 +131,8 @@
     private DashboardUnitToday? _unit;
     private bool _unitDenied;
     private DashboardRestaurantView? _dining;
+    private AuraStay.Web.Features.Hospitality.Cleaning.Models.CleaningBoard? _cleaning;
+    private bool _canClean;
     private DashboardTableToday? _table;
     private AuraStay.Web.Features.Restaurant.TableService.Models.TableView? _order;
     private bool _tableDenied;
@@ -139,7 +146,7 @@
     /// <summary>La mesa (reserva de restaurante) cuyo detalle se abre; <c>null</c> en el panel.</summary>
     [Parameter] public Guid? TableId { get; set; }
 
-    /// <summary>La vista pedida en la dirección: <c>direccion</c>, <c>reservas</c> o <c>restaurante</c>.</summary>
+    /// <summary>La vista pedida en la dirección: <c>direccion</c>, <c>reservas</c>, <c>restaurante</c> o <c>limpieza</c>.</summary>
     [SupplyParameterFromQuery(Name = DashboardViews.Query)]
     public string? ViewFromQuery { get; set; }
     private bool _canBook;
@@ -261,6 +268,8 @@
             {
                 _snapshot = await Store.GetAsync(ct: _refreshCancellation.Token);
                 _reception = _view == DashboardView.Reservations ? await Board.GetAsync(ct: _refreshCancellation.Token) : null;
+                _canClean = _view == DashboardView.Cleaning && await Guard.AllowsAsync(AuraStay.Web.Common.Security.ModuleAccess.Cleaning);
+                _cleaning = _view == DashboardView.Cleaning ? await Cleaning.GetAsync(ct: _refreshCancellation.Token) : null;
                 _dining = _view == DashboardView.Restaurant ? await Dining.GetAsync(ct: _refreshCancellation.Token) : null;
             }
             _updatedAt = DateTimeOffset.Now;

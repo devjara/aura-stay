@@ -12,15 +12,16 @@ public static class DashboardViews
 
     /// <summary>
     /// Reportes abre Dirección; Reservas sin Reportes abre Reservas; solo
-    /// Restaurante abre Restaurante. Quien no tiene ninguno se queda con el
+    /// Restaurante abre Restaurante, y solo Limpieza, Limpieza. Quien no tiene ninguno se queda con el
     /// panel general de sus módulos.
     /// </summary>
-    public static IReadOnlyList<DashboardView> Available(bool reports, bool bookings, bool restaurant)
+    public static IReadOnlyList<DashboardView> Available(bool reports, bool bookings, bool restaurant, bool cleaning = false)
     {
         var views = new List<DashboardView>();
-        if (reports || (!bookings && !restaurant)) views.Add(DashboardView.Management);
+        if (reports || (!bookings && !restaurant && !cleaning)) views.Add(DashboardView.Management);
         if (bookings) views.Add(DashboardView.Reservations);
         if (restaurant) views.Add(DashboardView.Restaurant);
+        if (cleaning) views.Add(DashboardView.Cleaning);
         return views;
     }
 
@@ -32,6 +33,7 @@ public static class DashboardViews
             "reservas" => DashboardView.Reservations,
             "direccion" => DashboardView.Management,
             "restaurante" => DashboardView.Restaurant,
+            "limpieza" => DashboardView.Cleaning,
             _ => (DashboardView?)null
         };
         return asked is { } view && available.Contains(view) ? view : available[0];
@@ -41,6 +43,7 @@ public static class DashboardViews
     {
         DashboardView.Reservations => "reservas",
         DashboardView.Restaurant => "restaurante",
+        DashboardView.Cleaning => "limpieza",
         _ => "direccion"
     };
 
@@ -48,6 +51,7 @@ public static class DashboardViews
     {
         DashboardView.Reservations => "Reservas",
         DashboardView.Restaurant => "Restaurante",
+        DashboardView.Cleaning => "Limpieza",
         _ => "Dirección"
     };
 
@@ -55,6 +59,7 @@ public static class DashboardViews
     {
         DashboardView.Reservations => "ti-door",
         DashboardView.Restaurant => "ti-tools-kitchen-2",
+        DashboardView.Cleaning => "ti-sparkles",
         _ => "ti-layout-dashboard"
     };
 }

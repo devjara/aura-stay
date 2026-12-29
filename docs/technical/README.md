@@ -43,6 +43,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 | Propiedad y configuración | [properties](modules/properties.md) | [→](../modules/properties.md) |
 | Unidades y galerías | [units](modules/units.md) | [→](../modules/units.md) |
 | Reservaciones | [bookings](modules/bookings.md) | [→](../modules/bookings.md) |
+| Limpieza | [cleaning](modules/cleaning.md) | [→](../modules/cleaning.md) |
 | Pulseras de estancia | [wristbands](modules/wristbands.md) | [→](../modules/wristbands.md) |
 | Disponibilidad | [availability](modules/availability.md) | [→](../modules/availability.md) |
 | Oportunidades | [opportunities](modules/opportunities.md) | [→](../modules/opportunities.md) |

@@ -4,6 +4,7 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Dashboard;
 using AuraStay.Web.Features.Dashboard.Models;
 using AuraStay.Web.Features.Dashboard.Services;
+using AuraStay.Web.Features.Hospitality.Cleaning.Models;
 using AuraStay.Web.Features.Hospitality.Reporting.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -117,6 +118,9 @@ public sealed class ReceptionViewTests
         Assert.Equal([DashboardView.Management, DashboardView.Reservations], DashboardViews.Available(reports: true, bookings: true, restaurant: false));
         Assert.Equal([DashboardView.Reservations], DashboardViews.Available(reports: false, bookings: true, restaurant: false));
         Assert.Equal([DashboardView.Management], DashboardViews.Available(reports: false, bookings: false, restaurant: false));
+        Assert.Equal([DashboardView.Cleaning], DashboardViews.Available(reports: false, bookings: false, restaurant: false, cleaning: true));
+        Assert.Equal([DashboardView.Management, DashboardView.Reservations, DashboardView.Restaurant, DashboardView.Cleaning], DashboardViews.Available(true, true, true, true));
+        Assert.All(DashboardViews.Available(true, true, true, true), v => Assert.Equal(v, DashboardViews.Pick(DashboardViews.Available(true, true, true, true), DashboardViews.Slug(v))));
     }
 
     /// <summary>Pedir en la dirección una vista sin permiso abre la que sí se puede.</summary>
@@ -151,6 +155,23 @@ public sealed class ReceptionViewTests
         Assert.Contains($"/hospitality/bookings?buscar={guest.Code}", html);
         Assert.Contains("Portal del huésped activo", html);
         Assert.Contains("1 de 2 ocupadas esa noche", html);
+    }
+
+    /// <summary>Hoy una cabaña libre solo dice «Lista para reservar» si ya se limpió; de mañana no se sabe y no se dice nada.</summary>
+    [Fact]
+    public async Task A_free_cabin_is_ready_to_book_only_when_it_is_clean()
+    {
+        var unit = Unit("Cabaña 1", DoorStyle.Standard, DoorState.Free, null) with { Cleaning = CleaningState.Dirty };
+        unit = unit with { Days = [unit.Days[0], new(Today.AddDays(1), DoorState.Free, null)] };
+        await WithDoorsAsync(new(Today, [unit]), async (component, html) =>
+        {
+            Assert.Contains("Por limpiar", html());
+            Assert.Contains("Falta limpiarla", html());
+            Assert.DoesNotContain("Lista para reservar", html());
+            await component.ActAsync("ChangeDay", 1);
+            Assert.DoesNotContain("Por limpiar", html());
+            Assert.Contains("Lista para reservar", html());
+        });
     }
 
     /// <summary>Sin unidades, el plano pide darlas de alta en vez de quedar en blanco.</summary>
