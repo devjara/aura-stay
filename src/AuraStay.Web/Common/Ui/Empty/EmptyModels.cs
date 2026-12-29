@@ -52,6 +52,7 @@ public enum EmptyArt
     Devices,
     LostProperty,
     TableBookings,
+    TableService,
     Goals,
     Alerts,
     Media,
@@ -109,6 +110,7 @@ public static class EmptyDefaults
     {
         EmptyArt.LostProperty => "lost-property",
         EmptyArt.TableBookings => "table-bookings",
+        EmptyArt.TableService => "table-service",
         _ => art.ToString().ToLowerInvariant()
     };
 }

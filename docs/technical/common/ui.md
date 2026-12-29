@@ -254,7 +254,7 @@ cambia de color en modo oscuro.
 
 **Cuándo va:** siempre que de verdad no hay nada (`FirstUse`, `NoneInPeriod`,
 `AllDone`) en tamaño `Page` o `Block`; lo vigila `EmptyStateTests`. El icono
-queda para filtros, «elige algo» y sin acceso. El «+» del dibujo solo aparece si
+queda para filtros, «elige algo» y sin acceso, salvo en Servicio: «Elige una mesa para atenderla» lleva `TableService` porque ocupa el centro de la pantalla. El «+» del dibujo solo aparece si
 el botón crea algo (`data-create`, variable `--empty-badge`).
 
 Un dibujo nuevo necesita `id="art"`, sus colores
