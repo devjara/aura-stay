@@ -61,12 +61,12 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         return MarketOf(input, competitors);
     }
 
-    /// <summary>Las noches vacías por ofrecer de una propiedad, sin sesión: lo usa el aviso diario.</summary>
-    public async Task<IReadOnlyList<PriceIdea>> EmptyNightsAsync(Guid propertyId, CancellationToken ct = default)
+    /// <summary>Las ideas de precio de un tipo, sin sesión: las usan los avisos automáticos.</summary>
+    public async Task<IReadOnlyList<PriceIdea>> IdeasAsync(Guid propertyId, PriceIdeaKind kind, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (input, _) = await InputAsync(db, propertyId, ct);
-        return [.. OpportunityRules.Build(input).Where(i => i.Key.Kind == PriceIdeaKind.Gap)];
+        return [.. OpportunityRules.Build(input).Where(i => i.Key.Kind == kind)];
     }
 
     private static MarketView MarketOf(OpportunityInput input, IReadOnlyList<CompetitorPrice> competitors)

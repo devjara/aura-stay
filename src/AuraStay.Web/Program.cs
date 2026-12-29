@@ -333,6 +333,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Automation.EventEmitter>();
             builder.Services.AddScoped<AuraStay.Web.Features.Automation.BookingEventPublisher>();
             builder.Services.AddScoped<AuraStay.Web.Features.Automation.DailyEventPublisher>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Automation.ReminderPublisher>();
             builder.Services.AddHostedService<AuraStay.Web.Features.Automation.AutomationWorker>();
 
             builder.Services.AddScoped<SupplyService>();

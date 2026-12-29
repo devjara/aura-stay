@@ -24,9 +24,11 @@ Apunta y emite. Lo comparten los eventos de reservas y los del día: `OnceAsync`
 | Evento | Qué lleva | Cuándo no sale |
 |---|---|---|
 | `daily.summary` | Lo mismo que `/today`: llegadas, salidas, saldos y unidades libres | Sin unidades activas |
+| `local.events` | Fechas fuertes con unidades libres: ferias anotadas y festivos, con unidad, fechas, precio de hoy, precio propuesto y máximo | Sin unidades libres en esas fechas o sin precio máximo |
 | `nights.empty` | Noches vacías de Oportunidades: alojamiento, unidad, fechas, precio de hoy, precio propuesto, mínimo y motivo | Sin nada que ofrecer |
 
 - **Una vez al día, desde las 8:00 hora local.** Si la aplicación estuvo detenida salen al arrancar, hasta las 14:00. Más tarde ya no: se espera al día siguiente.
+- **`local.events` sale una vez por semana,** la primera mañana desde el lunes. Una feria anotada el miércoles sale el lunes siguiente. Los precios son los de Oportunidades: n8n no los calcula.
 - **Quien se suscribe después de la hora** recibe el primero al día siguiente: el de hoy ya quedó apuntado.
 - **`SourceOf`** saca el identificador de la propiedad y la fecha. Así dos pasadas del mismo día chocan en la clave de `PublishedEvents`, sin tabla nueva.
 - **Las ofertas salen de `OpportunityRules`,** las mismas de la pantalla. Una unidad sin precio mínimo no se ofrece. Es una propuesta: el evento no cambia ningún precio.
@@ -34,9 +36,29 @@ Apunta y emite. Lo comparten los eventos de reservas y los del día: `OnceAsync`
 - **Corre sin sesión.** `OpportunityService.InputAsync` y `EventQuote.RulesAsync` saltan los filtros globales y filtran por `propertyId` y por unidad no borrada.
 - **El resumen lleva el nombre del huésped,** no su correo ni su teléfono.
 
+## `Features/Automation/ReminderPublisher.cs`
+
+Avisos con plazo. Corre dentro de la pasada de la mañana, con el mismo horario.
+
+| Evento | Cuándo sale | Se repite |
+|---|---|---|
+| `events.private`, etapa `waiting` | Una solicitud en Nuevas lleva 24 horas o más, y menos de 7 días | No |
+| `events.private`, etapa `upcoming` | Faltan de 1 a 7 días para un evento confirmado | Solo si cambia la fecha |
+| `ops.storage_expiring` | A un objeto perdido sin entregar le quedan de 0 a 3 días de resguardo | Solo si cambia el vencimiento |
+
+- **Los plazos no pasan de 7 días a propósito.** Los apuntes de `PublishedEvents` se borran a los 7 días (`BookingEventPublisher.Keep`): con un plazo mayor, el mismo aviso saldría dos veces.
+- **`waiting`** lleva las unidades libres con su capacidad y su precio medio por noche. Una solicitud sin noches de hospedaje mira la noche de la fecha.
+- **`upcoming`** lleva lo que falta por cobrar, con impuestos, y los pendientes sin marcar.
+- **Sin correo ni teléfono del cliente.**
+
+## Unidad lista
+
+`ops.unit_ready` está en el catálogo y **nada lo emite**: la base no guarda cuándo queda lista una unidad. Hace falta antes una pantalla de Housekeeping que lo marque.
+
 ## Flujos en n8n
 
 - **«Avisos» es la única entrada.** Comprueba la firma, quita repetidos y reparte: `daily.summary` va a «Tu negocio en un mensaje», `nights.empty` a «Noches vacías», y lo demás se redacta ahí mismo.
+- **Falta el reparto** de `events.private` a «Eventos privados y fiestas» y de `local.events` a «Eventos y ferias». Este último calcula precios por su cuenta: hay que cambiarlo para que redacte `offers`.
 - **Los subflujos reciben solo el cuerpo** (`event`, `propertyId`, `data`).
 - **n8n no calcula precios:** redacta los de `offers`.
 - Para recibir de verdad hay que publicar los tres, no solo «Avisos».
@@ -63,3 +85,7 @@ Reintenta a los 1, 5, 30, 120 y 480 minutos, hasta 6 intentos en un día. El cue
 ## Eventos privados
 
 `events.private_inquiry_created` y `events.confirmed` salen de la misma pasada que las reservas. Se apuntan por evento y solicitud: volver a confirmar en menos de 7 días no avisa otra vez. Llevan el nombre del cliente, no su correo ni su teléfono.
+
+## Equipaje
+
+`ops.luggage_updated` sale de la misma pasada que las reservas: una vez al recibir (`stored`) y otra al entregar (`delivered`, o `partial` si faltaron piezas). Lleva el nombre del huésped, no su teléfono.

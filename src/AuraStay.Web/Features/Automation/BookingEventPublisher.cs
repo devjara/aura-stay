@@ -9,7 +9,7 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Automation;
 
 /// <summary>
-/// Revisa las reservas, los cobros y los eventos privados recién guardados y emite su evento por los canales encendidos. Cada uno se apunta antes de emitirse: pasar dos veces no lo repite.
+/// Revisa las reservas, los cobros, los eventos privados y el equipaje recién guardados y emite su evento por los canales encendidos. Cada uno se apunta antes de emitirse: pasar dos veces no lo repite.
 /// </summary>
 public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFactory, EventEmitter emitter, TimeProvider clock,
     ILogger<BookingEventPublisher> log)
@@ -25,6 +25,7 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
 
     private const string InquiryCreated = "events.private_inquiry_created";
     private const string InquiryConfirmed = "events.confirmed";
+    private const string LuggageUpdated = "ops.luggage_updated";
 
     private sealed record Due(string EventKey, Guid SourceId, Guid BookingId, decimal Amount = 0m, string Currency = "", PaymentProvider? Provider = null);
 
@@ -87,6 +88,7 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
         }
 
         sent += await InquiriesAsync(db, propertyId, from > now - CatchUp ? from : now - CatchUp, now, ct);
+        sent += await LuggageAsync(db, propertyId, from > now - CatchUp ? from : now - CatchUp, now, ct);
 
         await db.PublishedEvents.IgnoreQueryFilters()
             .Where(e => e.PropertyId == propertyId && e.EventType != StartMark && e.PublishedAtUtc < now - Keep)
@@ -178,6 +180,43 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
 
             if (confirmed && !done.Contains((InquiryConfirmed, row.Id))
                 && await emitter.EmitAsync(propertyId, InquiryConfirmed, row.Id, $"Evento confirmado: {name}", message, null, row.Id, data, now, ct))
+                sent++;
+        }
+
+        return sent;
+    }
+
+    /// <summary>El equipaje que se recibió o se entregó.</summary>
+    private async Task<int> LuggageAsync(AppDbContext db, Guid propertyId, DateTime since, DateTime now, CancellationToken ct)
+    {
+        var rows = await db.LuggageTickets.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => t.PropertyId == propertyId
+                && (t.ReceivedAtUtc > since && t.ReceivedAtUtc <= now || t.DeliveredAtUtc > since && t.DeliveredAtUtc <= now))
+            .Select(t => new { t.Id, t.Code, t.GuestName, t.ReceivedAtUtc, t.DeliveredAtUtc, t.PartialReason, Pieces = t.Pieces.Count })
+            .ToListAsync(ct);
+
+        var due = rows
+            .Where(r => r.ReceivedAtUtc > since && r.ReceivedAtUtc <= now)
+            .Select(r => (Row: r, Source: r.Id, At: r.ReceivedAtUtc, Status: "stored"))
+            .Concat(rows
+                .Where(r => r.DeliveredAtUtc > since && r.DeliveredAtUtc <= now)
+                .Select(r => (Row: r, Source: EventEmitter.SourceOf(r.Id, "delivered"), At: r.DeliveredAtUtc!.Value, Status: r.PartialReason is null ? "delivered" : "partial")))
+            .OrderBy(x => x.At)
+            .ToList();
+        var done = await emitter.DoneAsync(LuggageUpdated, due.Select(x => x.Source), ct);
+        var sent = 0;
+
+        foreach (var (row, source, _, status) in due.Where(x => !done.Contains(x.Source)))
+        {
+            var title = status switch
+            {
+                "stored" => $"Equipaje {row.Code} registrado",
+                "partial" => $"Equipaje {row.Code} entregado incompleto",
+                _ => $"Equipaje {row.Code} entregado"
+            };
+
+            if (await emitter.EmitAsync(propertyId, LuggageUpdated, source, title, $"{row.GuestName} · {(row.Pieces == 1 ? "1 pieza" : $"{row.Pieces} piezas")}.",
+                row.Code, row.Id, new { ticketCode = row.Code, guestName = row.GuestName, pieces = row.Pieces, status }, now, ct))
                 sent++;
         }
 

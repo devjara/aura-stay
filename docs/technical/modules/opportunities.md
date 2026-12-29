@@ -30,7 +30,7 @@ Cálculo puro, sin base de datos. El orden importa: primero ferias, luego mercad
 
 ## Pendiente
 
-- Avisar por n8n de los precios de la zona y de las ferias (`market.prices`, `local.events`). Las noches vacías ya salen: ver [automation](automation.md).
+- Avisar por n8n de los precios de la zona (`market.prices`). Las noches vacías y las fechas fuertes ya salen: ver [automation](automation.md).
 
 ## Pruebas
 

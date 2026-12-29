@@ -22,7 +22,7 @@ public static class StaffEmailRules
     {
         _ when eventKey.StartsWith("booking.", StringComparison.Ordinal) => ModuleAccess.Bookings,
         "daily.summary" => ModuleAccess.Bookings,
-        "nights.empty" => ModuleAccess.Pricing,
+        "nights.empty" or "local.events" => ModuleAccess.Pricing,
         _ when eventKey.StartsWith("guestcare.", StringComparison.Ordinal) => ModuleAccess.Bookings,
         _ when eventKey.StartsWith("payment.", StringComparison.Ordinal) => ModuleAccess.Payments,
         _ when eventKey.StartsWith("ical.", StringComparison.Ordinal) => ModuleAccess.Ical,
