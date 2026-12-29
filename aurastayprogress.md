@@ -11579,7 +11579,7 @@ Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acep
 1. Emitir las ferias y los eventos por vencer. El resumen del día y las noches vacías ya salen (apartado 195).
 2. Emitir unidad lista, equipaje y resguardo por vencer: están en el catálogo de avisos, pero nada los envía.
 3. Hecho: n8n descarta repetidos por la firma (apartado 195).
-4. Hecho: destino suscrito, secreto puesto y tres flujos publicados (apartado 196). **Falla:** el 29 de diciembre n8n respondió 404 al primer resumen del día y a las noches vacías, cuatro veces cada uno (apartado 197). Hay que revisar en n8n que «Avisos» siga publicado y con la misma dirección, y reintentar los dos desde el historial de envíos.
+4. Hecho: destino suscrito, secreto puesto y tres flujos publicados (apartado 196). El primer resumen del día llegó el 29 de diciembre, tras volver a publicar dos flujos (apartado 197).
 5. Guardar si el huésped acepta recibir ofertas, antes de ofrecerle noches vacías.
 
 **2. Meta**
@@ -11707,10 +11707,10 @@ Rama `feature/test-inbox`. Se terminó en local el 28 de diciembre y se integró
 
 **Comprobado el 29 de diciembre, antes de integrar:** la suite completa, 2653 pruebas correctas en cuatro partes a la vez, y los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con la versión de la rama: los cinco correos en español llegaron al buzón con su escena, «3 noches» en la fila de las fechas y el pie centrado, y quedaron en el historial como «Buzón de pruebas».
 
-**Primer resumen del día en n8n: no llegó.** AuraStay envió el resumen del día y las noches vacías, y el destino «Avisos» respondió 404 en los cuatro intentos de cada uno; el último, a las 10:31. El servidor de n8n responde. No depende de esta rama.
+**Primer resumen del día en n8n: llegó al reintentarlo.** AuraStay lo envió a su hora junto con las noches vacías, pero «Avisos» respondió 404 en cuatro intentos de cada uno: «Avisos» y «Noches vacías» habían dejado de estar publicados en n8n después de las 16:35 del día 28, sin que se sepa por qué. Con el permiso del usuario se publicaron otra vez y se reintentaron los dos envíos: 200 en ambos, y los tres flujos terminaron bien. Los correos de n8n siguen apagados.
 
 **Para continuar**
 
-1. En n8n, revisar por qué «Avisos» responde 404 y reintentar los dos envíos.
+1. El 30 de diciembre, comprobar que el resumen del día llega solo y que los flujos siguen publicados.
 2. En DEV, enviar un correo y comprobar que llega al buzón con su escena.
 3. Lo demás, en «Pendientes vigentes» del apartado 194.
