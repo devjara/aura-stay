@@ -75,7 +75,7 @@
 .service-menu-item > div > span { color: var(--text-muted); font-size: .75rem; overflow-wrap: anywhere; }
 .service-menu-item > div > .service-menu-clash { color: color-mix(in srgb, #ac6415 35%, var(--default-text-color)); }
 .service-menu-item[data-available="false"] { opacity: .55; }
-.service-add { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; }
+.service-workspace .service-add { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0 !important; }
 .service-mobile-navigation { display: none; }
 .service-workspace .btn-outline-primary { color: var(--service-accent) !important; }
 .service-workspace .btn-outline-danger { color: color-mix(in srgb, #a52b2b 25%, var(--default-text-color)) !important; }

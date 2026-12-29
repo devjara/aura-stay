@@ -11747,3 +11747,64 @@ Integrado en `develop` con el PR #56 y desplegado en DEV el 29 de diciembre.
 2. El 4 de enero, comprobar que las fechas fuertes llegan solas.
 3. Revisar a mano en Objetos perdidos los dos resguardos que ya no avisarán.
 4. Lo demás, en «Pendientes vigentes» del apartado 194.
+
+## 199. Limpieza de cabañas · Claude · 29 de diciembre de 2026
+
+En la rama `feature/unit-cleaning`, sin integrar. Maqueta aprobada por el usuario, en `docs/design/unit-cleaning/`.
+
+- **Pestaña «Limpieza» en Inicio**, con las cabañas ilustradas de siempre. El usuario descartó una pantalla nueva: el sistema no debe obligar a navegar entre páginas.
+- **El Check-out deja la unidad «Por limpiar»**; se marca con «Empezar» y «Marcar lista», y hay «Deshacer».
+- **Reservas** enseña la etiqueta y solo dice «Lista para reservar» si está limpia.
+- **Registrar una llegada** en una unidad pendiente avisa, sin impedirla.
+- **Permiso propio, «Limpieza de unidades»:** Housekeeping solo consulta Unidades, y dejarle editarlas le abría los precios.
+- **`ops.unit_ready` ya se emite**, un minuto después de marcarla lista.
+- **Migración `UnitCleaningPermission`**, aplicada en la base `AuraStay`. DEV comparte esa base y sigue con la versión anterior: no usa la tabla nueva.
+
+**Comprobado:** la suite completa, 2686 pruebas correctas en cuatro partes a la vez; después de los últimos retoques se repitieron las de Limpieza, panel y arquitectura. Los tres grep de `CLAUDE.md`, sin resultados. En el navegador, con datos reales: empezar, marcar lista, volver a limpiar y deshacer, la etiqueta en Reservas, el modo oscuro y el ancho de celular forzado en la computadora. Las limpiezas de prueba se borraron.
+
+**Sin probar en el navegador:** el aviso al registrar una llegada (la única de hoy tiene saldo y el botón está apagado), un Check-out real, el perfil Housekeeping con su propia cuenta y un teléfono de verdad.
+
+**Para continuar**
+
+1. Que el usuario revise la rama; después, PR a `develop`.
+2. Los pendientes del apartado 198.
+
+## 200. Observaciones del usuario: primer lote · Claude · 29 de diciembre de 2026
+
+En la misma rama `feature/unit-cleaning`, sin commit. El usuario revisó Limpieza («me gusta») y entregó un paquete de observaciones. Este lote lleva solo lo que no necesita maqueta.
+
+**Hecho**
+
+- Pagos: el importe no pasa del saldo; la fecha va del día de la reserva a hoy.
+- Caja: el cierre Z se apaga sin responsable; el corte X explica para qué sirve.
+- Hora: componente `AppTimePicker` con el reloj del template, en los nueve campos que usaban el del navegador.
+- Calendarios: los días que no se pueden elegir se ven deshabilitados.
+- Servicios: el servicio nuevo aparece al guardarlo.
+- Solicitudes: «Reservar la fecha para este evento» en lugar de «fecha de boda».
+- Invitados: «Cancelar» ya no descuadra la ventana.
+- Hallazgos: folio en mayúsculas, con formato y longitud.
+- Servicio: «+» centrado y propina «Otro».
+
+**Pendiente del paquete, sin maqueta**
+
+- Caja: paginador y buscador en Salidas del turno y Mis cortes; reporte en Excel y PDF.
+- Reportes: resumen financiero arriba de las pestañas; tablas iguales en Canales y Operación diaria; redes sociales en KPI y Metas.
+- iCal: probar calendarios de prueba de las OTA.
+- Huéspedes: un solo botón para pedir (los dos actuales abren la misma ventana); el pedido por teléfono no va al chat y se asigna a un responsable.
+- Servicios: el área se elige de una lista; validación estricta.
+- Agenda: apuntar huéspedes solo si están hospedados o dieron anticipo, y dentro de sus fechas.
+- Solicitudes: especificar el «Otro evento»; correo de seguimiento; avisos al coordinador por n8n; WhatsApp con reglas contra el bloqueo del número.
+- Invitados: acompañantes y captura rápida de listas.
+- Restaurante: carta en PDF al crear; «Agregar servicio» en horarios; «Otra» etiqueta con icono genérico; cargar la foto del platillo sin pasar por Multimedia.
+- Avisos entre cocina, servicio y meseros: hoy no existe ninguno.
+- Validación con color y botones apagados en todos los formularios.
+
+**Pendiente del paquete, con maqueta primero**
+
+- Portal del huésped, tarjetas de restaurantes, mesas ilustradas con sillas, reservar mesa con calendario y reloj, y la cuenta a todo el ancho.
+
+**Comprobado:** la suite completa, 2715 pruebas correctas; los retoques posteriores fueron solo de estilo y del script del reloj. En el navegador: pago, pedido, reloj, «+», invitados, alta de servicio (la de prueba se borró) y folio.
+
+**Sin probar en el navegador:** el cierre Z y el corte X, la propina «Otro» y el reloj del portal del huésped.
+
+**«Host desconocido» al reservar mesa:** no es la reserva. El webhook de ejemplo «n8n Producción» sigue activo y apunta a un servidor inexistente; la aplicación lo captura, pero Visual Studio se detiene. Se resuelve apagándolo. El webhook «Avisos» respondió 404 en su último envío: revisar que el flujo siga publicado.

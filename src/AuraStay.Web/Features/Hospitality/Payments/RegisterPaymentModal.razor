@@ -1,5 +1,3 @@
-@using FlatpickrBlazor
-@using FlatpickrBlazor.Components
 @using System.ComponentModel.DataAnnotations
 @using AuraStay.Web.Common.Ui
 
@@ -116,13 +114,13 @@
                                     <label class="form-label" for="pg-amount">Monto a cobrar</label>
                                     <div class="input-group">
                                         <span class="input-group-text">$</span>
-                                        <input id="pg-amount" type="number" class="form-control"
-                                               min="0.01" step="0.01" max="9999999"
-                                               @key="@($"pg-amount-{_numberGeneration}")"
-                                               value="@_form.Amount"
-                                               @onchange="OnAmountChanged" />
+                                        <input id="pg-amount" type="text" inputmode="decimal" maxlength="12" autocomplete="off"
+                                               class="form-control @(AmountError is null ? "" : "is-invalid")"
+                                               aria-invalid="@(AmountError is null ? "false" : "true")" aria-describedby="pg-amount-error"
+                                               value="@_amountText"
+                                               @oninput="OnAmountInput" />
                                     </div>
-                                    <ValidationMessage For="() => _form.Amount" class="text-danger fs-11" />
+                                    <span id="pg-amount-error" class="d-block text-danger fs-11" role="status">@AmountError</span>
 
                                     @if (_selected is { } forButton && forButton.Balance > 0m)
                                     {
@@ -135,13 +133,10 @@
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label class="form-label" for="pg-date">Fecha del pago</label>
-                                    <Flatpickr id="pg-date" class="form-control"
-                                               placeholder="Día del cobro"
-                                               Options="_dateOptions"
-                                               OnChange="OnDateChanged" />
+                                    <label class="form-label" for="pg-date-display">Fecha del pago</label>
+                                    <AppDatePicker Id="pg-date" Label="Fecha del pago" Value="_form.PaidOn" Min="_selected?.BookedOn" Max="_today" Disabled="@(_saving || _selected is null)" ValueChanged="day => _form.PaidOn = day" />
                                     <span class="text-muted fs-11">
-                                        No puede ser futura: el corte registra dinero ya recibido.
+                                        @(_selected?.BookedOn is { } booked ? $"Desde el {booked:dd/MM/yyyy}, cuando se hizo la reserva, hasta hoy." : "Elige primero la reserva.")
                                     </span>
                                 </div>
 
@@ -168,7 +163,7 @@
 
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-                        <button type="submit" class="btn btn-primary" disabled="@(_saving || Bookings.Count == 0 || NeedsApproval && Approvers.Count == 0)">
+                        <button type="submit" class="btn btn-primary" disabled="@(_saving || _selected is null || _form.Amount is null || AmountError is not null || NeedsApproval && Approvers.Count == 0)">
                             <i class="ti ti-device-floppy me-1"></i>
                             @(_saving ? "Guardando…" : "Registrar pago")
                         </button>
@@ -208,16 +203,20 @@
     private OverlayAnimator _overlay = null!;
     private PaymentForm _form = new();
     private Guid _command;
-    private FlatpickrOptions _dateOptions = new();
     private PayableBooking? _selected;
     private string? _error;
     private bool _saving;
     private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
 
-    /// <summary>
-    /// Fuerza a Blazor a repintar el campo numérico.
-    /// </summary>
-    private int _numberGeneration;
+    private string _amountText = "";
+
+    /// <summary>Por qué el importe escrito no se puede cobrar, o <c>null</c>.</summary>
+    private string? AmountError =>
+        _amountText.Length == 0 ? null
+        : _form.Amount is not { } amount ? "Escribe un importe válido, con hasta dos decimales."
+        : amount <= 0m ? "El importe tiene que ser mayor que cero."
+        : _selected is { } booking && amount > booking.Balance ? $"No puede pasar del saldo pendiente: {booking.BalanceLabel}."
+        : null;
 
     protected override void OnParametersSet()
     {
@@ -229,14 +228,7 @@
             _form = new PaymentForm { PaidOn = _today };
             _command = Guid.CreateVersion7();
 
-            _dateOptions = new FlatpickrOptions
-            {
-                DateFormat = "Y-m-d",
-                Locale = "es",
-                EnableTime = false,
-                MaxDate = new DateTimeOffset(_today.ToDateTime(TimeOnly.MinValue)),
-                DefaultDate = [_today.ToString("yyyy-MM-dd")]
-            };
+            _amountText = "";
             _selected = null;
             _error = null;
             _saving = false;
@@ -254,6 +246,7 @@
     private void OnBookingChanged(ChangeEventArgs e)
     {
         _error = null;
+        _form.PaidOn = _today;
 
         if (Guid.TryParse(e.Value?.ToString(), out var id))
         {
@@ -279,35 +272,12 @@
             _form.Concept = concept;
     }
 
-    /// <summary>
-    /// Recorta el importe a lo que se puede cobrar.
-    /// </summary>
-    private void OnAmountChanged(ChangeEventArgs e)
+    private void OnAmountInput(ChangeEventArgs e)
     {
         _error = null;
-        _numberGeneration++;
-
-        if (!decimal.TryParse(e.Value?.ToString(), out var value))
-        {
-            _form.Amount = null;
-            return;
-        }
-
-        var top = _selected?.Balance ?? 9_999_999m;
-
-        _form.Amount = Math.Clamp(Math.Round(value, 2), 0.01m, Math.Max(0.01m, top));
-    }
-
-    private void OnDateChanged(List<DateTimeOffset> dates)
-    {
-        if (dates.Count == 0)
-            return;
-
-        var date = DateOnly.FromDateTime(dates[0].Date);
-
-        _form.PaidOn = date > _today ? _today : date;
-
-        _ = InvokeAsync(StateHasChanged);
+        _amountText = e.Value?.ToString()?.Trim() ?? "";
+        _form.Amount = decimal.TryParse(_amountText, System.Globalization.NumberStyles.AllowDecimalPoint | System.Globalization.NumberStyles.AllowThousands,
+            System.Globalization.CultureInfo.InvariantCulture, out var value) && decimal.Round(value, 2) == value ? value : null;
     }
 
     private void SettleBalance()
@@ -316,13 +286,13 @@
             return;
 
         _form.Amount = selected.Balance;
-        _numberGeneration++;
+        _amountText = selected.Balance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         _error = null;
     }
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || _saving || NeedsApproval && Approvers.Count == 0)
+        if (OnSubmit is null || _saving || AmountError is not null || NeedsApproval && Approvers.Count == 0)
             return;
 
         if (_form.BookingId is not { } bookingId || _form.Amount is not { } amount)

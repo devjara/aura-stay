@@ -1309,3 +1309,18 @@ Al volver a local tiene que caer en el mismo día que se eligió.
 
 
 El cobro acaba de ocurrir, y esa hora es la que ordena el corte del día: clavarla al mediodía pondría los cobros de la tarde por delante de los de la mañana.
+
+## Límites del cobro y del cierre · 29 de diciembre de 2026
+
+### `RegisterPaymentModal.razor`
+
+- El importe ya no se recorta en silencio: si pasa del saldo se marca en rojo y el botón se apaga. El servidor lo sigue comprobando.
+- El campo es de texto con `inputmode="decimal"`: en uno numérico, repintar mientras se escribe «12.» borra lo tecleado.
+
+### `PaymentService.BookedOn`
+
+La fecha del cobro va del día en que se creó la reserva a hoy. No se usa la fecha de entrada porque el anticipo se paga antes de llegar. También se comprueba en `RegisterAsync`.
+
+### `CashCutCloseModal.razor`
+
+El cierre Z no se confirma sin quién recibe el dinero, y el corte X explica al abrir para qué sirve.

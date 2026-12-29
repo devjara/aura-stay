@@ -81,16 +81,12 @@
                                                    Options="_dateOptions" OnChange="OnDateChanged" />
                                     </div>
                                     <div>
-                                        <label class="form-label" for="ac-start">Hora de inicio</label>
-                                        <input id="ac-start" type="time" class="form-control"
-                                               value="@_start.ToString("HH\\:mm")"
-                                               @onchange="OnStartChanged" />
+                                        <label class="form-label" for="ac-start-display">Hora de inicio</label>
+                                        <AppTimePicker Id="ac-start" Label="Hora de inicio" Value="_start" ValueChanged="time => _start = time" />
                                     </div>
                                     <div>
-                                        <label class="form-label" for="ac-end">Hora de fin <span class="activity-editor-optional">Opcional</span></label>
-                                        <input id="ac-end" type="time" class="form-control"
-                                               value="@(_end?.ToString("HH\\:mm") ?? "")"
-                                               @onchange="OnEndChanged" />
+                                        <label class="form-label" for="ac-end-display">Hora de fin <span class="activity-editor-optional">Opcional</span></label>
+                                        <AppTimePicker Id="ac-end" Label="Hora de fin" Placeholder="Sin hora de fin" Value="_end" ValueChanged="time => _end = time" OnClear="() => _end = null" />
                                     </div>
                                 </div>
 
@@ -351,15 +347,6 @@
     private void OnDescriptionInput(ChangeEventArgs e) => _description = Text(e);
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
-
-    private void OnStartChanged(ChangeEventArgs e)
-    {
-        if (TimeOnly.TryParse(e.Value?.ToString(), out var time))
-            _start = time;
-    }
-
-    private void OnEndChanged(ChangeEventArgs e) =>
-        _end = TimeOnly.TryParse(e.Value?.ToString(), out var time) ? time : null;
 
     private void OnCapacityChanged(ChangeEventArgs e) =>
         _capacity = int.TryParse(e.Value?.ToString(), out var n) && n > 0

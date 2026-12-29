@@ -168,14 +168,12 @@
                                             </div>
                                             <div class="venue-editor-time-pair">
                                                 <div>
-                                                    <label class="form-label" for="@($"vn-open-{shift.Key}")">Apertura</label>
-                                                    <input id="@($"vn-open-{shift.Key}")" class="form-control" type="time" aria-label="Hora de apertura"
-                                                           value="@shift.Open.ToString("HH\\:mm")" @onchange="e => OnOpenChanged(shift, e)" />
+                                                    <label class="form-label" for="@($"vn-open-{shift.Key}-display")">Apertura</label>
+                                                    <AppTimePicker Id="@($"vn-open-{shift.Key}")" Label="Hora de apertura" Value="shift.Open" Invalid="@(shift.Close <= shift.Open)" ValueChanged="time => shift.Open = time" />
                                                 </div>
                                                 <div>
-                                                    <label class="form-label" for="@($"vn-close-{shift.Key}")">Cierre</label>
-                                                    <input id="@($"vn-close-{shift.Key}")" class="form-control" type="time" aria-label="Hora de cierre"
-                                                           value="@shift.Close.ToString("HH\\:mm")" @onchange="e => OnCloseChanged(shift, e)" />
+                                                    <label class="form-label" for="@($"vn-close-{shift.Key}-display")">Cierre</label>
+                                                    <AppTimePicker Id="@($"vn-close-{shift.Key}")" Label="Hora de cierre" Value="shift.Close" Invalid="@(shift.Close <= shift.Open)" ValueChanged="time => shift.Close = time" />
                                                 </div>
                                             </div>
                                         </div>
@@ -379,18 +377,6 @@
     {
         if (Enum.TryParse<MealPeriod>(e.Value?.ToString(), out var period))
             shift.Period = period;
-    }
-
-    private static void OnOpenChanged(ShiftDraft shift, ChangeEventArgs e)
-    {
-        if (TimeOnly.TryParse(e.Value?.ToString(), out var time))
-            shift.Open = time;
-    }
-
-    private static void OnCloseChanged(ShiftDraft shift, ChangeEventArgs e)
-    {
-        if (TimeOnly.TryParse(e.Value?.ToString(), out var time))
-            shift.Close = time;
     }
 
     private void OnNameChanged(string? value) => _name = value ?? "";

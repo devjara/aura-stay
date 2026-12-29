@@ -145,7 +145,7 @@ else
     }
     @foreach (var category in _categories)
     {
-        <ServiceCategoryCard @key="category.Id" Category="category" Items="_items" CanEdit="_canEdit"
+        <ServiceCategoryCard @key="category.Id" Category="category" Items="_items" Reveal="_saved" CanEdit="_canEdit"
                              OnAdd="StartNew" OnEdit="OpenEdit" OnToggle="ToggleFromCardAsync" OnDelete="DeleteAsync" />
     }
     <div class="service-catalog-note"><i class="ti ti-info-circle" aria-hidden="true"></i><p>Los cambios de precio aplican a los pedidos nuevos. Los pedidos ya registrados conservan su nombre y precio original.</p></div>
@@ -158,6 +158,7 @@ else
     private LoadFailure? _failure;
     private bool _canEdit;
     private bool _saving;
+    private Guid? _saved;
 
     private Draft? _draft;
     private bool _isNew;
@@ -268,8 +269,9 @@ else
         }
 
         Toasts.Success($"«{draft.Name.Trim()}» quedó guardado.");
-        await CloseEditorAsync();
         await ReloadAsync();
+        _saved = draft.Id;
+        await CloseEditorAsync();
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _editorOverlay.RunPendingAsync();

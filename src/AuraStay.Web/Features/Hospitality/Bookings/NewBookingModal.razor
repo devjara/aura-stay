@@ -102,10 +102,9 @@
                                             <summary>Horarios de la estancia <span class="nb-hours-copy text-muted"><span><strong>Entrada:</strong> @((_draft.CheckInTime ?? HouseTimes.CheckIn).ToString("h:mm tt", Money.Culture))</span><span><strong>Salida:</strong> @((_draft.CheckOutTime ?? HouseTimes.CheckOut).ToString("h:mm tt", Money.Culture))</span></span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
                                             <div class="row g-3 pt-2">
                                     <div class="col-12 col-sm-6">
-                                        <label class="form-label" for="nb-time-in">Hora de entrada</label>
-                                        <input type="time" id="nb-time-in" class="form-control"
-                                               value="@StayTimes.Format(_draft.CheckInTime ?? HouseTimes.CheckIn)"
-                                               @onchange="SetCheckInTime" />
+                                        <label class="form-label" for="nb-time-in-display">Hora de entrada</label>
+                                        <AppTimePicker Id="nb-time-in" Label="Hora de entrada" Value="_draft.CheckInTime ?? HouseTimes.CheckIn"
+                                                       ValueChanged="time => _draft.CheckInTime = Agreed(time, HouseTimes.CheckIn)" />
                                         @if (_draft.CheckInTime is null)
                                         {
                                             <span class="text-muted fs-11">Horario de la casa</span>
@@ -120,10 +119,9 @@
                                     </div>
 
                                     <div class="col-12 col-sm-6">
-                                        <label class="form-label" for="nb-time-out">Hora de salida</label>
-                                        <input type="time" id="nb-time-out" class="form-control"
-                                               value="@StayTimes.Format(_draft.CheckOutTime ?? HouseTimes.CheckOut)"
-                                               @onchange="SetCheckOutTime" />
+                                        <label class="form-label" for="nb-time-out-display">Hora de salida</label>
+                                        <AppTimePicker Id="nb-time-out" Label="Hora de salida" Value="_draft.CheckOutTime ?? HouseTimes.CheckOut"
+                                                       ValueChanged="time => _draft.CheckOutTime = Agreed(time, HouseTimes.CheckOut)" />
                                         @if (_draft.CheckOutTime is null)
                                         {
                                             <span class="text-muted fs-11">Horario de la casa</span>
@@ -858,27 +856,10 @@
         Recalculate();
     }
 
-    private void SetCheckInTime(ChangeEventArgs e) =>
-        _draft.CheckInTime = ReadAgreedTime(e, HouseTimes.CheckIn);
-
-    private void SetCheckOutTime(ChangeEventArgs e) =>
-        _draft.CheckOutTime = ReadAgreedTime(e, HouseTimes.CheckOut);
-
     /// <summary>
     /// La hora que se guarda, o <c>null</c> si no hay nada que guardar.
     /// </summary>
-    private static TimeOnly? ReadAgreedTime(ChangeEventArgs e, TimeOnly house)
-    {
-        var raw = e.Value?.ToString();
-
-        if (string.IsNullOrWhiteSpace(raw) ||
-            !TimeOnly.TryParse(raw, CultureInfo.InvariantCulture, out var time))
-        {
-            return null;
-        }
-
-        return time == house ? null : time;
-    }
+    private static TimeOnly? Agreed(TimeOnly time, TimeOnly house) => time == house ? null : time;
 
     /// <summary>
     /// Recorta mientras se teclea: como mucho tres dígitos y nunca por encima

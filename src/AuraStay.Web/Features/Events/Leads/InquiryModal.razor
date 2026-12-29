@@ -171,13 +171,13 @@
                                 <div class="form-check form-switch">
                                     <input class="form-check-input" type="checkbox" role="switch" id="iq-blocks"
                                            checked="@_blocksDate" @onchange="OnBlocksChanged" aria-describedby="iq-blocks-help iq-blocks-status" />
-                                    <label class="form-check-label" for="iq-blocks">Bloquea fecha de boda</label>
+                                    <label class="form-check-label" for="iq-blocks">Reservar la fecha para este evento</label>
                                 </div>
-                                <p id="iq-blocks-help" class="inquiry-editor-help">Al confirmar, reserva la fecha para una sola boda.</p>
+                                <p id="iq-blocks-help" class="inquiry-editor-help">Al confirmar, ese día queda apartado: no se podrá confirmar otro evento que también reserve la fecha.</p>
                                 <p id="iq-blocks-status" class="inquiry-editor-date-status" role="status">
                                     @if (!_blocksDate)
                                     {
-                                        <span>Esta solicitud no reserva la fecha de boda.</span>
+                                        <span>Esta solicitud no aparta el día.</span>
                                     }
                                     else if (_status == InquiryStatus.Confirmed)
                                     {
@@ -358,7 +358,7 @@
     }
 
     /// <summary>
-    /// Al elegir «Boda» se marca el bloqueo de fecha solo.
+    /// Al elegir «Boda» la fecha queda apartada sin marcarla a mano.
     /// </summary>
     private async Task OnTypeChanged(ChangeEventArgs e)
     {

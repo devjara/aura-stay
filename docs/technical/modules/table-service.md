@@ -198,3 +198,9 @@ Prueba las cuatro formas de pagar, la propina según el pago, los folios, el rep
 ### [`tests/Restaurant/TableOrderSchemaSqlTests.cs`](../../../tests/AuraStay.Tests/Restaurant/TableOrderSchemaSqlTests.cs)
 
 Lo que la base sostiene sola: varias cuentas por mesa, un cobro sin reserva con su propina aparte, el dueño único de un cobro, las propinas imposibles, la silla 0, más de veinte platillos y el reparto que no se repite con el mismo comando. Cada prueba crea su restaurante, su mesa y, si hace falta, un turno de caja cerrado, y lo borra al terminar.
+
+## Propina con otro porcentaje · 29 de diciembre de 2026
+
+### `Checks.razor`
+
+«Otro» pide un porcentaje entre 1 y 100. Sin él no se puede cobrar, para que no se cierre una cuenta sin la propina que se quiso poner.
