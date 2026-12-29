@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
 **Última actualización:** 29 de diciembre de 2026 · apartado 198, avisos con plazo, fechas fuertes y equipaje hacia n8n.
-**Base integrada:** `develop` hasta el PR #55, con el buzón de pruebas y los correos «Postal». Nada a UAT ni a producción.
-**Trabajo en curso:** rama `feature/n8n-pending-events` (apartado 198), sin integrar. `frontendhandoff.md` contiene el relevo de frontend.
+**Base integrada:** `develop` hasta el PR #56, desplegado en DEV como `0.2.0-dev.238`: correos «Postal» y avisos nuevos hacia n8n. Nada a UAT ni a producción.
+**Trabajo en curso:** ninguno. `frontendhandoff.md` contiene el relevo de frontend.
 **Última validación registrada:** 2659 pruebas correctas en local (29 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** «Para continuar» del apartado 197; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Dónde empezar:** «Para continuar» del apartado 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11577,8 +11577,8 @@ Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acep
 
 **1. n8n**
 
-1. Hecho: ferias y eventos por vencer (apartado 198). Falta repartirlos en n8n, suscribir el destino a los dos eventos nuevos y publicar sus flujos.
-2. Hecho: equipaje y resguardo por vencer (apartado 198). **Unidad lista** no se puede emitir: nada guarda cuándo queda lista. Necesita una pantalla de Housekeeping, con maqueta primero.
+1. Hecho: ferias y eventos por vencer, repartidos en n8n con sus flujos publicados (apartado 198).
+2. Hecho: equipaje y resguardo por vencer (apartado 198). La regla del resguardo se encendió en DEV el 29 de diciembre. **Unidad lista** no se puede emitir: nada guarda cuándo queda lista. Necesita una pantalla de Housekeeping, con maqueta primero.
 3. Hecho: n8n descarta repetidos por la firma (apartado 195).
 4. Hecho: destino suscrito, secreto puesto y tres flujos publicados (apartado 196). El primer resumen del día llegó el 29 de diciembre, tras volver a publicar dos flujos (apartado 197).
 5. Guardar si el huésped acepta recibir ofertas, antes de ofrecerle noches vacías.
@@ -11713,12 +11713,12 @@ Rama `feature/test-inbox`. Se terminó en local el 28 de diciembre y se integró
 **Para continuar**
 
 1. El 30 de diciembre, comprobar que el resumen del día llega solo y que los flujos siguen publicados.
-2. En DEV, enviar un correo y comprobar que llega al buzón con su escena.
+2. Hecho el 29 de diciembre: un correo enviado desde DEV llegó al buzón con su escena.
 3. Lo demás, en «Pendientes vigentes» del apartado 194.
 
 ## 198. Avisos con plazo, fechas fuertes y equipaje hacia n8n · Claude · 29 de diciembre de 2026
 
-Rama `feature/n8n-pending-events`, sin integrar.
+Integrado en `develop` con el PR #56 y desplegado en DEV el 29 de diciembre.
 
 - **Evento privado por atender** (`events.private`, nuevo): una solicitud con 24 horas sin respuesta, y un evento confirmado al que le faltan 7 días o menos, con lo que falta por cobrar y por hacer.
 - **Fechas fuertes con unidades libres** (`local.events`, nuevo): una vez por semana, con los precios que ya propone Oportunidades. Solo unidades con precio máximo.
@@ -11727,11 +11727,23 @@ Rama `feature/n8n-pending-events`, sin integrar.
 - **Unidad lista: no se hizo.** La base no guarda cuándo queda lista una unidad.
 - **Sin migración nueva.** El detalle técnico, en `docs/technical/modules/automation.md`.
 
-**Comprobado:** 2659 pruebas correctas en cuatro partes a la vez, con un n8n simulado, y los tres grep de `CLAUDE.md`, sin resultados. **Sin probar:** un envío real a n8n de estos cuatro avisos.
+**Comprobado:** 2659 pruebas correctas en cuatro partes a la vez, con un n8n simulado, y los tres grep de `CLAUDE.md`, sin resultados.
+
+**Conectado con n8n el 29 de diciembre, con el permiso del usuario**
+
+- En DEV, «Avisos» quedó suscrito a los dos eventos nuevos: 22 de 22.
+- El flujo «Avisos» tiene dos salidas más: `events.private` va a «Eventos privados y fiestas» y `local.events`, a «Eventos y ferias».
+- «Eventos y ferias» ya no calcula precios ni consulta festivos por su cuenta: redacta los que manda AuraStay.
+- Los tres flujos están publicados y sus correos, apagados.
+- **Probado con «Probar», con datos de ejemplo:** los dos avisos respondieron 200 al primer intento y cada uno terminó bien en su flujo. **Sin probar en n8n:** equipaje y resguardo, ni un aviso nacido de datos reales.
+
+**Lo que DEV generó al desplegarse, a las 11:44:** las fechas fuertes de esta semana y dos resguardos por vencer. No llegaron a n8n: «Avisos» aún no estaba suscrito a lo primero, y la regla de lo segundo estaba apagada en DEV; se encendió después, en panel y webhook, con el permiso del usuario. No se repiten: las fechas fuertes vuelven a salir la semana del 4 de enero, y esos dos resguardos, solo si cambia su fecha.
+
+**El despliegue del PR #55 falló** porque la descarga desde GitHub iba a unos 17 KB/s. DEV no se tocó. La descarga del PR #56 tardó dos minutos y llevó los dos cambios.
 
 **Para continuar**
 
-1. Integrar la rama, con el permiso del usuario.
-2. En Notificaciones, suscribir «Avisos» a «Evento privado por atender» y «Fechas fuertes con unidades libres», y revisar que «Resguardo próximo a vencer» esté encendido.
-3. En n8n, repartir los dos eventos nuevos a sus flujos, cambiar «Eventos y ferias» para que redacte los precios de AuraStay, y publicarlos.
+1. El 30 de diciembre, comprobar que el resumen del día llega solo y que los flujos siguen publicados.
+2. El 4 de enero, comprobar que las fechas fuertes llegan solas.
+3. Revisar a mano en Objetos perdidos los dos resguardos que ya no avisarán.
 4. Lo demás, en «Pendientes vigentes» del apartado 194.
