@@ -150,13 +150,6 @@ public enum EventGuestKind
     Minor
 }
 
-public enum MealPeriod
-{
-    Breakfast,
-    Lunch,
-    Dinner
-}
-
 public enum TableStatus
 {
     Pending,

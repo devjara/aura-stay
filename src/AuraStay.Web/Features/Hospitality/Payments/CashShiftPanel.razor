@@ -22,19 +22,28 @@
             </div>
             @if (shift.Outflows.Count > 0)
             {
-                <h3 class="fs-13 mt-4">Salidas del turno</h3>
+                <div class="cash-list-tools mt-4"><h3 class="fs-13 mb-0">Salidas del turno</h3><div class="cash-list-search"><SearchField Value="@_outflowSearch" ValueChanged="SearchOutflows" Placeholder="Concepto, responsable o fecha" AriaLabel="Buscar en las salidas del turno" /></div></div>
+                @if (OutflowSlice.TotalItems == 0) { <EmptyState Kind="EmptyKind.NoMatches" Size="EmptySize.Line" Title="Ninguna salida coincide" Action="Limpiar búsqueda" OnAction="() => SearchOutflows(null)" /> }
+                else {
                 <div class="table-responsive"><table class="table table-sm fs-12 align-middle mb-0"><caption class="visually-hidden">Salidas y compras en efectivo incluidas en el turno</caption><thead><tr><th scope="col">Hora / Responsable</th><th scope="col">Concepto</th><th scope="col">Origen</th><th scope="col" class="text-end">Importe</th></tr></thead><tbody>
-                    @foreach (var outflow in shift.Outflows)
+                    @foreach (var outflow in OutflowSlice.Items)
                     {
-                        <tr @key="outflow.Id"><td>@outflow.At.ToString("dd/MM HH:mm")<small class="text-muted d-block">@outflow.RegisteredBy.Name</small></td><td>@outflow.Concept</td><td>@(outflow.IsSupplyPurchase ? "Compra de Insumos · Automática" : "Salida manual")</td><td class="text-end text-nowrap">@CashDisplay.Money(outflow.Amount)</td></tr>
+                        <tr @key="outflow.Id"><td>@outflow.At.ToString("dd/MM HH:mm")<small class="text-muted d-block">@outflow.RegisteredBy.Name</small></td><td>@outflow.Concept</td><td>@CashCutSearch.Origin(outflow)</td><td class="text-end text-nowrap">@CashDisplay.Money(outflow.Amount)</td></tr>
                     }
     </tbody></table></div>
+                <TablePager TItem="CashOutflowRow" Slice="OutflowSlice" PageChanged="@(value => _outflowPage = value)" Label="Páginas de las salidas del turno" />
+                }
             }
             </div>
         </div>
     }
     else { <div class="card custom-card cash-closed"><EmptyState Art="EmptyArt.Payments" Kind="EmptyKind.Notice" Icon="ti ti-lock" Title="Tu caja está cerrada" Text="Ábrela con el fondo que recibes. Cada cobro en efectivo que registres entra en tu caja; solo ves la tuya." Action="Abrir mi caja" ActionIcon="ti ti-lock-open" Disabled="@(!CanEdit || Busy)" OnAction="OnOpen" /></div> }
-    <div class="card custom-card cash-history"><div class="card-header"><h2 class="card-title">Mis cortes</h2><span class="badge bg-primary-transparent ms-auto">@Snapshot.History.Count @(Snapshot.History.Count == 1 ? "registro" : "registros")</span></div><div class="table-responsive"><table class="table table-hover align-middle text-nowrap mb-0"><caption class="visually-hidden">Cortes de turno con responsables y diferencias</caption><thead><tr><th scope="col">Corte / Fecha</th><th scope="col">Responsables</th><th scope="col" class="text-end">Esperado</th><th scope="col" class="text-end">Contado</th><th scope="col">Diferencia</th><th scope="col">Acciones</th></tr></thead><tbody>
+    <div class="card custom-card cash-history"><div class="card-header"><h2 class="card-title">Mis cortes</h2><span class="badge bg-primary-transparent ms-auto">@Snapshot.History.Count @(Snapshot.History.Count == 1 ? "registro" : "registros")</span></div>
+    @if (Snapshot.History.Count > 0)
+    {
+        <div class="cash-list-tools cash-list-tools--bar"><div class="cash-list-search"><SearchField Value="@_search" ValueChanged="SearchCuts" Placeholder="Folio, responsable, fecha u observación" AriaLabel="Buscar en mis cortes" /></div><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-light" disabled="@(Found.Count == 0)" @onclick="() => OnExport.InvokeAsync(Found)"><i class="ti ti-file-spreadsheet me-1" aria-hidden="true"></i>Excel</button><button type="button" class="btn btn-light" disabled="@(Found.Count == 0)" @onclick="() => OnPrint.InvokeAsync()"><i class="ti ti-printer me-1" aria-hidden="true"></i>Imprimir / PDF</button></div></div>
+    }
+    <div class="table-responsive"><table class="table table-hover align-middle text-nowrap mb-0"><caption class="visually-hidden">Cortes de turno con responsables y diferencias</caption><thead><tr><th scope="col">Corte / Fecha</th><th scope="col">Responsables</th><th scope="col" class="text-end">Esperado</th><th scope="col" class="text-end">Contado</th><th scope="col">Diferencia</th><th scope="col">Acciones</th></tr></thead><tbody>
     @foreach (var row in Slice.Items)
     {
         <tr @key="row.Id"><td><strong>@row.Code</strong><span class="badge bg-@(row.Kind == CashCutKind.Final ? "primary" : "info")-transparent ms-2">@row.KindLabel</span><small class="text-muted d-block">@row.CountedBy.At.ToString("dd/MM/yyyy HH:mm") · @row.Shift.Code</small></td>
@@ -46,10 +55,27 @@
             ])" /></td></tr>
     }
     </tbody></table></div>
-    @if (Slice.Items.Count == 0)
+    @if (Snapshot.History.Count > 0 && Found.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún corte coincide" Text="Prueba con otro folio, nombre o fecha." Action="Limpiar búsqueda" OnAction="() => SearchCuts(null)" />
+    }
+    else if (Slice.Items.Count == 0)
     {
         <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Payments" Title="Aún no tienes cortes" Text="Los cortes parciales y los cierres de tu caja aparecerán aquí." />
     }<TablePager TItem="CashCutRow" Slice="Slice" PageChanged="@(value => _page = value)" Label="Páginas del historial de cortes" /></div>
+    @if (Found.Count > 0)
+    {
+        <div id="cash-history-print" class="d-none d-print-block">
+            <h2>Cortes de caja</h2>
+            <p>@Found.Count @(Found.Count == 1 ? "corte" : "cortes") · Impreso el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+            <table class="table table-sm"><thead><tr><th scope="col">Corte</th><th scope="col">Fecha</th><th scope="col">Contó</th><th scope="col">Recibió</th><th scope="col" class="text-end">Esperado</th><th scope="col" class="text-end">Contado</th><th scope="col" class="text-end">Diferencia</th></tr></thead><tbody>
+            @foreach (var row in Found)
+            {
+                <tr @key="row.Id"><td>@row.Code · @row.KindLabel</td><td>@row.CountedBy.At.ToString("dd/MM/yyyy HH:mm")</td><td>@row.CountedBy.Name</td><td>@(row.ReceivedBy?.Name ?? "Sin asignar")</td><td class="text-end">@CashDisplay.Money(row.Shift.ExpectedCash)</td><td class="text-end">@CashDisplay.Money(row.CountedCash)</td><td class="text-end">@CashDisplay.Difference(row.Difference)</td></tr>
+            }
+            </tbody></table>
+        </div>
+    }
 </section>
 @code {
     [Parameter, EditorRequired] public CashShiftSnapshot Snapshot { get; set; } = default!;
@@ -60,6 +86,15 @@
     [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback OnOpen { get; set; }
     [Parameter] public EventCallback OnOutflow { get; set; }
-    private int _page = 1;
-    private PageSlice<CashCutRow> Slice => PageSlice<CashCutRow>.Of(Snapshot.History, _page, 10);
+
+    /// <summary>Recibe los cortes que están a la vista con la búsqueda actual.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<CashCutRow>> OnExport { get; set; }
+    [Parameter] public EventCallback OnPrint { get; set; }
+    private int _page = 1, _outflowPage = 1;
+    private string? _search, _outflowSearch;
+    private IReadOnlyList<CashCutRow> Found => CashCutSearch.Cuts(Snapshot.History, _search);
+    private PageSlice<CashCutRow> Slice => PageSlice<CashCutRow>.Of(Found, _page, 10);
+    private PageSlice<CashOutflowRow> OutflowSlice => PageSlice<CashOutflowRow>.Of(CashCutSearch.Outflows(Snapshot.Active?.Outflows ?? [], _outflowSearch), _outflowPage, 5);
+    private void SearchCuts(string? text) { _search = text; _page = 1; }
+    private void SearchOutflows(string? text) { _outflowSearch = text; _outflowPage = 1; }
 }

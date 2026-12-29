@@ -79,7 +79,7 @@
                 else
                 {
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
+                        <table class="table text-nowrap table-hover align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th scope="col">Código</th>
@@ -125,7 +125,7 @@
                                                 }
                                                 @if (row.Notes is { } notes)
                                                 {
-                                                    <span class="d-block fs-11 text-muted">@notes</span>
+                                                    <span class="d-block fs-11 text-muted text-wrap">@notes</span>
                                                 }
                                             }
                                         </td>
@@ -163,7 +163,7 @@
                 else
                 {
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
+                        <table class="table text-nowrap table-hover align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th scope="col">Código</th>
@@ -221,12 +221,12 @@
                 else
                 {
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
+                        <table class="table text-nowrap table-hover align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th scope="col">Unidad</th>
-                                    <th scope="col">Huésped</th>
                                     <th scope="col">Código</th>
+                                    <th scope="col">Huésped</th>
+                                    <th scope="col">Unidad</th>
                                     <th scope="col">Ocupación</th>
                                     <th scope="col">Sale</th>
                                     <th scope="col">Extras contratados</th>
@@ -236,9 +236,9 @@
                                 @foreach (var row in _inHouse.Items)
                                 {
                                     <tr @key="row.BookingCode">
-                                        <td class="fw-semibold">@row.UnitName</td>
+                                        <td class="fw-semibold">@row.BookingCode</td>
                                         <td>@row.GuestName</td>
-                                        <td class="text-muted fs-11">@row.BookingCode</td>
+                                        <td>@row.UnitName</td>
                                         <td class="text-nowrap">@row.PartyLabel</td>
                                         <td class="text-nowrap">@row.LeavesLabel</td>
                                         <td>

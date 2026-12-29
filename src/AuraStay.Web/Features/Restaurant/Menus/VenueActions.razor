@@ -1,0 +1,54 @@
+@if (_confirming && CanEdit)
+{
+    <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Eliminar @Venue.Name">
+        <span class="fs-13">¿Eliminar «@Venue.Name» y su carta?</span>
+        <button type="button" class="btn btn-danger" @onclick="DeleteAsync">Sí, eliminar</button>
+        <button type="button" class="btn btn-light" @onclick="() => _confirming = false">No</button>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" class="btn btn-primary" aria-label="Ver la carta de @Venue.Name" @onclick="() => OnViewMenu.InvokeAsync(Venue)"><i class="ti ti-book me-1" aria-hidden="true"></i>Ver carta</button>
+        @if (Venue.HasMenuPdf)
+        {
+            <a class="btn btn-light" href="@Venue.MenuPdfUrl" target="_blank" rel="noopener" aria-label="Ver el PDF de @Venue.Name"><i class="ti ti-file-text me-1" aria-hidden="true"></i>Ver PDF</a>
+        }
+        else
+        {
+            <button type="button" class="btn btn-light" disabled title="Este restaurante todavía no tiene menú en PDF"><i class="ti ti-file-alert me-1" aria-hidden="true"></i>Sin PDF</button>
+        }
+        <button type="button" class="btn btn-light" aria-label="Editar @Venue.Name" disabled="@(!CanEdit)" title="@ReadOnlyHint" @onclick="() => OnEdit.InvokeAsync(Venue)"><i class="ti ti-pencil me-1" aria-hidden="true"></i>Editar</button>
+        <RowActions MenuOnly MenuLabel="@($"Más acciones de {Venue.Name}")" Actions="@([
+            new("Horarios", "ti ti-clock-hour-4", ActionTone.Edit, () => OnEditSchedules.InvokeAsync(Venue), !CanEdit, ReadOnlyHint, $"Editar los horarios de {Venue.Name}"),
+            new(Venue.IsActive ? "Desactivar" : "Activar", "ti ti-power", ActionTone.Utility, () => OnToggleActive.InvokeAsync((Venue, !Venue.IsActive)), !CanEdit, ReadOnlyHint, $"{(Venue.IsActive ? "Desactivar" : "Activar")} {Venue.Name}"),
+            new("Eliminar", "ti ti-trash", ActionTone.Danger, AskDelete, !CanEdit || !Venue.CanDelete, ReadOnlyHint ?? (Venue.CanDelete ? null : "Tiene reservas de mesa registradas; desactívalo en su lugar"), $"Eliminar {Venue.Name}"),
+        ])" />
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Venue Venue { get; set; } = default!;
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback<Venue> OnEdit { get; set; }
+    [Parameter] public EventCallback<Venue> OnEditSchedules { get; set; }
+    [Parameter] public EventCallback<Venue> OnViewMenu { get; set; }
+    [Parameter] public EventCallback<Venue> OnDelete { get; set; }
+    [Parameter] public EventCallback<(Venue Venue, bool Active)> OnToggleActive { get; set; }
+
+    private bool _confirming;
+    private string? ReadOnlyHint => CanEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar";
+
+    private Task AskDelete()
+    {
+        _confirming = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task DeleteAsync()
+    {
+        _confirming = false;
+        await OnDelete.InvokeAsync(Venue);
+    }
+}

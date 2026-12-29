@@ -54,9 +54,22 @@ public sealed class CategoryRulesTests
     [Fact]
     public void A_new_category_takes_the_next_tone_and_starts_over()
     {
-        Assert.Equal(CategoryRules.Tones[0].Tone, CategoryRules.NextTone(0));
-        Assert.Equal(CategoryRules.Tones[^1].Tone, CategoryRules.NextTone(CategoryRules.Tones.Count - 1));
-        Assert.Equal(CategoryRules.Tones[0].Tone, CategoryRules.NextTone(CategoryRules.Tones.Count));
+        var tones = CategoryRules.Tones.Select(t => t.Tone).ToList();
+
+        Assert.Equal(tones[0], CategoryRules.NextTone([]));
+        Assert.Equal(tones[^1], CategoryRules.NextTone(tones[..^1]));
+        Assert.Equal(tones[0], CategoryRules.NextTone(tones));
+        Assert.Equal(CategoryTone.Blue, CategoryRules.NextTone([CategoryTone.Sand, CategoryTone.Green, CategoryTone.Lilac]));
+    }
+
+    /// <summary>Un turno es de un servicio y nada más: partirlo no tiene dónde guardarse.</summary>
+    [Fact]
+    public void Restaurant_services_have_no_subcategories()
+    {
+        CategoryDraft Meal(params string[] subs) => new(null, CategoryCatalog.MealServices, "Brunch", CategoryTone.Pink, [.. subs.Select(s => new SubcategoryDraft(null, s))]);
+
+        Assert.Null(CategoryRules.Validate(Meal()));
+        Assert.NotNull(CategoryRules.Validate(Meal("Fin de semana")));
     }
 
     /// <summary>Las columnas salen en este orden: las de una misma sección van juntas.</summary>
@@ -74,7 +87,7 @@ public sealed class CategoryRulesTests
     public void The_screen_opens_with_any_of_its_catalogs_and_is_not_in_the_matrix()
     {
         Assert.DoesNotContain(ModuleAccess.Categories, ModuleAccess.Keys);
-        Assert.Equal(CategoryCatalogs.All.Select(c => c.ViewModule).Order(), ModuleAccess.Openers(ModuleAccess.Categories).Order());
+        Assert.Equal(CategoryCatalogs.All.Select(c => c.ViewModule).Distinct().Order(), ModuleAccess.Openers(ModuleAccess.Categories).Order());
         Assert.Equal([ModuleAccess.Payments], ModuleAccess.Openers(ModuleAccess.Payments));
     }
 

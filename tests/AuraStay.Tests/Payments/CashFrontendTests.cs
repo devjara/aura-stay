@@ -371,19 +371,20 @@ public sealed class CashFrontendTests
     }
 
     /// <summary>
-    /// El cierre Z entrega dinero: sin quién lo recibe no se confirma. El corte X no lo pide.
+    /// El cierre Z entrega dinero: sin quién lo recibe no se confirma. El corte X no lo pide. En ninguno puede quedar más fondo que lo contado.
     /// </summary>
     [Theory]
-    [InlineData(CashCutKind.Final, "", 0)]
-    [InlineData(CashCutKind.Final, "luis", 1)]
-    [InlineData(CashCutKind.Partial, "", 1)]
-    public async Task A_final_cut_without_a_receiver_is_not_submitted(CashCutKind kind, string receiver, int expected)
+    [InlineData(CashCutKind.Final, "", 0, 0)]
+    [InlineData(CashCutKind.Final, "luis", 0, 1)]
+    [InlineData(CashCutKind.Final, "luis", 1000, 0)]
+    [InlineData(CashCutKind.Partial, "", 0, 1)]
+    public async Task A_cut_without_receiver_or_enough_cash_is_not_submitted(CashCutKind kind, string receiver, int retained, int expected)
     {
         await using var host = new RenderHost();
         var sent = 0;
         var modal = new CashCutCloseModal
         {
-            Draft = new CashCutDraft { Kind = kind, ReceiverId = receiver },
+            Draft = new CashCutDraft { Kind = kind, ReceiverId = receiver, RetainedFloat = retained },
             OnSubmit = EventCallback.Factory.Create<CashCutDraft>(this, () => { sent++; })
         };
         typeof(CashCutCloseModal).GetField("_section", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(modal, 2);

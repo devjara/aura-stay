@@ -153,11 +153,6 @@ public static class EnumMaps
         (Domain.EventGuestKind.Adult, "adult"),
         (Domain.EventGuestKind.Minor, "minor"));
 
-    public static readonly ValueConverter<MealPeriod, string> MealPeriod = For(
-        (Domain.MealPeriod.Breakfast, "breakfast"),
-        (Domain.MealPeriod.Lunch, "lunch"),
-        (Domain.MealPeriod.Dinner, "dinner"));
-
     public static readonly ValueConverter<TableStatus, string> TableStatus = For(
         (Domain.TableStatus.Pending, "pending"),
         (Domain.TableStatus.Confirmed, "confirmed"),
@@ -170,7 +165,8 @@ public static class EnumMaps
         (Domain.CategoryCatalog.Dishes, "dishes"),
         (Domain.CategoryCatalog.Services, "services"),
         (Domain.CategoryCatalog.Supplies, "supplies"),
-        (Domain.CategoryCatalog.LostItems, "lost_items"));
+        (Domain.CategoryCatalog.LostItems, "lost_items"),
+        (Domain.CategoryCatalog.MealServices, "meal_services"));
 
     public static readonly ValueConverter<CategoryTone, string> CategoryTone = For(
         (Domain.CategoryTone.Blue, "blue"),

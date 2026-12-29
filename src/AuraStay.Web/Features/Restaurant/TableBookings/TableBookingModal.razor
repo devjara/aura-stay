@@ -76,12 +76,12 @@
                                         }
                                         else if (!_contextLoading && !_contextFailed)
                                         {
-                                            @foreach (var period in Slots.GroupBy(s => s.Period).OrderBy(g => g.Min(s => s.Slot)))
+                                            @foreach (var service in Slots.GroupBy(s => s.Service).OrderBy(g => g.Min(s => s.Slot)))
                                             {
-                                                <section class="tb-editor-period" aria-label="@period.Key.Label()">
-                                                    <div class="tb-editor-period-heading"><h4>@period.Key.Label()</h4><span>@period.Count(FitsParty) de @period.Count() @(period.Count() == 1 ? "horario" : "horarios") @((TableBookingRules.Occupies(_status)) ? "con cupo para tu mesa" : "disponibles para registrar la baja")</span></div>
-                                                    <div class="tb-editor-slots" role="group" aria-label="@($"Horarios de {period.Key.Label().ToLowerInvariant()} para {_partySize} comensales")">
-                                                @foreach (var slot in period.OrderBy(s => s.Slot))
+                                                <section class="tb-editor-period" aria-label="@service.Key.Name">
+                                                    <div class="tb-editor-period-heading"><h4>@service.Key.Name</h4><span>@service.Count(FitsParty) de @service.Count() @(service.Count() == 1 ? "horario" : "horarios") @((TableBookingRules.Occupies(_status)) ? "con cupo para tu mesa" : "disponibles para registrar la baja")</span></div>
+                                                    <div class="tb-editor-slots" role="group" aria-label="@($"Horarios de {service.Key.Name.ToLowerInvariant()} para {_partySize} comensales")">
+                                                @foreach (var slot in service.OrderBy(s => s.Slot))
                                                 {
                                                     <button type="button" class="btn tb-editor-slot @ChipClass(slot)" @key="slot.Slot"
                                                             disabled="@(!FitsParty(slot) && slot.Slot != _slot)"
@@ -191,7 +191,7 @@
                                 @if (!_contextLoading && !_contextFailed && Selected is { } selected)
                                 {
                                     <div class="tb-editor-availability" role="status">
-                                        <span class="tb-editor-availability-label">@selected.Period.Label() · @_slot.ToString("HH\\:mm")</span>
+                                        <span class="tb-editor-availability-label">@selected.Service.Name · @_slot.ToString("HH\\:mm")</span>
                                         <strong>@selected.RemainingLabel</strong>
                                         <span class="tb-editor-help">@selected.Meter</span>
                                         <span class="tb-editor-help">@SlotHint(selected)</span>

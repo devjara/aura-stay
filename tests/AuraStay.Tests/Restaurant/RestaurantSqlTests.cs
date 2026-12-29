@@ -54,7 +54,7 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
     public async Task A_shift_is_stored_per_day_and_read_back_as_one()
     {
         var menu = Menu();
-        var venue = NewVenue(new VenueSchedule(MealPeriod.Dinner,
+        var venue = NewVenue(new VenueSchedule(MealTags.Dinner,
             [DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday], new(19, 0), new(23, 0)));
 
         Assert.Null(await menu.SaveVenueAsync(venue));
@@ -65,7 +65,20 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         var read = Assert.Single(await menu.VenuesAsync(), v => v.Id == venue.Id);
         var shift = Assert.Single(read.Schedules);
         Assert.Equal(3, shift.Days.Count);
+        Assert.Equal(MealTags.Dinner, shift.Service);
         Assert.Equal(new TimeOnly(19, 0), shift.OpenTime);
+    }
+
+    /// <summary>Alguien quitó el servicio mientras se editaba el restaurante: se dice cuál y no se guarda nada.</summary>
+    [Fact]
+    public async Task A_shift_of_a_missing_service_is_refused()
+    {
+        var menu = Menu();
+        var venue = NewVenue(new VenueSchedule(new(Guid.NewGuid(), "Brunch", CategoryTone.Pink), EveryDay, new(9, 0), new(12, 0)));
+
+        Assert.Contains("«Brunch» ya no existe", await menu.SaveVenueAsync(venue));
+        Assert.DoesNotContain(await menu.VenuesAsync(), v => v.Id == venue.Id);
+        Assert.Contains(await menu.ServicesAsync(), s => s.Id == MealTags.Breakfast.Id);
     }
 
     /// <summary>Dos restaurantes con el mismo nombre confundirían la agenda: el segundo se rechaza.</summary>
@@ -412,7 +425,7 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         20,
         null,
         true,
-        schedules.Length > 0 ? schedules : [new VenueSchedule(MealPeriod.Dinner, EveryDay, new(18, 0), new(22, 0))],
+        schedules.Length > 0 ? schedules : [new VenueSchedule(MealTags.Dinner, EveryDay, new(18, 0), new(22, 0))],
         false);
 
     private static TableBooking Table(Guid venueId, TimeOnly slot, int party) =>

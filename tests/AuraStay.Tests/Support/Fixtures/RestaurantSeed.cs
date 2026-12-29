@@ -24,26 +24,26 @@ public static class RestaurantSeed
     [
         new(BrasaId, "Brasa & Mar", "Parrilla y Mar", "Resort Elegante", 48, null, true,
             [
-                new VenueSchedule(MealPeriod.Lunch, EveryDay, At(13, 0), At(16, 30)),
-                new VenueSchedule(MealPeriod.Dinner, EveryDay, At(18, 30), At(23, 0))
+                new VenueSchedule(MealTags.Lunch, EveryDay, At(13, 0), At(16, 30)),
+                new VenueSchedule(MealTags.Dinner, EveryDay, At(18, 30), At(23, 0))
             ],
             HasTableHistory: false),
 
         new(OlivoId, "Olivo", "Mediterránea", "Casual Elegante", 36, null, true,
             [
-                new VenueSchedule(MealPeriod.Lunch, EveryDay, At(13, 30), At(17, 0)),
-                new VenueSchedule(MealPeriod.Dinner, WednesdayToSunday, At(19, 0), At(23, 30))
+                new VenueSchedule(MealTags.Lunch, EveryDay, At(13, 30), At(17, 0)),
+                new VenueSchedule(MealTags.Dinner, WednesdayToSunday, At(19, 0), At(23, 30))
             ],
             HasTableHistory: false),
 
         new(KojiId, "Kōji", "Alta Cocina Asiática", "Resort Elegante", 24, null, true,
-            [new VenueSchedule(MealPeriod.Dinner, WednesdayToSunday, At(19, 30), At(23, 0))],
+            [new VenueSchedule(MealTags.Dinner, WednesdayToSunday, At(19, 30), At(23, 0))],
             HasTableHistory: false),
 
         new(AlbaId, "Terraza Alba", "Desayunos y Panadería", "Casual", 60, null, true,
             [
-                new VenueSchedule(MealPeriod.Breakfast, EveryDay, At(7, 0), At(11, 30)),
-                new VenueSchedule(MealPeriod.Lunch, EveryDay, At(12, 30), At(17, 30))
+                new VenueSchedule(MealTags.Breakfast, EveryDay, At(7, 0), At(11, 30)),
+                new VenueSchedule(MealTags.Lunch, EveryDay, At(12, 30), At(17, 30))
             ],
             HasTableHistory: false)
     ];

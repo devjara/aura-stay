@@ -1,0 +1,2 @@
+.venue-status { display: inline-flex; align-self: flex-start; padding: .3rem .7rem; border-radius: .5rem; background: var(--custom-white); color: var(--default-text-color); font-size: .8125rem; font-weight: 600; line-height: 1.4; }
+.venue-status[data-open] { background: color-mix(in srgb, #46a673 24%, var(--custom-white)); color: color-mix(in srgb, #46a673 40%, var(--default-text-color)); }

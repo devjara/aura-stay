@@ -256,7 +256,10 @@ public class RestaurantSchedule
     /// </summary>
     public byte DayOfWeek { get; set; }
 
-    public MealPeriod MealPeriod { get; set; }
+    /// <summary>El servicio del turno: desayuno, comida, cena o el que dé de alta el negocio.</summary>
+    public Guid CategoryId { get; set; }
+    public Category? Category { get; set; }
+
     public TimeOnly OpenTime { get; set; }
     public TimeOnly CloseTime { get; set; }
 }

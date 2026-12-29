@@ -19,7 +19,7 @@ public sealed class PublicMenuReader(IDbContextFactory<AppDbContext> factory)
         await using var db = await factory.CreateDbContextAsync(ct);
 
         var venue = await db.Restaurants.IgnoreQueryFilters().AsNoTracking()
-            .Include(r => r.Schedules)
+            .Include(r => r.Schedules).ThenInclude(s => s.Category)
             .FirstOrDefaultAsync(r => r.Id == venueId && r.IsActive && !r.IsDeleted, ct);
 
         if (venue is null)

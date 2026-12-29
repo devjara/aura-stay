@@ -326,9 +326,7 @@ public sealed class RestaurantScheduleConfiguration : IEntityTypeConfiguration<R
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
 
-        b.Property(x => x.MealPeriod).HasConversion(EnumMaps.MealPeriod).HasMaxLength(20).IsRequired();
-
-        b.HasIndex(x => new { x.RestaurantId, x.DayOfWeek, x.MealPeriod }).IsUnique();
+        b.HasIndex(x => new { x.RestaurantId, x.DayOfWeek, x.CategoryId }).IsUnique();
 
         b.ToTable("RestaurantSchedules", "restaurant", t =>
         {
@@ -340,6 +338,11 @@ public sealed class RestaurantScheduleConfiguration : IEntityTypeConfiguration<R
             .WithMany(r => r.Schedules)
             .HasForeignKey(x => x.RestaurantId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne(x => x.Category)
+            .WithMany()
+            .HasForeignKey(x => x.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -1324,3 +1324,21 @@ La fecha del cobro va del día en que se creó la reserva a hoy. No se usa la fe
 ### `CashCutCloseModal.razor`
 
 El cierre Z no se confirma sin quién recibe el dinero, y el corte X explica al abrir para qué sirve.
+
+## Buscador, Excel y PDF de los cortes · 29 de diciembre de 2026
+
+### `CashShiftPanel.razor`
+
+Salidas del turno (cinco por página) y Mis cortes (diez) tienen buscador y paginador. Se busca sobre los cortes ya cargados: los últimos 30 (`CashShiftStore.HistorySize`).
+
+### `CashCutSearch.cs`
+
+Folio, tipo, caja, personas, observaciones o día, sin distinguir mayúsculas ni acentos.
+
+### `CashCutWorkbook.cs`
+
+Descarga lo que está a la vista con la búsqueda. La hoja «Salidas» no repite las de una caja que tiene cortes X y Z. El PDF sale de «Imprimir», como en Reportes: el bloque `cash-history-print` solo existe para el papel y lleva todas las páginas.
+
+### `CashCutCloseModal.razor`
+
+Tampoco se confirma un corte que deja más fondo que lo contado; el servidor ya lo rechazaba.

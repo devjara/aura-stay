@@ -29,6 +29,7 @@ public sealed class CategoryServiceSqlTests(SqlTestDatabase database) : IAsyncLi
     {
         await using var db = database.CreateContext();
         await db.SupplyItems.IgnoreQueryFilters().Where(i => i.Name.Contains(_mark)).ExecuteDeleteAsync();
+        await db.Restaurants.IgnoreQueryFilters().Where(r => r.Name.Contains(_mark)).ExecuteDeleteAsync();
         await db.Categories.IgnoreQueryFilters().Where(c => c.Name.Contains(_mark)).ExecuteDeleteAsync();
     }
 
@@ -101,6 +102,61 @@ public sealed class CategoryServiceSqlTests(SqlTestDatabase database) : IAsyncLi
         Assert.False(await db.Categories.AnyAsync(c => c.Id == from));
     }
 
+    /// <summary>Un turno cuenta una vez aunque abra varios días, y al quitar su servicio conserva días y horas.</summary>
+    [Fact]
+    public async Task A_restaurant_service_in_use_passes_its_shifts_to_another()
+    {
+        var service = Service();
+        var from = await service.SaveAsync(Meal("Brunch"));
+        var to = await service.SaveAsync(Meal("Almuerzo"));
+        var venue = await VenueAsync("Terraza", from, DayOfWeek.Saturday, DayOfWeek.Sunday);
+
+        Assert.Equal(1, Assert.Single(await service.CardsAsync(CategoryCatalog.MealServices), c => c.Option.Id == from).Uses);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RemoveAsync(CategoryCatalog.MealServices, from, null, null));
+        await service.RemoveAsync(CategoryCatalog.MealServices, from, to, null);
+
+        await using var db = database.CreateContext();
+        var shifts = await db.RestaurantSchedules.AsNoTracking().Where(s => s.RestaurantId == venue).ToListAsync();
+        Assert.Equal(2, shifts.Count);
+        Assert.All(shifts, s => Assert.Equal((to, new TimeOnly(9, 0), new TimeOnly(12, 0)), (s.CategoryId, s.OpenTime, s.CloseTime)));
+    }
+
+    /// <summary>Si el restaurante ya ofrece el servicio de destino, juntarlos le dejaría dos horarios: se avisa y no cambia nada.</summary>
+    [Fact]
+    public async Task Two_services_of_one_restaurant_are_not_merged()
+    {
+        var service = Service();
+        var from = await service.SaveAsync(Meal("Brunch"));
+        var to = await service.SaveAsync(Meal("Almuerzo"));
+        var venue = await VenueAsync("Terraza", from, DayOfWeek.Saturday);
+        await ShiftAsync(venue, to, DayOfWeek.Monday);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.RemoveAsync(CategoryCatalog.MealServices, from, to, null));
+
+        Assert.Contains($"Terraza {_mark}", error.Message);
+        await using var db = database.CreateContext();
+        Assert.Equal(1, await db.RestaurantSchedules.CountAsync(s => s.CategoryId == from));
+    }
+
+    /// <summary>Un restaurante dado de baja no se puede corregir en pantalla: no debe impedir que se quite el servicio.</summary>
+    [Fact]
+    public async Task A_deleted_restaurant_does_not_block_removing_a_service()
+    {
+        var service = Service();
+        var from = await service.SaveAsync(Meal("Brunch"));
+        var to = await service.SaveAsync(Meal("Almuerzo"));
+        var venue = await VenueAsync("Cerrado", from, DayOfWeek.Saturday);
+        await ShiftAsync(venue, to, DayOfWeek.Saturday);
+        await using var db = database.CreateContext();
+        await db.Restaurants.Where(r => r.Id == venue).ExecuteUpdateAsync(s => s.SetProperty(r => r.IsDeleted, true));
+
+        var card = Assert.Single(await service.CardsAsync(CategoryCatalog.MealServices), c => c.Option.Id == from);
+        Assert.Equal((0, true), (card.Uses, card.MustMove));
+        await service.RemoveAsync(CategoryCatalog.MealServices, from, to, null);
+
+        Assert.Equal(to, (await db.RestaurantSchedules.AsNoTracking().SingleAsync(s => s.RestaurantId == venue)).CategoryId);
+    }
+
     [Fact]
     public async Task Moving_changes_the_order_everywhere()
     {
@@ -149,6 +205,28 @@ public sealed class CategoryServiceSqlTests(SqlTestDatabase database) : IAsyncLi
 
     private CategoryDraft Draft(string name, params string[] subcategories) =>
         new(null, CategoryCatalog.Supplies, $"{name} {_mark}", CategoryTone.Lilac, [.. subcategories.Select(s => new SubcategoryDraft(null, s))]);
+
+    private CategoryDraft Meal(string name) => Draft(name) with { Catalog = CategoryCatalog.MealServices };
+
+    private async Task<Guid> VenueAsync(string name, Guid category, params DayOfWeek[] days)
+    {
+        await using var db = database.CreateContext();
+        var venue = new E.Restaurant { Id = Guid.CreateVersion7(), PropertyId = SeedIds.Property, Name = $"{name} {_mark}", CuisineType = "", MaxCapacityPerSlot = 10 };
+        db.Restaurants.Add(venue);
+        await db.SaveChangesAsync();
+        await ShiftAsync(venue.Id, category, days);
+        return venue.Id;
+    }
+
+    private async Task ShiftAsync(Guid venue, Guid category, params DayOfWeek[] days)
+    {
+        await using var db = database.CreateContext();
+        db.RestaurantSchedules.AddRange(days.Select(day => new E.RestaurantSchedule
+        {
+            Id = Guid.CreateVersion7(), RestaurantId = venue, DayOfWeek = (byte)day, CategoryId = category, OpenTime = new(9, 0), CloseTime = new(12, 0)
+        }));
+        await db.SaveChangesAsync();
+    }
 
     private static async Task<CategoryOption> OptionAsync(CategoryService service, Guid id) =>
         (await service.OptionsAsync(CategoryCatalog.Supplies)).Single(o => o.Id == id);

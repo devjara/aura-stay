@@ -34,8 +34,8 @@ public class MenuRulesTests
     public void Two_shifts_of_the_same_period_are_refused()
     {
         var venue = VenueWith(
-            new VenueSchedule(MealPeriod.Dinner, [DayOfWeek.Friday], new(19, 0), new(23, 0)),
-            new VenueSchedule(MealPeriod.Dinner, [DayOfWeek.Saturday], new(19, 0), new(23, 0)));
+            new VenueSchedule(MealTags.Dinner, [DayOfWeek.Friday], new(19, 0), new(23, 0)),
+            new VenueSchedule(MealTags.Dinner, [DayOfWeek.Saturday], new(19, 0), new(23, 0)));
 
         Assert.Contains("Junta sus días", MenuRules.ValidateVenue(venue));
     }
@@ -45,10 +45,12 @@ public class MenuRulesTests
     public void A_broken_or_dayless_shift_is_refused()
     {
         Assert.Contains("posterior",
-            MenuRules.ValidateVenue(VenueWith(new VenueSchedule(MealPeriod.Lunch, EveryDay, new(16, 0), new(13, 0)))));
+            MenuRules.ValidateVenue(VenueWith(new VenueSchedule(MealTags.Lunch, EveryDay, new(16, 0), new(13, 0)))));
         Assert.Contains("ningún día",
-            MenuRules.ValidateVenue(VenueWith(new VenueSchedule(MealPeriod.Lunch, [], new(13, 0), new(16, 0)))));
-        Assert.Null(MenuRules.ValidateVenue(VenueWith(new VenueSchedule(MealPeriod.Lunch, EveryDay, new(13, 0), new(16, 0)))));
+            MenuRules.ValidateVenue(VenueWith(new VenueSchedule(MealTags.Lunch, [], new(13, 0), new(16, 0)))));
+        Assert.Contains("Elige el servicio",
+            MenuRules.ValidateVenue(VenueWith(new VenueSchedule(CategoryTag.None, EveryDay, new(13, 0), new(16, 0)))));
+        Assert.Null(MenuRules.ValidateVenue(VenueWith(new VenueSchedule(MealTags.Lunch, EveryDay, new(13, 0), new(16, 0)))));
     }
 
     [Fact]

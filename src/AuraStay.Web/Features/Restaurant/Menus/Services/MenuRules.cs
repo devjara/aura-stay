@@ -19,16 +19,19 @@ public static class MenuRules
         if (venue.Schedules.Count == 0)
             return "Añade al menos un turno con su horario.";
 
+        if (venue.Schedules.Any(s => s.Service.Id == Guid.Empty))
+            return "Elige el servicio de cada turno.";
+
         if (venue.Schedules.FirstOrDefault(s => !s.IsValid) is { } broken)
-            return $"En el turno de {broken.Period.Label().ToLowerInvariant()}, la hora de cierre tiene que ser posterior a la de apertura.";
+            return $"En el turno de {broken.Service.Name.ToLowerInvariant()}, la hora de cierre tiene que ser posterior a la de apertura.";
 
         if (venue.Schedules.FirstOrDefault(s => s.Days.Count == 0) is { } dayless)
-            return $"El turno de {dayless.Period.Label().ToLowerInvariant()} no tiene ningún día marcado.";
+            return $"El turno de {dayless.Service.Name.ToLowerInvariant()} no tiene ningún día marcado.";
 
-        var repeated = venue.Schedules.GroupBy(s => s.Period).FirstOrDefault(g => g.Count() > 1);
+        var repeated = venue.Schedules.GroupBy(s => s.Service.Id).FirstOrDefault(g => g.Count() > 1);
 
         if (repeated is not null)
-            return $"Hay dos turnos de {repeated.Key.Label().ToLowerInvariant()}. Junta sus días en uno solo.";
+            return $"Hay dos turnos de {repeated.First().Service.Name.ToLowerInvariant()}. Junta sus días en uno solo.";
 
         return null;
     }

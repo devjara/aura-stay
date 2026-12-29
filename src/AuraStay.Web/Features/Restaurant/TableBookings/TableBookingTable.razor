@@ -30,17 +30,15 @@
                         @foreach (var row in _slice.Items)
                         {
                             var venue = Venue(row.VenueId);
-                            var period = venue is null ? null : SlotPlan.PeriodAt(venue, row.Slot);
+                            var service = venue is null ? null : SlotPlan.ServiceAt(venue, row.Slot);
 
                             <tr @key="row.Id" class="@(row.IsActive ? "" : "opacity-50")">
 
                                 <td>
                                     <span class="fw-semibold d-block">@row.SlotLabel</span>
-                                    @if (period is { } p)
+                                    @if (service is not null)
                                     {
-                                        <span class="badge @p.BadgeClass() fs-10">
-                                            <i class="@p.Icon() me-1"></i>@p.Label()
-                                        </span>
+                                        <CategoryChip Label="service.Label" />
                                     }
                                     else
                                     {

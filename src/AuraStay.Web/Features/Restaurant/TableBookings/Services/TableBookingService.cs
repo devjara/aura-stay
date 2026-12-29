@@ -59,8 +59,8 @@ public sealed class TableBookingService(
         if (filter.VenueId is { } venueId)
             rows = rows.Where(r => r.VenueId == venueId);
 
-        if (filter.Period is { } period)
-            rows = rows.Where(r => SlotPlan.PeriodAt(venues[r.VenueId], r.Slot) == period);
+        if (filter.ServiceId is { } service)
+            rows = rows.Where(r => SlotPlan.ServiceAt(venues[r.VenueId], r.Slot)?.Id == service);
 
         if (!string.IsNullOrWhiteSpace(term))
             rows = rows.Where(r => TableBookingRules.Matches(r, term));

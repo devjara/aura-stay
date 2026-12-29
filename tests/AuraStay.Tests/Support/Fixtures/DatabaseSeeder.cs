@@ -169,7 +169,7 @@ public static class DatabaseSeeder
                         Id = Guid.CreateVersion7(),
                         RestaurantId = venue.Id,
                         DayOfWeek = (byte)d,
-                        MealPeriod = s.Period,
+                        CategoryId = s.Service.Id,
                         OpenTime = s.OpenTime,
                         CloseTime = s.CloseTime
                     }))

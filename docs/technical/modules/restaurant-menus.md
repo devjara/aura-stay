@@ -256,11 +256,6 @@ al padre, y sin esto se quedaría abierto sobre la carta ya recargada.
 
 ### [`Features/Restaurant/Menus/Models/MenuFilters.cs`](../../../src/AuraStay.Web/Features/Restaurant/Menus/Models/MenuFilters.cs)
 
-#### `MealPeriodFilter`
-
-
-Enum propio en vez de un `MealPeriod?` por lo mismo que en Servicios premium: un `select` necesita un valor para la opción «todos», y el nulo obligaría a tratarlo en cada comparación.
-
 #### `VenueFilter`
 
 
@@ -313,7 +308,7 @@ En la descripción también porque es donde están los ingredientes: «pulpo» a
 #### `Venue.OrderedSchedules`
 
 
-No en el orden en que se dieron de alta: una fila que enseña «Cena · Desayuno · Comida» obliga a leerla dos veces, y la tabla existe para mirarla de un vistazo.
+No en el orden en que se dieron de alta: una fila que enseña «Cena · Desayuno · Comida» obliga a leerla dos veces, y la tabla existe para mirarla de un vistazo. Manda la hora de apertura, no el orden de Categorías: un servicio nuevo se agrega al final de la lista aunque abra a media mañana.
 
 #### `VenueSchedule`
 
@@ -396,9 +391,9 @@ Son funciones puras para que el servicio SQL las aplique antes de escribir y las
 
 #### `MenuRules.ValidateVenue()`
 
-En `var repeated = venue.Schedules.GroupBy(s => s.Period).FirstOrDefault(g => g.Count() > 1);`:
+En `var repeated = venue.Schedules.GroupBy(s => s.Service.Id).FirstOrDefault(g => g.Count() > 1);`:
 
-Dos turnos del mismo periodo se pisarían en la tabla y en la carta:
+Dos turnos del mismo servicio se pisarían en la tabla y en la carta:
 el huésped vería dos horarios de cena sin saber cuál vale.
 
 #### `MenuRules.SafePdfName()`
@@ -504,14 +499,21 @@ marca del negocio: es la pieza única de todos los QR del sistema.
 
 ### [`Features/Restaurant/Menus/VenueCards.razor`](../../../src/AuraStay.Web/Features/Restaurant/Menus/VenueCards.razor)
 
-En `@if (Venues.Count == 0)`:
+Rediseño aprobado el 29 de diciembre de 2026; la maqueta está en [`docs/design/venue-cards/`](../../design/venue-cards/README.md).
 
-Los mismos centros en tarjetas, a dos columnas en escritorio.
+Cada tarjeta enseña si está abierto y los siete días de cada turno. Con dos o cuatro van dos por fila; con tres, los tres juntos; la última suelta ocupa toda la fila. `Catalog` trae la lista completa para que al filtrar nadie cambie de color ni de mesa. La tabla sigue siendo la vista por defecto: es la que deja comparar.
 
-Existe porque cuatro restaurantes con foto mental —cocina, dress code,
-turnos— se reconocen antes en tarjeta que en una fila de siete columnas.
-La tabla sigue siendo la vista por defecto porque es la que deja comparar
-capacidades y horarios de un vistazo.
+### `VenueSheet.razor`
+
+La ficha a todo el ancho cuando la propiedad tiene **un solo** restaurante, activo o no. Sustituye a la tabla y a las tarjetas, sin barra de filtros. Con dos o más restaurantes y un filtro que deja uno, se siguen usando las tarjetas.
+
+### `VenueActions.razor`
+
+Los botones de la tarjeta y de la ficha. Horarios, desactivar y eliminar van en el menú de tres puntos: con un solo restaurante no hay tabla desde donde hacerlo.
+
+### `Models/VenueHours.cs`
+
+Deduce de los turnos «Abierto: comida hasta las 16:30» o «Hoy no abre. Mañana, desde las 19:30», con la hora del servidor (`TimeProvider`), como Servicio. `Menus.razor` lo repinta cada minuto sin consultar la base. La mesa ilustrada solo acompaña; no indica capacidad.
 
 ### [`Features/Restaurant/Menus/VenueFilterBar.razor`](../../../src/AuraStay.Web/Features/Restaurant/Menus/VenueFilterBar.razor)
 
@@ -632,7 +634,7 @@ casillas con etiqueta ocupan
 dos líneas y se leen peor que
 «L M X J V S D».
 
-En `@if (shift.Close <= shift.Open)`:
+En `@if (Backwards(shift))`:
 
 El aviso va aquí y no solo al guardar: un
 error que aparece al pulsar «Guardar»
@@ -643,15 +645,13 @@ En `private sealed class ShiftDraft`:
 
 Clase mutable y no el `record` del modelo: el modal cambia días y horas campo a campo, y un `with` por pulsación obligaría a reemplazar el elemento de la lista en cada clic de un chip. La `Key` es para el `@key` de Blazor, porque dos turnos recién añadidos son iguales en todo lo demás.
 
-En `_shifts = [NewShift(MealPeriod.Dinner)];`:
+En `Missing`:
 
-Un alta arranca con un turno de cena ya puesto: es el caso
-normal de un centro de consumo de resort, y deja la pestaña de
-horarios con algo que tocar en vez de en blanco.
+Nada se inventa: un restaurante nuevo empieza sin turnos y un turno nuevo sin servicio ni horas. El botón sigue apagado hasta que todo está puesto, y el pie dice qué falta primero.
 
-En `private void AddShift()`:
+En `AddServiceAsync`:
 
-Y no siempre «Desayuno»: un centro que ya tiene desayuno y comida quiere añadir la cena, y dejar el desplegable en el que ya existe obliga a cambiarlo a mano cada vez.
+«Agregar servicio» lo da de alta en Categorías sin salir del modal. Se guarda en ese momento, aunque luego se cancele el restaurante. Si el nombre ya existe, solo lo elige.
 
 En `private void OnNameChanged(string? value) => _name = value ?? "";`:
 
@@ -744,14 +744,6 @@ Sin esto, un filtro que reordene las filas dejaría el «¿Eliminar?» colgado d
 En `@using AuraStay.Web.Features.Hospitality.Bookings.Models`:
 
 Money vive en Reservaciones, que es su dueño.
-
-En `@using MealPeriod = AuraStay.Web.Common.Domain.MealPeriod`:
-
-MealPeriod es del dominio y se importa suelto, no el namespace entero:
-Bookings.Models trae BookingStatus y BookingSource con nombres que ya
-existen en Common.Domain, así que las dos importaciones juntas dejarían
-varios nombres ambiguos en cuanto alguien los escribiera. Es la misma
-precaución que tomaron Unidades, Cupones y Extras.
 
 ## Pruebas
 

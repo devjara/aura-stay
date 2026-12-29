@@ -11,7 +11,7 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Configuration.Categories.Services;
 
 /// <summary>
-/// Las categorías y subcategorías de los cinco catálogos (<c>core.Categories</c> y <c>core.Subcategories</c>).
+/// Las categorías y subcategorías de los seis catálogos (<c>core.Categories</c> y <c>core.Subcategories</c>).
 /// </summary>
 public sealed class CategoryService(
     IDbContextFactory<AppDbContext> dbFactory,
@@ -61,7 +61,7 @@ public sealed class CategoryService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var options = await CategoryLookup.OptionsAsync(db, catalog, tenant.PropertyId, ct);
         var visible = await CountAsync(Uses(db, catalog), ct);
-        var every = catalog == CategoryCatalog.Units ? await CountAsync(Uses(db, catalog, withDeleted: true), ct) : visible;
+        var every = catalog is CategoryCatalog.Units or CategoryCatalog.MealServices ? await CountAsync(Uses(db, catalog, withDeleted: true), ct) : visible;
 
         return [.. options.Select(o => new CategoryCard(o, visible.GetValueOrDefault(o.Id), every.GetValueOrDefault(o.Id) > 0))];
     }
@@ -149,6 +149,9 @@ public sealed class CategoryService(
                 throw new InvalidOperationException("Elige una categoría distinta de la que vas a quitar.");
 
             var tag = await CategoryLookup.ResolveAsync(db, catalog, propertyId, target, targetSubcategoryId, ct);
+            if (catalog == CategoryCatalog.MealServices)
+                await ClearSharedShiftsAsync(db, row, tag, ct);
+
             moved = await ReassignAsync(db, catalog, id, tag, ct);
         }
 
@@ -190,11 +193,13 @@ public sealed class CategoryService(
         }
     }
 
-    /// <summary>La categoría de cada artículo de un catálogo; en unidades, si se pide, también las dadas de baja.</summary>
+    /// <summary>La categoría de cada artículo de un catálogo; si se pide, también en las unidades y los restaurantes dados de baja. Un turno cuenta una vez, aunque abra varios días.</summary>
     private static IQueryable<Guid> Uses(AppDbContext db, CategoryCatalog catalog, bool withDeleted = false) => catalog switch
     {
         CategoryCatalog.Units => withDeleted ? db.Units.IgnoreQueryFilters().Select(x => x.UnitCategoryId) : db.Units.Select(x => x.UnitCategoryId),
         CategoryCatalog.Dishes => db.Dishes.Select(x => x.CategoryId),
+        CategoryCatalog.MealServices => (withDeleted ? db.Restaurants.IgnoreQueryFilters() : db.Restaurants)
+            .SelectMany(r => r.Schedules).Select(s => new { s.RestaurantId, s.CategoryId }).Distinct().Select(s => s.CategoryId),
         CategoryCatalog.Services => db.ServiceCatalogItems.Select(x => x.CategoryId),
         CategoryCatalog.Supplies => db.SupplyItems.Select(x => x.CategoryId),
         _ => db.LostItems.Select(x => x.CategoryId)
@@ -203,12 +208,35 @@ public sealed class CategoryService(
     private static Task<Dictionary<Guid, int>> CountAsync(IQueryable<Guid> uses, CancellationToken ct) =>
         uses.GroupBy(x => x).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
+    /// <summary>
+    /// Un restaurante no puede tener dos turnos del mismo servicio: si ya ofrece el de destino, hay que resolverlo en sus horarios. En los dados de baja se quita el repetido.
+    /// </summary>
+    private static async Task ClearSharedShiftsAsync(AppDbContext db, E.Category from, CategoryTag to, CancellationToken ct)
+    {
+        var both = db.Restaurants.IgnoreQueryFilters()
+            .Where(r => r.Schedules.Any(s => s.CategoryId == from.Id) && r.Schedules.Any(s => s.CategoryId == to.Id));
+
+        if (await both.Where(r => !r.IsDeleted).OrderBy(r => r.Name).Select(r => r.Name).FirstOrDefaultAsync(ct) is { } name)
+            throw new InvalidOperationException($"«{name}» ya tiene un turno de «{to.Name}». Quita antes el de «{from.Name}» en sus horarios o elige otro servicio.");
+
+        var ids = await both.Select(r => r.Id).ToListAsync(ct);
+        await db.RestaurantSchedules.Where(s => s.CategoryId == from.Id && ids.Contains(s.RestaurantId)).ExecuteDeleteAsync(ct);
+    }
+
+    private static async Task<int> ReassignShiftsAsync(AppDbContext db, Guid from, Guid to, CancellationToken ct)
+    {
+        var shifts = await db.RestaurantSchedules.Where(x => x.CategoryId == from).Select(x => x.RestaurantId).Distinct().CountAsync(ct);
+        await db.RestaurantSchedules.Where(x => x.CategoryId == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.CategoryId, to), ct);
+        return shifts;
+    }
+
     private static Task<int> ReassignAsync(AppDbContext db, CategoryCatalog catalog, Guid from, CategoryTag to, CancellationToken ct) => catalog switch
     {
         CategoryCatalog.Units => db.Units.IgnoreQueryFilters().Where(x => x.UnitCategoryId == from)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.UnitCategoryId, to.Id).SetProperty(x => x.SubcategoryId, to.SubcategoryId), ct),
         CategoryCatalog.Dishes => db.Dishes.Where(x => x.CategoryId == from)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.CategoryId, to.Id).SetProperty(x => x.SubcategoryId, to.SubcategoryId), ct),
+        CategoryCatalog.MealServices => ReassignShiftsAsync(db, from, to.Id, ct),
         CategoryCatalog.Services => db.ServiceCatalogItems.Where(x => x.CategoryId == from)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.CategoryId, to.Id).SetProperty(x => x.SubcategoryId, to.SubcategoryId), ct),
         CategoryCatalog.Supplies => db.SupplyItems.Where(x => x.CategoryId == from)

@@ -50,10 +50,8 @@
                                     <div class="d-flex flex-wrap gap-3">
                                         @foreach (var shift in venue.OrderedSchedules)
                                         {
-                                            <div @key="shift.Period">
-                                                <span class="badge @shift.Period.BadgeClass() fw-normal">
-                                                    <i class="@shift.Period.Icon() me-1"></i>@shift.Period.Label()
-                                                </span>
+                                            <div @key="@($"{shift.Service.Id}-{shift.OpenTime}")">
+                                                <CategoryChip Label="shift.Service.Label" />
                                                 <span class="d-block text-muted fs-11 mt-1">
                                                     @shift.Range
                                                 </span>

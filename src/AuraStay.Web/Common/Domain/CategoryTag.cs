@@ -1,13 +1,14 @@
 namespace AuraStay.Web.Common.Domain;
 
-/// <summary>Los cinco catálogos que se ordenan por categorías.</summary>
+/// <summary>Los seis catálogos que se ordenan por categorías.</summary>
 public enum CategoryCatalog
 {
     Units,
     Dishes,
     Services,
     Supplies,
-    LostItems
+    LostItems,
+    MealServices
 }
 
 /// <summary>El color suave con que se pinta una categoría en todas las pantallas.</summary>

@@ -38,8 +38,8 @@ public sealed record TableBookingFilter
     /// <summary><c>null</c> = todos los restaurantes.</summary>
     public Guid? VenueId { get; init; }
 
-    /// <summary><c>null</c> = todos los turnos.</summary>
-    public MealPeriod? Period { get; init; }
+    /// <summary><c>null</c> = todos los servicios.</summary>
+    public Guid? ServiceId { get; init; }
 
     public TableStatusFilter Status { get; init; } = TableStatusFilter.Active;
 
@@ -47,7 +47,7 @@ public sealed record TableBookingFilter
     public bool HasFilters =>
         !string.IsNullOrWhiteSpace(Search)
         || VenueId is not null
-        || Period is not null
+        || ServiceId is not null
         || Status != TableStatusFilter.Active;
 
     /// <summary>El estado pasa el filtro.</summary>

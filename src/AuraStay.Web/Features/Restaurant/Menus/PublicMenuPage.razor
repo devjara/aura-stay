@@ -52,7 +52,7 @@
                             <div class="restaurant-menu-visit-body">
                                 @foreach (var schedule in menu.Venue.OrderedSchedules)
                                 {
-                                    <div class="restaurant-menu-schedule"><div><strong>@schedule.Period.Label()</strong><span>@schedule.Range</span></div><small>@WeekDays.Describe(schedule.Days)</small></div>
+                                    <div class="restaurant-menu-schedule"><div><strong>@schedule.Service.Name</strong><span>@schedule.Range</span></div><small>@WeekDays.Describe(schedule.Days)</small></div>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(menu.Venue.DressCode))
                                 {

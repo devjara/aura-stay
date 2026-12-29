@@ -46,7 +46,7 @@ public sealed class PropertyMenuCatalog(IDbContextFactory<AppDbContext> factory,
         await using var db = await factory.CreateDbContextAsync();
 
         var rows = await db.Restaurants.IgnoreQueryFilters().AsNoTracking()
-            .Include(r => r.Schedules)
+            .Include(r => r.Schedules).ThenInclude(s => s.Category)
             .Where(r => r.PropertyId == propertyId && !r.IsDeleted)
             .OrderBy(r => r.Name)
             .ToListAsync();

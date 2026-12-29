@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using System.Net;
 using System.Reflection;
 using AuraStay.Web.Common.Domain;
@@ -20,7 +21,7 @@ public sealed class TableBookingModalTests
 {
     private static readonly DateOnly Today = new(2026, 12, 17);
     private static readonly Venue Restaurant = new(Guid.NewGuid(), "Brasa", "Parrilla", "Casual", 20, null, true, [], false);
-    private static readonly SlotCapacity Available = new(new(19, 0), MealPeriod.Dinner, 16, 20);
+    private static readonly SlotCapacity Available = new(new(19, 0), MealTags.Dinner, 16, 20);
     private static TableBooking Booking => new(Guid.NewGuid(), Restaurant.Id, Today, Available.Slot, 2, "Camila Toledo", null, null, null, TableStatus.Pending, DateTime.UtcNow);
 
     [Theory]
