@@ -165,6 +165,43 @@ public sealed class RestaurantReadOnlyRenderingTests
         Assert.Equal(canEdit, html.Contains("aria-label=\"Confirmar la mesa de Comensal\""));
     }
 
+    /// <summary>Con un solo restaurante se reserva desde su ficha: ni en una hora llena, ni en una que ya pasó, ni sin permiso.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_single_venue_offers_only_the_hours_that_can_be_booked(bool canEdit)
+    {
+        var html = await RenderAsync<OccupancyStrip>(Strip(canEdit, Occupied("Brasa")));
+
+        AssertButton(html, "Reservar a las 13:00", false);
+        AssertButton(html, "Reservar a las 19:00", canEdit);
+        AssertButton(html, "Reservar a las 20:00", false);
+        Assert.Contains("Ya pasó", html);
+        Assert.Contains("Sin lugar", html);
+        Assert.DoesNotContain("occupancy-grid", html);
+    }
+
+    /// <summary>Con varios, cada tarjeta filtra; el que no abre dice cuándo vuelve.</summary>
+    [Fact]
+    public async Task Several_venues_become_cards_that_filter()
+    {
+        var closed = Occupied("Olivo") with { Slots = [], NextOpening = new DateTime(2026, 12, 31, 7, 0, 0) };
+        var html = await RenderAsync<OccupancyStrip>(Strip(true, Occupied("Brasa"), closed));
+
+        AssertButton(html, "Ver solo las mesas de Brasa. Lleno a las 20:00", true);
+        Assert.Contains("Abre el jueves a las 07:00", html);
+        Assert.DoesNotContain("Reservar a las", html);
+    }
+
+    private static VenueOccupancy Occupied(string name) => new(Guid.NewGuid(), name, "Parrilla", new("peach", "mesa.webp"), 12, 3,
+        [new(new(13, 0), MealTags.Lunch, 2, 10), new(new(19, 0), MealTags.Dinner, 0, 10), new(new(20, 0), MealTags.Dinner, 10, 10)]);
+
+    private static Dictionary<string, object?> Strip(bool canEdit, params VenueOccupancy[] venues) => new()
+    {
+        ["Occupancy"] = venues, ["CanEdit"] = canEdit, ["Now"] = new TimeOnly(18, 0),
+        ["Date"] = new DateOnly(2026, 12, 29), ["Today"] = new DateOnly(2026, 12, 29)
+    };
+
     private static void AssertButton(string html, string label, bool enabled) =>
         Assert.Equal(!enabled, Control(html, "button", label).Contains("disabled"));
 

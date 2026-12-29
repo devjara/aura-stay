@@ -11850,3 +11850,15 @@ El usuario preguntó de dónde salían Desayuno, Comida y Cena: eran una lista f
 **Por aprobar:** la maqueta de «Aforo por restaurante», en `docs/design/venue-occupancy/`.
 
 **Para continuar:** los apartados 201, 202 y este están en `feature/cash-reports`, sin commit.
+
+## 204. Aforo por restaurante · Claude · 29 de diciembre de 2026
+
+El usuario aprobó la maqueta y pidió subir lo anterior: los apartados 201, 202 y 203 están en `develop` desde el PR #59, y DEV ya usa la lista de servicios.
+
+- Un solo restaurante: ficha a todo el ancho, horas agrupadas por servicio y «Reservar» en cada una.
+- Varios: tarjetas con los lugares libres por hora; al tocar una se filtra la tabla.
+- «Lleno a las 20:30» solo mira las horas que faltan del día.
+
+**Comprobado:** la suite completa, 2869 pruebas correctas. En el navegador, con los cuatro restaurantes en claro y oscuro, y la ficha única con una compilación de prueba, también a 358 px de ancho.
+
+**Corregido, con el visto bueno del usuario:** las mesas abiertas desde Servicio sin reserva no ocupaban lugar en su hora, ni en el aforo ni al reservar, y no salían en la agenda por turno. Ahora cuentan en el horario que ya empezó: una de las 13:59 cuenta en las 13:00.

@@ -57,11 +57,6 @@ Hace falta aparte de `BadgeClass` porque aquella trae su fondo: reutilizarla par
 
 En primer plano va lo que queda y no el «32 / 48»: a quien llega sin reserva se le responde con un hueco, y restar de cabeza delante del huésped es como se acepta un grupo que no cabe.
 
-#### `SlotCapacity.DetailLabel`
-
-
-Va entero en el `title` porque la barra sola no dice de qué hora es: en una mini-gráfica de ocho barras de tres píxeles, señalar la tercera y contar no es forma de saber si la cena cabe.
-
 #### `SlotPhase`
 
 
@@ -91,32 +86,14 @@ sentada. Un bar que cierra a la una lo habría enseñado cada noche.
 
 #### `VenueOccupancy`
 
+`StateAt` dice lo más urgente de lo que queda del día: primero lo lleno, luego lo casi lleno. Hoy no cuentan las horas que ya pasaron, porque a quien llega a las 20:30 no le sirve saber que se llenó la comida.
 
-**Parámetro `Busiest`:** El turno más cargado, que es el que marca el color.
-
-**Parámetro `Slots`:** Los horarios del día, para la mini-gráfica. Vacío si no abre.
-
-**Parámetro `NextOpening`:** Cuándo vuelve a abrir, si está cerrado hoy y abre en la semana.
+`Look` trae el color y la mesa del restaurante según su lugar en la lista completa, activos o no, para que sean los mismos que en Restaurantes y menús.
 
 #### `VenueOccupancy.IsClosed`
 
 
 Distinto de «abre y está vacío»: un bloque al 0 % se lee como que no ha llegado nadie, cuando lo que pasa es que es su día de cierre.
-
-#### `VenueOccupancy.IsEmpty`
-
-
-Tercer caso, distinto de los dos anteriores: con el comedor abierto y vacío la barra al 0 % es cierta, pero sin decirlo se lee igual que un día de cierre. La tira lo escribe con todas las letras.
-
-#### `VenueOccupancy.PeakLabel`
-
-
-Se dice «pico» y no se deja la hora suelta porque un restaurante con «20:30» debajo del nombre parece abrir a esa hora. Lo que marca es el turno más cargado, que es lo que decide si todavía cabe un grupo.
-
-#### `VenueOccupancy.BookedSlots`
-
-
-Solo los que tienen gente. Una barra de altura cero no es un dato: es una muesca que se cuenta como horario lleno de nada y ensucia la lectura de los que sí importan. Lo que falta por llenar ya lo dice el anillo.
 
 #### `VenueOccupancy.NextOpeningLabel`
 
@@ -198,104 +175,15 @@ La fecha no cuenta: siempre hay una, así que si contara el botón de limpiar es
 
 ### [`Features/Restaurant/TableBookings/OccupancyStrip.razor`](../../../src/AuraStay.Web/Features/Restaurant/TableBookings/OccupancyStrip.razor)
 
-En `<div class="card custom-card mb-3">`:
+Rediseño aprobado el 29 de diciembre de 2026; la maqueta está en [`docs/design/venue-occupancy/`](../../design/venue-occupancy/README.md). Sustituye los anillos y el porcentaje del turno pico: en la puerta se pregunta cuántos lugares quedan y a qué hora.
 
-Aforo por restaurante: un radar que se lee en un segundo.
+Cada tarjeta es un botón que filtra la tabla; pulsarla otra vez quita el filtro. Las horas que ya pasaron salen atenuadas.
 
-Cuatro tarjetas, una por restaurante, con tres lecturas a distintas
-distancias. De lejos, el filo de color y el anillo dicen si cabe gente. De
-cerca, los dos números dicen cuánta hay. Y abajo, las barritas dicen *a qué
-hora* se concentra, que es lo que decide dónde sentar al que acaba de
-entrar.
+### `OccupancySheet.razor`
 
-El porcentaje es el del turno pico y no el promedio del día: un comedor al
-50 % de media puede tener la cena llena, y es la cena lo que hay que saber
-antes de aceptar un grupo.
+La ficha a todo el ancho cuando hay **un solo** restaurante activo. Con uno no hay nada que filtrar, así que cada hora lleva su «Reservar», que abre el alta con el restaurante, el día y la hora puestos. Se apaga si la hora está llena, si ya pasó o sin permiso de edición.
 
-Todo es SVG y CSS a pelo. Una librería de gráficas para cuatro anillos de
-56 píxeles pesa más que la pantalla entera.
-
-En `<div class="d-flex align-items-center flex-wrap gap-3">`:
-
-La leyenda va aquí y no en un tooltip: los tres colores cargan todo
-el significado de la tira, y un color que hay que preguntar qué
-significa no sirve para leer de un vistazo.
-
-En `<button type="button"`:
-
-La tarjeta entera es el botón. Un <button> y no un div
-con @@onclick: así entra con el tabulador y el lector de
-pantalla la anuncia como lo que es.
-
-En `<text> dentro: Razor se reserva esa etiqueta`:
-
-Anillo de ocupación. El arco empieza arriba
-—de ahí el giro de 90°— porque un donut que
-arranca a las tres en punto se lee como si
-faltara un trozo.
-
-En `<div class="occupancy-ring flex-shrink-0">`:
-
-El número va en HTML encima del SVG y no en un
-<text> dentro: Razor se reserva esa etiqueta
-para lo suyo y no compila. Sale ganando, porque
-así hereda la tipografía del tema en vez de
-llevar su propio tamaño en el SVG.
-
-En `<div class="venue-card-closed text-center mt-3">`:
-
-Sin barras vacías: una fila de muescas a cero se
-lee como un servicio flojo, no como un día de
-cierre.
-
-En `<span class="venue-bar @(isPeak ? ArcClass(venue) : "venue-bar-quiet")"`:
-
-La altura nunca baja de un mínimo
-visible: una mesa de dos en un comedor
-de noventa da un 2 %, y medio píxel de
-barra se lee como que no hay nadie.
-
-En `<div class="d-flex align-items-start justify-content-between gap-2">`:
-
-Cabecera: identidad a la izquierda, anillo a la derecha
-
-En `<div class="d-flex align-items-center flex-wrap gap-3 mt-3">`:
-
-Las dos cifras del día
-
-En `<div class="venue-bars mt-2">`:
-
-Mini-gráfica: a qué hora se concentra el servicio
-
-En `private const int MinBarHeight = 14;`:
-
-Una mesa de dos en un comedor de noventa es un 2 %. Sin suelo, esa barra mide medio píxel y el horario parece vacío cuando no lo está.
-
-En `[Parameter]`:
-
-La tira no toca el filtro: lo pide. Es el reparto del resto de la pantalla, y es lo que permite que el desplegable de la barra y estas tarjetas no acaben con dos ideas distintas de qué está filtrado.
-
-En `private static readonly string CircumferenceAttribute =`:
-
-Con cultura invariante: en castellano el separador decimal es la coma, y un `stroke-dasharray="150,8"` es una lista de dos números para el SVG, no uno con decimales. El anillo saldría a trazos.
-
-En `private static int BarHeight(SlotCapacity slot, VenueOccupancy venue)`:
-
-Contra el pico y no contra el aforo. Escalando por el porcentaje de aforo, un comedor de noventa plazas con un servicio al 23 % daba cuatro muescas de cuatro píxeles: todas iguales, ninguna legible, y la gráfica no contaba nada que el anillo no dijera ya.
-
-Esta gráfica responde a **a qué hora** se concentra el servicio, no a cuánto queda libre. De lo segundo se encarga el anillo, y de lo lleno que está el pico, su color.
-
-En `private Task Toggle(Guid venueId) =>`:
-
-Alternar y no solo seleccionar: si la tarjeta únicamente pusiera el filtro, quitarlo obligaría a bajar al desplegable, y lo que se acaba de pulsar debería deshacerse donde se pulsó.
-
-En `private static string ArcClass(VenueOccupancy venue) =>`:
-
-Una clase propia y no la `bg-*` de Bootstrap: en un `<circle>` el color lo pone `stroke` y `background-color` no pinta nada. La clase define las dos cosas, así que el anillo y la barra del pico no pueden salir de colores distintos. Sale de `SlotCapacity.BarClass` para no abrir una cuarta escalera de «lleno / casi lleno / disponible».
-
-En `private static string VenueCardClass(VenueOccupancy venue, bool isSelected)`:
-
-El filo de color dice el aforo y el borde completo dice si está seleccionada: dos señales separadas porque son dos preguntas distintas, y juntarlas en un solo color pierde una de las dos.
+**Mesas sin reserva.** Servicio guarda la hora exacta en que se sentaron, por ejemplo 13:59. `SlotPlan.SlotOf` las cuenta en el horario que ya empezó, las 13:00, si no hace más de una hora. Usan la misma regla el aforo, el control de cupo al guardar y la agenda por turno; antes las tres comparaban horas iguales y esa mesa no ocupaba lugar. La hora guardada no cambia.
 
 ### [`Features/Restaurant/TableBookings/Services/TableBookingRules.cs`](../../../src/AuraStay.Web/Features/Restaurant/TableBookings/Services/TableBookingRules.cs)
 
@@ -323,12 +211,6 @@ En `DietaryAlerts: active.Count(r => r.HasDietaryNotes));`:
 
 Solo las activas: avisar a cocina de una alergia de alguien que
 canceló es ruido.
-
-#### `TableBookingRules.Occupancy()`
-
-En `slots.OrderByDescending(s => s.Percent).ThenBy(s => s.Slot).FirstOrDefault(),`:
-
-El turno más cargado manda el color de la tira.
 
 ### [`Features/Restaurant/TableBookings/Services/TableBookingService.cs`](../../../src/AuraStay.Web/Features/Restaurant/TableBookings/Services/TableBookingService.cs)
 
@@ -862,45 +744,10 @@ En `[InlineData(39, 48, "Casi lleno")]`:
 
 Pasa al bajar el aforo de un restaurante que ya tenía reservas. Un número negativo en la puerta no ayuda a nadie.
 
-#### `TableBookingTests.A_closed_venue_is_not_the_same_as_an_empty_one()`
-
-
-Una barra al 0 % se lee como «abierto y sin nadie», que es justo lo contrario de estar cerrado.
-
-#### `TableBookingTests.An_open_but_empty_venue_is_its_own_state()`
-
-
-Cerrado, abierto y sin nadie, y abierto con mesas. El del medio es el que se perdía: con el comedor abierto y vacío la barra al 0 % es cierta, pero sin escribirlo se lee igual que un día de cierre, y el encargado da por cerrado un restaurante que está esperando gente.
-
-#### `TableBookingTests.The_meter_names_its_hour_as_the_peak()`
-
-
-Un «20:30» suelto debajo del nombre parece la hora a la que abre el restaurante. Lo que marca es el turno más cargado.
-
-#### `TableBookingTests.The_mini_chart_only_draws_seatings_that_have_people()`
-
-
-Una barra de altura cero no es un dato: es una muesca que se cuenta como horario y ensucia la lectura de los que sí importan. Lo que queda libre ya lo dice el anillo.
-
-#### `TableBookingTests.The_mini_chart_runs_in_clock_order()`
-
-
-Una gráfica de horarios desordenada no es una gráfica: el pico de la cena aparecería a la izquierda del desayuno y la forma del servicio diría lo contrario de lo que pasó.
-
-#### `TableBookingTests.A_bar_tooltip_stands_on_its_own()`
-
-
-Es lo único que el ratón enseña de ella. Una barra de tres píxeles no dice de qué hora es, y contar barras hasta la tercera no es forma de saber si la cena cabe.
-
 #### `TableBookingTests.A_closed_card_promises_a_reopening_only_when_there_is_one()`
 
 
 «No opera este día» a secas deja sin el paso siguiente a quien busca mesa. Pero un restaurante apagado para la temporada no tiene próxima apertura que prometer, y ahí una fecha inventada es peor que el silencio.
-
-#### `TableBookingTests.A_closed_venue_has_no_peak_to_show()`
-
-
-Cadena vacía y no una hora inventada: el bloque de un día de cierre pinta «No abre este día» y no llega a usarla, pero una hora falsa ahí dentro es la que aparece el día que alguien reordene la plantilla.
 
 #### `TableBookingTests.The_agenda_headlines_the_seats_that_are_left()`
 

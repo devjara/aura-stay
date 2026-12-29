@@ -63,7 +63,8 @@
 }
 
 <OccupancyStrip Loading="_loading" Occupancy="_occupancy"
-                SelectedVenueId="_filter.VenueId"
+                SelectedVenueId="_filter.VenueId" Date="_filter.Date" Today="Store.Today"
+                Now="_now" CanEdit="_canEdit" OnReserve="OnQuickAdd"
                 OnVenueSelected="OnVenueSelected" />
 
 <TableFilterBar Filter="_filter"
@@ -212,12 +213,13 @@ else
         foreach (var venue in venues)
         {
             var slots = await Store.SlotsAsync(venue.Id, _filter.Date);
+            var hours = slots.Select(s => s.Slot).ToList();
 
             var kept = slots
                 .Where(s => _filter.ServiceId is null || s.Service.Id == _filter.ServiceId)
                 .Select(s => new SlotAgenda.SlotGroup(
                     s,
-                    [.. _bookings.Where(b => b.VenueId == venue.Id && b.Slot == s.Slot)])
+                    [.. _bookings.Where(b => b.VenueId == venue.Id && SlotPlan.SlotOf(hours, b.Slot) == s.Slot)])
                 {
                     Phase = SlotTiming.PhaseOf(s.Slot, _now)
                 })

@@ -84,10 +84,12 @@ public sealed class TableBookingService(
     /// <summary>La ocupación de cada restaurante en la fecha.</summary>
     public async Task<IReadOnlyList<VenueOccupancy>> OccupancyAsync(DateOnly date)
     {
-        var venues = await VenuesAsync();
+        await RequireViewAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        var catalog = await MenuService.LoadVenuesAsync(db);
         var day = await DayAsync(date);
 
-        return [.. venues.Select(v => TableBookingRules.Occupancy(v, date, day))];
+        return [.. catalog.Where(v => v.IsActive).Select(v => TableBookingRules.Occupancy(v, VenueLook.Of(v, catalog), date, day))];
     }
 
     /// <summary>
@@ -147,7 +149,9 @@ public sealed class TableBookingService(
         if (venue is null)
             return "Ese restaurante ya no está activo.";
 
-        if (SlotPlan.For(venue, booking.Date).All(s => s.Slot != booking.Slot))
+        var hours = SlotPlan.For(venue, booking.Date).Select(s => s.Slot).ToList();
+
+        if (!hours.Contains(booking.Slot))
             return $"{venue.Name} no abre a las {booking.Slot:HH\\:mm} el {booking.Date:dd/MM}.";
 
         if (booking.BookingId is { } stayId && !await db.Bookings.AnyAsync(b => b.Id == stayId))
@@ -157,13 +161,14 @@ public sealed class TableBookingService(
 
         if (TableBookingRules.Occupies(booking.Status))
         {
-            var taken = await db.RestaurantReservations
+            var seated = await db.RestaurantReservations
                 .Where(r => r.RestaurantId == booking.VenueId
                             && r.ReservationDate == booking.Date
-                            && r.TimeSlot == booking.Slot
                             && r.Id != booking.Id
                             && (r.Status == TableStatus.Pending || r.Status == TableStatus.Confirmed || r.Status == TableStatus.Seated))
-                .SumAsync(r => (int?)r.PartySize) ?? 0;
+                .Select(r => new { r.TimeSlot, r.PartySize })
+                .ToListAsync();
+            var taken = seated.Where(r => SlotPlan.SlotOf(hours, r.TimeSlot) == booking.Slot).Sum(r => r.PartySize);
 
             var remaining = Math.Max(0, venue.MaxCapacityPerSlot - taken);
 

@@ -60,20 +60,22 @@ public static class TableBookingRules
     /// <summary>El cupo de cada horario de un restaurante en una fecha.</summary>
     public static IReadOnlyList<SlotCapacity> Slots(Venue venue, DateOnly date, IEnumerable<TableBooking> venueDay)
     {
-        var taken = venueDay.Where(r => r.IsActive).ToList();
+        var plan = SlotPlan.For(venue, date);
+        var hours = plan.Select(s => s.Slot).ToList();
+        var taken = venueDay.Where(r => r.IsActive).ToLookup(r => SlotPlan.SlotOf(hours, r.Slot), r => r.PartySize);
 
         return
         [
-            .. SlotPlan.For(venue, date).Select(s => new SlotCapacity(
+            .. plan.Select(s => new SlotCapacity(
                 s.Slot,
                 s.Service,
-                taken.Where(r => r.Slot == s.Slot).Sum(r => r.PartySize),
+                taken[s.Slot].Sum(),
                 venue.MaxCapacityPerSlot))
         ];
     }
 
     /// <summary>La tarjeta de ocupación de un restaurante en una fecha.</summary>
-    public static VenueOccupancy Occupancy(Venue venue, DateOnly date, IReadOnlyList<TableBooking> day)
+    public static VenueOccupancy Occupancy(Venue venue, VenueLook look, DateOnly date, IReadOnlyList<TableBooking> day)
     {
         var mine = day.Where(r => r.VenueId == venue.Id).ToList();
         var slots = Slots(venue, date, mine);
@@ -82,11 +84,10 @@ public static class TableBookingRules
         return new VenueOccupancy(
             venue.Id,
             venue.Name,
+            venue.CuisineType,
+            look,
             active.Sum(r => r.PartySize),
             active.Count,
-
-            slots.OrderByDescending(s => s.Percent).ThenBy(s => s.Slot).FirstOrDefault(),
-            venue.CuisineType,
             slots,
             slots.Count == 0 ? NextOpeningOf(venue, date) : null);
     }
