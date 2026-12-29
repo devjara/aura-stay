@@ -115,6 +115,10 @@ Hablan del día entero y **no de lo que el filtro deja ver**, como en el resto d
 
 Una hora. Es lo que impide ofrecer una sentada a las 22:45 en una cocina que cierra a las 23:00.
 
+#### `SlotPlan.WindowsFor()` y `SlotPlan.ClosedDaysOf()`
+
+Entre qué horas llega gente a cada servicio de un día (de la apertura a una hora antes del cierre) y qué días de la semana no abre nada. El calendario y el reloj de la ventana salen de aquí, igual que la validación del servidor.
+
 #### `SlotPlan.For()`
 
 
@@ -205,6 +209,12 @@ horarios ya pasados del día.
 `Fits` compara todos los comensales con el cupo restante, excepto en estados
 que liberan cupo. Se usa al elegir y validar horarios en el formulario.
 
+#### `ValidateTime`, `ValidatePhone` y `ValidateEmail`
+
+La hora puede ser cualquier minuto del servicio, no solo la del horario: 20:45 es válida y ocupa el cupo de las 20:30. Se rechaza fuera del servicio, en un día cerrado o si ya pasó. La hora que la reserva ya tenía (`ArrivalPoint`) siempre vale en el mismo restaurante y día: una mesa sentada fuera de horario tiene que poder corregirse sin moverla.
+
+Teléfono y correo son opcionales; lo que se escribe tiene que servir. La ventana y el servidor usan las mismas funciones.
+
 #### `TableBookingRules.Kpis()`
 
 En `DietaryAlerts: active.Count(r => r.HasDietaryNotes));`:
@@ -236,8 +246,10 @@ Leer pide `Restaurante · ver`; escribir, `Restaurante · editar`.
 
 El límite inferior de fecha se valida con la fecha original de la fila,
 dentro de la transacción existente y antes de escribir. Continúan las
-comprobaciones de restaurante activo, horario real de ese día y cupo bajo
-transacción serializable. El cambio no añade columnas ni migraciones.
+comprobaciones de restaurante activo, hora dentro del servicio, contacto y
+cupo bajo transacción serializable. El cupo se cuenta en el horario en que
+cae la hora (`SlotPlan.SlotOf`). El servidor da cinco minutos de margen a la
+hora que acaba de pasar, para quien tarda en llenar la ventana.
 
 En `if (booking.BookingId is { } stayId && !await db.Bookings.AnyAsync(b => b.Id == stayId))`:
 
@@ -391,92 +403,49 @@ quedan a la izquierda; mesa/estado/cupo y dietas/alergias a la derecha.
 Se apila por debajo de 992 px y pasa a una columna en móvil. Etiquetas,
 ayudas y alertas tienen 14 px con colores de las variables del tema.
 
-Los horarios muestran hora y lugares restantes en dos líneas, con estado
-seleccionado accesible explícito. Los llenos no seleccionados conservan
-la desactivación y usan fondo neutro con borde punteado para mantener
-legible «Sin lugares» en claro y oscuro. Los controles de sumar y restar
-tienen 44 × 44 px y sus iconos centrados mediante las variables compartidas
-de acciones. Las notas conservan los chips y la captura libre; los chips
-también entregan `aria-pressed` como texto `true`/`false`.
+Los controles de sumar y restar tienen 44 × 44 px. Las notas conservan los
+chips y la captura libre; los chips entregan `aria-pressed` como texto
+`true`/`false`.
 
 La primera entrega conservaba el bloque `@code`. El ajuste posterior de
 calendario y operación amplía sus validaciones; la referencia vigente es
 el apartado siguiente. `TextField`, `TextAreaField`, los datos del borrador
 y los umbrales de grupo se conservan.
 
-#### Calendario y horarios operativos · ajuste posterior del 17 de diciembre
+#### Calendario y reloj · 29 de diciembre de 2026
 
-`AppDatePicker` sustituye la fecha nativa. Fecha y comensales aparecen
-antes de elegir la hora, también en móvil. Se pasan valor, mínimo, estado
-deshabilitado y callback tipado `DateOnly`. El mínimo de altas es hoy; una
-alta desde un filtro pasado se ajusta a hoy. El año y la entrada manual
-siguen protegidos por el calendario compartido. Los días deshabilitados
-se atenúan con una regla global acotada a la presencia de `.tb-editor`,
-porque Flatpickr monta el popup fuera del componente.
+Maqueta aprobada en `docs/design/table-booking-clock/`. Sustituye a los botones de horario del 17 de diciembre.
 
-Los horarios se agrupan por servicio, ordenados por hora. Cada grupo
-indica cuántos horarios tienen cupo para el tamaño de la mesa; cada opción
-muestra hora, lugares restantes y si cabe el grupo o cuántos lugares faltan.
-Los horarios insuficientes no seleccionados se deshabilitan. Si una mesa
-crece y su hora elegida ya no alcanza, se conserva la selección y el aviso
-para que el operador la corrija; guardar queda bloqueado. Cancelada y
-No-show conservan su capacidad de liberar cupo.
+- El calendario es `AppDatePicker` abierto (`Inline`), con los días cerrados tachados. Si al cambiar de restaurante el día ya no sirve, se marca en rojo y se dice por qué.
+- La hora se elige en `SeatingClock`. Una reserva nueva empieza sin hora.
+- `Problem` es la única lista de lo que falta o está mal. La usan el aviso del pie, el botón apagado y `SubmitAsync`: no pueden decir cosas distintas.
+- Un campo de contacto se pone rojo al salir de él (`_touched`), no al abrir la ventana. El evento va en el contenedor: `TextField` pasa sus atributos sin convertirlos y un `onfocusout` puesto ahí tumba la pantalla.
+- `KeepTimeValid` corre solo cuando llega el cupo de otro restaurante o fecha, y suelta la hora que no sirve. «Reservar» en el horario en curso propone la siguiente marca de cinco minutos.
+- «Estado» solo se ve al editar. Si la mesa crece y ya no cabe, la hora se conserva en rojo y no se guarda.
+- `Now` lo pasa la página; sin él no se descartan las horas pasadas de hoy.
 
-`RefreshContextAsync` bloquea el formulario y el guardado durante la
-consulta, oculta horarios anteriores y ofrece reintentar ante un fallo.
-La versión de consulta evita aplicar estado de una petición ya cerrada.
-Se comprueban fecha, restaurante activo, horario existente, comensales,
-cupo, nombre y estancia vigente antes de enviar el borrador. Tras un
-rechazo del servidor se consulta de nuevo el cupo y se conserva el mensaje;
-un fallo de guardado libera el estado ocupado mediante `finally`.
-
-Presentacional: no habla con el servicio. El cupo de cada horario se lo
-pasa la página en `Slots`, y cuando cambian el restaurante o la fecha avisa
-con `OnContextChanged` para que se lo vuelva a pasar. Es lo que permite que
-los chips digan «19:30 · 16 disp.» con el número de verdad sin que el
-modal sepa de dónde sale.
-
-En `<div class="tb-editor-slots" role="group" aria-labelledby="tb-slots-label">`:
-
-Chips y no un desplegable: los lugares que
-quedan se tienen que ver todos a la vez para
-elegir, y en un `select` hay que abrirlo y
-recorrerlo.
-
-En `@if (OverCapacity)`:
-
-Avisos en vivo. El rojo bloquea el guardado; el
-ámbar solo informa, porque un grupo de catorce es
-raro pero legítimo y no le toca a esta pantalla
-prohibirlo.
-
-En `<span class="tb-editor-footer-note">`:
-
-La variable NO se puede llamar `slot`: Razor compila todo
-el marcado en un solo método, así que choca con la del
-`foreach` de los chips de arriba aunque estén en bloques
-distintos.
+La ventana no habla con el servicio. El cupo se lo pasa la página en `Slots`,
+y al cambiar restaurante o fecha avisa con `OnContextChanged`. Durante la
+consulta se bloquean el formulario y el guardado, y un fallo ofrece
+reintentar. Tras un rechazo del servidor se vuelve a consultar el cupo y se
+conserva el mensaje.
 
 En `private const int LargePartyThreshold = 12;`:
 
 Doce. Es el tamaño en el que una mesa deja de ser una mesa y empieza a necesitar montaje; por debajo cabe en cualquier comedor del resort.
 
-En `private bool OverCapacity =>`:
-
-Solo cuenta si la reserva va a ocupar mesa: cancelar una reserva de un turno lleno tiene que poder guardarse, y si esto no mirara el estado el botón se quedaría apagado justo cuando hace falta.
-
-En `private void KeepSlotValid()`:
-
-Corre cuando la página devuelve los `Slots` nuevos. Sin esto, pasar de un restaurante que abre a las 13:00 a otro que solo cena dejaría elegida una hora que ya no se ofrece, y el error solo saldría al guardar.
-
-En `_slot = (Slots.FirstOrDefault(FitsParty) ?? Slots[0]).Slot;`:
-
-El primero con sitio para toda la mesa; si no alcanza ninguno, el primero, para
-que el aviso rojo explique por qué no se puede guardar.
-
 En `private void OnInHouseChanged(ChangeEventArgs e)`:
 
 Quien se equivoca de interruptor no quiere perder el nombre y el teléfono que ya estaban puestos; lo que deja de ser verdad es el vínculo con el alojamiento.
+
+### `SeatingClock.razor` y `Models/ClockReading.cs`
+
+El reloj de la hora de llegada. No conoce reglas: `ReadingOf` le dice el color de cada hora y por qué no se puede.
+
+- Primero la hora y después los minutos, de cinco en cinco o escritos. Una hora se ve del color de su mejor marca.
+- Enseña un servicio a la vez, porque las 07:00 y las 19:00 caen en el mismo punto. Uno de más de doce horas se parte en dos (`ClockFace.Of`).
+- Los números del anillo son botones colocados en porcentaje: el reloj se achica entero en un teléfono.
+- Los números de la carátula son `<span>` y no `<text>` de SVG: Razor reserva esa etiqueta y no admite atributos en ella.
 
 ### [`Features/Restaurant/TableBookings/TableBookingTable.razor`](../../../src/AuraStay.Web/Features/Restaurant/TableBookings/TableBookingTable.razor)
 
@@ -673,6 +642,10 @@ nombres que también existen en Bookings.Models, y las dos importaciones
 juntas dejarían varios nombres ambiguos. Misma precaución que en la carta.
 
 ## Pruebas
+
+### Calendario y reloj · 29 de diciembre de 2026
+
+`TableBookingTests` cubre los minutos dentro y fuera del servicio, la hora pasada, la hora que ya se tenía, el día cerrado, el contacto y el servicio de más de doce horas. `TableBookingModalTests`, lo que falta en un alta y el botón apagado. `RestaurantSqlTests`, que una hora intermedia ocupe el cupo de su horario y que el servidor rechace lo que no sirve.
 
 ### Calendario y disponibilidad validados · 17 de diciembre de 2026
 

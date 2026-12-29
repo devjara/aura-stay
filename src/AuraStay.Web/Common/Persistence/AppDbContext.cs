@@ -80,6 +80,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<RestaurantReservation> RestaurantReservations => Set<RestaurantReservation>();
     public DbSet<Dish> Dishes => Set<Dish>();
     public DbSet<DishDietTag> DishDietTags => Set<DishDietTag>();
+    public DbSet<DishCustomTag> DishCustomTags => Set<DishCustomTag>();
     public DbSet<RestaurantMenuDocument> RestaurantMenuDocuments => Set<RestaurantMenuDocument>();
     public DbSet<TableOrderLine> TableOrderLines => Set<TableOrderLine>();
     public DbSet<TableCheck> TableChecks => Set<TableCheck>();

@@ -93,6 +93,7 @@ Las propiedades de tamaño usan `!important` porque las utilidades del tema y lo
 - `Disabled` es opcional y vale falso por defecto. Deshabilita la entrada original y la visible, cierra el calendario y descarta callbacks de selección; los consumidores existentes conservan su comportamiento.
 - `OpenAsync` enfoca la entrada visible y abre el calendario mediante el módulo del componente. No actúa cuando está deshabilitado, eliminado o aún sin inicializar. Propinas lo usa desde «Consultar otro día».
 - `Value` admite vacío: se ve `Placeholder` y la pantalla decide si es obligatorio. `Invalid` marca el campo en rojo; el mensaje lo pone la pantalla debajo.
+- `Inline` deja el calendario abierto dentro de la pantalla, sin campo. Las flechas del teclado recorren los días. `ClosedDays` tacha días de la semana enteros; `SelectAsync` también los rechaza. Si la fecha puesta cae en uno, `Invalid` la pinta en rojo. Lo usa «Nueva reserva de mesa».
 - `OnClear` muestra el botón para quitar una fecha opcional. Sin él, una fecha ya elegida solo se puede cambiar.
 - Dentro de un `AppDialog` el calendario se cuelga del propio `<dialog>` y se coloca con `position: fixed`: colgado del `body` quedaría detrás de la ventana y sin poder tocarse. Escape cierra primero el calendario y el siguiente, la ventana.
 - Si `Min` y `Max` coinciden, el popup recibe `aurastay-date-single-day`: el tema atenúa los demás días y les quita interacción de puntero. Propinas usa este modo operativo y abre desde «Ver día del servicio». Los demás calendarios conservan sus propios límites.
@@ -648,7 +649,7 @@ Mantiene el foco durante recargas asíncronas; el bloqueo se aplica también al 
 
 ### `Availability/AppDatePickerTests.cs`
 
-Seis casos verifican selección con límites, fecha inválida y estado deshabilitado. Chromium comprobó el cambio de día y el límite futuro en Propinas y la apertura mensual en Disponibilidad. Sin cambios de persistencia.
+Verifican selección con límites, días cerrados, fecha inválida y estado deshabilitado. Chromium comprobó el cambio de día y el límite futuro en Propinas y la apertura mensual en Disponibilidad. Sin cambios de persistencia.
 
 ### [`tests/Common/DebouncerTests.cs`](../../../tests/AuraStay.Tests/Common/DebouncerTests.cs)
 

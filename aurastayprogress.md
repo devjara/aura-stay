@@ -11801,7 +11801,7 @@ En la misma rama `feature/unit-cleaning`, sin commit. El usuario revisó Limpiez
 
 **Pendiente del paquete, con maqueta primero**
 
-- Portal del huésped, tarjetas de restaurantes, mesas ilustradas con sillas, reservar mesa con calendario y reloj, y la cuenta a todo el ancho.
+- Portal del huésped, tarjetas de restaurantes (hecho, 202), mesas ilustradas con sillas, reservar mesa con calendario y reloj (hecho, 206), y la cuenta a todo el ancho.
 
 **Comprobado:** la suite completa, 2715 pruebas correctas; los retoques posteriores fueron solo de estilo y del script del reloj. En el navegador: pago, pedido, reloj, «+», invitados, alta de servicio (la de prueba se borró) y folio.
 
@@ -11862,3 +11862,27 @@ El usuario aprobó la maqueta y pidió subir lo anterior: los apartados 201, 202
 **Comprobado:** la suite completa, 2869 pruebas correctas. En el navegador, con los cuatro restaurantes en claro y oscuro, y la ficha única con una compilación de prueba, también a 358 px de ancho.
 
 **Corregido, con el visto bueno del usuario:** las mesas abiertas desde Servicio sin reserva no ocupaban lugar en su hora, ni en el aforo ni al reservar, y no salían en la agenda por turno. Ahora cuentan en el horario que ya empezó: una de las 13:59 cuenta en las 13:00.
+
+## 205. Restaurante: PDF al crear, «Otra» etiqueta y foto del platillo · Claude · 29 de diciembre de 2026
+
+El apartado 204 está en `develop` desde el PR #60 y desplegado en DEV. Con el visto bueno del usuario, siguen los tres puntos de Restaurante del apartado 200:
+
+- **Carta en PDF** desde la ficha del restaurante, también al crearlo.
+- **Foto del platillo:** se sube desde su ventana. Sustituye la casilla para escribir una ruta, que ningún platillo usaba.
+- **«Otra» etiqueta:** texto libre, hasta seis por platillo. Se lee en la lista, la carta pública y Servicio. No avisa de alergias.
+- Migración `DishPhotosAndCustomTags`, solo agrega; aplicada a `AuraStay`.
+
+**Comprobado:** la suite completa, 2872 pruebas correctas. En el navegador: platillo con foto y etiqueta, visto en la lista y la carta pública, y un PDF publicado al guardar Kōji. Los datos de prueba se quitaron. No se probó crear un restaurante completo con PDF ni subir fotos desde un teléfono.
+
+## 206. Reservar mesa con calendario y reloj · Claude · 29 de diciembre de 2026
+
+El usuario aprobó la maqueta (`docs/design/table-booking-clock/`) y pidió programarla con sus validaciones y subirla a `develop`, junto con el apartado 205.
+
+- **Calendario** nuestro, abierto en la ventana, con los días pasados y los que el restaurante no abre tachados. Si el día elegido no sirve, se marca en rojo y se dice por qué.
+- **Reloj** con hora y minutos: el color es el cupo, y los minutos también se escriben. Una hora como 20:45 ocupa el cupo del horario en curso.
+- **Validaciones** en la ventana y en el servidor: día cerrado, hora fuera del servicio o ya pasada, cupo, nombre, teléfono y correo. El botón queda apagado y el pie dice qué falta.
+- Una reserva nueva empieza sin hora y sin pedir estado; el estado se cambia al editar.
+
+**Corregido al probar:** salir de un campo de contacto tumbaba la pantalla. `TextField` no admite ese evento; va en su contenedor.
+
+**Comprobado:** la suite completa, 2898 pruebas correctas. En el navegador: alta guardada a las 20:17, minutos escritos, Kōji cerrado en martes, contacto mal escrito, edición de una mesa ya sentada, modo oscuro y 390 px de ancho simulados. La reserva de prueba y su aviso se borraron. No se probó en un teléfono real.

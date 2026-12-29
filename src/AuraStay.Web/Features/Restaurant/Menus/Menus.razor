@@ -201,6 +201,7 @@ else
             OnSubmit="SubmitVenueAsync" />
 
 <DishModal Categories="_categories"
+           KnownTags="_customTags"
            IsOpen="_showDishModal"
            Editing="_editingDish"
            DefaultVenueId="_selectedVenueId"
@@ -292,6 +293,7 @@ else
     private DishFilter _dishFilter = new();
     private IReadOnlyList<CategoryOption> _categories = [];
     private IReadOnlyList<CategoryOption> _services = [];
+    private IReadOnlyList<string> _customTags = [];
 
     private Guid _selectedVenueId;
 
@@ -354,6 +356,7 @@ else
         _venues = await Store.VenuesAsync();
         _categories = await Store.CategoriesAsync();
         _services = await Store.ServicesAsync();
+        _customTags = await Store.CustomTagsAsync();
 
         if (_venues.All(v => v.Id != _selectedVenueId))
             _selectedVenueId = _venues.Count > 0 ? _venues[0].Id : Guid.Empty;
@@ -500,14 +503,21 @@ else
     private void CloseVenueModal() => _showVenueModal = false;
 
     /// <summary>
-    /// Guarda el centro y, si entró, cierra el modal.
+    /// Guarda el centro, publica su PDF y, si entró, cierra el modal. Si solo falla el PDF, el centro queda guardado y se avisa.
     /// </summary>
-    private async Task<string?> SubmitVenueAsync(Venue venue)
+    private async Task<string?> SubmitVenueAsync(Venue venue, MenuPdfFile? pdf)
     {
         var isNew = _editingVenue is null;
+        var saveError = await Store.SaveVenueAsync(venue);
+        var pdfError = saveError is null && pdf is not null
+            ? await Store.UploadPdfAsync(venue.Id, pdf.FileName, new MemoryStream(pdf.Content))
+            : null;
         var error = await AfterWriteAsync(
-            await Store.SaveVenueAsync(venue),
+            saveError,
             isNew ? $"«{venue.Name}» ya está en la lista." : $"«{venue.Name}» quedó actualizado.");
+
+        if (pdfError is not null)
+            Toasts.Error($"La carta en PDF no se publicó: {pdfError}");
 
         if (error is null)
             _showVenueModal = false;
@@ -552,11 +562,11 @@ else
 
     private void CloseDishModal() => _showDishModal = false;
 
-    private async Task<string?> SubmitDishAsync(Dish dish)
+    private async Task<string?> SubmitDishAsync(Dish dish, byte[]? photo)
     {
         var isNew = _editingDish is null;
         var error = await AfterWriteAsync(
-            await Store.SaveDishAsync(dish),
+            await Store.SaveDishAsync(dish, photo),
             isNew ? $"«{dish.Name}» entró en la carta." : $"«{dish.Name}» quedó actualizado.");
 
         if (error is null)

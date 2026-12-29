@@ -1,0 +1,61 @@
+.seating-clock {
+    --clock-free: color-mix(in srgb, #57b8a8 32%, var(--custom-white));
+    --clock-tight: color-mix(in srgb, #f0b84c 40%, var(--custom-white));
+    --clock-full: color-mix(in srgb, #e8836f 34%, var(--custom-white));
+    --clock-closed: color-mix(in srgb, var(--default-text-color) 6%, var(--custom-white));
+    min-width: 0;
+}
+.seating-clock-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; }
+.seating-clock-head .form-label { margin: 0; font-size: 14px; }
+.seating-clock-services { display: flex; flex-wrap: wrap; padding: 3px; border-radius: .5rem; background: var(--clock-closed); }
+.seating-clock-services button { min-height: 38px; padding: .25rem .875rem; border: 0; border-radius: .375rem; background: transparent; color: var(--text-muted); font-weight: 600; }
+.seating-clock-services button[aria-pressed=true] { background: var(--custom-white); color: var(--primary-color); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
+
+.seating-clock-reading { display: flex; align-items: center; justify-content: center; gap: .375rem; margin-top: .75rem; font-size: 26px; font-weight: 600; }
+.seating-clock-reading :is(button, input) { width: 72px; height: 52px; padding: 0; border: 2px solid transparent; border-radius: .625rem; background: var(--clock-closed); color: var(--default-text-color); font-size: 28px; font-weight: 600; text-align: center; }
+.seating-clock-reading :is(button, input)[data-active] { border-color: var(--primary-color); background: rgba(var(--primary-rgb), .1); color: var(--primary-color); }
+.seating-clock-reading input[data-invalid] { border-color: rgb(var(--danger-rgb)); color: rgb(var(--danger-rgb)); }
+.seating-clock-reading :is(button, input):disabled { opacity: .6; }
+.seating-clock-note { min-height: 1.5em; margin: .375rem 0 .5rem; color: var(--text-muted); font-size: 13px; text-align: center; }
+.seating-clock-note[data-invalid] { color: rgb(var(--danger-rgb)); }
+
+.seating-clock-dial { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin-inline: auto; transition: opacity .15s; }
+.seating-clock-dial[data-off] { opacity: .55; }
+.seating-clock-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.seating-clock-segment { fill: var(--clock-closed); stroke: var(--clock-closed); stroke-width: 8; stroke-linejoin: round; transition: fill .2s, stroke .2s; }
+.seating-clock-segment[data-level=free] { fill: var(--clock-free); stroke: var(--clock-free); }
+.seating-clock-segment[data-level=tight] { fill: var(--clock-tight); stroke: var(--clock-tight); }
+.seating-clock-segment[data-level=full] { fill: var(--clock-full); stroke: var(--clock-full); }
+.seating-clock-face { fill: var(--custom-white); stroke: var(--default-border); filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .1)); }
+.seating-clock-tick { stroke: color-mix(in srgb, var(--default-text-color) 25%, var(--custom-white)); stroke-width: 1; stroke-linecap: round; }
+.seating-clock-tick[data-big] { stroke: var(--text-muted); stroke-width: 2; }
+.seating-clock-number { position: absolute; color: var(--text-muted); font-size: 14px; font-weight: 500; line-height: 1; pointer-events: none; transform: translate(-50%, -50%); }
+.seating-clock-hour,
+.seating-clock-minute { stroke-linecap: round; transform-origin: 150px 150px; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.seating-clock-hour { stroke: var(--default-text-color); stroke-width: 7; }
+.seating-clock-minute { stroke: var(--primary-color); stroke-width: 3; }
+.seating-clock-pin { fill: var(--primary-color); stroke: var(--custom-white); stroke-width: 3; }
+
+.seating-clock-mark { position: absolute; width: 17%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--default-text-color); font-size: 15px; font-weight: 600; transform: translate(-50%, -50%); }
+.seating-clock-mark:hover:enabled { background: color-mix(in srgb, var(--custom-white) 65%, transparent); }
+.seating-clock-mark:disabled { cursor: not-allowed; }
+.seating-clock-mark[data-level=full] { text-decoration: line-through; }
+.seating-clock-mark[data-level=closed] { color: var(--text-muted); font-weight: 500; opacity: .7; }
+.seating-clock-mark[data-covered] { color: transparent; text-decoration: none; }
+.seating-clock-knob { position: absolute; display: grid; place-items: center; width: 13.4%; aspect-ratio: 1; border-radius: 50%; background: var(--primary-color); color: #fff; font-size: 15px; font-weight: 600; pointer-events: none; transform: translate(-50%, -50%); }
+.seating-clock-knob[data-invalid] { background: rgb(var(--danger-rgb)); }
+.seating-clock :is(button, input):focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+
+.seating-clock-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem 1rem; margin-top: .75rem; color: var(--text-muted); font-size: 13px; }
+.seating-clock-legend span { display: inline-flex; align-items: center; gap: .375rem; }
+.seating-clock-legend span::before { width: 11px; height: 11px; border-radius: 50%; content: ""; }
+.seating-clock-legend [data-level=free]::before { background: #7cc9bb; }
+.seating-clock-legend [data-level=tight]::before { background: #f0c069; }
+.seating-clock-legend [data-level=full]::before { background: #ea9c8c; }
+
+@media (prefers-reduced-motion: reduce) {
+    .seating-clock-hour,
+    .seating-clock-minute,
+    .seating-clock-segment,
+    .seating-clock-dial { transition: none; }
+}

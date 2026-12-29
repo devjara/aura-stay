@@ -36,6 +36,26 @@ public sealed class AppDatePickerTests
         if (accepted) Assert.Equal(DateOnly.Parse(raw), selected);
     }
 
+    /// <summary>Un día de la semana cerrado no se puede elegir aunque llegue desde el navegador.</summary>
+    [Fact]
+    public async Task A_closed_weekday_is_never_selected()
+    {
+        using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        Harness? picker = null;
+        var selected = new List<DateOnly>();
+        var parameters = new Dictionary<string, object?>
+        {
+            ["Id"] = "test-day", ["Label"] = "Día", ["Inline"] = true, ["ClosedDays"] = new[] { DayOfWeek.Monday },
+            ["Capture"] = (Action<Harness>)(value => picker = value),
+            ["ValueChanged"] = EventCallback.Factory.Create<DateOnly>(new object(), selected.Add)
+        };
+        await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<Harness>(ParameterView.FromDictionary(parameters)));
+        await renderer.Dispatcher.InvokeAsync(() => picker!.SelectAsync("2026-12-28"));
+        await renderer.Dispatcher.InvokeAsync(() => picker!.SelectAsync("2026-12-29"));
+        Assert.Equal([new DateOnly(2026, 12, 29)], selected);
+    }
+
     public sealed class Harness : AppDatePicker
     {
         [Parameter] public Action<Harness>? Capture { get; set; }

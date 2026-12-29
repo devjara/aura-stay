@@ -178,7 +178,7 @@ public static class ShiftPulse
 }
 
 /// <summary>Un platillo de la carta, como lo ofrece Servicio.</summary>
-public sealed record DishOption(Guid Id, string Name, decimal Price, bool Available, IReadOnlyList<Menus.Models.DietTag> Tags);
+public sealed record DishOption(Guid Id, string Name, decimal Price, bool Available, IReadOnlyList<Menus.Models.DietTag> Tags, IReadOnlyList<string> CustomTags);
 
 /// <summary>Alguien del equipo que puede recibir propina, con las cuentas que cerró ese día.</summary>
 public sealed record StaffOption(Guid Id, string Name, string Role, int Checks, decimal Tips);

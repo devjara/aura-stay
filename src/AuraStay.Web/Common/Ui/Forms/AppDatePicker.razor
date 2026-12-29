@@ -2,8 +2,11 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div class="app-date-picker input-group input-group-sm" @ref="_root">
-    <span class="input-group-text bg-transparent"><i class="ri-calendar-line" aria-hidden="true"></i></span>
+<div class="app-date-picker @(Inline ? "app-date-inline" : "input-group input-group-sm")" @ref="_root">
+    @if (!Inline)
+    {
+        <span class="input-group-text bg-transparent"><i class="ri-calendar-line" aria-hidden="true"></i></span>
+    }
     <input id="@Id" type="text" class="form-control" aria-label="@Label" placeholder="@Placeholder" disabled="@Disabled" readonly />
     @if (OnClear.HasDelegate && Value is not null && !Disabled)
     {
@@ -25,6 +28,12 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<DateOnly> ValueChanged { get; set; }
 
+    /// <summary>El calendario se ve abierto dentro de la pantalla, sin campo.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Los días de la semana que no se pueden elegir.</summary>
+    [Parameter] public IReadOnlyList<DayOfWeek> ClosedDays { get; set; } = [];
+
     /// <summary>Si la fecha es opcional, muestra el botón para quitarla.</summary>
     [Parameter] public EventCallback OnClear { get; set; }
 
@@ -42,7 +51,7 @@
             _self ??= DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("sync", _root, _self, new
             {
-                value = Value?.ToString("yyyy-MM-dd"), min = Min?.ToString("yyyy-MM-dd"), max = Max?.ToString("yyyy-MM-dd"), monthOnly = MonthOnly, label = Label, disabled = Disabled, invalid = Invalid
+                value = Value?.ToString("yyyy-MM-dd"), min = Min?.ToString("yyyy-MM-dd"), max = Max?.ToString("yyyy-MM-dd"), monthOnly = MonthOnly, label = Label, disabled = Disabled, invalid = Invalid, inline = Inline, closedDays = ClosedDays.Select(day => (int)day)
             });
         }
         catch (JSDisconnectedException) { }
@@ -52,7 +61,7 @@
     public Task SelectAsync(string value)
     {
         if (_disposed || Disabled || !DateOnly.TryParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day)) return Task.CompletedTask;
-        if ((Min is { } min && day < min) || (Max is { } max && day > max)) return Task.CompletedTask;
+        if ((Min is { } min && day < min) || (Max is { } max && day > max) || ClosedDays.Contains(day.DayOfWeek)) return Task.CompletedTask;
         return ValueChanged.InvokeAsync(day);
     }
 

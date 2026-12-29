@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 
 namespace AuraStay.Web.Features.Restaurant.Menus.Services;
@@ -50,6 +51,40 @@ public static class MenuRules
 
         return null;
     }
+
+    /// <summary>Lo que mide como máximo una etiqueta escrita a mano.</summary>
+    public const int MaxCustomTagLength = 30;
+
+    /// <summary>Cuántas etiquetas propias caben en un platillo.</summary>
+    public const int MaxCustomTags = 6;
+
+    /// <summary>La foto más grande que se acepta, ya reducida por el navegador: 5 MB.</summary>
+    public const int MaxPhotoBytes = 5 * 1024 * 1024;
+
+    /// <summary>
+    /// Limpia las etiquetas escritas a mano. La que coincide con una de siempre pasa a ser esa, para que cruce con las alergias de la mesa.
+    /// </summary>
+    public static (IReadOnlyList<DietTag> Tags, IReadOnlyList<string> Custom) NormalizeTags(IEnumerable<DietTag> tags, IEnumerable<string> custom)
+    {
+        var known = tags.ToHashSet();
+        var labels = new List<string>();
+
+        foreach (var raw in custom)
+        {
+            var label = string.Join(' ', (InputSanitizer.Text(raw, MaxCustomTagLength) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            if (label.Length == 0) continue;
+
+            var match = DietTagText.All.Where(t => Same(t.Label(), label)).ToList();
+            if (match.Count > 0) known.Add(match[0]);
+            else if (!labels.Any(l => Same(l, label))) labels.Add(label);
+        }
+
+        return ([.. DietTagText.All.Where(known.Contains)], labels);
+    }
+
+    private static bool Same(string a, string b) =>
+        string.Compare(a, b, new System.Globalization.CultureInfo("es-MX"),
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) == 0;
 
     /// <summary>Si los bytes empiezan con la firma de un PDF, <c>%PDF-</c>.</summary>
     public static bool IsPdf(ReadOnlySpan<byte> bytes) =>

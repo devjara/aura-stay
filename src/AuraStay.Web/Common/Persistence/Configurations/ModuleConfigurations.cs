@@ -357,6 +357,7 @@ public sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
         b.Property(x => x.Description).HasMaxLength(500).IsRequired();
         b.Property(x => x.Price).HasPrecision(10, 2);
         b.Property(x => x.PhotoUrl).HasMaxLength(500);
+        b.Property(x => x.PhotoPublicId).HasMaxLength(255);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
         b.HasIndex(x => new { x.RestaurantId, x.Name }).IsUnique();
@@ -391,6 +392,22 @@ public sealed class DishDietTagConfiguration : IEntityTypeConfiguration<DishDiet
 
         b.HasOne<Dish>()
             .WithMany(d => d.Tags)
+            .HasForeignKey(x => x.DishId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class DishCustomTagConfiguration : IEntityTypeConfiguration<DishCustomTag>
+{
+    public void Configure(EntityTypeBuilder<DishCustomTag> b)
+    {
+        b.HasKey(x => new { x.DishId, x.Label });
+        b.Property(x => x.Label).HasMaxLength(30).IsRequired();
+
+        b.ToTable("DishCustomTags", "restaurant");
+
+        b.HasOne<Dish>()
+            .WithMany(d => d.CustomTags)
             .HasForeignKey(x => x.DishId)
             .OnDelete(DeleteBehavior.Cascade);
     }

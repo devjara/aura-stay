@@ -3,6 +3,7 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.TableBookings;
 using AuraStay.Web.Features.Restaurant.TableBookings.Models;
+using AuraStay.Web.Features.Restaurant.TableBookings.Services;
 using Xunit;
 
 namespace AuraStay.Tests.Restaurant;
@@ -179,12 +180,84 @@ public class TableBookingTests
         Assert.False(slot.IsFull);
     }
 
-    /// <summary>El chip del modal dice lo que queda, no lo que hay.</summary>
+    private static readonly DateOnly Wednesday = new(2026, 12, 30);
+
+    private static readonly Venue Dinner = VenueWith(20, new VenueSchedule(MealTags.Dinner, [DayOfWeek.Wednesday, DayOfWeek.Thursday], At(18, 30), At(23, 0)));
+
+    /// <summary>Se llega a cualquier minuto del servicio, hasta una hora antes del cierre.</summary>
+    [Theory]
+    [InlineData(18, 30, true)]
+    [InlineData(20, 47, true)]
+    [InlineData(22, 0, true)]
+    [InlineData(18, 29, false)]
+    [InlineData(22, 1, false)]
+    public void A_table_can_arrive_at_any_minute_of_the_service(int hour, int minute, bool valid) =>
+        Assert.Equal(valid, TableBookingRules.ValidateTime(Dinner, Wednesday, At(hour, minute), Wednesday.ToDateTime(At(9))) is null);
+
+    /// <summary>Hoy no se reserva para una hora que ya pasó; mañana sí a esa misma hora.</summary>
     [Fact]
-    public void The_slot_chip_shows_the_seats_that_are_left()
+    public void A_time_that_already_passed_is_refused_only_today()
     {
-        Assert.Equal("19:30 · 16 disp.", new SlotCapacity(At(19, 30), MealTags.Dinner, 32, 48).ChipLabel);
-        Assert.Equal("19:30 · lleno", new SlotCapacity(At(19, 30), MealTags.Dinner, 48, 48).ChipLabel);
+        var now = Wednesday.ToDateTime(At(20, 10));
+
+        Assert.Equal("Esa hora ya pasó.", TableBookingRules.ValidateTime(Dinner, Wednesday, At(20, 5), now));
+        Assert.Null(TableBookingRules.ValidateTime(Dinner, Wednesday, At(20, 10), now));
+        Assert.Null(TableBookingRules.ValidateTime(Dinner, Wednesday.AddDays(1), At(20, 5), now));
+    }
+
+    /// <summary>Una mesa sentada fuera de horario se puede seguir corrigiendo sin moverla.</summary>
+    [Fact]
+    public void The_time_a_booking_already_had_is_kept()
+    {
+        var original = new ArrivalPoint(Dinner.Id, Wednesday, At(17, 15));
+        var now = Wednesday.ToDateTime(At(21));
+
+        Assert.Null(TableBookingRules.ValidateTime(Dinner, Wednesday, At(17, 15), now, original));
+        Assert.NotNull(TableBookingRules.ValidateTime(Dinner, Wednesday, At(17, 20), now, original));
+        Assert.Null(TableBookingRules.ValidateTime(Dinner, Wednesday, At(19), now, original));
+    }
+
+    [Fact]
+    public void A_closed_day_offers_no_arrivals()
+    {
+        var friday = Wednesday.AddDays(2);
+
+        Assert.Empty(SlotPlan.WindowsFor(Dinner, friday));
+        Assert.Contains("no abre", TableBookingRules.ValidateTime(Dinner, friday, At(20), Wednesday.ToDateTime(At(9))));
+        Assert.Equal(5, SlotPlan.ClosedDaysOf(Dinner).Count);
+        Assert.DoesNotContain(DayOfWeek.Wednesday, SlotPlan.ClosedDaysOf(Dinner));
+    }
+
+    /// <summary>El contacto es opcional, pero lo que se escribe tiene que servir.</summary>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("+52 984 123 4567", true)]
+    [InlineData("12345", false)]
+    [InlineData("1234567890123456", false)]
+    public void A_phone_needs_enough_digits(string? phone, bool valid) =>
+        Assert.Equal(valid, TableBookingRules.ValidatePhone(phone) is null);
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("camila@ejemplo.com", true)]
+    [InlineData("camila", false)]
+    [InlineData("camila@ejemplo", false)]
+    [InlineData("camila@ejemplo.", false)]
+    [InlineData("cami la@ejemplo.com", false)]
+    public void An_email_needs_a_full_address(string? email, bool valid) =>
+        Assert.Equal(valid, TableBookingRules.ValidateEmail(email) is null);
+
+    /// <summary>Un servicio de más de doce horas se reparte en dos vueltas: si no, dos horas caerían en el mismo punto.</summary>
+    [Fact]
+    public void A_long_service_needs_two_turns_of_the_clock()
+    {
+        var single = ClockFace.Of([new ArrivalWindow(MealTags.Dinner, At(18, 30), At(22))]);
+        var split = ClockFace.Of([new ArrivalWindow(MealTags.Lunch, At(8, 30), At(22))]);
+
+        Assert.Equal(MealTags.Dinner.Name, Assert.Single(single).Name);
+        Assert.Equal([(At(8, 30), At(19, 59)), (At(20), At(22))], split.Select(f => (f.First, f.Last)));
+        Assert.All(split, face => Assert.Equal(face.Hours.Count(), face.Hours.Select(h => h % 12).Distinct().Count()));
     }
 
     /// <summary>

@@ -1,0 +1,243 @@
+@using System.Globalization
+
+@{
+    var face = Face;
+    var marks = MarksOf(face);
+    var problem = Time is { } chosen && ReadingOf(chosen) is { CanPick: false } rejected ? rejected.Hint : null;
+}
+<div class="seating-clock" aria-busy="@(Disabled ? "true" : "false")">
+    <div class="seating-clock-head">
+        <span class="form-label" id="@($"{Id}-label")">Hora de llegada</span>
+        @if (Faces.Count > 0)
+        {
+            <div class="seating-clock-services" role="group" aria-label="Servicio">
+                @foreach (var option in Faces)
+                {
+                    <button type="button" @key="option.Key" disabled="@Disabled" aria-pressed="@(option == face ? "true" : "false")" @onclick="() => PickFaceAsync(option)">@option.Name</button>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="seating-clock-reading">
+        <button type="button" data-active="@(IsMinuteStep ? null : "")" disabled="@(Disabled || face is null)" aria-label="@(Time is { } t ? $"Cambiar la hora, ahora {t:HH}" : "Elegir la hora")" @onclick="() => _minutes = false">@(Time?.ToString("HH") ?? "--")</button>
+        <span aria-hidden="true">:</span>
+        <input id="@($"{Id}-minutes")" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="--" aria-label="Minutos" aria-invalid="@(problem is null ? "false" : "true")"
+               data-active="@(IsMinuteStep ? "" : null)" data-invalid="@(problem is null ? null : "")" disabled="@(Disabled || Time is null)"
+               @bind:get="MinuteText" @bind:set="TypeMinutesAsync" @bind:event="oninput" @onfocus="() => _minutes = true" @onblur="FinishMinutesAsync" />
+    </div>
+    <p class="seating-clock-note" role="status" data-invalid="@(problem is null ? null : "")">@(problem ?? Guide)</p>
+
+    <div class="seating-clock-dial" role="group" aria-labelledby="@($"{Id}-label")" data-off="@(Disabled ? "" : null)">
+        <svg viewBox="0 0 300 300" aria-hidden="true">
+            @for (var i = 0; i < 12; i++)
+            {
+                var angle = i * 30;
+                <path class="seating-clock-segment" data-level="@LevelCss(marks.FirstOrDefault(m => m.Angle == angle)?.Reading.Level)" d="@Segments[i]" @key="i" />
+            }
+            <circle class="seating-clock-face" cx="150" cy="150" r="94" />
+            @foreach (var tick in Ticks)
+            {
+                <line class="seating-clock-tick" data-big="@(tick.IsBig ? "" : null)" x1="@tick.X1" y1="@tick.Y1" x2="@tick.X2" y2="@tick.Y2" />
+            }
+            @if (Time is { } time)
+            {
+                <line class="seating-clock-hour" x1="150" y1="150" x2="150" y2="106" style="transform: rotate(@(Css((time.Hour % 12 * 30) + (time.Minute * 0.5)))deg)" />
+                <line class="seating-clock-minute" x1="150" y1="150" x2="150" y2="@(IsMinuteStep ? 48 : 72)" style="transform: rotate(@(time.Minute * 6)deg)" />
+            }
+            <circle class="seating-clock-pin" cx="150" cy="150" r="7" />
+        </svg>
+        @foreach (var number in Numbers.Where(n => Time is null || Gap(n * 30, Time.Value.Minute * 6) > 15))
+        {
+            <span class="seating-clock-number" aria-hidden="true" style="@Place(number * 30, 68)" @key="number">@number</span>
+        }
+        @foreach (var mark in marks)
+        {
+            <button type="button" class="seating-clock-mark" @key="mark.Text" style="@Place(mark.Angle)" data-level="@LevelCss(mark.Reading.Level)" data-covered="@(KnobAngle is { } knob && Gap(knob, mark.Angle) < 18 ? "" : null)"
+                    disabled="@(Disabled || !mark.Reading.CanPick)" aria-pressed="@(mark.IsChosen ? "true" : "false")" aria-label="@($"{mark.Label}, {mark.Reading.Hint}")"
+                    @onclick="() => PickAsync(mark)">@mark.Text</button>
+        }
+        @if (KnobAngle is { } position)
+        {
+            <span class="seating-clock-knob" aria-hidden="true" style="@Place(position)" data-invalid="@(problem is null ? null : "")">@(IsMinuteStep ? Time?.ToString("mm") : Time?.ToString("HH"))</span>
+        }
+    </div>
+
+    <div class="seating-clock-legend" aria-hidden="true">
+        <span data-level="free">Hay lugar</span><span data-level="tight">Casi lleno</span><span data-level="full">Sin lugar</span>
+    </div>
+</div>
+
+@code {
+    private const double Center = 150;
+    private const double RingRadius = 120;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    /// <summary>Entre qué horas llega gente a cada servicio del día.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ArrivalWindow> Windows { get; set; } = [];
+
+    /// <summary>La hora elegida, o <c>null</c> si falta.</summary>
+    [Parameter]
+    public TimeOnly? Time { get; set; }
+
+    [Parameter]
+    public EventCallback<TimeOnly?> TimeChanged { get; set; }
+
+    /// <summary>Si se puede reservar a una hora, y por qué no.</summary>
+    [Parameter, EditorRequired]
+    public Func<TimeOnly, ClockReading> ReadingOf { get; set; } = _ => new(ClockLevel.Closed, "");
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    private sealed record Mark(string Text, string Label, int Angle, TimeOnly? Target, ClockReading Reading, bool IsChosen);
+    private sealed record Tick(string X1, string Y1, string X2, string Y2, bool IsBig);
+
+    private static readonly string[] Segments = [.. Enumerable.Range(0, 12).Select(i => Segment(i * 30))];
+    private static readonly Tick[] Ticks = [.. Enumerable.Range(0, 60).Select(TickAt)];
+    private static readonly int[] Numbers = [12, 3, 6, 9];
+
+    private bool _minutes;
+    private string? _faceKey;
+
+    /// <summary>Lo tecleado en los minutos mientras no forma una hora.</summary>
+    private string? _typed;
+
+    private IReadOnlyList<ClockFace> Faces { get; set; } = [];
+
+    private bool IsMinuteStep => _minutes && Time is not null;
+
+    private string MinuteText => _typed ?? Time?.ToString("mm") ?? "";
+
+    private string Guide => Disabled ? "Consultando los lugares…"
+        : Faces.Count == 0 ? "Elige un día en que el restaurante abra."
+        : IsMinuteStep ? "Toca los minutos o escríbelos."
+        : "Toca la hora en el reloj.";
+
+    private int? KnobAngle => Time is not { } time ? null : IsMinuteStep ? time.Minute * 6 : time.Hour % 12 * 30;
+
+    /// <summary>El servicio que enseña el reloj: el de la hora elegida, el que se tocó o el primero con lugar.</summary>
+    private ClockFace? Face =>
+        Faces.FirstOrDefault(f => f.Key == _faceKey && (Time is not { } time || f.Contains(time)))
+        ?? Faces.FirstOrDefault(f => Time is { } time && f.Contains(time))
+        ?? Faces.FirstOrDefault(f => f.Key == _faceKey)
+        ?? Faces.FirstOrDefault(f => f.Hours.Any(h => BestOf(h).CanPick))
+        ?? Faces.FirstOrDefault();
+
+    protected override void OnParametersSet()
+    {
+        Faces = ClockFace.Of(Windows);
+
+        if (Time is null)
+        {
+            _minutes = false;
+            _typed = null;
+        }
+    }
+
+    private IReadOnlyList<Mark> MarksOf(ClockFace? face)
+    {
+        if (IsMinuteStep && Time is { } time)
+            return [.. ClockFace.MarksOf(time.Hour).Select(at => new Mark(
+                at.ToString("mm"), at.ToString("HH\\:mm"), at.Minute * 6, at, ReadingOf(at), at.Minute == time.Minute))];
+
+        return face is null ? [] : [.. face.Hours.Select(hour => new Mark(
+            hour.ToString("00"), $"Las {hour:00}", hour % 12 * 30, null, BestOf(hour), Time?.Hour == hour))];
+    }
+
+    /// <summary>Lo mejor que ofrece una hora entre todas sus marcas.</summary>
+    private ClockReading BestOf(int hour) => ClockFace.MarksOf(hour).Select(ReadingOf).MinBy(r => r.Level)!;
+
+    private Task PickFaceAsync(ClockFace face)
+    {
+        _faceKey = face.Key;
+        _minutes = false;
+        _typed = null;
+        return Time is { } time && !face.Contains(time) ? TimeChanged.InvokeAsync(null) : Task.CompletedTask;
+    }
+
+    private Task PickAsync(Mark mark)
+    {
+        if (Disabled || !mark.Reading.CanPick) return Task.CompletedTask;
+
+        _faceKey = Face?.Key;
+        _typed = null;
+
+        if (mark.Target is { } exact) return TimeChanged.InvokeAsync(exact);
+
+        var hour = int.Parse(mark.Text, CultureInfo.InvariantCulture);
+        var same = Time is { } time ? new TimeOnly(hour, time.Minute) : (TimeOnly?)null;
+        _minutes = true;
+        return TimeChanged.InvokeAsync(same is { } kept && ReadingOf(kept).CanPick
+            ? kept
+            : ClockFace.MarksOf(hour).First(at => ReadingOf(at).CanPick));
+    }
+
+    private Task TypeMinutesAsync(string? value)
+    {
+        _minutes = true;
+        _typed = new string([.. (value ?? "").Where(char.IsAsciiDigit).Take(2)]);
+        return _typed.Length == 2 ? CommitMinutesAsync() : Task.CompletedTask;
+    }
+
+    private Task FinishMinutesAsync() => _typed is null ? Task.CompletedTask : CommitMinutesAsync();
+
+    /// <summary>Pone los minutos tecleados; si no forman una hora, vuelven los que había.</summary>
+    private Task CommitMinutesAsync()
+    {
+        var typed = _typed;
+        _typed = null;
+
+        if (Disabled || Time is not { } time || !int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var minute) || minute > 59)
+            return Task.CompletedTask;
+
+        _faceKey = Face?.Key;
+        return TimeChanged.InvokeAsync(new TimeOnly(time.Hour, minute));
+    }
+
+    private static string? LevelCss(ClockLevel? level) => level?.ToString().ToLowerInvariant();
+
+    /// <summary>Los grados que separan dos puntos del reloj, por el lado corto.</summary>
+    private static int Gap(int a, int b)
+    {
+        var turn = Math.Abs(a - b) % 360;
+        return Math.Min(turn, 360 - turn);
+    }
+
+    private static (double X, double Y) At(double angle, double radius)
+    {
+        var radians = (angle - 90) * Math.PI / 180;
+        return (Center + (radius * Math.Cos(radians)), Center + (radius * Math.Sin(radians)));
+    }
+
+    private static string Css(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Place(double angle, double radius = RingRadius)
+    {
+        var (x, y) = At(angle, radius);
+        return $"left: {Css(x / 3)}%; top: {Css(y / 3)}%";
+    }
+
+    private static string Segment(int angle)
+    {
+        const double outer = 140, inner = 104, half = 12.6;
+        string Point(double a, double radius)
+        {
+            var (x, y) = At(a, radius);
+            return $"{Css(x)} {Css(y)}";
+        }
+
+        return $"M {Point(angle - half, outer)} A {outer} {outer} 0 0 1 {Point(angle + half, outer)} L {Point(angle + half, inner)} A {inner} {inner} 0 0 0 {Point(angle - half, inner)} Z";
+    }
+
+    private static Tick TickAt(int minute)
+    {
+        var isBig = minute % 5 == 0;
+        var from = At(minute * 6, 87);
+        var to = At(minute * 6, isBig ? 80 : 84);
+        return new(Css(from.X), Css(from.Y), Css(to.X), Css(to.Y), isBig);
+    }
+}

@@ -27,6 +27,17 @@ function placeInDialog(picker) {
     popup.style.left = `${Math.max(8, Math.min(field.left, window.innerWidth - popup.offsetWidth - 8))}px`;
 }
 
+function markDay(picker, entry, day) {
+    const rejected = day.classList.contains('flatpickr-disabled') && picker.formatDate(day.dateObj, 'Y-m-d') === entry?.value;
+    day.classList.toggle('aurastay-date-rejected', rejected);
+}
+
+function letTabReachDays(picker) {
+    const days = [...picker.daysContainer.querySelectorAll('.flatpickr-day:not(.flatpickr-disabled)')];
+    const target = days.find(day => day.classList.contains('selected')) ?? days.find(day => !day.matches('.prevMonthDay, .nextMonthDay')) ?? days[0];
+    for (const day of days) day.tabIndex = day === target ? 0 : -1;
+}
+
 // Reutiliza Flatpickr y su plugin de meses, cargados una sola vez por Vyzor.
 export function sync(root, receiver, options) {
     let entry = pickers.get(root);
@@ -41,7 +52,8 @@ export function sync(root, receiver, options) {
         const dialog = root.closest('dialog');
         const host = dialog ?? root.closest('[role="dialog"]');
         const picker = window.flatpickr(input, {
-            ...(dialog ? { appendTo: dialog, position: placeInDialog } : {}),
+            ...(options.inline ? { inline: true } : dialog ? { appendTo: dialog, position: placeInDialog } : {}),
+            onDayCreate: (_, __, picker, day) => markDay(picker, pickers.get(root), day),
             locale: 'es', disableMobile: true, allowInput: false,
             dateFormat: format, altInput: true, altFormat: timeOnly ? 'h:i K' : options.monthOnly ? 'F Y' : 'd M Y',
             ...(timeOnly ? { enableTime: true, noCalendar: true, time_24hr: false, minuteIncrement: options.minuteStep || 5 } : {}),
@@ -78,8 +90,14 @@ export function sync(root, receiver, options) {
         const closeOnScroll = event => {
             if (picker.isOpen && !picker.calendarContainer.contains(event.target)) picker.close();
         };
-        host?.addEventListener('keydown', keepDialogOpen, true);
-        dialog?.addEventListener('scroll', closeOnScroll, true);
+        if (options.inline) {
+            picker.calendarContainer.setAttribute('role', 'group');
+            picker.calendarContainer.setAttribute('aria-label', options.label);
+            for (const hook of ['onMonthChange', 'onYearChange']) picker.config[hook].push(() => queueMicrotask(() => letTabReachDays(picker)));
+        } else {
+            host?.addEventListener('keydown', keepDialogOpen, true);
+            dialog?.addEventListener('scroll', closeOnScroll, true);
+        }
         entry = { picker, monthOnly: options.monthOnly, disposed: false, preventYearEdit, dialog, host, keepDialogOpen, closeOnScroll };
         pickers.set(root, entry);
     }
@@ -89,12 +107,30 @@ export function sync(root, receiver, options) {
     entry.picker.altInput.disabled = !!options.disabled;
     entry.picker.altInput.classList.toggle('is-invalid', !!options.invalid);
     entry.picker.altInput.setAttribute('aria-invalid', String(!!options.invalid));
-    if (options.disabled) entry.picker.close();
+    if (options.inline) root.classList.toggle('is-disabled', !!options.disabled);
+    else if (options.disabled) entry.picker.close();
+    root.classList.toggle('is-invalid', !!options.invalid);
+    const closedDays = (options.closedDays ?? []).join();
+    if ((entry.closedDays ?? '') !== closedDays) {
+        entry.closedDays = closedDays;
+        entry.rejected = null;
+        entry.picker.set('disable', closedDays ? [date => options.closedDays.includes(date.getDay())] : []);
+    }
     entry.picker.calendarContainer.classList.toggle('aurastay-date-single-day', !!options.min && options.min === options.max);
     if (timeOnly && entry.picker.isOpen) return;
     clampYear(entry.picker);
     const current = entry.picker.selectedDates[0];
-    if ((current ? entry.picker.formatDate(current, format) : null) !== (options.value ?? null)) entry.picker.setDate(options.value, false, format);
+    const value = options.value ?? null;
+    entry.value = value;
+    if ((current ? entry.picker.formatDate(current, format) : null) !== value && (value === null || entry.rejected !== value)) {
+        entry.picker.setDate(options.value, false, format);
+        entry.rejected = value !== null && !entry.picker.selectedDates.length ? value : null;
+        if (entry.rejected) entry.picker.jumpToDate(value);
+    }
+    if (options.inline) {
+        for (const day of entry.picker.daysContainer.querySelectorAll('.flatpickr-day')) markDay(entry.picker, entry, day);
+        letTabReachDays(entry.picker);
+    }
 }
 
 export function open(root) {

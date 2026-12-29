@@ -107,9 +107,22 @@
                                             <i class="ti ti-file-text" aria-hidden="true"></i>
                                             <h3 id="vn-pdf-heading">Carta en PDF</h3>
                                         </div>
-                                        <p class="venue-editor-pdf-state">@(string.IsNullOrWhiteSpace(_pdf) ? "Pendiente de cargar" : "Carta publicada")</p>
-                                        <p class="venue-editor-help">Después de guardar, abre «Carta digital y platillos» para subir o actualizar el archivo.</p>
-                                        <span class="venue-editor-pdf-limit">Archivo PDF · Hasta 10 MB</span>
+                                        <p class="venue-editor-pdf-state">@(_newPdf is { } picked ? picked.FileName : string.IsNullOrWhiteSpace(_pdf) ? "Sin carta en PDF" : "Carta publicada")</p>
+                                        <div class="venue-editor-pdf-actions">
+                                            <label class="btn btn-light venue-editor-pdf-pick" aria-disabled="@(_readingPdf ? "true" : null)">
+                                                <InputFile class="visually-hidden" accept="application/pdf,.pdf" disabled="@_readingPdf" OnChange="PickPdfAsync" />
+                                                <i class="ti ti-upload me-1" aria-hidden="true"></i>@(_readingPdf ? "Leyendo…" : _newPdf is not null || !string.IsNullOrWhiteSpace(_pdf) ? "Cambiar PDF" : "Elegir PDF")
+                                            </label>
+                                            @if (_newPdf is not null)
+                                            {
+                                                <button type="button" class="btn btn-light" @onclick="() => _newPdf = null">Descartar</button>
+                                            }
+                                            else if (!string.IsNullOrWhiteSpace(_pdf))
+                                            {
+                                                <a class="btn btn-light" href="@_pdf" target="_blank" rel="noopener">Ver PDF</a>
+                                            }
+                                        </div>
+                                        <p class="venue-editor-help" data-problem="@(_pdfError is null ? null : "")" role="status">@(_pdfError ?? (_newPdf is null ? "Opcional · Hasta 10 MB" : $"Se publicará al {(_isNew ? "crear el restaurante" : "guardar los cambios")}."))</p>
                                     </section>
                                 </div>
                             </div>
@@ -216,7 +229,7 @@
                 <div class="modal-footer">
                     <span class="venue-editor-footer-note" role="status" data-problem="@(Missing is null ? null : "")">@(Missing ?? "Los datos y horarios se guardan juntos.")</span>
                     <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
-                    <button type="button" class="btn btn-primary" disabled="@(_busy || Missing is not null)" @onclick="SubmitAsync">
+                    <button type="button" class="btn btn-primary" disabled="@(_busy || _readingPdf || Missing is not null)" @onclick="SubmitAsync">
                         @if (_busy)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"><span class="visually-hidden">Guardando…</span></span>
@@ -278,9 +291,9 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
-    /// <summary>Devuelve el error, o <c>null</c> si entró.</summary>
+    /// <summary>Recibe el restaurante y su PDF nuevo, si lo hay. Devuelve el error, o <c>null</c> si entró.</summary>
     [Parameter]
-    public Func<Venue, Task<string?>>? OnSubmit { get; set; }
+    public Func<Venue, MenuPdfFile?, Task<string?>>? OnSubmit { get; set; }
 
     private OverlayAnimator _overlay = null!;
     private bool _busy;
@@ -294,6 +307,9 @@
     private string _dressCode = DressCodes[0];
     private int _capacity = 30;
     private string? _pdf;
+    private MenuPdfFile? _newPdf;
+    private string? _pdfError;
+    private bool _readingPdf;
     private bool _isActive = true;
     private bool _hasTableHistory;
     private List<ShiftDraft> _shifts = [];
@@ -328,6 +344,8 @@
     {
         _error = null;
         _busy = false;
+        _newPdf = null;
+        _pdfError = null;
         CancelService();
         _tab = StartOnSchedules ? VenueTab.Schedules : VenueTab.General;
 
@@ -464,6 +482,41 @@
             shift.ServiceId = id;
     }
 
+    /// <summary>Lee el PDF y lo deja listo para publicarlo al guardar.</summary>
+    private async Task PickPdfAsync(InputFileChangeEventArgs e)
+    {
+        if (_readingPdf) return;
+
+        _pdfError = null;
+        if (e.File.Size > MenuService.MaxPdfBytes)
+        {
+            _pdfError = "El PDF pesa más de 10 MB. Redúcelo antes de subirlo.";
+            return;
+        }
+
+        _readingPdf = true;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(MenuService.MaxPdfBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+
+            if (MenuRules.IsPdf(buffer.ToArray()))
+                _newPdf = new MenuPdfFile(MenuRules.SafePdfName(e.File.Name), buffer.ToArray());
+            else
+                _pdfError = "El archivo no es un PDF.";
+        }
+        catch (Exception error)
+        {
+            Log.LogWarning(error, "No se pudo leer el PDF de una carta.");
+            _pdfError = "No se pudo leer el archivo. Vuelve a intentarlo.";
+        }
+        finally
+        {
+            _readingPdf = false;
+        }
+    }
+
     private void OnNameChanged(string? value) => _name = value ?? "";
 
     private void OnCuisineChanged(string? value) => _cuisine = value ?? "";
@@ -500,7 +553,7 @@
             ],
             _hasTableHistory);
 
-        _error = await OnSubmit(venue);
+        _error = await OnSubmit(venue, _newPdf);
 
         if (_error is not null && _tab == VenueTab.General && MentionsSchedule(_error))
             _tab = VenueTab.Schedules;

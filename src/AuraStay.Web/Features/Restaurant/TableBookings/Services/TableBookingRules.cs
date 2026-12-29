@@ -1,8 +1,13 @@
+using System.ComponentModel.DataAnnotations;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.TableBookings.Models;
 
 namespace AuraStay.Web.Features.Restaurant.TableBookings.Services;
+
+/// <summary>Dónde y cuándo llega una mesa.</summary>
+public sealed record ArrivalPoint(Guid VenueId, DateOnly Date, TimeOnly Time);
 
 /// <summary>
 /// Las cuentas de la agenda de mesas que no dependen de la base.
@@ -18,6 +23,42 @@ public static class TableBookingRules
         date < FirstReservableDate(today, originalDate)
             ? $"La fecha debe ser el {FirstReservableDate(today, originalDate):dd/MM/yyyy} o posterior."
             : null;
+
+    /// <summary>
+    /// La hora de llegada cae dentro de un servicio y no ha pasado. La que ya tenía la reserva se respeta.
+    /// </summary>
+    public static string? ValidateTime(Venue venue, DateOnly date, TimeOnly time, DateTime now, ArrivalPoint? original = null)
+    {
+        if (original == new ArrivalPoint(venue.Id, date, time))
+            return null;
+
+        var windows = SlotPlan.WindowsFor(venue, date);
+
+        if (windows.Count == 0)
+            return $"{venue.Name} no abre el {WeekDays.Name(date.DayOfWeek)} {date:dd/MM}.";
+
+        if (!windows.Any(w => w.Contains(time)))
+            return $"{venue.Name} recibe {string.Join(" y ", windows.Select(w => $"de {w.First:HH\\:mm} a {w.Last:HH\\:mm}"))}.";
+
+        return original?.Date != date && date == DateOnly.FromDateTime(now) && date.ToDateTime(time) < now
+            ? "Esa hora ya pasó."
+            : null;
+    }
+
+    /// <summary>El teléfono es opcional; si se escribe, tiene que servir para llamar.</summary>
+    public static string? ValidatePhone(string? phone) =>
+        string.IsNullOrWhiteSpace(phone) || InputSanitizer.Digits(phone).Length is >= 7 and <= 15
+            ? null
+            : "Revisa el teléfono: lleva de 7 a 15 números.";
+
+    /// <summary>El correo es opcional; si se escribe, tiene que estar completo.</summary>
+    public static string? ValidateEmail(string? email) =>
+        string.IsNullOrWhiteSpace(email)
+        || (EmailRule.IsValid(email.Trim()) && !email.Trim().Contains(' ') && email[email.IndexOf('@')..].TrimEnd().TrimEnd('.').Contains('.'))
+            ? null
+            : "Revisa el correo: debe ser como cliente@ejemplo.com.";
+
+    private static readonly EmailAddressAttribute EmailRule = new();
 
     /// <summary>Las bajas no ocupan cupo; una mesa activa necesita sitio para todos sus comensales.</summary>
     public static bool Fits(SlotCapacity slot, int partySize, TableStatus status) =>

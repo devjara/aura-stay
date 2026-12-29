@@ -33,6 +33,9 @@ public sealed class TableBookingService(
 
     private const string AuditModule = "restaurant";
 
+    /// <summary>Los minutos que se dan para llenar la ventana antes de rechazar una hora que acaba de pasar.</summary>
+    private static readonly TimeSpan ArrivalGrace = TimeSpan.FromMinutes(5);
+
     /// <summary>
     /// El día que la pantalla llama «hoy»: una sola lectura del reloj por
     /// servicio, para que una sesión abierta a medianoche no enseñe dos fechas.
@@ -142,6 +145,9 @@ public sealed class TableBookingService(
         if (booking.PartySize < 1)
             return "Una mesa es de al menos una persona.";
 
+        if ((TableBookingRules.ValidatePhone(booking.GuestPhone) ?? TableBookingRules.ValidateEmail(booking.GuestEmail)) is { } contactError)
+            return contactError;
+
         await using var db = await factory.CreateDbContextAsync();
 
         var venue = (await MenuService.LoadVenuesAsync(db)).FirstOrDefault(v => v.Id == booking.VenueId && v.IsActive);
@@ -149,17 +155,26 @@ public sealed class TableBookingService(
         if (venue is null)
             return "Ese restaurante ya no está activo.";
 
-        var hours = SlotPlan.For(venue, booking.Date).Select(s => s.Slot).ToList();
-
-        if (!hours.Contains(booking.Slot))
-            return $"{venue.Name} no abre a las {booking.Slot:HH\\:mm} el {booking.Date:dd/MM}.";
-
         if (booking.BookingId is { } stayId && !await db.Bookings.AnyAsync(b => b.Id == stayId))
             return "Esa estancia ya no está en Reservaciones.";
 
         await using var tx = await DbLocks.BeginAsync(db, DbLocks.Seats(booking.VenueId, booking.Date));
 
-        if (TableBookingRules.Occupies(booking.Status))
+        var row = await db.RestaurantReservations
+            .Join(db.Restaurants, r => r.RestaurantId, v => v.Id, (r, _) => r)
+            .FirstOrDefaultAsync(r => r.Id == booking.Id);
+
+        if (TableBookingRules.ValidateDate(booking.Date, Today, row?.ReservationDate) is { } dateError)
+            return dateError;
+
+        var original = row is null ? null : new ArrivalPoint(row.RestaurantId, row.ReservationDate, row.TimeSlot);
+
+        if (TableBookingRules.ValidateTime(venue, booking.Date, booking.Slot, DateTime.Now - ArrivalGrace, original) is { } timeError)
+            return timeError;
+
+        var hours = SlotPlan.For(venue, booking.Date).Select(s => s.Slot).ToList();
+
+        if (TableBookingRules.Occupies(booking.Status) && SlotPlan.SlotOf(hours, booking.Slot) is { } seating)
         {
             var seated = await db.RestaurantReservations
                 .Where(r => r.RestaurantId == booking.VenueId
@@ -168,7 +183,7 @@ public sealed class TableBookingService(
                             && (r.Status == TableStatus.Pending || r.Status == TableStatus.Confirmed || r.Status == TableStatus.Seated))
                 .Select(r => new { r.TimeSlot, r.PartySize })
                 .ToListAsync();
-            var taken = seated.Where(r => SlotPlan.SlotOf(hours, r.TimeSlot) == booking.Slot).Sum(r => r.PartySize);
+            var taken = seated.Where(r => SlotPlan.SlotOf(hours, r.TimeSlot) == seating).Sum(r => r.PartySize);
 
             var remaining = Math.Max(0, venue.MaxCapacityPerSlot - taken);
 
@@ -177,13 +192,6 @@ public sealed class TableBookingService(
                     ? $"Las {booking.Slot:HH\\:mm} están llenas en {venue.Name}."
                     : $"Solo quedan {remaining} lugares a las {booking.Slot:HH\\:mm} en {venue.Name}.";
         }
-
-        var row = await db.RestaurantReservations
-            .Join(db.Restaurants, r => r.RestaurantId, v => v.Id, (r, _) => r)
-            .FirstOrDefaultAsync(r => r.Id == booking.Id);
-
-        if (TableBookingRules.ValidateDate(booking.Date, Today, row?.ReservationDate) is { } dateError)
-            return dateError;
 
         var created = row is null;
 

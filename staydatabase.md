@@ -855,7 +855,8 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `CategoryId` | `Guid` | **FK** → `core.Categories` (`Restrict`) | Categoría |
 | `SubcategoryId` | `Guid?` | **FK** → `core.Subcategories` (`SET NULL`) | Subcategoría, opcional |
 | `Price` | `decimal(10,2)` | NOT NULL, `CHECK >= 0` | Precio |
-| `PhotoUrl` | `string(500)?` | NULL | Foto |
+| `PhotoUrl` | `string(500)?` | NULL | Dirección pública de la foto en Cloudinary |
+| `PhotoPublicId` | `string(255)?` | NULL | Su `public_id`, para borrarla cuando ningún platillo la use |
 | `IsAvailableToday` | `bool` | NOT NULL | `false` = agotado hoy |
 | `CreatedAtUtc` | `DateTime` | NOT NULL, `SYSUTCDATETIME()` | Alta |
 
@@ -864,6 +865,12 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 |---|---|---|---|
 | `DishId` | `Guid` | **PK** compuesta, **FK** → `restaurant.Dishes` | Platillo |
 | `Tag` | `string(20)` | **PK** compuesta | `gluten_free`, `vegan`, `vegetarian`, `lactose_free`, `contains_nuts`, `shellfish` |
+
+### `restaurant.DishCustomTags` *(migración `DishPhotosAndCustomTags`)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `DishId` | `Guid` | **PK** compuesta, **FK** → `restaurant.Dishes` (cascada) | Platillo |
+| `Label` | `string(30)` | **PK** compuesta | Etiqueta escrita por el restaurante. No cruza con alergias |
 
 ### `restaurant.RestaurantMenuDocuments` *(El PDF de la carta; migración `ServiceCatalogAndMenuPdf`)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

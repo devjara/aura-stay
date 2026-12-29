@@ -72,6 +72,9 @@ public sealed record Dish(
     string? PhotoUrl,
     bool IsAvailableToday)
 {
+    /// <summary>Las etiquetas que escribió el restaurante.</summary>
+    public IReadOnlyList<string> CustomTags { get; init; } = [];
+
     /// <summary>Va incluido en el plan en vez de cobrarse aparte.</summary>
     public bool IsIncluded => Price <= 0m;
 
@@ -98,6 +101,9 @@ public enum DietTag
 public static class DietTagText
 {
     public static readonly DietTag[] All = Enum.GetValues<DietTag>();
+
+    /// <summary>El icono de las etiquetas que escribe el restaurante.</summary>
+    public const string CustomIcon = "ti ti-tag";
 
     /// <summary>Las que el filtro ofrece.</summary>
     public static readonly DietTag[] Filterable =

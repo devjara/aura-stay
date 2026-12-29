@@ -1,0 +1,14 @@
+.dish-photo { display: flex; align-items: center; gap: .875rem; }
+.dish-photo > img,
+.dish-photo-empty { flex: none; width: 6rem; height: 6rem; border-radius: .75rem; object-fit: cover; }
+.dish-photo-empty { display: grid; place-items: center; border: 1.5px dashed var(--default-border); color: var(--text-muted); font-size: 1.75rem; }
+.dish-photo > div { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; }
+.dish-photo .btn { border: 1px solid var(--default-border); }
+.dish-photo-pick { position: relative; margin: 0; cursor: pointer; }
+.dish-photo-pick:focus-within { outline: 3px solid var(--primary-color); outline-offset: 2px; }
+.dish-photo-pick[aria-disabled] { opacity: .65; cursor: progress; }
+.dish-photo-note { flex-basis: 100%; color: var(--text-muted); font-size: .8125rem; }
+.dish-photo-note[data-problem] { color: rgb(var(--danger-rgb)); }
+.dish-new-tag { margin-top: .75rem; }
+.dish-new-tag > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dish-new-tag input { flex: 1 1 12rem; width: auto; }
