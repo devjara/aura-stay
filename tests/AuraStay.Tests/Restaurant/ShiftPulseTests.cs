@@ -30,6 +30,16 @@ public sealed class ShiftPulseTests
         Assert.Equal((1, "Camila Gallardo"), (pulse["clash"].Value, pulse["clash"].Hint));
     }
 
+    /// <summary>Lo listo va antes que la espera, porque alguien tiene que ir por ello, y la mesa no está servida del todo.</summary>
+    [Fact]
+    public void Ready_dishes_come_first()
+    {
+        TableSummary[] tables = [new(Guid.NewGuid(), "Camila Gallardo", 2, new(20, 0), TableStatus.Seated, false, 0, 1, false, 3, OldestSentUtc: Now.AddMinutes(-9), Ready: 2)];
+
+        Assert.Equal("2 listos para servir", ShiftPulse.From(tables, Now).Single(f => f.Key == "kitchen").Hint);
+        Assert.False((tables[0] with { InKitchen = 0 }).AllServed);
+    }
+
     /// <summary>Con una sola mesa pendiente se dice cuál, para ir directo a ella.</summary>
     [Fact]
     public void A_single_pending_table_is_named()

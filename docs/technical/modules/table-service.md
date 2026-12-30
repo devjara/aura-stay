@@ -251,6 +251,20 @@ Prueba las cuatro formas de pagar, la propina según el pago, los folios, el rep
 
 Lo que la base sostiene sola: varias cuentas por mesa, un cobro sin reserva con su propina aparte, el dueño único de un cobro, las propinas imposibles, la silla 0, más de veinte platillos y el reparto que no se repite con el mismo comando. Cada prueba crea su restaurante, su mesa y, si hace falta, un turno de caja cerrado, y lo borra al terminar.
 
+## Avisos entre cocina y sala · 29 de diciembre de 2026
+
+### `TableAlerts`, `TableServiceDesk` y `LiveFeed`
+
+- **Comanda nueva** (`restaurant.order_sent`): sale al mandar a cocina, solo con lo que se mandó en ese momento. Es para quien tiene el permiso de Cocina. Las alergias van primero, porque la campana corta el texto. Al webhook solo va que las hay, sin decir cuáles.
+- **Listo para servir** (`restaurant.order_ready`): va a quien pidió cada platillo, un aviso por mesero. Quien lo marcó no se avisa a sí mismo.
+- **«Listo» no es un estado nuevo.** El platillo sigue `in_kitchen` con `ReadyAtUtc`, así que cuentas, cobros e historial no cambian. Quien no use el permiso sigue sirviendo directo, como antes.
+- **`TableView.Servable`:** si hay algo listo, «Servir» se lleva solo eso; si cocina no marca nada, se lleva todo. Lo que choca con una alergia sigue yendo uno por uno.
+- **`TableView.Moved`:** los platillos que movió la operación. No se deducen por la hora: dos envíos podrían compartirla.
+- **Se repiten a propósito** (`StaffAlert.Repeats`): dos comandas de la misma mesa son dos avisos, aunque nadie haya leído el primero.
+- **Campana:** a quien ve el centro completo no le suenan las comandas si no tiene Cocina, ni lo listo de otra persona. En Notificaciones sí salen todos.
+- **`LiveFeed`** avisa a las otras sesiones abiertas para que relean; no lleva datos. Vale para un solo proceso, como el chat. Servicio espera si hay algo en curso y tira lo leído si la mesa cambió mientras tanto.
+- **Varios restaurantes:** el permiso no distingue restaurante. El aviso dice de cuál es.
+
 ## Propina con otro porcentaje · 29 de diciembre de 2026
 
 ### `Checks.razor`

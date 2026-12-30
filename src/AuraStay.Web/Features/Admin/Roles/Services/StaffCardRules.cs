@@ -51,6 +51,7 @@ public static class StaffCardRules
         ModuleAccess.Cms => "ti ti-layout-board",
         ModuleAccess.Events => "ti ti-confetti",
         ModuleAccess.Restaurant => "ti ti-tools-kitchen-2",
+        ModuleAccess.Kitchen => "ti ti-flame",
         ModuleAccess.Luggage => "ti ti-luggage",
         ModuleAccess.LostProperty => "ti ti-search",
         ModuleAccess.Notifications => "ti ti-bell",

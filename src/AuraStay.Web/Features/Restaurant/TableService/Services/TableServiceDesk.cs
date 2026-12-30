@@ -1,8 +1,10 @@
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Live;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Payments.Models;
 using AuraStay.Web.Features.Hospitality.Payments.Services;
+using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Restaurant.TableService.Models;
 
 namespace AuraStay.Web.Features.Restaurant.TableService.Services;
@@ -22,10 +24,13 @@ public sealed class TableServiceDesk(
     SessionUser session,
     PrincipalAccessor principal,
     AccessGrantCache grants,
+    IStaffAlerts alerts,
+    LiveFeed live,
     TimeProvider clock)
 {
     public const string NoViewMessage = "Tu perfil no permite ver el servicio del restaurante.";
     public const string NoEditMessage = "Tu perfil puede ver las mesas, pero no tomar comandas ni cobrar.";
+    public const string NoKitchenMessage = "Marcar un platillo como listo pide el permiso de Cocina.";
     public const string NoPayoutMessage = "Repartir las propinas le toca al encargado.";
 
     /// <summary>El día de la propiedad, en su hora local.</summary>
@@ -46,6 +51,13 @@ public sealed class TableServiceDesk(
             mine.Allows(ModuleAccess.Restaurant, AccessLevel.Edit),
             mine.Allows(ModuleAccess.Restaurant, AccessLevel.Critical));
     }
+
+    /// <summary>Si la sesión puede marcar lo que sale de cocina.</summary>
+    public async Task<bool> CanCookAsync() =>
+        principal.Current is { } user && (await grants.ForAsync(user)).Allows(ModuleAccess.Kitchen, AccessLevel.Edit);
+
+    /// <summary>Escucha los cambios de comanda que hagan otras sesiones de la propiedad.</summary>
+    public IDisposable Listen(Func<Task> handler) => live.Subscribe(PropertyId, LiveFeed.Tables, this, handler);
 
     public async Task<IReadOnlyList<VenueOption>> VenuesAsync(CancellationToken ct = default)
     {
@@ -147,19 +159,35 @@ public sealed class TableServiceDesk(
     public async Task<TableView> SendToKitchenAsync(Guid reservationId, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
-        return await orders.SendToKitchenAsync(PropertyId, reservationId, ct);
+        var view = Changed(await orders.SendToKitchenAsync(PropertyId, reservationId, ct));
+        await alerts.RaiseAsync(PropertyId, TableAlerts.Sent(view, view.Moved), ct);
+        return view;
+    }
+
+    /// <summary>Marca listo un platillo, o todo lo de la mesa, y avisa a quien lo pidió.</summary>
+    public async Task<TableView> ReadyAsync(Guid reservationId, Guid? lineId = null, CancellationToken ct = default)
+    {
+        if (!await CanCookAsync())
+            throw new InvalidOperationException(NoKitchenMessage);
+
+        var view = Changed(await orders.ReadyAsync(PropertyId, reservationId, lineId, ct));
+
+        foreach (var alert in TableAlerts.Ready(view, view.Moved, session.Id))
+            await alerts.RaiseAsync(PropertyId, alert, ct);
+
+        return view;
     }
 
     public async Task<TableView> ServeAsync(Guid lineId, bool confirmClash, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
-        return await orders.ServeAsync(PropertyId, lineId, confirmClash, ct);
+        return Changed(await orders.ServeAsync(PropertyId, lineId, confirmClash, ct));
     }
 
     public async Task<TableView> ServeKitchenAsync(Guid reservationId, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
-        return await orders.ServeKitchenAsync(PropertyId, reservationId, ct);
+        return Changed(await orders.ServeKitchenAsync(PropertyId, reservationId, ct));
     }
 
     public async Task<TableView> SplitAsync(Guid reservationId, SplitRequest request, CancellationToken ct = default)
@@ -197,6 +225,12 @@ public sealed class TableServiceDesk(
         await RequireAsync(AccessLevel.Critical, NoPayoutMessage);
         var staff = new CashStaffCard(session.Id?.ToString() ?? "", string.IsNullOrWhiteSpace(session.FullName) ? "Usuario actual" : session.FullName);
         return await tips.PayoutAsync(PropertyId, day, method, shares, command, staff, ct);
+    }
+
+    private TableView Changed(TableView view)
+    {
+        live.Publish(PropertyId, LiveFeed.Tables, except: this);
+        return view;
     }
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("No hay una propiedad activa.");

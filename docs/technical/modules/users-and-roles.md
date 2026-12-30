@@ -337,3 +337,7 @@ Los bloques de lógica de RoleEditor y MemberEditor permanecen idénticos a la v
 ### Validación
 
 57/57 StaffAccessTests, StaffAccessRulesTests y AccessExceptionTests. Chromium en veinte combinaciones (cinco anchos, dos temas, dos modales), sin desbordamiento y con acciones visibles. Recorre base/resumen/color, duplicado, edición/permisos, reinicio/rechazo; contacto/validación de correo y teléfono, roles/módulos, PIN, invitación, estado y controles protegidos. Contraste final y disposición recapturados en 320 y 1440 oscuro. Capturas inspeccionadas; evidencia temporal aurastay-access-modals-qa y vista local en el puerto 5192. Sin SQL, cuentas reales ni correos: callbacks en memoria.
+
+## Permiso de Cocina · 29 de diciembre de 2026
+
+`kitchen` separa a quien cocina de quien sirve. Ver recibe las comandas; Editar marca lo listo. La migración `KitchenAlerts` lo da al perfil «Cocina», con el nivel que tenía en Restaurante. A cualquier otro se lo da el dueño en Usuarios y roles.

@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Live;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Ui.Empty;
@@ -21,6 +22,7 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
 
     [Inject] private NotificationCenterService Notifications { get; set; } = default!;
     [Inject] private IChatBroadcaster Broadcaster { get; set; } = default!;
+    [Inject] private LiveFeed Live { get; set; } = default!;
     [Inject] private ITenantContext Tenant { get; set; } = default!;
     [Inject] private PrincipalAccessor Principal { get; set; } = default!;
     [Inject] private AccessGrantCache Grants { get; set; } = default!;
@@ -34,10 +36,13 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     /// <summary>Los eventos que esta sesión puede ver, o <c>null</c> para todos.</summary>
     private string[]? _events;
 
+    private string[] _skipped = [];
+
     private IReadOnlyList<AlertCard> _alerts = [];
     private LoadFailure? _failure;
     private readonly ArrivalTracker _arrivals = new();
     private IDisposable? _subscription;
+    private IDisposable? _liveAlerts;
     private IJSObjectReference? _module;
     private Task? _clockTask;
     private int _unread;
@@ -76,6 +81,7 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
 
         var grants = await Grants.ForAsync(user);
         _events = AlertScope.EventsFor(grants);
+        _skipped = AlertScope.SkippedFor(grants);
         if (_events is { Length: 0 }) return;
 
         _allowed = true;
@@ -87,7 +93,10 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         if (!firstRender || !_allowed) return;
 
         if (Tenant.PropertyId is { } propertyId)
+        {
+            _liveAlerts = Live.Subscribe(propertyId, LiveFeed.Alerts, this, OnAlertAsync);
             _subscription = Broadcaster.Subscribe(e => e.PropertyId == propertyId && GuestCareAlerts.ShouldChime(e), OnGuestRequestAsync);
+        }
 
         _clockTask = RefreshClockAsync();
 
@@ -115,6 +124,15 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         if (fresh > 0 || AlertScope.HearsGuests(_events)) await ChimeAsync();
     });
 
+    /// <summary>Acaba de salir un aviso del equipo: la campana lo busca y suena solo si le toca a esta persona.</summary>
+    private Task OnAlertAsync() => InvokeAsync(async () =>
+    {
+        if (_lifetime.IsCancellationRequested) return;
+        var fresh = await LoadAsync();
+        StateHasChanged();
+        if (fresh > 0) await ChimeAsync();
+    });
+
     /// <summary>
     /// Suena, si hay módulo y no está silenciado.
     /// </summary>
@@ -139,7 +157,7 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     {
         try
         {
-            (_alerts, _unread) = await Notifications.GetBellAsync(Take, _events, _lifetime.Token);
+            (_alerts, _unread) = await Notifications.GetBellAsync(Take, _events, _lifetime.Token, _skipped);
             _failure = null;
             return _arrivals.Observe(_alerts, Clock.GetUtcNow().UtcDateTime);
         }
@@ -225,7 +243,7 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         _busy = true;
         try
         {
-            await Notifications.MarkAllReadAsync(_events, _lifetime.Token);
+            await Notifications.MarkAllReadAsync(_events, _lifetime.Token, _skipped);
         }
         catch (Exception ex)
         {
@@ -253,6 +271,7 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _subscription?.Dispose();
+        _liveAlerts?.Dispose();
         if (!_lifetime.IsCancellationRequested) await _lifetime.CancelAsync();
         if (_clockTask is not null)
         {

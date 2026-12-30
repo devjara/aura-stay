@@ -31,8 +31,8 @@ public sealed record AlertCard
     public bool IsOverbooking => EventKey == "ical.sync_error"
         && Title.StartsWith("Posible sobreventa", StringComparison.OrdinalIgnoreCase);
     public string PriorityLabel => Priority switch { AlertPriority.Critical => "Crítica / Acción requerida", AlertPriority.Operational => "Operativa", _ => "Informativa" };
-    public string Icon => IsOverbooking ? "ri-alarm-warning-line" : Module switch { "Reservas" => "ri-calendar-check-line", "Pagos" => "ri-bank-card-line", "Sincronización iCal" => "ri-calendar-close-line", "Eventos" => "ri-calendar-event-line", "Restaurante" => "ri-restaurant-line", "Atención al huésped" => "ri-chat-3-line", "Housekeeping" => "ri-hotel-bed-line", "Insumos" => "ri-archive-line", _ => "ri-luggage-cart-line" };
-    public string Color => Priority == AlertPriority.Critical ? "danger" : Module switch { "Pagos" => "success", "Eventos" => "info", "Restaurante" or "Insumos" => "warning", "Atención al huésped" => "secondary", _ => "primary" };
+    public string Icon => IsOverbooking ? "ri-alarm-warning-line" : Module switch { "Reservas" => "ri-calendar-check-line", "Pagos" => "ri-bank-card-line", "Sincronización iCal" => "ri-calendar-close-line", "Eventos" => "ri-calendar-event-line", "Restaurante" => "ri-restaurant-line", "Cocina" => "ri-fire-line", "Atención al huésped" => "ri-chat-3-line", "Housekeeping" => "ri-hotel-bed-line", "Insumos" => "ri-archive-line", _ => "ri-luggage-cart-line" };
+    public string Color => Priority == AlertPriority.Critical ? "danger" : Module switch { "Pagos" => "success", "Eventos" => "info", "Restaurante" or "Insumos" or "Cocina" => "warning", "Atención al huésped" => "secondary", _ => "primary" };
     public string RelativeTime => NotificationDisplay.RelativeTime(CreatedAtUtc);
 }
 

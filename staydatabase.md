@@ -924,7 +924,7 @@ escriben solo la subida y la baja del PDF, nunca la ficha del restaurante.
 | `Notes` | `string(200)?` | NULL | «Sin cebolla», «término medio» |
 | `TableCheckId` | `Guid?` | **FK** → `restaurant.TableChecks` (`Restrict`) | La cuenta que la paga. `NULL` mientras la mesa no se parte. Índice filtrado |
 | `CreatedAtUtc` | `DateTime` | `DATETIME2(3)`, `SYSUTCDATETIME()` | |
-| `SentAtUtc` / `ServedAtUtc` / `CancelledAtUtc` | `DateTime?` | `DATETIME2(3)` | Los tiempos del servicio |
+| `SentAtUtc` / `ReadyAtUtc` / `ServedAtUtc` / `CancelledAtUtc` | `DateTime?` | `DATETIME2(3)` | Los tiempos del servicio. `ReadyAtUtc` es cuándo cocina dijo que ya está; **CHECK:** solo si se mandó |
 | `CreatedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | El mesero |
 
 **Índice** (`RestaurantReservationId`, `Seat`).

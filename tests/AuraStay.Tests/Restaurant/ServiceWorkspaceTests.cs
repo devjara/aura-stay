@@ -212,14 +212,41 @@ public sealed class ServiceWorkspaceTests
         });
     }
 
+    /// <summary>
+    /// Cocina marca «Listo» y no ve «Servido» hasta entonces; lo listo dice desde cuándo y se sirve aparte de lo que falta.
+    /// </summary>
+    [Fact]
+    public async Task The_kitchen_marks_dishes_ready_before_they_are_served()
+    {
+        var waiting = Line(1, "Rib eye", TableLineState.InKitchen);
+        var ready = Line(2, "Sopa", TableLineState.InKitchen) with { ReadyAtUtc = Created.AddMinutes(7) };
+
+        await RenderAsync(Table() with { Lines = [waiting, ready] }, true, 1, async (html, _, _) =>
+        {
+            Assert.Single(Regex.Matches(html(), ">Listo<span"));
+            Assert.Single(Regex.Matches(html(), ">Servido<span"));
+            Assert.Contains("Listo hace 2 min", html());
+            Assert.Contains("Servir lo listo (1)", html());
+            Assert.True(html().IndexOf("Sopa</strong>", StringComparison.Ordinal) < html().IndexOf("Rib eye</strong>", StringComparison.Ordinal));
+            await Task.CompletedTask;
+        }, Created.AddMinutes(9), canCook: true);
+
+        await RenderAsync(Table() with { Lines = [waiting, ready] }, true, 1, async (html, _, _) =>
+        {
+            Assert.DoesNotContain(">Listo<span", html());
+            Assert.Equal(2, Regex.Matches(html(), ">Servido<span").Count);
+            await Task.CompletedTask;
+        });
+    }
+
     private static string Button(string html, string label) => Regex.Match(html, $"<button[^>]*aria-label=\"{Regex.Escape(label)}\"[^>]*>").Value;
 
-    private static async Task RenderAsync(TableView view, bool canEdit, int seat, Func<Func<string>, Harness, HtmlRenderer, Task> check, DateTime? utcNow = null)
+    private static async Task RenderAsync(TableView view, bool canEdit, int seat, Func<Func<string>, Harness, HtmlRenderer, Task> check, DateTime? utcNow = null, bool canCook = false)
     {
         using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         Harness? harness = null;
-        var root = await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<Harness>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["View"] = view, ["Menu"] = Menu, ["CanEdit"] = canEdit, ["Seat"] = seat, ["UtcNow"] = utcNow ?? Created, ["Capture"] = (Action<Harness>)(value => harness = value) })));
+        var root = await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<Harness>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["View"] = view, ["Menu"] = Menu, ["CanEdit"] = canEdit, ["CanCook"] = canCook, ["Seat"] = seat, ["UtcNow"] = utcNow ?? Created, ["Capture"] = (Action<Harness>)(value => harness = value) })));
         await renderer.Dispatcher.InvokeAsync(() => check(() => WebUtility.HtmlDecode(root.ToHtmlString()), harness!, renderer));
     }
 

@@ -394,6 +394,10 @@ Resend tiene `not_started`, `pending`, `verified`, `failed` y
 `temporary_failure`. Todo lo que no es `verified` ni `failed` cuenta como
 pendiente.
 
+### Al instante · 29 de diciembre de 2026
+
+Cada aviso que sale por `StaffAlerts` pone al día la campana de las sesiones abiertas con `LiveFeed`. Antes esperaba hasta un minuto. Los que publica la automatización siguen llegando con la revisión de cada minuto.
+
 ### Avisos dirigidos · 29 de diciembre de 2026
 
 `PublishAsync` acepta `targetUserId`. El aviso del panel guarda `TargetUserId` y el correo va solo a esa persona. Quien ve el centro de Notificaciones completo sigue viéndolos todos. Si la persona está de baja o su perfil no ve el tema, el aviso vuelve a ser de todos, para que nadie se quede sin saberlo.

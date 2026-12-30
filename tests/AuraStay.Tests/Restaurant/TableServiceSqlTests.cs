@@ -1,13 +1,19 @@
+using System.Security.Claims;
+using AuraStay.Tests.Support;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Live;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Payments.Models;
 using AuraStay.Web.Features.Hospitality.Payments.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.TableService.Models;
 using AuraStay.Web.Features.Restaurant.TableService.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
@@ -127,6 +133,60 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
 
         view = await Orders.ServeAsync(Property, clash.Id, confirmClash: true);
         Assert.All(view.Lines, l => Assert.Equal(TableLineState.Served, l.State));
+    }
+
+    /// <summary>
+    /// La comanda llega a cocina con sus alergias; al marcar listo se avisa a cada mesero por lo suyo y no a quien lo marcó, y «servir» se lleva solo lo listo.
+    /// </summary>
+    [Fact]
+    public async Task The_kitchen_hears_the_order_and_the_waiter_hears_when_it_is_ready()
+    {
+        var steak = await DishAsync("Rib eye", 420m, DietTag.GlutenFree);
+        var soup = await DishAsync("Sopa", 120m, DietTag.GlutenFree);
+        var (desk, alerts, live) = Desk(SeedIds.Management);
+        var heard = new TaskCompletionSource();
+        var own = false;
+        using var other = live.Subscribe(Property, LiveFeed.Tables, new object(), () => { heard.TrySetResult(); return Task.CompletedTask; });
+        using var mine = desk.Listen(() => { own = true; return Task.CompletedTask; });
+
+        var table = (await Orders.WalkInAsync(Property, _restaurant, new(3, "Familia Soto"))).ReservationId;
+        await Orders.SetFlagsAsync(Property, table, 2, [DietFlag.Shellfish]);
+        await Orders.AddLineAsync(Property, table, 1, steak, 2, "término medio", SeedIds.Reception);
+        await Orders.AddLineAsync(Property, table, 2, soup, 1, null, SeedIds.Management);
+        await desk.SendToKitchenAsync(table);
+        await heard.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var order = Assert.Single(alerts.Raised);
+        Assert.Equal((TableAlerts.OrderSent, "Comanda nueva · Familia Soto", true), (order.EventKey, order.Title, order.Repeats));
+        Assert.StartsWith("Alergias: silla 2, Mariscos. 2 × Rib eye (silla 1, término medio), 1 × Sopa (silla 2).", order.Message);
+        Assert.DoesNotContain("Mariscos", System.Text.Json.JsonSerializer.Serialize(order.Data));
+
+        await Orders.AddLineAsync(Property, table, 3, soup, 1, null, SeedIds.Reception);
+        await desk.SendToKitchenAsync(table);
+        Assert.StartsWith("1 × Sopa (silla 3).", alerts.Raised[^1].Message);
+
+        alerts.Raised.Clear();
+        var view = await desk.GetAsync(table);
+        view = await desk.ReadyAsync(table, view!.Lines.Single(l => l.Name == "Rib eye").Id);
+        var ready = Assert.Single(alerts.Raised);
+        Assert.Equal((TableAlerts.OrderReady, (Guid?)SeedIds.Reception), (ready.EventKey, ready.TargetUserId));
+
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeProvider.System.LocalTimeZone));
+        var summary = Assert.Single(await Orders.TablesAsync(Property, _restaurant, today));
+        Assert.Equal((2, 2), (summary.InKitchen, summary.Ready));
+
+        view = await desk.ServeKitchenAsync(table);
+        Assert.Equal("Rib eye", Assert.Single(view.Lines, l => l.State == TableLineState.Served).Name);
+
+        alerts.Raised.Clear();
+        await desk.ReadyAsync(table);
+        Assert.Equal((Guid?)SeedIds.Reception, Assert.Single(alerts.Raised).TargetUserId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => desk.ReadyAsync(table));
+        Assert.False(own);
+
+        var (waiter, _, _) = Desk(SeedIds.Reception);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => waiter.ReadyAsync(table));
+        Assert.Equal(TableServiceDesk.NoKitchenMessage, refused.Message);
     }
 
     /// <summary>
@@ -588,6 +648,25 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     }
 
     private TableOrderStore Orders => new(new Factory(database), Evening, NullLogger<TableOrderStore>.Instance);
+
+    private (TableServiceDesk Desk, RecordedStaffAlerts Alerts, LiveFeed Live) Desk(Guid user)
+    {
+        var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user.ToString())], "test")) } };
+        var principal = new PrincipalAccessor(http, new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
+        var scopes = new ServiceCollection().AddScoped(_ => database.CreateContext()).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+        var cash = new CashShiftStore(new Factory(database), TimeProvider.System, NullLogger<CashShiftStore>.Instance);
+        var alerts = new RecordedStaffAlerts();
+        var live = new LiveFeed(NullLogger<LiveFeed>.Instance);
+
+        return (new TableServiceDesk(Orders, Checks, Tips, new TableHistoryStore(new Factory(database)), cash, new Tenant(), new SessionUser(principal), principal,
+            new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance), alerts, live, TimeProvider.System), alerts, live);
+    }
+
+    private sealed class Tenant : ITenantContext
+    {
+        public Guid? PropertyId => Property;
+        public bool IsSuperAdmin => false;
+    }
 
     private TableCheckStore Checks => new(new Factory(database), TimeProvider.System, NullLogger<TableCheckStore>.Instance);
 

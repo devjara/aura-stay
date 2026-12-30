@@ -4567,6 +4567,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ReadyAtUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<Guid>("RestaurantReservationId")
                         .HasColumnType("uniqueidentifier");
 
@@ -4609,6 +4612,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                             t.HasCheckConstraint("CK_TableOrderLines_Price", "[UnitPrice] >= 0");
 
                             t.HasCheckConstraint("CK_TableOrderLines_Quantity", "[Quantity] BETWEEN 1 AND 20");
+
+                            t.HasCheckConstraint("CK_TableOrderLines_Ready", "[ReadyAtUtc] IS NULL OR [SentAtUtc] IS NOT NULL");
 
                             t.HasCheckConstraint("CK_TableOrderLines_Seat", "[Seat] >= 1");
                         });

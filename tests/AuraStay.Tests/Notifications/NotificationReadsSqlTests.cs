@@ -5,6 +5,7 @@ using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Notifications.Center.Services;
+using AuraStay.Web.Features.Restaurant.TableService.Services;
 using AuraStay.Web.Features.Services.GuestCare.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -90,7 +91,7 @@ public sealed class NotificationReadsSqlTests(SqlTestDatabase database) : IAsync
     [Fact]
     public async Task An_unread_alert_is_not_repeated()
     {
-        var alerts = new StaffAlerts(new SqlContextFactory(database), Center(null), NullLogger<StaffAlerts>.Instance);
+        var alerts = new StaffAlerts(new SqlContextFactory(database), Center(null), new AuraStay.Web.Common.Live.LiveFeed(NullLogger<AuraStay.Web.Common.Live.LiveFeed>.Instance), NullLogger<StaffAlerts>.Instance);
         var alert = new StaffAlert(LostItem, "Objeto perdido hallado", "Sombrero", "OP-9999", _related, new { itemCode = "OP-9999" });
 
         await alerts.RaiseAsync(SeedIds.Property, alert);
@@ -100,6 +101,31 @@ public sealed class NotificationReadsSqlTests(SqlTestDatabase database) : IAsync
         await Center(_ana).SetReadAsync(first, true);
         await alerts.RaiseAsync(SeedIds.Property, alert);
         Assert.Equal(2, (await RaisedAsync()).Count);
+
+        await alerts.RaiseAsync(SeedIds.Property, alert with { Repeats = true });
+        Assert.Equal(3, (await RaisedAsync()).Count);
+    }
+
+    /// <summary>
+    /// La comanda no suena en Recepción aunque vea todo el centro, y el platillo listo solo llega a quien lo pidió.
+    /// </summary>
+    [Fact]
+    public async Task Kitchen_alerts_only_ring_for_who_they_are_meant()
+    {
+        var sent = await AddAsync(TableAlerts.OrderSent, DateTime.UtcNow);
+        var ready = await AddAsync(TableAlerts.OrderReady, DateTime.UtcNow);
+        await using (var db = database.CreateContext())
+            await db.Notifications.IgnoreQueryFilters().Where(n => n.Id == ready).ExecuteUpdateAsync(s => s.SetProperty(n => n.TargetUserId, _ana));
+
+        async Task<List<Guid>> Bell(Guid who, string[]? events, string[] without) =>
+            [.. (await Center(who).GetBellAsync(50, events, without: without)).Alerts.Select(a => a.Id).Where(id => id == sent || id == ready)];
+
+        Assert.Empty(await Bell(_luis, null, [TableAlerts.OrderSent]));
+        Assert.Equal([sent], await Bell(_luis, null, []));
+        Assert.Equal([ready], await Bell(_ana, null, [TableAlerts.OrderSent]));
+        Assert.Equal([ready], await Bell(_ana, [TableAlerts.OrderReady], []));
+        Assert.Empty(await Bell(_luis, [TableAlerts.OrderReady], []));
+        Assert.Contains((await Center(_luis).GetAlertsAsync()), a => a.Id == ready && a.Destination == $"/restaurant/service?mesa={_related:D}");
     }
 
     private async Task<List<Guid>> RaisedAsync()

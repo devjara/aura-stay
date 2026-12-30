@@ -55,6 +55,7 @@
     {
         var chips = new List<(string, string)>();
         if (table.Clashes > 0) chips.Add(("danger", T.Count(table.Clashes, "choque de alergia", "choques de alergia")));
+        if (table.Ready > 0) chips.Add(("ready", T.Count(table.Ready, "listo para servir", "listos para servir")));
         if (table.Pending > 0) chips.Add(("warning", $"{table.Pending} por mandar"));
         if (table.InKitchen > 0) chips.Add((table.Id == ShiftPulse.LongestWait(Tables)?.Id ? "late" : "info", table.OldestSentUtc is { } sent ? $"{ShiftPulse.Minutes(UtcNow - sent)} en cocina" : $"{table.InKitchen} en cocina"));
         if (table.AllServed) chips.Add(("success", "Todo servido"));

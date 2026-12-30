@@ -98,6 +98,7 @@ public static class AccessCatalog
         new("cms", "Módulos", "CMS web", "CMS web"),
         new("events", "Módulos", "Eventos y bodas", "Eventos"),
         new("restaurant", "Módulos", "Restaurante y mesas", "Restaurante"),
+        new("kitchen", "Módulos", "Cocina: recibir comandas y marcar listo", "Cocina"),
         new("luggage", "Módulos", "Guardaequipaje NFC/QR", "Equipaje"),
         new("lost-property", "Módulos", "Objetos perdidos", "Objetos perdidos"),
         new("notifications", "Configuración", "Notificaciones y webhooks", "Notificaciones"),
