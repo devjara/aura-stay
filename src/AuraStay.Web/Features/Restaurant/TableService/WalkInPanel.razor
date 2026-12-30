@@ -14,14 +14,14 @@ else
 <form class="walkin" aria-label="Sentar sin reserva" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
     <div class="walkin-fields">
         <div class="walkin-kind" role="group" aria-label="Quién llega">
-            <button type="button" aria-pressed="@(_inHouse ? "false" : "true")" disabled="@Busy" @onclick="() => _inHouse = false"><i class="ti ti-walk" aria-hidden="true"></i>Externo</button>
-            <button type="button" aria-pressed="@(_inHouse ? "true" : "false")" disabled="@Busy" @onclick="() => _inHouse = true"><i class="ti ti-home" aria-hidden="true"></i>Hospedado</button>
+            <button type="button" aria-pressed="@(_inHouse ? "false" : "true")" disabled="@Busy" @onclick="() => PickKind(false)"><i class="ti ti-walk" aria-hidden="true"></i>Externo</button>
+            <button type="button" aria-pressed="@(_inHouse ? "true" : "false")" disabled="@Busy" @onclick="() => PickKind(true)"><i class="ti ti-home" aria-hidden="true"></i>Hospedado</button>
         </div>
         @if (_inHouse)
         {
             <div class="walkin-stay">
                 <label class="form-label" for="walkin-stay">Cabaña <span>Podrá cargarse a su reserva</span></label>
-                <select id="walkin-stay" class="form-select" disabled="@(Busy || Stays.Count == 0)" @bind="_stay">
+                <select id="walkin-stay" class="form-select" disabled="@(Busy || Stays.Count == 0)" @bind="_stay" @bind:after="CountPeople">
                     <option value="">@(Stays.Count == 0 ? "No hay nadie en casa ahora" : "Elige la cabaña")</option>
                     @foreach (var stay in Stays) { <option value="@stay.BookingId" @key="stay.BookingId">@stay.Label</option> }
                 </select>
@@ -72,7 +72,7 @@ else
         }
     </div>
     <div class="walkin-actions">
-        <p id="walkin-problem" role="status" data-soft="@(Problem is null ? "true" : null)">@((Problem == Refusal && Room is { IsOpen: false } ? "" : Problem) ?? (Waits ? $"{Refusal} {Missing ?? "El grupo pasa a la lista de espera."}" : Room is null ? null : Missing))</p>
+        <p id="walkin-problem" role="status" data-soft="@(Problem is null ? "true" : null)">@((Problem == Refusal && Room is { IsOpen: false } ? "" : Problem) ?? (Waits ? $"{Refusal} {Missing ?? "El grupo pasa a la lista de espera."}" : Room is null ? null : Missing ?? PartyHint))</p>
         <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCancel">Cancelar</button>
         <button type="submit" class="btn btn-primary" disabled="@(!CanSubmit)"><i class="@(Waits ? "ti ti-hourglass" : "ti ti-armchair") me-2" aria-hidden="true"></i>@(Waits ? "Mandar a espera" : "Sentar")</button>
     </div>
@@ -82,6 +82,8 @@ else
 @code {
     /// <summary>El grupo más grande que se sienta de una vez.</summary>
     public const int MaxPeople = 40;
+
+    private const int DefaultPeople = 2;
 
     /// <summary>Los lugares de ahora; <c>null</c> mientras se consultan.</summary>
     [Parameter]
@@ -108,7 +110,7 @@ else
     private string? _phone;
     private Guid? _stay;
     private bool _inHouse;
-    private int _people = 2;
+    private int _people = DefaultPeople;
 
     private string? Problem => _people is < 1 or > MaxPeople
         ? $"Indica cuántas personas llegan, entre 1 y {MaxPeople}."
@@ -123,6 +125,25 @@ else
     /// <summary>Lo que falta para saber a nombre de quién queda la mesa.</summary>
     private string? Missing => _inHouse ? _stay is null ? "Elige en qué cabaña se hospeda." : null
         : string.IsNullOrWhiteSpace(_name) ? "Escribe el nombre: queda en el historial." : null;
+
+    private InHouseGuest? Stay => _inHouse ? Stays.FirstOrDefault(s => s.BookingId == _stay) : null;
+
+    /// <summary>De dónde sale el número de personas, por si no bajan todos a comer.</summary>
+    private string? PartyHint => Stay is { } stay ? $"En {stay.Unit} {(stay.People == 1 ? "se hospeda 1 persona" : $"se hospedan {stay.People} personas")}. Cámbialo si no vienen todos." : null;
+
+    private void PickKind(bool inHouse)
+    {
+        if (_inHouse == inHouse) return;
+        _inHouse = inHouse;
+        _people = DefaultPeople;
+        CountPeople();
+    }
+
+    /// <summary>Un hospedado llega con las personas de su estancia.</summary>
+    private void CountPeople()
+    {
+        if (Stay is { } stay) _people = Math.Clamp(stay.People, 1, MaxPeople);
+    }
 
     private Arrival Party => _inHouse ? new(_people, null, null, _stay) : new(_people, _name, _phone);
 

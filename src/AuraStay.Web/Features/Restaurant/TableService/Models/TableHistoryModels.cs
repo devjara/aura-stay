@@ -6,9 +6,9 @@ namespace AuraStay.Web.Features.Restaurant.TableService.Models;
 public sealed record Arrival(int People, string? Name, string? Phone = null, Guid? BookingId = null);
 
 /// <summary>Una estancia en casa, para sentar a su huésped y poder cargarle el consumo.</summary>
-public sealed record InHouseGuest(Guid BookingId, string Name, string Unit, string Code)
+public sealed record InHouseGuest(Guid BookingId, string Name, string Unit, string Code, int People)
 {
-    public string Label => $"{Unit} · {Name}";
+    public string Label => $"{Unit} · {Name} · {TableServiceText.Count(People, "persona", "personas")}";
 }
 
 /// <summary>A quién se atendió.</summary>

@@ -265,10 +265,10 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         var stays = await db.Bookings.IgnoreQueryFilters().AsNoTracking()
             .Where(b => b.PropertyId == propertyId && b.Status == BookingStatus.CheckedIn)
             .OrderBy(b => b.Unit!.Name)
-            .Select(b => new { b.Id, b.BookingCode, Unit = b.Unit!.Name, First = b.Guest!.FirstName, Last = b.Guest.LastName })
+            .Select(b => new { b.Id, b.BookingCode, Unit = b.Unit!.Name, First = b.Guest!.FirstName, Last = b.Guest.LastName, People = b.Adults + b.Children })
             .ToListAsync(ct);
 
-        return [.. stays.Select(s => new InHouseGuest(s.Id, $"{s.First} {s.Last}".Trim() is { Length: > 0 } name ? name : s.BookingCode, s.Unit, s.BookingCode))];
+        return [.. stays.Select(s => new InHouseGuest(s.Id, $"{s.First} {s.Last}".Trim() is { Length: > 0 } name ? name : s.BookingCode, s.Unit, s.BookingCode, s.People))];
     }
 
     /// <summary>

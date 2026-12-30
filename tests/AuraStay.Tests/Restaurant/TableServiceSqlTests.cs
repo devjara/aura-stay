@@ -370,7 +370,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         var history = new TableHistoryStore(new Factory(database));
         var dish = await DishAsync("Pozole", 150m);
         var stay = await BookAsync(BookingStatus.CheckedIn);
-        Assert.Contains(await Orders.InHouseAsync(Property), g => g.BookingId == stay);
+        Assert.Contains(await Orders.InHouseAsync(Property), g => g.BookingId == stay && g.People == 2);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.WalkInAsync(Property, _restaurant, new(1, "Soto", "12")));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.WalkInAsync(Property, _restaurant, new(1, null, null, Guid.NewGuid())));
 
