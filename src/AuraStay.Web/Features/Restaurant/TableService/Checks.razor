@@ -46,7 +46,7 @@
 
         @if (OpenSeats.Count > 0 && _access.Edit)
         {
-            <AppTabs TValue="SplitMode" Id="checks-mode" Label="Cómo pagan" Items="ModeTabs" Value="_mode" ValueChanged="PickModeAsync" Disabled="_busy" />
+            <AppTabs TValue="SplitMode" Id="checks-mode" Label="Cómo pagan" Items="TabsFor(view)" Value="_mode" ValueChanged="PickModeAsync" Disabled="_busy" />
         }
 
         @if (Current is not { } check)
@@ -142,7 +142,7 @@
                     </div>
                     @if (check.IsClosed)
                     {
-                        <p class="checks-done"><i class="ti ti-circle-check" aria-hidden="true"></i><span>@(check.Billing == TableCheckBilling.Room ? $"Cargado al folio{(view.Unit is { } unit ? $" de {unit}" : "")}" : T.Billing(check.Billing))@(check.ClosedAtUtc is { } closed ? $" · {T.Time(closed, Clock)}" : "")</span></p>
+                        <p class="checks-done"><i class="ti ti-circle-check" aria-hidden="true"></i><span>@(check.Billing == TableCheckBilling.Room ? $"Cargado al folio{(view.FolioOf(check.Seats)?.Unit is { } unit ? $" de {unit}" : "")}" : T.Billing(check.Billing))@(check.ClosedAtUtc is { } closed ? $" · {T.Time(closed, Clock)}" : "")</span></p>
                         @if (view.IsSettled)
                         {
                             <p class="checks-done"><i class="ti ti-armchair" aria-hidden="true"></i><span>La mesa quedó libre para quien sigue.</span></p>
@@ -154,12 +154,16 @@
                         <div>
                             <span class="checks-label">Paga con</span>
                             <div role="group" aria-label="Paga con" class="checks-methods">
-                                @foreach (var billing in Billings(view))
+                                @foreach (var billing in Billings(view, check))
                                 {
                                     <button type="button" class="checks-choice" disabled="@_busy" aria-pressed="@Pressed(draft.Billing == billing)" @onclick="() => SetBilling(check, billing)" @key="billing"><i class="@BillingIcon(billing)" aria-hidden="true"></i>@(billing == TableCheckBilling.Room ? "Folio" : T.Billing(billing))</button>
                                 }
                             </div>
                         </div>
+                        @if (HasSeveralStays(view, check))
+                        {
+                            <span class="checks-muted">Esta cuenta junta a más de una estancia. Para cargar cada parte a su folio, repártela por mesa.</span>
+                        }
                         <div>
                             <span class="checks-label">Propina</span>
                             <div role="group" aria-label="Propina" class="checks-tips">
@@ -190,7 +194,7 @@
                         }
                         @if (draft.Billing == TableCheckBilling.Room)
                         {
-                            <span class="checks-muted">Al folio@(view.Unit is { } unit ? $" de {unit}" : "") va solo el consumo; la propina se deja en efectivo.</span>
+                            <span class="checks-muted">Al folio@(view.FolioOf(check.Seats)?.Unit is { } unit ? $" de {unit}" : "") va solo el consumo; la propina se deja en efectivo.</span>
                         }
                         @if (draft.Billing == TableCheckBilling.Pos)
                         {
@@ -257,6 +261,10 @@
         new(SplitMode.Partial, T.Mode(SplitMode.Partial), "ti ti-clock-dollar", PanelId: "checks-panel", Hint: "Unos ahora, otros después")
     ];
 
+    /// <summary>«Por mesa» solo aparece si se juntaron mesas que ya estaban sentadas.</summary>
+    private static IReadOnlyList<TabOption<SplitMode>> TabsFor(TableView view) => view.Joined.Count == 0 ? ModeTabs
+        : [new(SplitMode.Tables, T.Mode(SplitMode.Tables), "ti ti-layout-grid", PanelId: "checks-panel", Hint: "Una cuenta por mesa"), .. ModeTabs];
+
     private string TableHref => $"/restaurant/service?mesa={ReservationId}";
 
     /// <summary>La cuenta a la vista: la elegida o, si ya no existe, la primera por cobrar.</summary>
@@ -290,7 +298,8 @@
     private static SplitMode GuessMode(TableView view)
     {
         var open = view.Checks.Where(c => !c.IsClosed).ToList();
-        if (open.Count == 0 && view.Checks.Count == 0) return SplitMode.One;
+        if (open.Count == 0 && view.Checks.Count == 0) return view.Joined.Count > 0 ? SplitMode.Tables : SplitMode.One;
+        if (view.Joined.Count > 0 && open.Exists(c => TableCheckRules.IsByTable(c.Label))) return SplitMode.Tables;
         if (view.Checks.Any(c => c.Label is "Paga ahora" or "Lo pendiente")) return SplitMode.Partial;
         if (view.Checks.Any(c => c.Label.StartsWith("Grupo ", StringComparison.Ordinal))) return SplitMode.Groups;
         if (view.Checks.Any(c => c.Label.StartsWith("Silla ", StringComparison.Ordinal))) return SplitMode.Each;
@@ -355,7 +364,7 @@
         foreach (var seat in OpenSeats)
             if (_mode == SplitMode.Groups) _groups.TryAdd(seat, "A");
 
-        await RunAsync(() => Desk.SplitAsync(ReservationId, new SplitRequest(_mode,
+        await RunAsync(() => Desk.SplitAsync(_view?.ReservationId ?? ReservationId, new SplitRequest(_mode,
             Groups: _mode == SplitMode.Groups ? new Dictionary<int, string>(_groups) : null,
             PayNow: _mode == SplitMode.Partial ? [.. _payNow] : null)));
 
@@ -396,7 +405,7 @@
     private Draft DraftOf(TableCheckView check)
     {
         if (_drafts.TryGetValue(check.Id, out var draft)) return draft;
-        var billing = _view?.BookingId is null && check.Billing == TableCheckBilling.Room ? TableCheckBilling.Pos : check.Billing;
+        var billing = _view?.FolioOf(check.Seats) is null && check.Billing == TableCheckBilling.Room ? TableCheckBilling.Pos : check.Billing;
         return new(billing, 0, billing == TableCheckBilling.Pos, null);
     }
 
@@ -416,8 +425,11 @@
 
     private static decimal TipOf(TableCheckView check, Draft draft) => Math.Round(check.Subtotal * draft.Percent / 100m, 2);
 
-    private static IEnumerable<TableCheckBilling> Billings(TableView view) =>
-        view.BookingId is null ? [TableCheckBilling.Pos, TableCheckBilling.Cash] : [TableCheckBilling.Room, TableCheckBilling.Pos, TableCheckBilling.Cash];
+    private static bool HasSeveralStays(TableView view, TableCheckView check) =>
+        view.FolioOf(check.Seats) is null && check.Seats.Any(s => view.GroupOf(s).BookingId is not null);
+
+    private static IEnumerable<TableCheckBilling> Billings(TableView view, TableCheckView check) =>
+        view.FolioOf(check.Seats) is null ? [TableCheckBilling.Pos, TableCheckBilling.Cash] : [TableCheckBilling.Room, TableCheckBilling.Pos, TableCheckBilling.Cash];
 
     private static string BillingIcon(TableCheckBilling billing) => billing switch
     {

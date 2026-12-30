@@ -116,13 +116,31 @@ public sealed class WalkInPanelTests
         Assert.Contains("Mandar a espera", html);
     }
 
+    /// <summary>Con más de cuatro personas se proponen las mesas que hay que juntar; con pocas no se pregunta.</summary>
+    [Fact]
+    public async Task A_large_group_is_offered_several_tables()
+    {
+        var html = await RenderAsync<LargeGroup>(new("Brasa", new(19, 30), 20, 4, 0));
+        Assert.Contains("12 personas en 3 mesas", html);
+        Assert.Contains("Proponemos una mesa por cada 4 personas", html);
+        Assert.DoesNotContain("Mesas juntas", await RenderAsync(new("Brasa", new(19, 30), 20, 4, 0)));
+    }
+
+    public sealed class LargeGroup : WalkInPanel
+    {
+        protected override void OnInitialized() =>
+            typeof(WalkInPanel).GetField("_people", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(this, 12);
+    }
+
     private static bool IsSeatDisabled(string html) => html.Split("type=\"submit\"")[1].Split('>')[0].Contains("disabled");
 
-    private static async Task<string> RenderAsync(SeatingRoom? room)
+    private static Task<string> RenderAsync(SeatingRoom? room) => RenderAsync<WalkInPanel>(room);
+
+    private static async Task<string> RenderAsync<T>(SeatingRoom? room) where T : WalkInPanel
     {
         using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () => WebUtility.HtmlDecode(
-            (await renderer.RenderComponentAsync<WalkInPanel>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Room"] = room }))).ToHtmlString()));
+            (await renderer.RenderComponentAsync<T>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Room"] = room }))).ToHtmlString()));
     }
 }

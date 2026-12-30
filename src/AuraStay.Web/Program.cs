@@ -213,6 +213,7 @@ builder.Services.AddScoped<CashShiftStore>();
 builder.Services.AddScoped<CashShiftService>();
 builder.Services.AddScoped<TableOrderStore>();
 builder.Services.AddScoped<TableCheckStore>();
+builder.Services.AddScoped<TableJoinStore>();
 builder.Services.AddScoped<TipPayoutStore>();
 builder.Services.AddScoped<TableHistoryStore>();
 builder.Services.AddScoped<TableServiceDesk>();

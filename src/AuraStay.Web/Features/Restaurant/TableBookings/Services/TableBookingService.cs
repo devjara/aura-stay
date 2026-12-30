@@ -293,7 +293,7 @@ public sealed class TableBookingService(
         var rows = await (
                 from r in db.RestaurantReservations.AsNoTracking()
                 join v in db.Restaurants.AsNoTracking() on r.RestaurantId equals v.Id
-                where r.ReservationDate == date && r.Status != TableStatus.Waiting
+                where r.ReservationDate == date && r.Status != TableStatus.Waiting && r.JoinedIntoId == null
                 join b in db.Bookings.AsNoTracking() on r.BookingId equals b.Id into stays
                 from b in stays.DefaultIfEmpty()
                 join u in db.Units.AsNoTracking() on b.UnitId equals u.Id into units

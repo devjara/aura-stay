@@ -1,0 +1,183 @@
+@using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Common.Ui.Forms
+@using AuraStay.Web.Common.Ui.Kpis
+@inject TableServiceDesk Desk
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject TimeProvider Clock
+@inject IJSRuntime Js
+@inject ILogger<TipsHistory> Log
+
+<section id="tips-history-panel" class="tips-log" role="tabpanel" aria-labelledby="tips-history-tab">
+    <div class="tips-log-tools">
+        <div class="tips-log-range" role="group" aria-label="Periodo de las propinas">
+            @foreach (var days in Spans)
+            {
+                <button type="button" class="tips-log-span" aria-pressed="@(IsSpan(days) ? "true" : "false")" @onclick="() => PickSpanAsync(days)" @key="days">@days días</button>
+            }
+        </div>
+        <div class="tips-log-dates">
+            <div><span aria-hidden="true">Desde</span><AppDatePicker Id="tips-from" Label="Desde" Value="_from" Min="TipRange.Earliest(_today)" Max="_to" ValueChanged="day => PickAsync(day, _to)" /></div>
+            <div><span aria-hidden="true">Hasta</span><AppDatePicker Id="tips-to" Label="Hasta" Value="_to" Min="_from" Max="_today" ValueChanged="day => PickAsync(_from, day)" /></div>
+        </div>
+        <div class="tips-log-exports">
+            <button type="button" class="btn tips-log-excel" disabled="@(!CanExport)" @onclick="ExportAsync"><i class="ti ti-file-spreadsheet me-2" aria-hidden="true"></i>Excel</button>
+            <button type="button" class="btn tips-log-pdf" disabled="@(!CanExport)" @onclick="PrintAsync"><i class="ri-file-pdf-2-line me-2" aria-hidden="true"></i>PDF</button>
+        </div>
+    </div>
+    <p class="tips-log-limit">Se consultan hasta @TipRange.MaxDays días, contando hoy.</p>
+    @if (_failure is not null) { <LoadError What="el historial de propinas" Failure="_failure" OnRetry="LoadAsync" /> }
+    else if (_loading) { <Skeleton Shape="SkeletonShape.Table" Label="Cargando el historial de propinas…" Title="Historial" Columns="@Columns" /> }
+    else
+    {
+        <KpiGrid Label="Resumen de propinas">
+            <KpiCard Label="Propinas" Icon="ti ti-coins" Tone="KpiTone.Neutral" Value="@T.Money(_range.Pool)" Period="@Period" Caption="@T.Count(_range.Lines.Count, "cuenta con propina", "cuentas con propina")" />
+            <KpiCard Label="Terminal" Icon="ti ti-credit-card" Tone="KpiTone.Neutral" Value="@T.Money(_range.Card)" Period="@Period" Caption="Entró al banco" />
+            <KpiCard Label="Efectivo" Icon="ti ti-cash" Tone="KpiTone.Neutral" Value="@T.Money(_range.Cash)" Period="@Period" Caption="Entró a la caja" />
+            <KpiCard Label="Repartido" Icon="ti ti-circle-check" Tone="KpiTone.Neutral" Value="@T.Money(_range.PaidOut)" Period="@Period" Caption="@T.Count(_range.Payouts.Count, "reparto", "repartos")" />
+        </KpiGrid>
+        @if (_range.IsEmpty)
+        {
+            <div class="tips-log-empty"><EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Payments" Title="No hubo propinas en estos días" Text="Elige otras fechas para ver lo que dejó cada cuenta y cómo se repartió." /></div>
+        }
+        else
+        {
+            <div class="card custom-card mb-0">
+                <div class="card-header justify-content-between"><div class="card-title">Lo que dejó cada cuenta</div><span class="text-muted fs-12">@Lines.RangeLabel</span></div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table text-nowrap table-hover mb-0">
+                            <thead><tr>@foreach (var column in Columns) { <th scope="col" class="@(column is "Terminal" or "Efectivo" ? "text-end" : null)">@column</th> }</tr></thead>
+                            <tbody>
+                                @foreach (var line in Lines.Items)
+                                {
+                                    <tr @key="line.CheckId"><td>@T.Moment(line.ClosedAtUtc, Clock)</td><td class="fw-semibold">@line.Table</td><td>@line.Code</td><td>@line.ServedByName</td><td class="text-end">@(line.Card > 0 ? T.Money(line.Card) : "—")</td><td class="text-end">@(line.Cash > 0 ? T.Money(line.Cash) : "—")</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <TablePager TItem="TipLine" Slice="Lines" Label="Páginas de las cuentas con propina" PageChanged="@(page => _linePage = page)" />
+                </div>
+            </div>
+            @if (_range.Payouts.Count > 0)
+            {
+                <div class="card custom-card mb-0">
+                    <div class="card-header justify-content-between"><div class="card-title">Repartos registrados</div><span class="text-muted fs-12">@Payouts.RangeLabel</span></div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead><tr><th scope="col">Fecha</th><th scope="col">Método</th><th scope="col">Quién recibió</th><th scope="col" class="text-end">Total</th></tr></thead>
+                                <tbody>
+                                    @foreach (var payout in Payouts.Items)
+                                    {
+                                        <tr @key="payout.Id"><td class="text-nowrap">@T.Moment(payout.CreatedAtUtc, Clock)</td><td class="text-nowrap">@T.Method(payout.Method)</td><td>@T.Shares(payout)</td><td class="text-end fw-semibold">@T.Money(payout.Total)</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <TablePager TItem="TipPayoutView" Slice="Payouts" Label="Páginas de los repartos" PageChanged="@(page => _payoutPage = page)" />
+                    </div>
+                </div>
+            }
+        }
+    }
+    @if (_printing) { <TipsSheet Id="tips-print" Range="_range" Clock="Clock" /> }
+</section>
+
+@code {
+    private const int PageSize = 10;
+    private static readonly int[] Spans = [7, 30, TipRange.MaxDays];
+    private static readonly string[] Columns = ["Fecha", "Mesa", "Cuenta", "Cobró", "Terminal", "Efectivo"];
+
+    private readonly LatestLoad _loads = new();
+    private TipRange _range = new(default, default, [], []);
+    private DateOnly _today, _from, _to;
+    private int _linePage = 1, _payoutPage = 1;
+    private bool _loading = true, _printing, _exporting;
+    private LoadFailure? _failure;
+
+    private PageSlice<TipLine> Lines => PageSlice<TipLine>.Of(_range.Lines, _linePage, PageSize);
+
+    private PageSlice<TipPayoutView> Payouts => PageSlice<TipPayoutView>.Of(_range.Payouts, _payoutPage, PageSize);
+
+    private bool CanExport => !_loading && !_exporting && _failure is null && !_range.IsEmpty;
+
+    private string Period => _from == _to ? T.Day(_from) : $"{_to.DayNumber - _from.DayNumber + 1} días";
+
+    private bool IsSpan(int days) => _to == _today && _from == _today.AddDays(1 - days);
+
+    protected override Task OnInitializedAsync()
+    {
+        _today = Desk.Today;
+        return PickSpanAsync(30);
+    }
+
+    private Task PickSpanAsync(int days)
+    {
+        _today = Desk.Today;
+        return PickAsync(_today.AddDays(1 - days), _today);
+    }
+
+    private Task PickAsync(DateOnly from, DateOnly to)
+    {
+        (_from, _to) = (from, to);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _failure = null;
+        var (from, to) = (_from, _to);
+        await _loads.RunAsync(async ticket =>
+        {
+            try
+            {
+                var range = await Desk.TipRangeAsync(from, to);
+                if (!ticket.IsCurrent) return;
+                _range = range;
+                _linePage = _payoutPage = 1;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && ticket.IsCurrent)
+            {
+                _failure = Log.ReportLoad(ex, "el historial de propinas");
+            }
+
+            if (ticket.IsCurrent) _loading = false;
+        });
+    }
+
+    private async Task ExportAsync()
+    {
+        if (!CanExport) return;
+        _exporting = true;
+        try
+        {
+            var name = $"propinas-{_range.From:yyyy-MM-dd}-a-{_range.To:yyyy-MM-dd}.xlsx";
+            await Js.InvokeVoidAsync("auraStayDownloadBytes", name, Convert.ToBase64String(TipWorkbook.Build(_range, Clock)),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            Toasts.Success($"Propinas descargadas como {name}.");
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or JSDisconnectedException))
+        {
+            Toasts.Error(Log.ReportAction(ex));
+        }
+        finally { _exporting = false; }
+    }
+
+    private async Task PrintAsync()
+    {
+        if (!CanExport) return;
+        _exporting = _printing = true;
+        StateHasChanged();
+        await Task.Yield();
+        try
+        {
+            await Js.InvokeVoidAsync("auraStayPrint", Timeout.InfiniteTimeSpan, "tips-print");
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or JSDisconnectedException))
+        {
+            Toasts.Error(Log.ReportAction(ex));
+        }
+        finally { _exporting = _printing = false; }
+    }
+}

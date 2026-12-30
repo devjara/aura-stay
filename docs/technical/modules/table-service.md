@@ -79,6 +79,30 @@ Además de lo pendiente y lo que está en cocina, cuenta lo servido, los choques
 
 «Servir todo» deja en cocina lo que choca con una alergia. Eso se sirve uno por uno, con `confirmClash`.
 
+### `TableJoinStore` · 30 de diciembre de 2026
+
+**Qué es una mesa física.** AuraStay cuenta personas, no mesas con número. `RestaurantReservations.TableSizes` guarda cuántas personas van en cada mesa que se junta para un grupo («4,4,4»). Vacío quiere decir que nadie lo dijo: `TableLayout.Of` propone una mesa por cada cuatro personas. Se guardan los tamaños y no solo cuántas son porque unas mesas que ya tenían gente pueden quedar disparejas («2,4,4»). Si después cambia el número de personas y los tamaños ya no suman, se reparte de nuevo en las mismas mesas.
+
+#### `JoinAsync()`
+
+La primera mesa de la lista recibe a las demás, en una sola transacción:
+
+- Toma el turno (`DbLocks.Table`) de todas, siempre en el mismo orden, para que dos meseros que juntan las mismas mesas al revés no se bloqueen.
+- Las sillas se numeran de corrido. Cada platillo y cada alergia sigue con su silla. Una alergia de «toda la mesa» pasa a cada silla de esa mesa y no a las de las otras.
+- La mesa que se junta queda como `released`, con `JoinedIntoId` y `JoinedFirstSeat`. Es un estado que ya existía, así que una versión anterior de la aplicación también la lee y no la cuenta como ocupada. Conserva su nombre, sus personas y su estancia: de ahí sale quién estaba en qué sillas. No aparece en Servicio, Reservas de mesa ni el panel, para no contar dos veces a las mismas personas.
+- Las cuentas cobradas pasan con sus platillos. «Silla 2» cambia al número nuevo. Las abiertas se rehacen: una por grupo (`SplitMode.Tables`, lo que se propone) o una sola.
+- No se junta una mesa pagada, sin sentar, de otro restaurante o de otro día, ni si pasan de 40 personas o de 10 mesas.
+- Abrir una mesa que ya se juntó lleva a la que tiene su comanda (`TableOrderStore.GetAsync`). Así siguen sirviendo los avisos y enlaces anteriores.
+- No hay un botón para separarlas: al cobrar, «Por mesa» divide la cuenta.
+
+#### `ArrangeAsync()`
+
+Cambia en cuántas mesas se dibuja y se sienta un grupo. No toca la comanda. No aplica a mesas que se juntaron ya con gente, porque la cuenta de cada una depende de sus sillas.
+
+#### A qué folio va una cuenta
+
+`TableView.FolioOf` busca la estancia de quienes están sentados en las sillas de la cuenta, no la de la mesa que recibió. Si hay una sola estancia, se puede cargar a ella, aunque también haya externos. Si hay dos o más, no se adivina: no se ofrece el folio y la pantalla propone repartir por mesa. `PayAsync` lo vuelve a comprobar.
+
 ### `TableCheckStore`
 
 #### `SplitAsync()`
@@ -136,6 +160,8 @@ Todas están en [`Features/Restaurant/TableService/`](../../../src/AuraStay.Web/
 
 ### `ServiceTableDirectory.razor`
 
+Desde el 30 de diciembre de 2026 cada mesa lleva un dibujo pequeño (`TableGlyph`) con el color de cada silla. Sale de `TableSummary.Seats`, calculado con las mismas consultas que ya hacía la lista.
+
 La lista de mesas del turno. Las fichas salen de `TableSummary`: `Clashes`, `Pending`, `InKitchen` y `AllServed`. Ya no usa las ilustraciones `table-*.webp`. El filtro «Por llegar» junta Por confirmar y Confirmada.
 
 ### `ServiceWorkspace.razor`
@@ -143,7 +169,9 @@ La lista de mesas del turno. Las fichas salen de `TableSummary`: `Clashes`, `Pen
 Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permiso de edición, estado ocupado, silla que pide, selector de alergias, línea en confirmación y `UtcNow`; emite callbacks para las operaciones existentes.
 
 - **Encabezado:** restaurante y turno, nombre, personas y origen; a la derecha el estado y «Alergias de la mesa». Las alergias de toda la mesa salen en una fila debajo solo si hay alguna o si el selector está abierto.
-- **Pestañas de sillas:** «Toda la mesa» y una por silla, con su número de platillos y sus alergias. Son botones con `aria-pressed` en un grupo, no `role="tab"`: así no hace falta el manejo de flechas de un tablist. Elegir una silla también la vuelve la silla que pide en la carta. «Toda la mesa» no cambia la silla que pide.
+- **Dibujo de la mesa (`TableDrawing`, 30 dic 2026):** sustituye a las pestañas de sillas. Una silla por persona, vista desde arriba, con el color de lo que más urge (`SeatLook`): choque de alergia, por mandar, lista, en cocina, servida o sin pedir. El «!» marca una alergia aunque no haya choque. Cada silla es un botón con `aria-pressed` y dice en palabras cómo va. Elegirla también la vuelve la silla que pide en la carta; tocarla otra vez, o «Ver toda la mesa», vuelve a la mesa entera. Diseño en [`docs/design/illustrated-tables`](../../design/illustrated-tables/README.md).
+- **Mesas juntas:** se dibujan pegadas, con su letra, y pasan a otro renglón si no caben. Arriba se elige «Toda la mesa» o una de ellas; al elegir una se pide para su primera silla. En pantallas angostas las sillas no llevan texto y sale la leyenda de colores.
+- **Tamaño del dibujo:** depende de la altura de la pantalla (`--seat-w`), para dejar la comanda a la vista. Con más de seis sillas por lado se compacta y usa la leyenda. El total queda fijo abajo.
 - **Fila de la silla (de la opción B):** con una silla elegida se ven sus alergias y el botón «+ Alergia», que abre el mismo `FlagPicker`. Si otra silla tiene un platillo que choca, se avisa «Revisa también las otras sillas», porque la pestaña lo esconde.
 - **Comanda por estado:** tres grupos, «Por mandar a cocina», «En cocina» y «Servido», cada uno con su vacío explicado. Cada platillo lleva su silla (S1, S2…), nota, precio y su acción a la vista: quitar (un botón con icono) si no se ha mandado, «Servido» si está en cocina, con el segundo toque «Ya confirmé, servir» cuando choca. Lo que está en cocina dice «Mandado hace N min». El aviso de choque nombra la alergia y la silla. Lo último que se pidió va arriba.
 - **Colores de la pantalla (29 dic 2026):** «El color avisa», opción B de [`docs/design/service-colors`](../../design/service-colors/README.md). El fondo de la página es el del layout, igual en todo el sistema, y **no se toca**; el color fuerte aparece solo donde alguien tiene que actuar y se apaga en cero:
@@ -154,13 +182,21 @@ Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permi
   - Se definen en `Service.razor.css` y los heredan los paneles.
   - Los pasteles por zona que hubo antes el mismo día se descartaron: «no transmiten nada».
 - **Comanda en tres columnas:** «Mandar a cocina» y «Servir lo de cocina» están en su columna y no en el pie. Mandan toda la mesa aunque se mire una silla, y entonces el botón lo dice. Con menos de 480 px las columnas se apilan.
-- **Sin desplazar la página:** la comanda y la Carta miden lo que queda de pantalla (`100dvh - 21.5rem`, con un mínimo de 28rem). Si una columna no cabe, se desplaza solo su lista; el botón de la columna y el total siguen a la vista. Las tarjetas de arriba van en un renglón para dejarle sitio.
+- **Sin desplazar la página:** la comanda y la Carta miden lo que queda de pantalla (`100dvh - 21.5rem`, con un mínimo de 43.5rem desde el 30 de diciembre de 2026, para que quepan el dibujo de la mesa y las tres columnas). Si una columna no cabe, se desplaza solo su lista; el botón de la columna y el total siguen a la vista. Las tarjetas de arriba van en un renglón para dejarle sitio.
 - **Carta:** la ficha «Pidiendo: Silla N» reemplaza al selector «Para Silla N». Búsqueda sin acentos, filtros de dieta (Toda la carta, Sin mariscos, Sin gluten, Vegetariano) y, si la silla tiene alergias, la casilla «Ocultar lo que choca con sus alergias» (de la opción B), encendida de entrada. El contador dice cuántos platillos ocultó. Apagarla muestra los que chocan con su aviso. Cambiar de mesa limpia búsqueda, filtro, casilla, pestaña y vista móvil.
 - **Anchos:** por encima de 760 px del contenedor, comanda y carta (21.25 rem) conviven; por debajo se alternan con «Comanda» y «Carta · Silla N». Debajo de 480 px las pestañas van en un renglón con desplazamiento horizontal y la acción del platillo baja de renglón. El pulso usa la rejilla de `KpiGrid`, igual que las demás pantallas.
 - **Estados:** los filtros son rectángulos de esquinas de 8 px y 36 px de alto, no píldoras, con el número en su propia ficha. Los buscadores usan el foco nativo de `form-control`; el contorno de 3 px es solo para botones y enlaces. Un botón de contorno enfocado conserva su contorno; con el ratón encima, al pulsarlo o con `aria-expanded="true"` se rellena de verde con texto blanco. Antes se quedaba verde con el texto oscuro, porque la regla del color llevaba `!important`.
 - Fichas pastel con `color-mix` sobre `--custom-white`, texto en el tono del tema, para que el oscuro funcione sin reglas aparte. `FlagPicker.StandardButtons` se conserva.
 
+### `JoinTablesPanel.razor` y `WalkInPanel.razor` · juntar mesas
+
+- **Llega un grupo grande:** en «Sentar sin reserva», con más de cuatro personas se proponen las mesas, se pueden cambiar y se ve el dibujo. Si alguna mesa pasa de seis, sugiere agregar otra. Los tamaños se guardan también si el grupo pasa a la lista de espera.
+- **Ya están sentados:** «Juntar mesas» en la mesa abierta. El panel ocupa el lugar de la comanda, no es una página nueva. La mesa abierta es la que recibe a las demás. De entrada cada una conserva su cuenta.
+- **Más mesas:** la otra pestaña del panel, para una reserva o un grupo que ya está sentado.
+
 ### `Checks.razor` · `/restaurant/checks/{mesa}`
+
+- **«Por mesa» (30 dic 2026):** solo aparece si se juntaron mesas que ya estaban sentadas. Cada cuenta se llama «Mesa B · Ana Torres» y se carga al folio de su propia estancia.
 
 - **La forma de pagar:** al abrir, se deduce de las etiquetas de las cuentas que ya existen.
 - **La propina:** se elige en porcentaje (10, 15, 20 %) y se redondea a centavos.
@@ -169,9 +205,18 @@ Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permi
 ### `Tips.razor` · `/restaurant/tips`
 
 - Rediseño del 22 de diciembre de 2026: opción A de la maqueta [Propinas · propuesta](https://claude.ai/artifact/GyDd4awzzFFDhEFg8oXeKF), «Reparto en una vista». Sustituye la propuesta 3 del 11 de diciembre (bloque grande de saldo a la izquierda y tres estados vacíos con ilustración).
-- La cabecera conserva el título, la fecha y «Ir a Servicio». El selector de fecha sigue siendo `AppDatePicker`, con `Min = Max = Desk.Today`; el callback de la página también descarta otras fechas. Ya no se abre desde dentro del área de trabajo: se quitó `ChangeDay` junto con el estado vacío de las cuentas.
+- La cabecera lleva el título, la fecha y «Ir a Servicio» en color. Desde el 30 de diciembre de 2026 hay dos pestañas, «Hoy» e «Historial». «Hoy» ya no tiene selector de fecha porque solo se reparte el día en curso; al volver a ella después de medianoche, carga el día nuevo.
 - **La propuesta de reparto:** sale de `TableCheckRules.Suggest()`, que reparte en proporción a las cuentas cobradas. Al abrir, se marca a quien cobró cuentas ese día.
 - **El comando:** se genera una vez por reparto. Si se pulsa dos veces, no se reparte dos veces.
+
+### `TipsHistory.razor` y `TipsSheet.razor`
+
+- **Periodo:** 7, 30 o 90 días, o fechas propias con `AppDatePicker`. El límite es de `TipRange.MaxDays` (90) días contando hoy; lo valida también `TipPayoutStore.RangeAsync()`, no solo el calendario.
+- **Contenido:** cuatro tarjetas de resumen, las cuentas con propina y los repartos, del más reciente al más antiguo y con páginas de diez.
+- **Excel:** `TipWorkbook` arma tres hojas, Resumen, Cuentas y Repartos, con todo el periodo y no solo la página a la vista.
+- **PDF:** usa la impresión del navegador (`auraStayPrint`), como Reportes. Ahí se elige «Guardar como PDF». `TipsSheet` se pinta solo mientras se imprime y también lleva todo el periodo.
+- **Permiso:** consultar y exportar pide el de ver Restaurante; repartir sigue pidiendo Crítico.
+- Pruebas en `TipsHistoryTests` y el rango en `TableServiceSqlTests`.
 
 ### `TipsWorkspace.razor`
 
@@ -220,6 +265,12 @@ Sustituye a la del 16 de diciembre. Maqueta aprobada: https://claude.ai/artifact
 CSS aislado sobre la estructura aprobada de `Cuentas.dc.html`: superficies del tema, texto de lectura de 14 px, totales de 26 px, cuatro modos en escritorio/dos en tableta/uno en móvil estrecho y cuentas en dos/una columna. Los grupos A/B/C tienen color contenido, conservando siempre la letra escrita y el estado seleccionado. Navegación, elección de método/propina y cobro usan botones nativos del panel. El recibo usa la superficie de éxito y un icono; no se cambian cálculos, autorizaciones, porcentajes ni condiciones para cobrar. Los controles se bloquean durante la operación existente `_busy`.
 
 El bloque `@code` de `Checks` se conserva. La revisión de escenarios con cuentas y grupos se realiza con un host temporal en memoria; no se guardan consumos ni cobros en la propiedad local.
+
+### Mesas ilustradas y mesas juntas · 30 de diciembre de 2026
+
+- `TableLayoutTests`: el reparto de personas, los tamaños guardados, el color de cada silla, las cuentas por mesa y el folio, sin base.
+- `TableDrawingTests`: una silla por persona, la vista previa sin botones y lo que propone el panel de entrada.
+- `TableServiceSqlTests`: juntar tres mesas con una hospedada, juntar con parte ya pagada y volver a juntar, los rechazos, un grupo grande y dos meseros a la vez.
 
 ### [`tests/Restaurant/ServiceWorkspaceTests.cs`](../../../tests/AuraStay.Tests/Restaurant/ServiceWorkspaceTests.cs)
 

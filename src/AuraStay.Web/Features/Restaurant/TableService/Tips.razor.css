@@ -4,13 +4,9 @@
 .tips-kicker, .tips-heading p { color: var(--text-muted); font-size: .8125rem; }
 .tips-heading p { margin: 0; }
 .tips-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
-.tips-date { width: 13rem; }
-.tips-tools .btn-outline-primary { color: color-mix(in srgb, var(--primary-color) 35%, var(--default-text-color)) !important; }
-.tips-tools .btn-outline-primary:focus:not(:hover):not(:active) { background: transparent !important; box-shadow: none; }
-.tips-tools .btn-outline-primary:is(:hover, :active) { color: #fff !important; background: var(--primary-color) !important; }
+.tips-tabs { margin-bottom: 1rem; }
 .tips-page a:focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 3px; }
 @media (max-width: 575px) {
     .tips-heading h1 { font-size: 1.35rem; }
-    .tips-tools { width: 100%; }
-    .tips-date { flex: 1; min-width: 0; width: auto; }
+    .tips-tools, .tips-tools .btn { width: 100%; }
 }

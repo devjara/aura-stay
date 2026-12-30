@@ -3629,6 +3629,12 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
+                    b.Property<int?>("JoinedFirstSeat")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("JoinedIntoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("PartySize")
                         .HasColumnType("int");
 
@@ -3643,6 +3649,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("TableSizes")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
                     b.Property<TimeOnly>("TimeSlot")
                         .HasColumnType("time");
 
@@ -3650,10 +3660,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasIndex("BookingId");
 
+                    b.HasIndex("JoinedIntoId")
+                        .HasFilter("[JoinedIntoId] IS NOT NULL");
+
                     b.HasIndex("RestaurantId", "ReservationDate", "TimeSlot");
 
                     b.ToTable("RestaurantReservations", "restaurant", t =>
                         {
+                            t.HasCheckConstraint("CK_RestaurantReservations_Joined", "([JoinedIntoId] IS NULL AND [JoinedFirstSeat] IS NULL) OR ([JoinedIntoId] <> [Id] AND [JoinedFirstSeat] >= 1)");
+
                             t.HasCheckConstraint("CK_RestaurantReservations_Party", "[PartySize] >= 1");
                         });
                 });
@@ -6512,6 +6527,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.RestaurantReservation", null)
+                        .WithMany()
+                        .HasForeignKey("JoinedIntoId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Restaurant", null)
                         .WithMany()

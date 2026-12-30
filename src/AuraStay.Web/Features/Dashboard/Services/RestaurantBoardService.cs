@@ -43,7 +43,7 @@ public sealed class RestaurantBoardService(
         var last = today.AddDays(WeekDays - 1);
         var ahead = await db.RestaurantReservations.AsNoTracking()
             .Where(r => ids.Contains(r.RestaurantId) && r.ReservationDate >= today && r.ReservationDate <= last)
-            .Where(r => r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow && r.Status != TableStatus.Waiting)
+            .Where(r => r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow && r.Status != TableStatus.Waiting && r.JoinedIntoId == null)
             .GroupBy(r => r.ReservationDate)
             .Select(g => new { Day = g.Key, Covers = g.Sum(r => r.PartySize), Tables = g.Count() })
             .ToListAsync(ct);
@@ -69,7 +69,7 @@ public sealed class RestaurantBoardService(
         var head = await (
                 from r in db.RestaurantReservations.AsNoTracking()
                 join place in db.Restaurants.AsNoTracking() on r.RestaurantId equals place.Id
-                where r.Id == tableId && place.PropertyId == propertyId && !place.IsDeleted
+                where r.Id == tableId && place.PropertyId == propertyId && !place.IsDeleted && r.JoinedIntoId == null
                 select new { r.RestaurantId, r.ReservationDate, r.TimeSlot, place.Name })
             .FirstOrDefaultAsync(ct);
         if (head is null) return null;
@@ -104,7 +104,7 @@ public sealed class RestaurantBoardService(
                 join b in db.Bookings.AsNoTracking() on r.BookingId equals (Guid?)b.Id into stays
                 from b in stays.DefaultIfEmpty()
                 where restaurants.Contains(r.RestaurantId) && r.ReservationDate >= first && r.ReservationDate <= last
-                where r.Status != TableStatus.Waiting && (includeCancelled || r.Status != TableStatus.Cancelled)
+                where r.Status != TableStatus.Waiting && r.JoinedIntoId == null && (includeCancelled || r.Status != TableStatus.Cancelled)
                 orderby r.TimeSlot, r.GuestName
                 select new FloorTable(
                     r.Id,

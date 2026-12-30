@@ -28,6 +28,10 @@
 .walkin-room li[data-part=expected]::before { background: #74b8e4; }
 .walkin-room li[data-part=waiting]::before { background: var(--service-act); }
 .walkin-room li[data-part=free]::before { border-color: var(--text-muted); background: var(--custom-white); }
+.walkin-tables { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); align-items: center; gap: 1.25rem; }
+.walkin-tables > div { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+.walkin-tables > div > strong { font-size: .875rem; font-weight: 600; }
+.walkin-tables > div > span { color: var(--text-muted); font-size: .8125rem; }
 .walkin-reserved { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: .75rem 1rem; border-radius: .75rem; background: color-mix(in srgb, #f2be6e 28%, var(--custom-white)); }
 .walkin-reserved > i { font-size: 1.375rem; }
 .walkin-reserved > div { flex: 1 1 16rem; display: grid; gap: .125rem; font-size: .8125rem; }
@@ -36,7 +40,8 @@
 .walkin-actions > p { flex: 1 1 14rem; margin: 0; color: rgb(var(--danger-rgb)); font-size: .8125rem; }
 .walkin-actions > p[data-soft] { color: var(--default-text-color); }
 @media (max-width: 991.98px) {
-    .walkin { grid-template-columns: minmax(0, 1fr); padding: 1rem; }
+    .walkin, .walkin-tables { grid-template-columns: minmax(0, 1fr); }
+    .walkin { padding: 1rem; }
 }
 @media (max-width: 575.98px) {
     .walkin-fields { grid-template-columns: minmax(0, 1fr); }

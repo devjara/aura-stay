@@ -138,6 +138,29 @@ public sealed class ServiceWorkspaceTests
         });
     }
 
+    /// <summary>Tocar otra vez la silla elegida vuelve a la mesa entera, y en unas mesas juntas se puede ver una sola.</summary>
+    [Fact]
+    public async Task A_chair_toggles_and_a_joined_table_filters_its_lines()
+    {
+        var joined = Table() with { PartySize = 8, TableSizes = "4,4", Lines = [Line(1, "Rib eye", TableLineState.Pending), Line(6, "Pulpo", TableLineState.Pending)] };
+
+        await RenderAsync(joined, true, 1, async (html, harness, renderer) =>
+        {
+            Assert.Contains("2 mesas juntas", html());
+            Assert.Contains("Mandar a cocina (2)", html());
+            await renderer.Dispatcher.InvokeAsync(() => harness.PickSeatTab(1));
+            Assert.DoesNotContain("Pulpo</strong>", Lines(html()));
+            await renderer.Dispatcher.InvokeAsync(() => harness.PickSeatTab(1));
+            Assert.Contains("Pulpo</strong>", Lines(html()));
+            await renderer.Dispatcher.InvokeAsync(() => harness.PickTablePart(1));
+            Assert.Contains("Pulpo</strong>", Lines(html()));
+            Assert.DoesNotContain("Rib eye</strong>", Lines(html()));
+            Assert.Contains("Mandar toda la mesa (2)", html());
+        });
+
+        static string Lines(string html) => html.Split("class=\"service-groups\"")[1].Split("<footer")[0];
+    }
+
     /// <summary>
     /// El segundo toque para servir un platillo que choca solo cambia el botón
     /// de ese platillo.
@@ -205,10 +228,11 @@ public sealed class ServiceWorkspaceTests
             await renderer.Dispatcher.InvokeAsync(() => harness.SearchFor("sin coincidencia"));
             Assert.Contains("Ningún platillo coincide", html());
             await renderer.Dispatcher.InvokeAsync(() => harness.PickSeatTab(1));
+            Assert.Contains("Ver toda la mesa", html());
             await renderer.Dispatcher.InvokeAsync(() => harness.ReplaceView(Table() with { ReservationId = Guid.NewGuid(), PartySize = 1, Flags = new Dictionary<int, IReadOnlyList<DietFlag>>() }));
             Assert.Contains("Agregar Pulpo a Silla 1", html());
             Assert.DoesNotContain("Ningún platillo coincide", html());
-            Assert.Matches("<button[^>]*aria-pressed=\"true\"[^>]*><strong[^>]*>Toda la mesa</strong>", html());
+            Assert.DoesNotContain("Ver toda la mesa", html());
         });
     }
 
@@ -259,6 +283,7 @@ public sealed class ServiceWorkspaceTests
         public void ShowClashes() { typeof(ServiceWorkspace).GetMethod("ToggleHide", Private)!.Invoke(this, [new ChangeEventArgs { Value = false }]); StateHasChanged(); }
         public void FilterDiet(string key) { typeof(ServiceWorkspace).GetField("_diet", Private)!.SetValue(this, key); StateHasChanged(); }
         public void PickSeatTab(int seat) { typeof(ServiceWorkspace).GetMethod("PickTab", Private)!.Invoke(this, [seat]); StateHasChanged(); }
+        public void PickTablePart(int table) { typeof(ServiceWorkspace).GetMethod("PickPart", Private)!.Invoke(this, [table]); StateHasChanged(); }
         public void Confirm(Guid line) { ConfirmLine = line; StateHasChanged(); }
         public void ReplaceView(TableView view) { View = view; OnParametersSet(); StateHasChanged(); }
     }

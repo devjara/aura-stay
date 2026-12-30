@@ -919,6 +919,9 @@ escriben solo la subida y la baja del PDF, nunca la ficha del restaurante.
 | `DietaryNotes` | `string(500)?` | NULL | Alergias / sin gluten / vegano |
 | `Status` | `string(20)` | NOT NULL | `pending`, `confirmed`, `seated`, `cancelled`, `no_show`, `waiting`, `released` |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de registro |
+| `TableSizes` | `string(60)?` | NULL | Personas en cada mesa física: `4,4,4`. Migración `JoinedTables`, 30 dic 2026 |
+| `JoinedIntoId` | `Guid?` | **FK** → `restaurant.RestaurantReservations` (`Restrict`), **INDEX** filtrado | La mesa con la que se juntó y que lleva su comanda |
+| `JoinedFirstSeat` | `int?` | **CHECK**: solo con `JoinedIntoId`, desde 1 | En qué silla de esa mesa empieza el grupo |
 
 ### `restaurant.TableOrderLines` *(La comanda por silla; migración `RestaurantTableOrders`)* — 11 de diciembre de 2026
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

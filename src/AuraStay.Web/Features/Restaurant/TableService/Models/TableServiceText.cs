@@ -14,8 +14,19 @@ public static class TableServiceText
 
     public static string Time(TimeOnly time) => time.ToString("HH:mm", Mx);
 
-    public static string Time(DateTime utc, TimeProvider clock) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), clock.LocalTimeZone).ToString("HH:mm", Mx);
+    public static string Time(DateTime utc, TimeProvider clock) => Local(utc, clock).ToString("HH:mm", Mx);
+
+    /// <summary>El día y la hora locales: <c>29 dic 2026 · 17:37</c>.</summary>
+    public static string Moment(DateTime utc, TimeProvider clock) => Local(utc, clock).ToString("dd MMM yyyy · HH:mm", Mx);
+
+    public static string Day(DateOnly day) => day.ToString("dd MMM yyyy", Mx);
+
+    public static DateTime Local(DateTime utc, TimeProvider clock) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), clock.LocalTimeZone);
+
+    /// <summary>Quién recibió y cuánto, en una línea.</summary>
+    public static string Shares(TipPayoutView payout) =>
+        string.Join(" · ", payout.Shares.Where(s => s.Amount > 0).Select(s => $"{s.Name} {Money(s.Amount)}"));
 
     public static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 
@@ -40,6 +51,7 @@ public static class TableServiceText
         SplitMode.One => "Uno paga todo",
         SplitMode.Each => "Cada quien lo suyo",
         SplitMode.Groups => "Por grupos",
+        SplitMode.Tables => "Por mesa",
         _ => "Pago parcial"
     };
 
@@ -48,6 +60,7 @@ public static class TableServiceText
         SplitMode.One => "Una sola cuenta con todas las sillas.",
         SplitMode.Each => "Una cuenta por silla.",
         SplitMode.Groups => "Se reparten las sillas en dos o tres cuentas.",
+        SplitMode.Tables => "Cada grupo de las mesas juntas paga lo suyo.",
         _ => "Paga una parte ahora; las demás sillas siguen pendientes."
     };
 

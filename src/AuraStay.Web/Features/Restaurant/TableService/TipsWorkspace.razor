@@ -10,7 +10,7 @@
 
     @if (Day.Lines.Count == 0 && Day.Payouts.Count == 0)
     {
-        <EmptyState Art="EmptyArt.Payments" Kind="EmptyKind.NoneInPeriod" Title="Todavía no hay propinas este día" Text="Cuando una cuenta se cierre con propina, aquí verás lo que dejó cada mesa y podrás repartirlo al equipo. Cada reparto sale de la caja como salida registrada." Size="EmptySize.Page" Icon="ti ti-coins" Action="Ir a Servicio" ActionIcon="ti ti-arrow-right" Href="/restaurant/service" />
+        <EmptyState Art="EmptyArt.Payments" Kind="EmptyKind.NoneInPeriod" Title="Todavía no hay propinas este día" Text="Cuando una cuenta se cierre con propina, aquí verás lo que dejó cada mesa y podrás repartirlo al equipo. Cada reparto sale de la caja como salida registrada." Size="EmptySize.Page" Icon="ti ti-coins"><a class="btn btn-primary" href="/restaurant/service"><i class="ti ti-tools-kitchen-2 me-2" aria-hidden="true"></i>Ir a Servicio</a></EmptyState>
     }
     else
     {

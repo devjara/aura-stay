@@ -3,7 +3,7 @@ using AuraStay.Web.Common.Domain;
 namespace AuraStay.Web.Features.Restaurant.TableService.Models;
 
 /// <summary>Quien llega sin reserva: alguien de fuera, con su nombre y teléfono, o una estancia en casa.</summary>
-public sealed record Arrival(int People, string? Name, string? Phone = null, Guid? BookingId = null);
+public sealed record Arrival(int People, string? Name, string? Phone = null, Guid? BookingId = null, int? Tables = null);
 
 /// <summary>La mesa que una estancia ya reservó para hoy y todavía no se sienta.</summary>
 public sealed record ReservedTable(Guid Id, TimeOnly Time, int People);

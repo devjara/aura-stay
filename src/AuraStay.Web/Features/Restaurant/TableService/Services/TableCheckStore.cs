@@ -14,7 +14,9 @@ namespace AuraStay.Web.Features.Restaurant.TableService.Services;
 /// </summary>
 public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, TimeProvider clock, ILogger<TableCheckStore> log)
 {
-    private const int CodeAttempts = 4;
+    internal const int CodeAttempts = 4;
+
+    public const string SeveralStaysMessage = "En esta cuenta hay más de una estancia: repártela por mesa para cargar cada parte a su folio.";
 
     public const string RaceMessage = "Alguien más cobró o cambió esta cuenta hace un instante. Actualiza la mesa.";
 
@@ -31,46 +33,9 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
             var view = await TableOrderStore.ReadAsync(db, propertyId, reservationId, ct)
                 ?? throw new InvalidOperationException("Esa mesa no existe.");
 
-            var closed = view.Checks.Where(c => c.IsClosed).Select(c => c.Id).ToHashSet();
-            var open = view.Lines.Where(l => l.State != TableLineState.Cancelled && (l.CheckId is null || !closed.Contains(l.CheckId.Value))).ToList();
-            var plan = TableCheckRules.Plan(request, [.. open.Select(l => l.Seat)]);
-
             try
             {
-                var stale = view.Checks.Where(c => !c.IsClosed).Select(c => c.Id).ToList();
-                await db.TableOrderLines.IgnoreQueryFilters()
-                    .Where(l => l.RestaurantReservationId == reservationId && l.TableCheckId != null && stale.Contains(l.TableCheckId.Value))
-                    .ExecuteUpdateAsync(s => s.SetProperty(l => l.TableCheckId, (Guid?)null), ct);
-                await db.TableChecks.IgnoreQueryFilters().Where(c => stale.Contains(c.Id)).ExecuteDeleteAsync(ct);
-
-                var codes = await db.TableChecks.IgnoreQueryFilters().AsNoTracking()
-                    .Where(c => c.PropertyId == propertyId).Select(c => c.Code).ToListAsync(ct);
-                var now = clock.GetUtcNow().UtcDateTime;
-
-                foreach (var (label, seats) in plan)
-                {
-                    var code = TableCheckRules.NextCode(codes);
-                    codes.Add(code);
-
-                    var check = new E.TableCheck
-                    {
-                        Id = Guid.CreateVersion7(),
-                        PropertyId = propertyId,
-                        RestaurantReservationId = reservationId,
-                        Code = code,
-                        Label = label,
-                        Billing = view.BookingId is null ? TableCheckBilling.Pos : TableCheckBilling.Room,
-                        CreatedAtUtc = now
-                    };
-
-                    db.TableChecks.Add(check);
-                    await db.SaveChangesAsync(ct);
-
-                    var ids = open.Where(l => seats.Contains(l.Seat)).Select(l => l.Id).ToList();
-                    await db.TableOrderLines.IgnoreQueryFilters().Where(l => ids.Contains(l.Id))
-                        .ExecuteUpdateAsync(s => s.SetProperty(l => l.TableCheckId, check.Id), ct);
-                }
-
+                await RebuildAsync(db, propertyId, view, request, clock.GetUtcNow().UtcDateTime, ct);
                 await tx.CommitAsync(ct);
             }
             catch (DbUpdateException ex) when (attempt < CodeAttempts && IsDuplicate(ex))
@@ -80,6 +45,49 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
             }
 
             return (await TableOrderStore.ReadAsync(db, propertyId, reservationId, ct))!;
+        }
+    }
+
+    /// <summary>
+    /// Rehace las cuentas abiertas de una mesa según el reparto, dentro de la transacción que ya tiene el turno de la mesa.
+    /// </summary>
+    internal static async Task RebuildAsync(AppDbContext db, Guid propertyId, TableView view, SplitRequest request, DateTime now, CancellationToken ct)
+    {
+        var closed = view.Checks.Where(c => c.IsClosed).Select(c => c.Id).ToHashSet();
+        var open = view.Lines.Where(l => l.State != TableLineState.Cancelled && (l.CheckId is null || !closed.Contains(l.CheckId.Value))).ToList();
+        var plan = TableCheckRules.Plan(request, [.. open.Select(l => l.Seat)], view);
+
+        var stale = view.Checks.Where(c => !c.IsClosed).Select(c => c.Id).ToList();
+        await db.TableOrderLines.IgnoreQueryFilters()
+            .Where(l => l.RestaurantReservationId == view.ReservationId && l.TableCheckId != null && stale.Contains(l.TableCheckId.Value))
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.TableCheckId, (Guid?)null), ct);
+        await db.TableChecks.IgnoreQueryFilters().Where(c => stale.Contains(c.Id)).ExecuteDeleteAsync(ct);
+
+        var codes = await db.TableChecks.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.PropertyId == propertyId).Select(c => c.Code).ToListAsync(ct);
+
+        foreach (var (label, seats) in plan)
+        {
+            var code = TableCheckRules.NextCode(codes);
+            codes.Add(code);
+
+            var check = new E.TableCheck
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = propertyId,
+                RestaurantReservationId = view.ReservationId,
+                Code = code,
+                Label = label,
+                Billing = view.FolioOf(seats) is null ? TableCheckBilling.Pos : TableCheckBilling.Room,
+                CreatedAtUtc = now
+            };
+
+            db.TableChecks.Add(check);
+            await db.SaveChangesAsync(ct);
+
+            var ids = open.Where(l => seats.Contains(l.Seat)).Select(l => l.Id).ToList();
+            await db.TableOrderLines.IgnoreQueryFilters().Where(l => ids.Contains(l.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.TableCheckId, check.Id), ct);
         }
     }
 
@@ -147,7 +155,13 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
 
         if (payment.Billing == TableCheckBilling.Room)
         {
-            var booking = check.Reservation?.BookingId is { } bookingId
+            var view = (await TableOrderStore.ReadAsync(db, propertyId, table, ct))!;
+            var seats = lines.Select(l => l.Seat).ToList();
+
+            if (view.FolioOf(seats) is null && seats.Exists(s => view.GroupOf(s).BookingId is not null))
+                throw new InvalidOperationException(SeveralStaysMessage);
+
+            var booking = view.FolioOf(seats)?.BookingId is { } bookingId
                 ? await db.Bookings.IgnoreQueryFilters().FirstOrDefaultAsync(b => b.Id == bookingId && b.PropertyId == propertyId, ct)
                 : null;
 
@@ -205,6 +219,6 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
         return (await TableOrderStore.ReadAsync(db, propertyId, check.RestaurantReservationId, ct))!;
     }
 
-    private static bool IsDuplicate(DbUpdateException ex) =>
+    internal static bool IsDuplicate(DbUpdateException ex) =>
         ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 };
 }

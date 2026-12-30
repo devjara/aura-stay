@@ -76,6 +76,35 @@ public sealed record TableView(
         }
     }
 
+    /// <summary>Cuántas personas van en cada mesa física, como se guardó; <c>null</c> si nadie lo ha dicho.</summary>
+    public string? TableSizes { get; init; }
+
+    /// <summary>Los grupos que ya estaban sentados y se juntaron a esta mesa.</summary>
+    public IReadOnlyList<SeatedGroup> Joined { get; init; } = [];
+
+    /// <summary>Las mesas físicas, con las personas de cada una.</summary>
+    public IReadOnlyList<int> Tables => TableLayout.Of(TableSizes, PartySize);
+
+    /// <summary>Todos los grupos por orden de silla: el que recibió y los que se le juntaron.</summary>
+    public IReadOnlyList<SeatedGroup> Groups =>
+        [new(1, Math.Max(1, PartySize - Joined.Sum(g => g.People)), GuestName, BookingId, Unit), .. Joined.OrderBy(g => g.FirstSeat)];
+
+    /// <summary>El grupo de una silla.</summary>
+    public SeatedGroup GroupOf(int seat) => Groups.LastOrDefault(g => g.FirstSeat <= seat) ?? Groups[0];
+
+    /// <summary>
+    /// La estancia a la que se puede cargar lo de estas sillas; <c>null</c> si nadie se hospeda o si son de más de una.
+    /// </summary>
+    public SeatedGroup? FolioOf(IEnumerable<int> seats)
+    {
+        var stays = seats.Select(GroupOf).Where(g => g.BookingId is not null).DistinctBy(g => g.BookingId).ToList();
+        return stays.Count == 1 ? stays[0] : null;
+    }
+
+    /// <summary>Cómo va cada silla, para dibujarla.</summary>
+    public IReadOnlyList<SeatLook> Seats => SeatLook.All(PartySize, Flags,
+        Lines.Select(l => new SeatDish(l.Seat, l.State, l.IsReady, l.HasClash, l.Quantity)));
+
     /// <summary>Los platillos que acaba de mover la operación que devolvió esta vista: los mandados o los marcados listos.</summary>
     public IReadOnlyList<TableLineView> Moved { get; init; } = [];
 
@@ -100,7 +129,10 @@ public enum SplitMode
     Groups,
 
     /// <summary>Unas sillas pagan ahora y las demás quedan pendientes.</summary>
-    Partial
+    Partial,
+
+    /// <summary>Cada grupo de unas mesas juntas paga lo de sus sillas.</summary>
+    Tables
 }
 
 /// <summary>
@@ -161,6 +193,15 @@ public sealed record TableSummary(
     string? Unit = null,
     int Ready = 0)
 {
+    /// <summary>Cuántas personas van en cada mesa física, como se guardó.</summary>
+    public string? TableSizes { get; init; }
+
+    /// <summary>Cómo va cada silla; vacío si no se ha pedido nada.</summary>
+    public IReadOnlyList<SeatLook> Seats { get; init; } = [];
+
+    /// <summary>Las mesas físicas, con las personas de cada una.</summary>
+    public IReadOnlyList<int> Tables => TableLayout.Of(TableSizes, PartySize);
+
     /// <summary>Ya pagó todo y la mesa quedó libre.</summary>
     public bool IsReleased => Status == TableStatus.Released || (Status == TableStatus.Seated && Settled);
 
