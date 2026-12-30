@@ -189,6 +189,8 @@ La ficha a todo el ancho cuando hay **un solo** restaurante activo. Con uno no h
 
 **Mesas sin reserva.** Servicio guarda la hora exacta en que se sentaron, por ejemplo 13:59. `SlotPlan.SlotOf` las cuenta en el horario que ya empezó, las 13:00, si no hace más de una hora. Usan la misma regla el aforo, el control de cupo al guardar y la agenda por turno; antes las tres comparaban horas iguales y esa mesa no ocupaba lugar. La hora guardada no cambia.
 
+**Mesas que se alargan.** `SlotPlan.StaysInto` suma al horario en curso las mesas sentadas en otra hora que no se han liberado, y vale para el aforo, la agenda y el control al guardar. Solo si la fecha es hoy, y nunca en los horarios que faltan: no se sabe cuándo se irán. `SlotCapacity.Staying` dice cuántas personas son y las pantallas lo escriben («5 siguen de otra hora») para que la cifra se entienda.
+
 ### [`Features/Restaurant/TableBookings/Services/TableBookingRules.cs`](../../../src/AuraStay.Web/Features/Restaurant/TableBookings/Services/TableBookingRules.cs)
 
 #### `TableBookingRules`

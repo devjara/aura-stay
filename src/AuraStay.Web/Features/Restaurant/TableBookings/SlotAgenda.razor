@@ -77,7 +77,7 @@
                                     <span class="fw-semibold fs-12 d-block @slot.Capacity.TextClass">
                                         @slot.Capacity.RemainingLabel
                                     </span>
-                                    <span class="text-muted fs-11">@slot.Capacity.Meter</span>
+                                    <span class="text-muted fs-11">@slot.Capacity.Meter@(slot.Capacity.StayingLabel is { } staying ? $" · {staying}" : "")</span>
                                 </div>
 
                                 <div class="progress progress-sm flex-shrink-0"

@@ -127,6 +127,29 @@ public class TableBookingTests
     }
 
     /// <summary>
+    /// Una mesa que se alarga resta lugares en el horario en curso, pero no en los que faltan ni en otro día.
+    /// </summary>
+    [Fact]
+    public void A_table_still_seated_takes_seats_in_the_seating_under_way()
+    {
+        var venue = VenueWith(20, new VenueSchedule(MealTags.Dinner, EveryDay, At(18, 0), At(22, 0)));
+        TableBooking[] day =
+        [
+            BookingWith(TableStatus.Seated, 5) with { Slot = At(18, 10) },
+            BookingWith(TableStatus.Released, 4) with { Slot = At(18, 10) },
+            BookingWith(TableStatus.Confirmed, 3) with { Slot = At(18, 0) },
+            BookingWith(TableStatus.Seated, 2) with { Slot = At(20, 15) }
+        ];
+
+        var slots = TableBookingRules.Slots(venue, day[0].Date, day, At(20, 30));
+
+        Assert.Equal([8, 0, 7, 0], slots.Select(s => s.Booked));
+        Assert.Equal([0, 0, 5, 0], slots.Select(s => s.Staying));
+        Assert.Equal("5 siguen de otra hora", slots[2].StayingLabel);
+        Assert.Equal([8, 0, 2, 0], TableBookingRules.Slots(venue, day[0].Date, day, null).Select(s => s.Booked));
+    }
+
+    /// <summary>
     /// Una hora que ningún turno cubre no pertenece a ninguno.
     /// </summary>
     [Fact]
