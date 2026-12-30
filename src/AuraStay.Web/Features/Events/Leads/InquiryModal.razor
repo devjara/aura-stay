@@ -1,7 +1,6 @@
-@using FlatpickrBlazor
-@using FlatpickrBlazor.Components
 @using AuraStay.Web.Common.Domain
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Common.Ui.Forms
 
 @if (_overlay.IsMounted)
 {
@@ -48,9 +47,10 @@
                                 <div class="inquiry-editor-fields">
                                     <div>
                                         <label class="form-label" for="iq-title">Título del evento <span class="inquiry-editor-required">Obligatorio</span></label>
-                                        <input id="iq-title" type="text" class="form-control"
+                                        <input id="iq-title" type="text" class="@FieldClass("title", _title, LeadRules.TitleProblem(_title))" @onblur="@(() => _touched.Add("title"))"
                                                placeholder="Ej. Boda Familia Rivera" maxlength="180" aria-required="true"
                                                value="@_title" @oninput="OnTitleInput" />
+                                        @Message("title", LeadRules.TitleProblem(_title))
                                     </div>
                                     <div class="inquiry-editor-pair">
                                         <div>
@@ -63,11 +63,20 @@
                                             </select>
                                         </div>
                                         <div>
-                                            <label class="form-label" for="iq-date">Fecha deseada</label>
-                                            <Flatpickr id="iq-date" class="form-control" placeholder="Elige el día"
-                                                       Options="_dateOptions" OnChange="OnDateChanged" />
+                                            <label class="form-label" for="iq-date-display">Fecha deseada</label>
+                                            <AppDatePicker Id="iq-date" Label="Fecha deseada" Value="_date" Min="FirstDay" Disabled="_saving" ValueChanged="OnDateChanged" />
                                         </div>
                                     </div>
+                                    @if (_type == PrivateEventType.Other)
+                                    {
+                                        <div>
+                                            <label class="form-label" for="iq-custom">¿Qué evento es? <span class="inquiry-editor-required">Obligatorio</span></label>
+                                            <input id="iq-custom" type="text" class="@FieldClass("custom", _customType, CustomTypeProblem)" @onblur="@(() => _touched.Add("custom"))"
+                                                   placeholder="Ej. Bautizo, retiro de yoga, sesión de fotos" maxlength="@LeadRules.CustomTypeMax" aria-required="true"
+                                                   @bind="_customType" @bind:event="oninput" />
+                                            @Message("custom", CustomTypeProblem)
+                                        </div>
+                                    }
                                     <div class="inquiry-editor-pair">
                                         <div>
                                             <label class="form-label" for="iq-nights">Noches de hospedaje</label>
@@ -113,22 +122,25 @@
                                 <div class="inquiry-editor-fields">
                                     <div>
                                         <label class="form-label" for="iq-client">Nombre del cliente <span class="inquiry-editor-required">Obligatorio</span></label>
-                                        <input id="iq-client" type="text" class="form-control" autocomplete="name"
+                                        <input id="iq-client" type="text" class="@FieldClass("client", _clientName, LeadRules.ClientProblem(_clientName))" autocomplete="off" @onblur="@(() => _touched.Add("client"))"
                                                placeholder="Ej. Sofía Rivera" maxlength="150" aria-required="true"
                                                value="@_clientName" @oninput="OnClientNameInput" />
+                                        @Message("client", LeadRules.ClientProblem(_clientName))
                                     </div>
                                     <div class="inquiry-editor-pair">
                                         <div>
                                             <label class="form-label" for="iq-email">Correo electrónico <span class="inquiry-editor-required">Obligatorio</span></label>
-                                            <input id="iq-email" type="email" class="form-control" autocomplete="email"
+                                            <input id="iq-email" type="email" class="@FieldClass("email", _email, LeadRules.EmailProblem(_email))" autocomplete="off" @onblur="@(() => _touched.Add("email"))"
                                                    placeholder="cliente@ejemplo.com" maxlength="150" aria-required="true"
                                                    value="@_email" @oninput="OnEmailInput" />
+                                            @Message("email", LeadRules.EmailProblem(_email))
                                         </div>
                                         <div>
                                             <label class="form-label" for="iq-phone">Teléfono / WhatsApp <span class="inquiry-editor-optional">Opcional</span></label>
-                                            <input id="iq-phone" type="tel" class="form-control" autocomplete="tel"
+                                            <input id="iq-phone" type="tel" class="@FieldClass("phone", _phone, LeadRules.PhoneProblem(_phone))" autocomplete="off" @onblur="@(() => _touched.Add("phone"))"
                                                    placeholder="+52 998 000 0000" maxlength="40"
                                                    value="@_phone" @oninput="OnPhoneInput" />
+                                            @Message("phone", LeadRules.PhoneProblem(_phone))
                                         </div>
                                     </div>
                                     <div>
@@ -158,7 +170,7 @@
                                                 <option value="@person.Id" @key="person.Id">@person.Name</option>
                                             }
                                         </select>
-                                        <p id="iq-coordinator-help" class="inquiry-editor-help">La persona que dará seguimiento al cliente.</p>
+                                        <p id="iq-coordinator-help" class="inquiry-editor-help">Dará seguimiento al cliente y le llegan los avisos de este evento.</p>
                                     </div>
                                 </div>
                             </section>
@@ -194,9 +206,10 @@
                 </div>
 
                 <div class="modal-footer">
+                    @if (Problem is { } problem) { <span class="inquiry-editor-missing">@problem</span> }
                     <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
                     <button type="button" class="btn btn-primary"
-                            disabled="@(_saving || _title.Trim().Length == 0)" @onclick="SubmitAsync">
+                            disabled="@(_saving || Problem is not null)" @onclick="SubmitAsync">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status">
@@ -222,6 +235,10 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<Coordinator> Coordinators { get; set; } = [];
 
+    /// <summary>El primer día que se puede pedir.</summary>
+    [Parameter]
+    public DateOnly Today { get; set; }
+
     /// <summary>Fecha con la que arranca un alta nueva.</summary>
     [Parameter]
     public DateOnly DefaultDate { get; set; }
@@ -237,14 +254,15 @@
     [Parameter]
     public Func<InquiryDraft, Task<string?>>? OnSubmit { get; set; }
 
-    /// <summary>Busca la boda que ya ocupe esa fecha, para el aviso en vivo.</summary>
+    /// <summary>Busca el evento que ya aparte esa fecha, para el aviso en vivo.</summary>
     [Parameter]
     public Func<DateOnly, Guid?, Task<WeddingClash?>>? LookupClash { get; set; }
 
     private OverlayAnimator _overlay = null!;
-    private FlatpickrOptions _dateOptions = new();
+    private readonly HashSet<string> _touched = [];
 
     private string _title = "";
+    private string _customType = "";
     private string _clientName = "";
     private string _email = "";
     private string _phone = "";
@@ -264,6 +282,24 @@
     private string? _error;
 
     private bool IsEditing => Editing is not null;
+
+    /// <summary>Hoy, o la fecha que ya tenía si es anterior.</summary>
+    private DateOnly FirstDay => Editing is { } row && row.DesiredDate < Today ? row.DesiredDate : Today;
+
+    private string? CustomTypeProblem => LeadRules.CustomTypeProblem(_type, _customType);
+
+    private InquiryDraft Draft => new(Editing?.Id, _title, _type, _date, _guests, _clientName, _email, _phone, _notes, _blocksDate,
+        _coordinatorId, _nights, _venueFee, _taxRate, _customType);
+
+    /// <summary>Lo primero que falta o está mal; <c>null</c> si se puede guardar.</summary>
+    private string? Problem => LeadRules.Problem(Draft);
+
+    private string FieldClass(string field, string? value, string? problem) =>
+        problem is not null ? _touched.Contains(field) ? "form-control is-invalid" : "form-control"
+        : string.IsNullOrWhiteSpace(value) ? "form-control" : "form-control is-valid";
+
+    private RenderFragment? Message(string field, string? problem) => problem is null || !_touched.Contains(field) ? null
+        : @<p class="inquiry-editor-problem" role="alert">@problem</p>;
 
     private string Title => IsEditing ? "Editar solicitud" : "Nueva solicitud";
 
@@ -295,11 +331,13 @@
         _error = null;
         _saving = false;
         _clash = null;
+        _touched.Clear();
 
         if (Editing is { } row)
         {
             _title = row.Title;
             _type = row.EventType;
+            _customType = row.CustomTypeName ?? "";
             _date = row.DesiredDate;
             _guests = row.EstimatedGuests;
             _nights = row.Nights;
@@ -317,6 +355,7 @@
         {
             _title = "";
             _type = PrivateEventType.Wedding;
+            _customType = "";
             _date = DefaultDate;
             _guests = DefaultGuests;
             _nights = 1;
@@ -330,31 +369,12 @@
             _status = InquiryStatus.New;
             _coordinatorId = null;
         }
-
-        BuildDateOptions();
     }
 
-    private void BuildDateOptions() =>
-        _dateOptions = new FlatpickrOptions
-        {
-            DateFormat = "Y-m-d",
-            Locale = "es",
-            EnableTime = false,
-            DefaultDate = [_date.ToString("yyyy-MM-dd")]
-        };
-
-    private void OnDateChanged(List<DateTimeOffset> dates)
+    private async Task OnDateChanged(DateOnly date)
     {
-        if (dates.Count == 0)
-            return;
-
-        _date = DateOnly.FromDateTime(dates[0].Date);
-
-        _ = InvokeAsync(async () =>
-        {
-            await RefreshClashAsync();
-            StateHasChanged();
-        });
+        _date = date;
+        await RefreshClashAsync();
     }
 
     /// <summary>
@@ -415,29 +435,13 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null)
+        if (OnSubmit is null || _saving || Problem is not null)
             return;
 
         _saving = true;
         _error = null;
 
-        var draft = new InquiryDraft(
-            Editing?.Id,
-            _title,
-            _type,
-            _date,
-            _guests,
-            _clientName,
-            _email,
-            _phone,
-            _notes,
-            _blocksDate,
-            _coordinatorId,
-            _nights,
-            _venueFee,
-            _taxRate);
-
-        _error = await OnSubmit(draft);
+        _error = await OnSubmit(Draft);
         _saving = false;
     }
 }

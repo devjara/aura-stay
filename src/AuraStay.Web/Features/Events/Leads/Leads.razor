@@ -99,9 +99,9 @@ else
 }
 
 <InquiryGuestsModal IsOpen="_showGuests" Row="_guestsOf" Roster="_roster" OnClose="CloseGuests"
-                    OnAdd="AddGuestAsync" OnUpdate="UpdateGuestAsync" OnRemove="RemoveGuestAsync" />
+                    OnAdd="AddGuestsAsync" OnUpdate="UpdateGuestAsync" OnRemove="RemoveGuestAsync" />
 
-<InquiryModal IsOpen="_showForm" Editing="_editing" Coordinators="_coordinators" DefaultDate="_defaultDate" DefaultGuests="_defaultGuests"
+<InquiryModal IsOpen="_showForm" Editing="_editing" Coordinators="_coordinators" Today="Store.Today" DefaultDate="_defaultDate" DefaultGuests="_defaultGuests"
               OnClose="CloseForm" OnSubmit="SubmitAsync" LookupClash="LookupClashAsync" />
 
 @code {
@@ -428,13 +428,13 @@ else
         return null;
     }
 
-    private async Task<string?> AddGuestAsync(string name, EventGuestKind kind, string? notes) =>
+    private async Task<string?> AddGuestsAsync(IReadOnlyList<GuestDraft> guests) =>
         _guestsOf is not { } row
             ? "Esa solicitud ya no está abierta."
-            : await ReloadRosterAsync(await TryAsync(() => Store.AddGuestAsync(row.Id, name, kind, notes)));
+            : await ReloadRosterAsync(await TryAsync(() => Store.AddGuestsAsync(row.Id, guests)));
 
-    private async Task<string?> UpdateGuestAsync(Guid guestId, string name, EventGuestKind kind, string? notes) =>
-        await ReloadRosterAsync(await TryAsync(() => Store.UpdateGuestAsync(guestId, name, kind, notes)));
+    private async Task<string?> UpdateGuestAsync(Guid guestId, GuestDraft guest) =>
+        await ReloadRosterAsync(await TryAsync(() => Store.UpdateGuestAsync(guestId, guest)));
 
     private async Task<string?> RemoveGuestAsync(Guid guestId) =>
         await ReloadRosterAsync(await TryAsync(() => Store.RemoveGuestAsync(guestId)));

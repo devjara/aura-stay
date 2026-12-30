@@ -329,13 +329,12 @@ public class LeadTests
     }
 
     [Fact]
-    public void The_clash_message_names_the_wedding_that_took_the_date()
+    public void The_clash_message_names_the_event_that_took_the_date()
     {
         var clash = new WeddingClash(Guid.NewGuid(), "Boda Sofía & Marc", new DateOnly(2026, 12, 15));
 
         Assert.Equal(
-            "Ya existe una boda confirmada para el 15 dic 2026 (Boda Sofía & Marc). "
-            + "Solo se permite una boda confirmada por día.",
+            "El 15 dic 2026 ya está apartado para «Boda Sofía & Marc». Elige otra fecha o no apartes el día.",
             clash.Message);
     }
 

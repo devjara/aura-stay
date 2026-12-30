@@ -1804,6 +1804,16 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("ExtraAdults")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("ExtraMinors")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<Guid>("InquiryId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1828,7 +1838,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasIndex("InquiryId", "SortOrder");
 
-                    b.ToTable("InquiryGuests", "events");
+                    b.ToTable("InquiryGuests", "events", t =>
+                        {
+                            t.HasCheckConstraint("CK_InquiryGuests_Company", "[ExtraAdults] BETWEEN 0 AND 20 AND [ExtraMinors] BETWEEN 0 AND 20 AND ([Kind] = 'adult' OR [ExtraAdults] + [ExtraMinors] = 0)");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InquiryTask", b =>
@@ -2778,6 +2791,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("AssignedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<Guid?>("AssignedToUserId")
                         .HasColumnType("uniqueidentifier");
 
@@ -2805,6 +2821,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(3)")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("CustomTypeName")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<DateOnly>("DesiredDate")
                         .HasColumnType("date");

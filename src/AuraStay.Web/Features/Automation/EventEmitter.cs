@@ -12,10 +12,10 @@ public sealed class EventEmitter(IDbContextFactory<AppDbContext> dbFactory, Noti
 {
     /// <summary>Apunta el evento y lo emite. Si falla, borra el apunte para que salga en la próxima pasada.</summary>
     public Task<bool> EmitAsync(Guid propertyId, string eventKey, Guid sourceId, string title, string message, string? reference,
-        Guid entityId, object data, DateTime now, CancellationToken ct) =>
+        Guid entityId, object data, DateTime now, CancellationToken ct, Guid? targetUserId = null) =>
         OnceAsync(propertyId, eventKey, sourceId, now, async () =>
         {
-            await notifications.PublishAsync(propertyId, eventKey, title, message, reference, entityId, data, ct);
+            await notifications.PublishAsync(propertyId, eventKey, title, message, reference, entityId, data, ct, targetUserId);
             return true;
         }, ct);
 

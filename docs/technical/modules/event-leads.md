@@ -22,6 +22,27 @@ Archivos: `Leads.razor`, `LeadList.razor`, `EventCard.razor`, `EventPaymentModal
 - **`StateHasChanged` en `PayAsync` y `SaveRulesAsync`:** la ventana los llama con un `Func`, que no repinta a la página. Sin eso, el pago se guardaba y la ventana seguía abierta.
 - **Celular:** se ve la lista o la ficha, no las dos. `is-open` solo se pone al tocar una solicitud.
 
+### Solicitudes e invitados · 29 de diciembre de 2026
+
+- **«Otro evento» pide decir cuál** (`CustomTypeName`). Ese nombre sale en la lista, la ficha, el mensaje al cliente, los avisos y el correo. Las reglas siguen siendo por tipo: todos los «Otro evento» comparten las suyas.
+- **`LeadRules`** es la única validación: la usan la ventana y el servicio. El campo se pinta de rojo al salir de él y el botón dice qué falta. Sustituye a `LeadService.Validate()`.
+- **Una solicitud nueva no admite fechas pasadas.** Una vieja se puede seguir editando si no se le cambia la fecha.
+- **Choque de fecha:** el mensaje ya no habla de bodas, porque cualquier evento puede apartar el día.
+- **Compañía:** `ExtraAdults` y `ExtraMinors` son cuentas en la fila de quien los trae, sin nombre. Quien necesite nombre va en su propio renglón. Un menor no trae compañía; lo impide también la base.
+- **Pegar la lista** (`GuestList.Read`): un renglón por persona, con `+1`, `+2 menores`, nota tras una coma y «menor». Acepta tabuladores de Excel. Un nombre repetido se aparta y se avisa; si de verdad son dos personas, la segunda se agrega en «Uno por uno». Con un renglón mal escrito no se guarda ninguno.
+- **`AssignedAtUtc`** queda vacío si la solicitud nace asignada: el aviso de solicitud nueva ya le llega a esa persona.
+
+#### WhatsApp: reglas para no perder el número
+
+Hoy no se envía nada solo. Cuando se conecte WhatsApp Business:
+
+1. Solo con la API oficial de Meta; nunca con un número manejado por un programa.
+2. El cliente escribe primero: el correo de la solicitud lleva el botón de WhatsApp del alojamiento.
+3. Si el alojamiento escribe primero, solo a quien dio permiso y con una plantilla aprobada.
+4. Un solo recordatorio por solicitud, entre 9:00 y 20:00.
+5. Si responde que no, o no contesta, no se insiste.
+6. A los invitados no se les manda en masa: no dieron su permiso al alojamiento.
+
 ### [`Features/Events/Leads/GuestAvatar.razor`](../../../src/AuraStay.Web/Features/Events/Leads/GuestAvatar.razor)
 
 En `<span class="avatar @SizeClass avatar-rounded @GuestKindText.AvatarClass(Kind) @ExtraClass"`:
@@ -437,7 +458,9 @@ Devuelve también `EstimatedGuests` porque el recuento no tiene sentido sin él:
 
 **El aislamiento tampoco está aquí**, aunque la tabla no tenga `PropertyId`: `events.InquiryGuests` lleva filtro global navegando a su solicitud, que es la segunda excepción a la regla de no navegar en un filtro. Está explicada en `AppDbContext`.
 
-#### `LeadService.AddGuestAsync()`
+#### `LeadService.AddGuestsAsync()`
+
+Recibe una persona o la lista entera, y entran todas o ninguna.
 
 
 **No se compara con `EstimatedGuests`.** Capturar el invitado 91 de una boda estimada en 90 no es un error: la estimación salió del primer correo y la lista es la realidad. La ficha lo dice —«3 más de lo estimado»— y no lo impide, porque quien lleva el evento sabe mejor que la tabla cuánta gente va.

@@ -214,6 +214,36 @@ public sealed class EventPlanSqlTests(SqlTestDatabase database) : IAsyncLifetime
         Assert.True(rule.Exceeds(25));
     }
 
+    /// <summary>La compañía cuenta como gente, una lista entra completa o no entra, y un menor no trae compañía.</summary>
+    [Fact]
+    public async Task Guests_come_with_their_company()
+    {
+        var id = await InquiryAsync();
+        Assert.Null(await Leads().AddGuestsAsync(id, [new("Ana", ExtraAdults: 1, ExtraMinors: 2), new("Leo", EventGuestKind.Minor)]));
+        Assert.NotNull(await Leads().AddGuestsAsync(id, [new("Eva"), new("Teo", EventGuestKind.Minor, ExtraAdults: 1)]));
+
+        var roster = await Leads().GuestsAsync(id);
+        Assert.Equal(["Ana", "Leo"], roster.Guests.Select(g => g.Name));
+        Assert.Equal((5, 2, 3), (roster.Captured, roster.Adults, roster.Minors));
+        Assert.Equal("viene con 1 adulto y 2 menores", roster.Guests[0].CompanyLabel);
+
+        Assert.Null(await Leads().UpdateGuestAsync(roster.Guests[0].Id, new("Ana Ríos", Notes: "vegana")));
+        Assert.Equal((2, "vegana"), ((await Leads().GuestsAsync(id)).Captured, (await Leads().GuestsAsync(id)).Guests[0].Notes));
+    }
+
+    /// <summary>Una solicitud nueva no puede pedir un día pasado, y el nombre de «Otro evento» se borra al cambiar de tipo.</summary>
+    [Fact]
+    public async Task Requests_keep_their_date_and_type_honest()
+    {
+        Assert.Equal(LeadRules.PastDateMessage, await Leads().SaveAsync(Draft(null) with { DesiredDate = Leads().Today.AddDays(-1) }));
+
+        var id = await InquiryAsync();
+        Assert.Null(await Leads().SaveAsync(Draft(id) with { EventType = PrivateEventType.Other, CustomTypeName = " Bautizo " }));
+        Assert.Equal("Bautizo", (await RowAsync(id)).TypeLabel);
+        Assert.Null(await Leads().SaveAsync(Draft(id) with { CustomTypeName = "Bautizo" }));
+        Assert.Null((await RowAsync(id)).CustomTypeName);
+    }
+
     private EventPlanService Plans(Guid? actor = null) =>
         new(new SqlContextFactory(database), TestGuard.Allow, TestSession.For(actor ?? SeedIds.Reception), NullLogger<EventPlanService>.Instance);
 

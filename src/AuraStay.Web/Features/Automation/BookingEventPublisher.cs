@@ -25,6 +25,8 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
 
     private const string InquiryCreated = "events.private_inquiry_created";
     private const string InquiryConfirmed = "events.confirmed";
+    private const string InquiryAssigned = "events.assigned";
+
     /// <summary>Lo que espera el aviso de unidad lista, para que Deshacer llegue a tiempo.</summary>
     public static readonly TimeSpan ReadyDelay = TimeSpan.FromMinutes(1);
 
@@ -146,18 +148,22 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
         return [.. due.ExceptBy(done, d => d.SourceId)];
     }
 
-    /// <summary>Las solicitudes de evento privado que entraron o se confirmaron.</summary>
+    /// <summary>Las solicitudes de evento privado que entraron, se asignaron o se confirmaron. Si tienen responsable, el aviso es para esa persona.</summary>
     private async Task<int> InquiriesAsync(AppDbContext db, Guid propertyId, DateTime since, DateTime now, CancellationToken ct)
     {
         var rows = await db.PrivateEventInquiries.IgnoreQueryFilters().AsNoTracking()
             .Where(i => i.PropertyId == propertyId
                 && (i.CreatedAtUtc > since && i.CreatedAtUtc <= now
+                    || i.Status != InquiryStatus.Discarded && i.AssignedAtUtc > since && i.AssignedAtUtc <= now
                     || i.Status == InquiryStatus.Confirmed && i.ConfirmedAtUtc > since && i.ConfirmedAtUtc <= now))
-            .Select(i => new { i.Id, i.Title, i.EventType, i.DesiredDate, i.EstimatedGuests, i.ClientName, i.Status, i.CreatedAtUtc, i.ConfirmedAtUtc,
+            .Select(i => new { i.Id, i.Title, i.EventType, i.CustomTypeName, i.AssignedToUserId, i.AssignedAtUtc,
+                Coordinator = db.Users.IgnoreQueryFilters().Where(u => u.Id == i.AssignedToUserId).Select(u => new EventCoordinator(u.FullName, u.Email)).FirstOrDefault(), i.DesiredDate, i.EstimatedGuests, i.ClientName, i.Status, i.CreatedAtUtc, i.ConfirmedAtUtc,
                 Net = i.VenueFee + i.Units.Sum(u => u.StayAmount), i.TaxRatePercent })
             .ToListAsync(ct);
 
-        var ids = rows.Select(r => r.Id).ToArray();
+        var assignments = rows.Where(r => r.AssignedToUserId is not null && r.AssignedAtUtc is not null)
+            .ToDictionary(r => r.Id, r => EventEmitter.SourceOf(r.Id, $"assigned:{r.AssignedToUserId:N}:{r.AssignedAtUtc!.Value.Ticks}"));
+        var ids = rows.Select(r => r.Id).Concat(assignments.Values).ToArray();
         var done = (await db.PublishedEvents.IgnoreQueryFilters().AsNoTracking()
             .Where(e => ids.Contains(e.SourceId)).Select(e => new { e.EventType, e.SourceId }).ToListAsync(ct))
             .Select(e => (e.EventType, e.SourceId)).ToHashSet();
@@ -172,19 +178,30 @@ public sealed class BookingEventPublisher(IDbContextFactory<AppDbContext> dbFact
             var data = new
             {
                 title = row.Title,
-                type = EventTypeText.Label(row.EventType),
+                type = EventTypeText.Describe(row.EventType, row.CustomTypeName),
                 clientName = row.ClientName,
                 eventDate = row.DesiredDate,
                 guests = row.EstimatedGuests,
-                total = row.Net + InquiryRow.TaxesOn(row.Net, row.TaxRatePercent)
+                total = row.Net + InquiryRow.TaxesOn(row.Net, row.TaxRatePercent),
+                coordinator = row.Coordinator
             };
+            var assigned = row.Status != InquiryStatus.Discarded && row.AssignedAtUtc > since && row.AssignedAtUtc <= now;
+            var announced = created && !done.Contains((InquiryCreated, row.Id));
 
-            if (created && !done.Contains((InquiryCreated, row.Id))
-                && await emitter.EmitAsync(propertyId, InquiryCreated, row.Id, $"Solicitud de evento: {name}", message, null, row.Id, data, now, ct))
+            if (announced
+                && await emitter.EmitAsync(propertyId, InquiryCreated, row.Id, $"Solicitud de evento: {name}", message, null, row.Id, data, now, ct, row.AssignedToUserId))
                 sent++;
 
+            if (assigned && assignments.TryGetValue(row.Id, out var assignment) && !done.Contains((InquiryAssigned, assignment)))
+            {
+                if (announced)
+                    await emitter.ClaimAsync(propertyId, InquiryAssigned, assignment, now, ct);
+                else if (await emitter.EmitAsync(propertyId, InquiryAssigned, assignment, $"Te toca este evento: {name}", message, null, row.Id, data, now, ct, row.AssignedToUserId))
+                    sent++;
+            }
+
             if (confirmed && !done.Contains((InquiryConfirmed, row.Id))
-                && await emitter.EmitAsync(propertyId, InquiryConfirmed, row.Id, $"Evento confirmado: {name}", message, null, row.Id, data, now, ct))
+                && await emitter.EmitAsync(propertyId, InquiryConfirmed, row.Id, $"Evento confirmado: {name}", message, null, row.Id, data, now, ct, row.AssignedToUserId))
                 sent++;
         }
 

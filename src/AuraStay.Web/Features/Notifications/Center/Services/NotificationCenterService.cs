@@ -35,7 +35,7 @@ public sealed class NotificationCenterService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var reader = await ReaderAsync(db, ct);
-        return await CardsAsync(db, InApp(db, null).OrderByDescending(n => n.CreatedAtUtc), reader, ct);
+        return await CardsAsync(db, InApp(db, null, reader.Id).OrderByDescending(n => n.CreatedAtUtc), reader, ct);
     }
 
     public Task<IReadOnlyList<EventRuleRow>> GetRulesAsync(CancellationToken ct = default) => GetRulesAsync(PropertyId, ct);
@@ -77,7 +77,7 @@ public sealed class NotificationCenterService(
         await using var bell = await BellContextAsync(ct);
 
         var reader = await ReaderAsync(bell, ct);
-        var scoped = InApp(bell, events);
+        var scoped = InApp(bell, events, reader.Id);
         var alerts = await CardsAsync(bell, scoped.OrderByDescending(n => n.CreatedAtUtc).Take(take), reader, ct);
         var unread = await Unread(scoped, reader).CountAsync(ct);
 
@@ -129,7 +129,8 @@ public sealed class NotificationCenterService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var since = DateTime.UtcNow.AddHours(-24);
 
-        var unread = await Unread(InApp(db, null), await ReaderAsync(db, ct)).CountAsync(ct);
+        var reader = await ReaderAsync(db, ct);
+        var unread = await Unread(InApp(db, null, reader.Id), reader).CountAsync(ct);
         var rules = await GetRulesAsync(ct);
         var endpoints = await db.WebhookEndpoints.Select(x => new { x.IsActive, x.LastHttpStatus }).ToListAsync(ct);
         var recent = await db.WebhookDeliveries
@@ -182,7 +183,7 @@ public sealed class NotificationCenterService(
         await using var bell = await BellContextAsync(ct);
 
         var reader = await ReaderAsync(bell, ct);
-        var pending = await Unread(InApp(bell, events), reader).ToListAsync(ct);
+        var pending = await Unread(InApp(bell, events, reader.Id), reader).ToListAsync(ct);
         var now = DateTime.UtcNow;
 
         foreach (var row in pending)
@@ -206,11 +207,11 @@ public sealed class NotificationCenterService(
         return new Reader(id, since ?? DateTime.MinValue);
     }
 
-    /// <summary>Los avisos del panel. Sin acotar, el pedido de Housekeeping no sale: es el mismo que ya cuenta Atención al huésped.</summary>
-    private static IQueryable<E.Notification> InApp(AppDbContext db, IReadOnlyCollection<string>? events)
+    /// <summary>Los avisos del panel. Acotados, los dirigidos a otra persona no salen. Sin acotar, el pedido de Housekeeping no sale: es el mismo que ya cuenta Atención al huésped.</summary>
+    private static IQueryable<E.Notification> InApp(AppDbContext db, IReadOnlyCollection<string>? events, Guid readerId)
     {
         var rows = db.Notifications.Where(n => n.Channel == NotifyChannel.InApp);
-        return events is null ? rows.Where(n => n.EventType != HousekeepingOrders.Event) : rows.Where(n => events.Contains(n.EventType));
+        return events is null ? rows.Where(n => n.EventType != HousekeepingOrders.Event) : rows.Where(n => events.Contains(n.EventType) && (n.TargetUserId == null || n.TargetUserId == readerId));
     }
 
     private static IQueryable<E.Notification> Unread(IQueryable<E.Notification> rows, Reader reader) =>
@@ -294,10 +295,10 @@ public sealed class NotificationCenterService(
 
     /// <summary>
     /// Emite un evento real de un módulo por los canales que tenga encendidos
-    /// la propiedad.
+    /// la propiedad. Con <paramref name="targetUserId"/>, el panel y el correo son solo para esa persona y para quien ve Notificaciones.
     /// </summary>
     public async Task<int> PublishAsync(Guid propertyId, string eventKey, string title, string message,
-        string? code, Guid? relatedId, object data, CancellationToken ct = default)
+        string? code, Guid? relatedId, object data, CancellationToken ct = default, Guid? targetUserId = null)
     {
         var rule = (await GetRulesAsync(propertyId, ct)).FirstOrDefault(r => r.Key == eventKey)
             ?? throw new InvalidOperationException($"El evento «{eventKey}» no está en el catálogo.");
@@ -305,7 +306,7 @@ public sealed class NotificationCenterService(
         if (!rule.Active) return 0;
 
         return await PublishAsync(propertyId, rule, title, message, code, relatedId,
-            NotificationDisplay.Payload(eventKey, data, propertyId), isTest: false, ct);
+            NotificationDisplay.Payload(eventKey, data, propertyId), isTest: false, ct, await mailer.TargetAsync(propertyId, eventKey, targetUserId, ct));
     }
 
     private Task<int> PublishAsync(EventRuleRow rule, string title, string message, string? code, Guid? relatedId, string payload, bool isTest, CancellationToken ct) =>
@@ -314,22 +315,28 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Emite por los canales encendidos con su propio contexto: lo llaman el chat del huésped, iCal y cualquier módulo, a veces con otra consulta en curso en el mismo circuito.
     /// </summary>
-    private async Task<int> PublishAsync(Guid propertyId, EventRuleRow rule, string title, string message, string? code, Guid? relatedId, string payload, bool isTest, CancellationToken ct)
+    private async Task<int> PublishAsync(Guid propertyId, EventRuleRow rule, string title, string message, string? code, Guid? relatedId, string payload, bool isTest, CancellationToken ct, StaffRecipient? target = null)
     {
         await using var work = await dbFactory.CreateDbContextAsync(ct);
 
         if (rule.Panel)
-            work.Notifications.Add(NewNotification(propertyId, NotifyChannel.InApp, NotifyStatus.Sent, rule.Key, title, message, code, relatedId, PanelRecipient));
+        {
+            var alert = NewNotification(propertyId, NotifyChannel.InApp, NotifyStatus.Sent, rule.Key, title, message, code, relatedId, PanelRecipient);
+            alert.TargetUserId = target?.Id;
+            work.Notifications.Add(alert);
+        }
 
         var recipients = !rule.Email ? []
             : isTest ? await mailer.TesterAsync(propertyId, session.Id, ct)
+            : target is not null ? target.Email.Length > 0 ? [target] : []
             : await mailer.RecipientsAsync(propertyId, rule.Key, ct);
 
         if (rule.Email && recipients.Count == 0)
         {
             work.Notifications.Add(NewNotification(propertyId, NotifyChannel.Email, NotifyStatus.Failed, rule.Key, title, message, code, relatedId,
                 $"perfil: {StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(rule.Key))}",
-                isTest ? "Tu cuenta no tiene correo: la prueba no tiene a quién llegar." : StaffEmailRules.NoRecipientsMessage));
+                isTest ? "Tu cuenta no tiene correo: la prueba no tiene a quién llegar."
+                    : target is not null ? $"{target.Name} no tiene correo registrado." : StaffEmailRules.NoRecipientsMessage));
         }
 
         foreach (var person in recipients)

@@ -747,6 +747,7 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `Id` | `Guid` | **PK** | Identificador |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
 | `EventType` | `string(30)` | NOT NULL | `wedding`, `honeymoon`, `private_dinner`, `corporate`, `quinceanera`, `birthday`, `gathering`, `other` |
+| `CustomTypeName` | `string(60)?` | NULL | Qué evento es, si `EventType` es `other` |
 | `Title` | `string(180)` | NOT NULL | Ej. `Boda Sofía & Marc` |
 | `DesiredDate` | `DateOnly` | **INDEX**, NOT NULL | Fecha solicitada |
 | `EstimatedGuests` | `int` | NOT NULL | Número de invitados |
@@ -757,6 +758,7 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `BlocksWeddingDate` | `bool` | NOT NULL | Regla de 1 boda confirmada por día |
 | `Status` | `string(20)` | NOT NULL | `new`, `in_review`, `confirmed`, `discarded` |
 | `AssignedToUserId` | `Guid?` | **FK** → `auth.Users` | Coordinador asignado |
+| `AssignedAtUtc` | `DateTime?` | NULL | Cuándo se asignó. Vacío si nació asignada |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de solicitud |
 | `Nights` | `int` | NOT NULL, **CHECK** 0 a 30 | Noches de hospedaje del grupo. `0` = nadie se queda |
 | `VenueFee` | `decimal(12,2)` | NOT NULL, **CHECK** ≥ 0 | Renta del lugar, aparte del hospedaje |
@@ -797,6 +799,8 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `InquiryId` | `Guid` | **FK** → `events.PrivateEventInquiries`, **Cascade** | Solicitud a la que pertenece |
 | `Name` | `string(150)` | NOT NULL | Nombre del invitado |
 | `Kind` | `string(20)` | NOT NULL | `unspecified`, `girl`, `boy`, `woman`, `man`, `senior_woman`, `senior_man` |
+| `ExtraAdults` | `int` | NOT NULL, **CHECK** 0 a 20 | Adultos que lo acompañan. Cero si es menor |
+| `ExtraMinors` | `int` | NOT NULL, **CHECK** 0 a 20 | Menores que lo acompañan. Cero si es menor |
 | `Notes` | `string(200)?` | NULL | Alergias, movilidad, con quién se sienta |
 | `SortOrder` | `int` | **INDEX** `(InquiryId, SortOrder)` | Orden de captura, que es el que se enseña |
 

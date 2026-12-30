@@ -53,10 +53,11 @@ public sealed class GuestEmailSender(IDbContextFactory<AppDbContext> dbFactory, 
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rules = await GuestEmailStore.RulesAsync(db, propertyId, clock.GetUtcNow().UtcDateTime, ct);
+        var sent = await InquiriesAsync(db, propertyId, rules.First(r => r.Kind == GuestEmailKinds.Event), ct);
         var due = await NewOnesAsync(db, await DueAsync(db, propertyId, rules, ct), ct);
 
         if (due.Count == 0)
-            return 0;
+            return sent;
 
         var property = await GuestEmailStore.PropertyAsync(db, propertyId, outbox.Link, ct);
         var messages = await GuestEmailStore.Messages(db, propertyId).AsNoTracking().Where(m => m.IsActive)
@@ -70,7 +71,6 @@ public sealed class GuestEmailSender(IDbContextFactory<AppDbContext> dbFactory, 
         var house = await db.Properties.IgnoreQueryFilters().AsNoTracking().Where(p => p.Id == propertyId)
             .Select(p => new { p.CheckInTime, p.CheckOutTime }).FirstAsync(ct);
 
-        var sent = 0;
         var emails = new EmailAttribute();
 
         foreach (var item in due)
@@ -103,6 +103,68 @@ public sealed class GuestEmailSender(IDbContextFactory<AppDbContext> dbFactory, 
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 log.LogError(ex, "No se pudo preparar el correo {Kind} de la reserva {Code}.", item.Kind, booking.BookingCode);
+            }
+        }
+
+        return sent;
+    }
+
+    /// <summary>El acuse de cada solicitud de evento recién registrada, en el idioma del alojamiento. Uno por solicitud.</summary>
+    private async Task<int> InquiriesAsync(AppDbContext db, Guid propertyId, E.GuestEmailRule rule, CancellationToken ct)
+    {
+        if (!rule.IsEnabled)
+            return 0;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var since = rule.EnabledSinceUtc > now - CatchUp ? rule.EnabledSinceUtc : now - CatchUp;
+        var today = Today;
+        var rows = await db.PrivateEventInquiries.IgnoreQueryFilters().AsNoTracking()
+            .Where(i => i.PropertyId == propertyId && i.CreatedAtUtc >= since && i.CreatedAtUtc <= now
+                && i.Status != InquiryStatus.Discarded && i.DesiredDate >= today)
+            .OrderBy(i => i.CreatedAtUtc)
+            .Select(i => new
+            {
+                i.Id, i.ClientName, i.ClientEmail, i.EventType, i.CustomTypeName, i.DesiredDate, i.EstimatedGuests,
+                Coordinator = db.Users.IgnoreQueryFilters().Where(u => u.Id == i.AssignedToUserId).Select(u => u.FullName).FirstOrDefault()
+            })
+            .ToListAsync(ct);
+        var due = (await NewOnesAsync(db, [.. rows.Select(r => new Due(GuestEmailKinds.Event, r.Id, $"{GuestEmailKinds.Event}:{r.Id:N}"))], ct))
+            .ToDictionary(d => d.BookingId, d => d.Key);
+
+        if (due.Count == 0)
+            return 0;
+
+        var property = await GuestEmailStore.PropertyAsync(db, propertyId, outbox.Link, ct);
+        var language = GuestEmailTexts.For(property.Language).Code;
+        var message = await GuestEmailStore.Messages(db, propertyId).AsNoTracking()
+            .Where(m => m.IsActive && m.EventType == GuestEmailKinds.Event && m.LanguageCode == language)
+            .Select(m => m.BodyTemplate).FirstOrDefaultAsync(ct);
+        var emails = new EmailAttribute();
+        var sent = 0;
+
+        foreach (var row in rows)
+        {
+            if (!due.TryGetValue(row.Id, out var key) || !emails.IsValid(row.ClientEmail.Trim().ToLowerInvariant()))
+                continue;
+
+            var stay = new GuestEmailStay("", row.ClientName, "", row.DesiredDate, row.DesiredDate, default, default, row.EstimatedGuests, 0, "", 0m, 0m)
+            {
+                Event = new(row.EventType, row.CustomTypeName, row.DesiredDate, row.EstimatedGuests, row.Coordinator)
+            };
+
+            try
+            {
+                var content = GuestEmailTemplate.Build(GuestEmailKinds.Event, language, property, stay, new(message ?? ""));
+                await outbox.EnqueueAsync(propertyId, GuestEmailKinds.Event, row.ClientEmail, row.ClientName, content, row.Id, key, ct);
+                sent++;
+            }
+            catch (DbUpdateException ex) when (SqlConflicts.IsDuplicate(ex))
+            {
+                log.LogDebug("El correo {Key} ya lo había dejado otra pasada.", key);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                log.LogError(ex, "No se pudo preparar el acuse de la solicitud de evento {Id}.", row.Id);
             }
         }
 

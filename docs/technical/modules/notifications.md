@@ -394,6 +394,14 @@ Resend tiene `not_started`, `pending`, `verified`, `failed` y
 `temporary_failure`. Todo lo que no es `verified` ni `failed` cuenta como
 pendiente.
 
+### Avisos dirigidos · 29 de diciembre de 2026
+
+`PublishAsync` acepta `targetUserId`. El aviso del panel guarda `TargetUserId` y el correo va solo a esa persona. Quien ve el centro de Notificaciones completo sigue viéndolos todos. Si la persona está de baja o su perfil no ve el tema, el aviso vuelve a ser de todos, para que nadie se quede sin saberlo.
+
+### Solicitud de evento · 29 de diciembre de 2026
+
+Sexto correo, `guest.event`, apagado de inicio. Sale una vez por solicitud nueva, en el idioma del alojamiento. No dice precio ni promete la fecha: aclara que todavía no está apartada. Su escena es `event.png`.
+
 ### Correos al huésped · 26 de diciembre de 2026
 
 Carpeta `Features/Notifications/GuestEmails`. Pestaña «Correos al huésped» de Configuración › Avisos. Cinco correos en español, inglés, francés y alemán: reserva confirmada, pago recibido, llegada, cancelación y agradecimiento. El diseño vigente es «Postal»; ver `GuestEmailTemplate`.

@@ -11930,3 +11930,19 @@ En `feature/seated-tables-capacity`, desde `develop` tras el PR #62.
 - Mesas lo explica: «5 siguen de otra hora».
 
 **Comprobado:** la suite completa, 2787 pruebas correctas. En el navegador, con las mesas de hoy: a las 20:18 Brasa & Mar decía 5 sentados y 43 de 48 libres en Servicio y en Mesas, y las 20:30 y 21:30 seguían en 48.
+
+## 210. Solicitudes de eventos e invitados · Claude · 29 de diciembre de 2026
+
+Del paquete del apartado 200, en `feature/event-requests`, desde `develop` tras el PR #63.
+
+- **«Otro evento»** pide escribir cuál es. La ventana valida en color, apaga el botón y dice qué falta.
+- **Corregido:** el choque de fecha hablaba siempre de bodas.
+- **Avisos al coordinador:** lo de su evento le llega solo a esa persona, en el panel y por correo. Evento nuevo `events.assigned`, y n8n recibe quién lo lleva.
+- **Correo de seguimiento** al registrar una solicitud, en cuatro idiomas y con su dibujo. Nace apagado.
+- **Invitados:** «Viene con compañía» y «Pegar la lista» de una sola vez.
+- **WhatsApp:** no se envía nada; las reglas quedaron escritas en `event-leads.md`.
+- Migración `EventRequestDetails`: cuatro columnas nuevas, aplicada en la base de desarrollo.
+
+**Comprobado:** la suite completa, 2811 pruebas correctas. En el navegador, la ventana de solicitud sin guardar, una lista de 8 personas guardada en una solicitud de prueba que se borró, y la vista previa del correo. No se probaron un envío real ni la llegada a n8n.
+
+**Pendiente:** marcar `events.assigned` en el webhook «Avisos», repartirlo en n8n y encender el correo cuando Resend esté activo.

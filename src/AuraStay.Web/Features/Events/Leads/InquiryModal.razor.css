@@ -154,11 +154,24 @@
     overflow-wrap: anywhere;
 }
 
+.inquiry-editor-problem {
+    margin: .375rem 0 0;
+    color: rgb(var(--danger-rgb));
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.inquiry-editor-missing {
+    margin-right: auto;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
 .inquiry-editor-pair {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 1rem;
-    align-items: end;
+    align-items: start;
 }
 
 .inquiry-editor-pair > div {

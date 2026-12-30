@@ -86,6 +86,12 @@ Reintenta a los 1, 5, 30, 120 y 480 minutos, hasta 6 intentos en un día. El cue
 
 `events.private_inquiry_created` y `events.confirmed` salen de la misma pasada que las reservas. Se apuntan por evento y solicitud: volver a confirmar en menos de 7 días no avisa otra vez. Llevan el nombre del cliente, no su correo ni su teléfono.
 
+Si la solicitud tiene responsable, estos avisos y los de `events.private` van solo a esa persona. `events.assigned` sale al asignar o cambiar de responsable; no sale si en la misma pasada se anuncia la solicitud.
+
+Llevan `coordinator` con el nombre y el correo **del responsable**, que es del equipo, para que n8n sepa a quién escribir. El correo del cliente sigue sin viajar. `events.private` en etapa `upcoming` lleva `guestsListed`, las personas ya anotadas.
+
+Un webhook que ya existía no recibe `events.assigned` hasta marcarlo en su lista de eventos.
+
 ## Equipaje
 
 `ops.luggage_updated` sale de la misma pasada que las reservas: una vez al recibir (`stored`) y otra al entregar (`delivered`, o `partial` si faltaron piezas). Lleva el nombre del huésped, no su teléfono.

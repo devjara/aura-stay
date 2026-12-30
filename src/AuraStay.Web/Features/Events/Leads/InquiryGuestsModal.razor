@@ -1,5 +1,6 @@
 @using AuraStay.Web.Common.Domain
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Common.Ui.Tabs
 
 @if (_overlay.IsMounted && Row is { } row)
 {
@@ -78,9 +79,8 @@
                                     </span>
                                 </span>
                                 <span class="d-block text-muted fs-12 mt-1">
-                                    @row.ClientName nos pasa su lista de invitados y el hotel
-                                    envía la invitación a cada uno. Aquí se reúne la lista;
-                                    el envío llega cuando se conecte WhatsApp Business.
+                                    Aquí solo se reúne la lista: todavía no se envía nada. El envío
+                                    llega cuando se conecte WhatsApp Business.
                                 </span>
                             </div>
                         </div>
@@ -88,11 +88,52 @@
 
                     <div class="card custom-card shadow-none border mb-3">
                         <div class="card-body py-3">
-                            <span class="text-muted fs-11 text-uppercase fw-semibold d-block mb-2">
-                                @(_editingId is null ? "Añadir invitado" : "Editando invitado")
-                            </span>
+                            @if (_editingId is null)
+                            {
+                                <div class="mb-3">
+                                    <AppTabs TValue="AddMode" Id="ig-mode" Label="Cómo agregar invitados" Items="ModeTabs" Value="_mode" ValueChanged="mode => _mode = mode" Disabled="_busy" />
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="fw-medium d-block mb-2">Editando a @_name</span>
+                            }
 
-                            <div class="row g-2 align-items-end">
+                            @if (_editingId is null && _mode == AddMode.List)
+                            {
+                                <div id="ig-list-panel" role="tabpanel" aria-labelledby="ig-mode-tab-1">
+                                    <label class="form-label" for="ig-list">Un invitado por renglón</label>
+                                    <textarea id="ig-list" class="form-control" rows="6" disabled="@_busy" aria-describedby="ig-list-help"
+                                              placeholder="@ListExample" value="@_list" @oninput="OnListChanged"></textarea>
+                                    <p id="ig-list-help" class="text-muted fs-12 mt-2 mb-0">Pégala de WhatsApp, un correo o Excel. Con +1 agregas un adulto que lo acompaña y con +2 menores, dos menores. Después de una coma va la nota, o «menor» si lo es.</p>
+                                    <div class="mt-2" role="status">
+                                        @if (_parsed.Guests.Count > 0)
+                                        {
+                                            <p class="fw-medium mb-1">Se agregan @ParsedLabel.</p>
+                                        }
+                                        @if (_parsed.Repeated.Count > 0)
+                                        {
+                                            <p class="text-muted fs-12 mb-1">Ya estaban o vienen dos veces, y no se repiten: @Some(_parsed.Repeated).</p>
+                                        }
+                                        @foreach (var problem in _parsed.Problems.Take(3))
+                                        {
+                                            <p class="text-danger fs-12 mb-1">@problem</p>
+                                        }
+                                        @if (_parsed.Problems.Count > 3)
+                                        {
+                                            <p class="text-danger fs-12 mb-1">Y @(_parsed.Problems.Count - 3) renglones más por corregir.</p>
+                                        }
+                                    </div>
+                                    <div class="d-flex justify-content-end mt-2">
+                                        <button type="button" class="btn btn-primary" disabled="@(_busy || _parsed.Guests.Count == 0 || _parsed.Problems.Count > 0)" @onclick="SubmitListAsync">
+                                            <i class="ti ti-user-plus me-1" aria-hidden="true"></i>@(_busy ? "Agregando…" : "Agregar la lista")
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                            <div id="ig-one-panel" class="row g-2 align-items-end">
                                 <div class="col-md-4">
                                     <label class="form-label fs-12" for="ig-name">Nombre</label>
                                     <input id="ig-name" class="form-control" type="text"
@@ -130,10 +171,32 @@
                                            @onkeydown="OnNameKeyDown" />
                                 </div>
 
+                                @if (_kind == EventGuestKind.Adult)
+                                {
+                                    <div class="col-12">
+                                        <div class="form-check form-switch mb-0">
+                                            <input id="ig-company" class="form-check-input" type="checkbox" role="switch" disabled="@_busy" checked="@_hasCompany" @onchange="ToggleCompany" />
+                                            <label class="form-check-label" for="ig-company">Viene con compañía</label>
+                                        </div>
+                                    </div>
+                                    @if (_hasCompany)
+                                    {
+                                        <div class="col-6 col-md-4">
+                                            <label class="form-label fs-12" for="ig-adults">Adultos que lo acompañan</label>
+                                            <input id="ig-adults" type="number" class="form-control" min="0" max="@GuestDraft.MaxCompany" inputmode="numeric" disabled="@_busy" @bind="_extraAdults" @bind:event="oninput" />
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label class="form-label fs-12" for="ig-minors">Menores que lo acompañan</label>
+                                            <input id="ig-minors" type="number" class="form-control" min="0" max="@GuestDraft.MaxCompany" inputmode="numeric" disabled="@_busy" @bind="_extraMinors" @bind:event="oninput" />
+                                        </div>
+                                    }
+                                }
+
                                 <div class="col-12">
-                                    <div class="d-flex flex-wrap justify-content-end gap-2">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                                        @if (!string.IsNullOrWhiteSpace(_name) && Draft.Problem is { } missing) { <span class="text-danger fs-12 me-auto" role="alert">@missing</span> }
                                         <button type="button" class="btn btn-primary"
-                                                disabled="@(_busy || string.IsNullOrWhiteSpace(_name))"
+                                                disabled="@(_busy || Draft.Problem is not null)"
                                                 @onclick="SubmitAsync">
                                             <i class="@(_editingId is null ? "ti ti-user-plus" : "ti ti-check") me-1"></i>@(_editingId is null ? "Agregar" : "Guardar")
                                         </button>
@@ -151,11 +214,7 @@
                                 </div>
                             </div>
 
-                            <span class="text-muted fs-11 d-block mt-2">
-                                <i class="ti ti-info-circle me-1"></i>
-                                Todo el mundo entra como adulto; se marca «Menor» solo a quien
-                                lo sea, que es lo que cambia menús y tronas.
-                            </span>
+                            }
                         </div>
                     </div>
 
@@ -180,7 +239,7 @@
                                             @guest.Name
                                         </span>
                                         <span class="d-block text-muted fs-11 text-truncate">
-                                            @GuestKindText.Label(guest.Kind)@(guest.HasNotes ? $" · {guest.Notes}" : "")
+                                            @GuestKindText.Label(guest.Kind)@(guest.CompanyLabel.Length > 0 ? $" · {guest.CompanyLabel}" : "")@(guest.HasNotes ? $" · {guest.Notes}" : "")
                                         </span>
                                     </div>
 
@@ -239,17 +298,28 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
-    /// <summary>Devuelve el error, o <c>null</c> si el invitado entró.</summary>
+    /// <summary>Devuelve el error, o <c>null</c> si entraron todos.</summary>
     [Parameter]
-    public Func<string, EventGuestKind, string?, Task<string?>>? OnAdd { get; set; }
+    public Func<IReadOnlyList<GuestDraft>, Task<string?>>? OnAdd { get; set; }
 
     /// <summary>Devuelve el error, o <c>null</c> si el cambio entró.</summary>
     [Parameter]
-    public Func<Guid, string, EventGuestKind, string?, Task<string?>>? OnUpdate { get; set; }
+    public Func<Guid, GuestDraft, Task<string?>>? OnUpdate { get; set; }
 
     /// <summary>Devuelve el error, o <c>null</c> si se quitó.</summary>
     [Parameter]
     public Func<Guid, Task<string?>>? OnRemove { get; set; }
+
+    /// <summary>Cómo se agregan: uno por uno o la lista entera.</summary>
+    private enum AddMode { One, List }
+
+    private const string ListExample = "Ana López +1\nCarlos Ruiz +1 +2 menores\nSofía Pérez, vegetariana\nMateo Pérez, menor";
+
+    private static readonly IReadOnlyList<TabOption<AddMode>> ModeTabs =
+    [
+        new(AddMode.One, "Uno por uno", "ti ti-user-plus", PanelId: "ig-one-panel"),
+        new(AddMode.List, "Pegar la lista", "ti ti-clipboard-list", PanelId: "ig-list-panel")
+    ];
 
     private OverlayAnimator _overlay = null!;
     private bool _busy;
@@ -259,6 +329,28 @@
     private string _name = "";
     private EventGuestKind _kind = EventGuestKind.Adult;
     private string _notes = "";
+    private bool _hasCompany;
+    private int _extraAdults;
+    private int _extraMinors;
+    private AddMode _mode;
+    private string _list = "";
+    private GuestList _parsed = GuestList.Empty;
+
+    private GuestDraft Draft => _kind == EventGuestKind.Adult && _hasCompany
+        ? new(_name, _kind, _notes, _extraAdults, _extraMinors)
+        : new(_name, _kind, _notes);
+
+    private string ParsedLabel
+    {
+        get
+        {
+            var people = _parsed.People == 1 ? "1 persona" : $"{_parsed.People} personas";
+            return _parsed.Minors switch { 0 => people, 1 => $"{people}, 1 menor", var n => $"{people}, {n} menores" };
+        }
+    }
+
+    private static string Some(IReadOnlyList<string> names) =>
+        names.Count <= 5 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(5))} y {names.Count - 5} más";
 
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
@@ -270,6 +362,8 @@
             if (!_overlay.IsMounted)
             {
                 _error = null;
+                _mode = AddMode.One;
+                ClearList();
                 ResetForm();
                 _overlay.RequestOpen();
             }
@@ -290,8 +384,8 @@
         { EstimatedGuests: <= 0 } => "Sin estimación del cliente.",
         { HasExtra: true } => $"{-Roster.Missing} más de lo que estimó el cliente.",
         { IsComplete: true } => "La lista está completa.",
-        { Missing: 1 } => "Falta 1 nombre por capturar.",
-        var r => $"Faltan {r.Missing} nombres por capturar."
+        { Missing: 1 } => "Falta 1 persona por capturar.",
+        var r => $"Faltan {r.Missing} personas por capturar."
     };
 
     /// <summary>
@@ -313,12 +407,46 @@
             _kind = kind;
     }
 
+    /// <summary>Al apagarla se olvida la cuenta; al encenderla empieza en un adulto.</summary>
+    private void ToggleCompany(ChangeEventArgs e)
+    {
+        _hasCompany = e.Value is true;
+        _extraAdults = _hasCompany ? 1 : 0;
+        _extraMinors = 0;
+    }
+
+    private void OnListChanged(ChangeEventArgs e)
+    {
+        _list = e.Value?.ToString() ?? "";
+        _parsed = GuestList.Read(_list, Roster.Guests.Select(g => g.Name));
+    }
+
+    private void ClearList()
+    {
+        _list = "";
+        _parsed = GuestList.Empty;
+    }
+
+    private async Task SubmitListAsync()
+    {
+        if (OnAdd is null || _busy || _parsed.Guests.Count == 0)
+            return;
+
+        _busy = true;
+        _error = await OnAdd(_parsed.Guests);
+
+        if (_error is null)
+            ClearList();
+
+        _busy = false;
+    }
+
     /// <summary>
     /// Enter envía, porque capturar una lista larga se hace con el teclado.
     /// </summary>
     private async Task OnNameKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter" && !_busy && !string.IsNullOrWhiteSpace(_name))
+        if (e.Key == "Enter" && !_busy && Draft.Problem is null)
             await SubmitAsync();
     }
 
@@ -328,6 +456,9 @@
         _name = guest.Name;
         _kind = guest.Kind;
         _notes = guest.Notes ?? "";
+        _extraAdults = guest.ExtraAdults;
+        _extraMinors = guest.ExtraMinors;
+        _hasCompany = guest.People > 1;
         _error = null;
     }
 
@@ -339,21 +470,22 @@
         _editingId = null;
         _name = "";
         _notes = "";
+        _hasCompany = false;
+        _extraAdults = 0;
+        _extraMinors = 0;
     }
 
     private async Task SubmitAsync()
     {
-        if (string.IsNullOrWhiteSpace(_name))
+        if (Draft.Problem is not null)
             return;
 
         _busy = true;
         _error = null;
 
-        var notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes;
-
         _error = _editingId is { } id
-            ? OnUpdate is null ? null : await OnUpdate(id, _name, _kind, notes)
-            : OnAdd is null ? null : await OnAdd(_name, _kind, notes);
+            ? OnUpdate is null ? null : await OnUpdate(id, Draft)
+            : OnAdd is null ? null : await OnAdd([Draft]);
 
         if (_error is null)
             ResetForm();
