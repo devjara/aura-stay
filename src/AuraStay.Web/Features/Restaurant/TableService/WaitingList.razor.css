@@ -1,0 +1,15 @@
+.waiting { display: flex; align-items: center; gap: 1rem; padding: .625rem 1rem; border: 1px solid var(--service-line); border-radius: .875rem; background: var(--custom-white); }
+.waiting h2 { display: flex; flex: none; align-items: center; gap: .5rem; margin: 0; font-size: .9375rem; font-weight: 600; }
+.waiting h2 > span { padding: .125rem .5rem; border-radius: 999px; background: var(--service-act); color: var(--service-act-ink); font-size: .75rem; }
+.waiting ul { display: flex; flex: 1 1 auto; gap: .625rem; min-width: 0; margin: 0; padding: 0; overflow-x: auto; list-style: none; scrollbar-width: thin; }
+.waiting li { display: flex; flex: none; align-items: center; gap: .5rem; padding: .375rem .5rem .375rem .75rem; border-radius: .625rem; background: var(--service-calm); }
+.waiting li > div { display: flex; flex-direction: column; max-width: 16rem; margin-inline-end: .25rem; font-size: .8125rem; line-height: 1.35; }
+.waiting li > div > strong { font-weight: 600; overflow-wrap: anywhere; }
+.waiting li > div > span { color: var(--text-muted); font-size: .75rem; }
+.waiting li .btn { min-height: 2.5rem; }
+@media (max-width: 767.98px) {
+    .waiting { flex-direction: column; align-items: stretch; gap: .5rem; }
+    .waiting ul { flex-direction: column; overflow: visible; }
+    .waiting li { flex-wrap: wrap; }
+    .waiting li > div { flex: 1 1 10rem; max-width: none; }
+}

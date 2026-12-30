@@ -74,6 +74,7 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
 {
     public const string NoRegisterMessage = "Tu perfil permite ver los pagos, pero no registrar cobros.";
     public const string NoRefundMessage = "Tu perfil permite ver los pagos, pero no pedir reembolsos.";
+    public const string TipRefundMessage = "La propina es del personal y no se devuelve desde aquí.";
     public const string FutureDateMessage = "Un cobro no se registra con fecha futura.";
     public const string BeforeBookingMessage = "Un cobro no puede ser anterior al día en que se hizo la reserva.";
 
@@ -112,17 +113,30 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
     ];
 
     /// <summary>
-    /// Todos los movimientos, del más reciente al más antiguo.
+    /// Todos los movimientos, del más reciente al más antiguo: los de reservas, los de mesas y los de eventos, para que cuadre con el corte de caja.
     /// </summary>
     public async Task<IReadOnlyList<PaymentMovement>> AllAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await (
             from p in db.Payments.AsNoTracking()
-            join b in db.Bookings.AsNoTracking() on p.BookingId equals b.Id
-            join u in db.Units.AsNoTracking() on b.UnitId equals u.Id
+            join b in db.Bookings.AsNoTracking() on p.BookingId equals b.Id into stays
+            from b in stays.DefaultIfEmpty()
+            join u in db.Units.AsNoTracking() on b.UnitId equals u.Id into units
+            from u in units.DefaultIfEmpty()
             join g in db.Guests.AsNoTracking() on b.GuestId equals g.Id into guests
             from g in guests.DefaultIfEmpty()
+
+            join c in db.TableChecks.AsNoTracking() on p.TableCheckId equals c.Id into checks
+            from c in checks.DefaultIfEmpty()
+            join t in db.RestaurantReservations.AsNoTracking() on c.RestaurantReservationId equals t.Id into tables
+            from t in tables.DefaultIfEmpty()
+            join h in db.Restaurants.AsNoTracking() on t.RestaurantId equals h.Id into venues
+            from h in venues.DefaultIfEmpty()
+
+            join i in db.PrivateEventInquiries.AsNoTracking() on p.InquiryId equals i.Id into inquiries
+            from i in inquiries.DefaultIfEmpty()
+
             join r in db.Users.AsNoTracking() on p.RecordedByUserId equals r.Id into staff
             from r in staff.DefaultIfEmpty()
 
@@ -135,15 +149,24 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
             join v in db.ServiceOrders.AsNoTracking() on p.Id equals v.RefundPaymentId into reversals
             from v in reversals.DefaultIfEmpty()
 
-            orderby p.PaidAtUtc descending, b.BookingCode
+            orderby p.PaidAtUtc descending, p.Id
             select new
             {
                 p.Id,
-                BookingId = b.Id,
-                b.BookingCode,
+                p.BookingId,
+                BookingCode = b != null ? b.BookingCode : null,
                 GuestFirst = g != null ? g.FirstName : null,
                 GuestLast = g != null ? g.LastName : null,
-                UnitName = u.Name,
+                UnitName = u != null ? u.Name : null,
+                p.TableCheckId,
+                CheckCode = c != null ? c.Code : null,
+                CheckLabel = c != null ? c.Label : null,
+                TableId = t != null ? (Guid?)t.Id : null,
+                TableGuest = t != null ? t.GuestName : null,
+                TableBooking = t != null ? t.BookingId : null,
+                Venue = h != null ? h.Name : null,
+                EventTitle = i != null ? i.Title : null,
+                EventClient = i != null ? i.ClientName : null,
                 p.Provider,
                 p.PaymentType,
                 p.Status,
@@ -163,9 +186,14 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
         {
             Id = r.Id,
             BookingId = r.BookingId,
-            BookingCode = r.BookingCode,
-            GuestName = FullName(r.GuestFirst, r.GuestLast),
-            UnitName = r.UnitName,
+            Source = r.BookingId is not null ? PaymentSource.Stay
+                : r.TableCheckId is null ? PaymentSource.Event
+                : r.TableBooking is null ? PaymentSource.RestaurantExternal : PaymentSource.RestaurantGuest,
+            TableId = r.TableId,
+            CheckLabel = r.CheckLabel,
+            BookingCode = r.BookingCode ?? r.CheckCode ?? r.EventTitle ?? "Sin origen",
+            GuestName = r.BookingId is not null ? FullName(r.GuestFirst, r.GuestLast) : r.TableGuest ?? r.EventClient ?? "Sin nombre",
+            UnitName = r.BookingId is not null ? r.UnitName ?? "Unidad retirada" : r.TableCheckId is not null ? r.Venue ?? "Restaurante retirado" : "Evento privado",
             Provider = r.Provider,
             Concept = r.PaymentType,
             Status = r.Status,
@@ -456,11 +484,75 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
         }
     }
 
+    /// <summary>
+    /// Devuelve dinero del cobro de una mesa, con las mismas reglas que el de una reserva. La propina no: es del personal y puede estar ya repartida.
+    /// </summary>
+    public async Task<PaymentResult> RefundTableAsync(RefundDraft draft, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (tenant.PropertyId is not { } propertyId)
+            return PaymentResult.Fail("No hay propiedad activa en la sesión.");
+
+        if (await DeniedAsync(refund: true) is { } denied)
+            return PaymentResult.Fail(denied);
+
+        var reason = draft.Reason?.Trim() ?? "";
+
+        if (reason.Length == 0)
+            return PaymentResult.Fail("Escribe el motivo del reembolso.");
+
+        var check = await (
+            from p in db.Payments.AsNoTracking()
+            join c in db.TableChecks.AsNoTracking() on p.TableCheckId equals c.Id
+            where p.Id == draft.PaymentId
+            select new { c.Code, c.RestaurantReservationId, p.PaymentType }).FirstOrDefaultAsync(ct);
+
+        if (check is null)
+            return PaymentResult.Fail("Ese cobro no es de una mesa de esta propiedad.");
+
+        if (check.PaymentType == PaymentType.Tip)
+            return PaymentResult.Fail(TipRefundMessage);
+
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Table(check.RestaurantReservationId), ct);
+        var original = await db.Payments.FirstAsync(p => p.Id == draft.PaymentId, ct);
+        var amount = Math.Round(draft.Amount, 2);
+
+        if (await RepeatedAsync(db, draft.Command, null, original.Id, amount, ct) is { } repeated)
+            return repeated;
+
+        if (await AddRefundAsync(db, propertyId, original, draft, reason, ct) is { } refused)
+            return PaymentResult.Fail(refused);
+
+        db.AuditEntries.Add(new E.AuditEntry
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = propertyId,
+            ActorUserId = session.Id!.Value,
+            ActorName = session.FullName ?? "Usuario",
+            ActorRole = "",
+            Module = ModuleAccess.Restaurant,
+            Action = $"Devolvió {Bookings.Models.Money.FormatExact(amount)} de la cuenta {check.Code}",
+            AtUtc = DateTime.UtcNow
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || SqlConflicts.IsDuplicate(ex))
+        {
+            return PaymentResult.Fail("La cuenta de esta mesa o tu caja cambió hace un instante. Revísala y vuelve a intentarlo.");
+        }
+
+        return await ProjectAsync(draft.Command, ct);
+    }
+
     /// <summary>Si quien está en sesión puede devolver dinero.</summary>
     public async Task<bool> CanRefundAsync() => await DeniedAsync(refund: true) is null;
 
     /// <summary>
-    /// Comprueba el reembolso y lo deja listo para guardar, sea de una reserva o de un evento. Trae el motivo si no se puede.
+    /// Comprueba el reembolso y lo deja listo para guardar, sea de una reserva, de una mesa o de un evento. Trae el motivo si no se puede.
     /// </summary>
     private async Task<string?> AddRefundAsync(AppDbContext db, Guid propertyId, E.Payment original, RefundDraft draft, string reason,
         CancellationToken ct)
@@ -498,6 +590,7 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
             PropertyId = propertyId,
             BookingId = original.BookingId,
             InquiryId = original.InquiryId,
+            TableCheckId = original.TableCheckId,
 
             Provider = original.Provider,
 

@@ -57,14 +57,6 @@
                                             </select>
                                         </div>
                                     }
-                                    <div>
-                                        <label class="form-label" for="tb-party">Comensales</label>
-                                        <div class="input-group tb-editor-party">
-                                            <button type="button" class="btn btn-light" aria-label="Quitar un comensal" disabled="@(_partySize <= 1)" @onclick="() => _partySize--"><i class="ti ti-minus" aria-hidden="true"></i></button>
-                                            <input id="tb-party" type="number" min="1" class="form-control text-center" aria-label="Número de comensales" value="@_partySize" @onchange="OnPartyChanged" />
-                                            <button type="button" class="btn btn-light" aria-label="Añadir un comensal" @onclick="() => _partySize++"><i class="ti ti-plus" aria-hidden="true"></i></button>
-                                        </div>
-                                    </div>
                                 </div>
                                 <div class="tb-editor-when">
                                     <div class="tb-editor-day">
@@ -72,8 +64,16 @@
                                         <AppDatePicker Id="tb-date" Label="Fecha de la reserva de mesa" Inline="true" Value="_date" Min="MinimumDate" ClosedDays="ClosedDays" Invalid="@(DayError is not null)"
                                                        Disabled="@(_busy || _contextLoading)" ValueChanged="OnDateChanged" />
                                         <p class="tb-editor-day-note @(DayError is null ? "" : "text-danger")" role="status">@(DayError ?? DayLabel)</p>
+                                        <div class="tb-editor-guests">
+                                            <label class="form-label" for="tb-party">Comensales</label>
+                                            <div class="input-group tb-editor-party">
+                                                <button type="button" class="btn btn-light" aria-label="Quitar un comensal" disabled="@(_partySize <= 1)" @onclick="() => _partySize--"><i class="ti ti-minus" aria-hidden="true"></i></button>
+                                                <input id="tb-party" type="number" min="1" class="form-control text-center" aria-label="Número de comensales" value="@_partySize" @onchange="OnPartyChanged" />
+                                                <button type="button" class="btn btn-light" aria-label="Añadir un comensal" @onclick="() => _partySize++"><i class="ti ti-plus" aria-hidden="true"></i></button>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <SeatingClock Id="tb-time" Windows="Windows" Time="_time" TimeChanged="OnTimeChanged" ReadingOf="ReadingOf" Disabled="@(_busy || _contextLoading || _contextFailed)" />
+                                    <SeatingClock Id="tb-time" Windows="Windows" Services="Venue.ServicesOf(Venues)" WhyAbsent="WhyAbsent" Time="_time" TimeChanged="OnTimeChanged" ReadingOf="ReadingOf" Disabled="@(_busy || _contextLoading || _contextFailed)" />
                                 </div>
                             </section>
 
@@ -157,8 +157,8 @@
                                 {
                                     <div class="mb-3">
                                         <label class="form-label" for="tb-status">Estado</label>
-                                        <select id="tb-status" class="form-select" value="@_status" @onchange="OnStatusChanged">
-                                            @foreach (var status in TableStatusText.All)
+                                        <select id="tb-status" class="form-select" value="@_status" disabled="@(_status == TableStatus.Released)" @onchange="OnStatusChanged">
+                                            @foreach (var status in TableStatusText.All.Where(s => s != TableStatus.Released || _status == s))
                                             {
                                                 <option value="@status" @key="status">@status.Label()</option>
                                             }
@@ -334,9 +334,17 @@
         }
     }
 
+    /// <summary>«los martes», «los sábados».</summary>
+    private string OnThisWeekday => $"los {WeekDays.Name(_date.DayOfWeek)}{(_date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "s" : "")}";
+
+    /// <summary>Por qué un servicio no se puede elegir en este restaurante o este día.</summary>
+    private string WhyAbsent(CategoryTag service) => CurrentVenue is not { } venue ? "Elige un restaurante activo."
+        : venue.Offers(service.Id) ? $"{venue.Name} no da {service.Name} {OnThisWeekday}."
+        : $"{venue.Name} no tiene horario de {service.Name}. Se agrega en Restaurantes y menús.";
+
     /// <summary>El restaurante no abre el día elegido.</summary>
     private string? DayError => CurrentVenue is { } venue && Windows.Count == 0 && (Original?.VenueId, Original?.Date) != (venue.Id, _date)
-        ? $"{venue.Name} no abre {(_date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? $"los {WeekDays.Name(_date.DayOfWeek)}s" : $"los {WeekDays.Name(_date.DayOfWeek)}")}. Elige otro día."
+        ? $"{venue.Name} no abre {OnThisWeekday}. Elige otro día."
         : null;
 
     private string SummaryText

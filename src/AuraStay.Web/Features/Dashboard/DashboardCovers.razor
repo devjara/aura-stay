@@ -24,7 +24,7 @@
         </div>
         <div class="dash-access-tile" data-tone="success">
             <span class="dash-access-label">Sentadas</span>
-            <strong class="dash-access-figure">@Count(D.TableStatus.Seated)</strong>
+            <strong class="dash-access-figure">@(Count(D.TableStatus.Seated) + Count(D.TableStatus.Released))</strong>
             <span class="dash-access-hint">servidas o en curso</span>
         </div>
         <div class="dash-access-tile" data-tone="warning">

@@ -22,7 +22,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 
 | Caso | Acción | Resultado esperado |
 |---|---|---|
-| 1 | Elegir restaurante, fecha y hora | El calendario tacha los días pasados y los que no abre; el reloj enseña las horas de cada servicio con su cupo. Se puede elegir cualquier minuto. |
+| 1 | Elegir restaurante, fecha y hora | El calendario tacha los días pasados y los que no abre; el reloj enseña las horas de cada servicio con su cupo, y apagados los servicios que ese restaurante no da. Se puede elegir cualquier minuto. |
 | 2 | Guardar una reserva de mesa | El botón queda apagado y el pie dice qué falta. Se validan día, hora, cupo, nombre, teléfono y correo, en la ventana y al guardar. |
 | 3 | Asociar una estancia disponible | Se usa una estancia real ofrecida por el servicio para la fecha. |
 | 4 | Cambiar estado | Se permiten las transiciones admitidas y se actualizan ocupación e indicadores. |

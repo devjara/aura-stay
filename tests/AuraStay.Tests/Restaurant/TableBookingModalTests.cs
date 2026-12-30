@@ -236,6 +236,18 @@ public sealed class TableBookingModalTests
         Assert.False(await host.IsSubmitDisabled());
     }
 
+    /// <summary>Un servicio que este restaurante no da sale apagado, no desaparece.</summary>
+    [Fact]
+    public async Task A_service_the_venue_does_not_offer_is_shown_off()
+    {
+        await using var host = new Host();
+        var terrace = Restaurant with { Id = Guid.NewGuid(), Name = "Terraza", Schedules = [new(MealTags.Breakfast, [DayOfWeek.Thursday], new(7, 0), new(11, 0))] };
+        await host.Render(new() { ["Venues"] = new[] { Restaurant, terrace } });
+        var html = await host.Html();
+        Assert.Matches($"aria-disabled=\"true\"[^>]*>{MealTags.Breakfast.Name}<", html);
+        Assert.DoesNotMatch($"aria-disabled=\"true\"[^>]*>{MealTags.Dinner.Name}<", html);
+    }
+
     /// <summary>Un día que no abre se marca y suelta la hora elegida.</summary>
     [Fact]
     public async Task A_closed_day_is_flagged_and_drops_the_time()

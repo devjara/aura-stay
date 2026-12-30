@@ -117,7 +117,8 @@ public sealed class AvailabilityServiceSqlTests(SqlTestDatabase database)
             CustomTo = store.Today.AddDays(13)
         });
 
-        var victim = all.First(b => b.Status is BookingStatus.Pending or BookingStatus.Confirmed);
+        var victim = all.First(b => b.Status is BookingStatus.Pending or BookingStatus.Confirmed
+            && store.Units.Any(u => u.Name == b.UnitName));
 
         var before = await store.BuildChartAsync(Window(store));
         var beforeCount = before.Rows

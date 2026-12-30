@@ -302,7 +302,7 @@
     {
         TableStatus.Pending => "seating-accent-pending",
         TableStatus.Confirmed => "seating-accent-confirmed",
-        TableStatus.Seated => "seating-accent-seated",
+        TableStatus.Seated or TableStatus.Released => "seating-accent-seated",
         TableStatus.Cancelled => "seating-accent-cancelled",
         _ => "seating-accent-no-show"
     };

@@ -34,8 +34,6 @@
 .tb-editor .form-check { margin-bottom: 0; }
 .tb-editor-stay { padding-bottom: 1rem; margin-bottom: 1.125rem; border-bottom: 1px solid var(--default-border); }
 .tb-editor-stay-field { margin-top: 1rem; }
-.tb-editor-reservation-context { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px); gap: 1rem; }
-.tb-editor-reservation-context > div { min-width: 0; }
 .tb-editor-venue { display: flex; align-items: center; gap: .75rem; }
 .tb-editor-venue img { width: 60px; height: 60px; object-fit: contain; }
 .tb-editor-venue strong { display: block; font-size: 16px; font-weight: 600; }
@@ -43,6 +41,7 @@
 .tb-editor-when { display: grid; grid-template-columns: minmax(0, 310px) minmax(0, 1fr); gap: 1.5rem; margin-top: 1.25rem; }
 .tb-editor-day { min-width: 0; }
 .tb-editor-day-note { min-height: 1.5em; margin: .5rem 0 0; color: var(--text-muted); }
+.tb-editor-guests { margin-top: 1.25rem; }
 .tb-editor-party { flex-wrap: nowrap; }
 .tb-editor-party > .btn { --action-padding-block: 0; --action-padding-inline: 0; --action-min-height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; }
 .tb-editor-party > .form-control { min-width: 0; font-size: 16px; }
@@ -70,7 +69,6 @@
     .tb-editor-heading { align-items: flex-start; gap: .625rem; }
     .tb-editor-icon { flex-basis: 36px; width: 36px; height: 36px; font-size: 20px; }
     .tb-editor-pair,
-    .tb-editor-reservation-context,
     .tb-editor-settings { grid-template-columns: minmax(0, 1fr); }
     .tb-editor-section { padding: .875rem; }
     .tb-editor-when { grid-template-columns: minmax(0, 1fr); }

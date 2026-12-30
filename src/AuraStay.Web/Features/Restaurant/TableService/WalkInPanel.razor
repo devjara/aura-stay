@@ -1,0 +1,174 @@
+@if (Room is { IsDone: true, Notice: { } notice })
+{
+    <section class="walkin-closed">
+        <EmptyState Kind="EmptyKind.Notice" Art="EmptyArt.VenueClosed" Title="@notice.Title" Text="@notice.Detail">
+            <div class="walkin-closed-actions">
+                <a class="btn btn-primary" href="@(notice.NeedsSchedule ? "/restaurant/menus" : "/restaurant/table-bookings")"><i class="@(notice.NeedsSchedule ? "ti ti-clock-plus" : "ti ti-calendar-plus") me-2" aria-hidden="true"></i>@(notice.NeedsSchedule ? "Poner horarios" : "Reservar para otro día")</a>
+                <button type="button" class="btn btn-light" @onclick="OnCancel">Cerrar</button>
+            </div>
+        </EmptyState>
+    </section>
+}
+else
+{
+<form class="walkin" aria-label="Sentar sin reserva" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div class="walkin-fields">
+        <div class="walkin-kind" role="group" aria-label="Quién llega">
+            <button type="button" aria-pressed="@(_inHouse ? "false" : "true")" disabled="@Busy" @onclick="() => PickKind(false)"><i class="ti ti-walk" aria-hidden="true"></i>Externo</button>
+            <button type="button" aria-pressed="@(_inHouse ? "true" : "false")" disabled="@Busy" @onclick="() => PickKind(true)"><i class="ti ti-home" aria-hidden="true"></i>Hospedado</button>
+        </div>
+        @if (_inHouse)
+        {
+            <div class="walkin-stay">
+                <label class="form-label" for="walkin-stay">Cabaña <span>Podrá cargarse a su reserva</span></label>
+                <select id="walkin-stay" class="form-select" disabled="@(Busy || Stays.Count == 0)" @bind="_stay" @bind:after="CountPeople">
+                    <option value="">@(Stays.Count == 0 ? "No hay nadie en casa ahora" : "Elige la cabaña")</option>
+                    @foreach (var stay in Stays) { <option value="@stay.BookingId" @key="stay.BookingId">@stay.Label</option> }
+                </select>
+            </div>
+        }
+        else
+        {
+            <div>
+                <label class="form-label" for="walkin-name">Nombre</label>
+                <input id="walkin-name" class="form-control" maxlength="150" autocomplete="off" placeholder="A quién se atiende" disabled="@Busy" @bind="_name" @bind:event="oninput" />
+            </div>
+            <div>
+                <label class="form-label" for="walkin-phone">Teléfono <span>Opcional</span></label>
+                <input id="walkin-phone" class="form-control" type="tel" inputmode="tel" maxlength="20" autocomplete="off" disabled="@Busy" @bind="_phone" @bind:event="oninput" />
+            </div>
+        }
+        <div>
+            <label class="form-label" for="walkin-people">Personas</label>
+            <div class="walkin-people">
+                <button type="button" class="btn btn-light" aria-label="Quitar una persona" disabled="@(Busy || _people <= 1)" @onclick="() => _people--"><i class="ti ti-minus" aria-hidden="true"></i></button>
+                <input id="walkin-people" class="form-control @(Problem is null ? "" : "is-invalid")" type="number" inputmode="numeric" min="1" max="@MaxPeople" aria-describedby="walkin-problem" disabled="@Busy" @bind="_people" @bind:event="oninput" />
+                <button type="button" class="btn btn-light" aria-label="Añadir una persona" disabled="@(Busy || _people >= MaxPeople)" @onclick="() => _people++"><i class="ti ti-plus" aria-hidden="true"></i></button>
+            </div>
+        </div>
+    </div>
+    <div class="walkin-room" role="status" data-level="@Level">
+        @if (Room is not { } room)
+        {
+            <span>Consultando los lugares…</span>
+        }
+        else if (!room.IsOpen)
+        {
+            <strong><i class="ti ti-clock me-2" aria-hidden="true"></i>@(room.Notice?.Title ?? room.Closed)</strong>
+            <span>@room.Notice?.Detail</span>
+            <span>@(room.CanWait(_people) ? "Mientras tanto, apunta al grupo en la lista de espera y siéntalo cuando abra." : $"El grupo no cabe: hay {room.Max} lugares por horario.")</span>
+        }
+        else
+        {
+            <span>Ahora en @room.Venue · horario de las @room.Seating?.ToString("HH\\:mm")</span>
+            <strong>@(room.Free == 0 ? "Sin lugares" : $"{(room.Free == 1 ? "Queda" : "Quedan")} {room.Free} de {room.Max} lugares")</strong>
+            <div class="walkin-bar" aria-hidden="true"><span data-part="seated" style="width: @Share(room.Seated)%"></span><span data-part="expected" style="width: @Share(room.Expected)%"></span></div>
+            <ul>
+                <li data-part="seated">Sentados <b>@room.Seated</b></li>
+                <li data-part="expected">Reservados por llegar <b>@room.Expected</b></li>
+                <li data-part="free">Libres <b>@room.Free</b></li>
+                @if (room.Queue.Count > 0) { <li data-part="waiting">Grupos en espera <b>@room.Queue.Count</b></li> }
+            </ul>
+        }
+    </div>
+    @if (Stay?.Reserved is { } reserved)
+    {
+        <div class="walkin-reserved" role="alert">
+            <i class="ti ti-calendar-check" aria-hidden="true"></i>
+            <div><strong>Ya tiene mesa reservada a las @T.Time(reserved.Time)</strong><span>Es para @(reserved.People == 1 ? "1 persona" : $"{reserved.People} personas"). Siéntalo en esa para no apartar lugares dos veces.</span></div>
+            <button type="button" class="btn btn-primary" disabled="@(Busy || Room is not { IsOpen: true })" @onclick="() => OnSeatReserved.InvokeAsync(reserved.Id)"><i class="ti ti-armchair me-2" aria-hidden="true"></i>Sentar esa mesa</button>
+        </div>
+    }
+    <div class="walkin-actions">
+        <p id="walkin-problem" role="status" data-soft="@(Problem is null ? "true" : null)">@((Problem == Refusal && Room is { IsOpen: false } ? "" : Problem) ?? (Waits ? $"{Refusal} {Missing ?? "El grupo pasa a la lista de espera."}" : Room is null ? null : Missing ?? PartyHint))</p>
+        <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCancel">Cancelar</button>
+        <button type="submit" class="btn @(Stay?.Reserved is null ? "btn-primary" : "btn-light")" disabled="@(!CanSubmit)"><i class="@(Waits ? "ti ti-hourglass" : "ti ti-armchair") me-2" aria-hidden="true"></i>@(Waits ? "Mandar a espera" : Stay?.Reserved is null ? "Sentar" : "Sentar en otra mesa")</button>
+    </div>
+</form>
+}
+
+@code {
+    /// <summary>El grupo más grande que se sienta de una vez.</summary>
+    public const int MaxPeople = 40;
+
+    private const int DefaultPeople = 2;
+
+    /// <summary>Los lugares de ahora; <c>null</c> mientras se consultan.</summary>
+    [Parameter]
+    public SeatingRoom? Room { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    /// <summary>Las estancias en casa, para sentar a un hospedado.</summary>
+    [Parameter]
+    public IReadOnlyList<InHouseGuest> Stays { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<Arrival> OnSeat { get; set; }
+
+    /// <summary>Todavía no se puede sentar: el grupo pasa a la lista de espera.</summary>
+    [Parameter]
+    public EventCallback<Arrival> OnWait { get; set; }
+
+    /// <summary>El huésped elegido ya tenía mesa hoy: se sienta esa.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnSeatReserved { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private string? _name;
+    private string? _phone;
+    private Guid? _stay;
+    private bool _inHouse;
+    private int _people = DefaultPeople;
+
+    private string? Problem => _people is < 1 or > MaxPeople
+        ? $"Indica cuántas personas llegan, entre 1 y {MaxPeople}."
+        : Refusal is { } refusal && !Waits ? refusal
+        : !_inHouse && TableBookings.Services.TableBookingRules.ValidatePhone(_phone) is { } wrong ? wrong
+        : null;
+
+    private string? Refusal => Room?.Refuse(_people);
+
+    private bool Waits => Refusal is not null && Room!.CanWait(_people);
+
+    /// <summary>Lo que falta para saber a nombre de quién queda la mesa.</summary>
+    private string? Missing => _inHouse ? _stay is null ? "Elige en qué cabaña se hospeda." : null
+        : string.IsNullOrWhiteSpace(_name) ? "Escribe el nombre: queda en el historial." : null;
+
+    private InHouseGuest? Stay => _inHouse ? Stays.FirstOrDefault(s => s.BookingId == _stay) : null;
+
+    /// <summary>De dónde sale el número de personas, por si no bajan todos a comer.</summary>
+    private string? PartyHint => Stay is { } stay ? $"En {stay.Unit} {(stay.People == 1 ? "se hospeda 1 persona" : $"se hospedan {stay.People} personas")}. Cámbialo si no vienen todos." : null;
+
+    private void PickKind(bool inHouse)
+    {
+        if (_inHouse == inHouse) return;
+        _inHouse = inHouse;
+        _people = DefaultPeople;
+        CountPeople();
+    }
+
+    /// <summary>Un hospedado llega con las personas de su estancia.</summary>
+    private void CountPeople()
+    {
+        if (Stay is { } stay) _people = Math.Clamp(stay.People, 1, MaxPeople);
+    }
+
+    private Arrival Party => _inHouse ? new(_people, null, null, _stay) : new(_people, _name, _phone);
+
+    private bool CanSubmit => !Busy && Room is not null && Problem is null && Missing is null;
+
+    private string Level => Room is not { } room ? "loading"
+        : !room.IsOpen ? "closed"
+        : room.Free == 0 ? "full"
+        : new SlotCapacity(room.Seating!.Value, CategoryTag.None, room.Seated + room.Expected, room.Max).Level;
+
+    private int Share(int people) => Room is { Max: > 0 } room ? Math.Min(100, people * 100 / room.Max) : 0;
+
+    private Task SubmitAsync() => !CanSubmit ? Task.CompletedTask
+        : Waits ? OnWait.InvokeAsync(Party)
+        : OnSeat.InvokeAsync(Party);
+}

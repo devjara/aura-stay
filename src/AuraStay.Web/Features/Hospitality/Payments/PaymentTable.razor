@@ -19,7 +19,7 @@ else
                     <thead>
                         <tr>
                             <th scope="col">Fecha / Referencia</th>
-                            <th scope="col">Reserva / Huésped</th>
+                            <th scope="col">Reserva o cuenta / Cliente</th>
                             <th scope="col">Método</th>
                             <th scope="col">Concepto</th>
                             <th scope="col" class="text-end">Monto</th>
@@ -63,6 +63,7 @@ else
                                     <span class="badge bg-light text-muted fw-normal">
                                         @m.Concept.Label()
                                     </span>
+                                    @if (m.Source.Tag() is { } tag) { <small class="d-block text-muted fs-11">@tag</small> }
                                     @if (m.IsServiceOrder) { <small class="d-block text-primary fs-11">Servicio a la unidad · @m.ServiceOrderCode</small> }
                                 </td>
 
@@ -93,7 +94,7 @@ else
                                               style="max-width: 10rem;" title="@m.RecordedByName">
                                             <i class="ti ti-user me-1 text-muted"></i>@m.RecordedByName
                                         </span>
-                                        <span class="d-block text-muted fs-11">En recepción</span>
+                                        <span class="d-block text-muted fs-11">@(m.IsRestaurant ? "En el restaurante" : "En recepción")</span>
                                     }
                                 </td>
 

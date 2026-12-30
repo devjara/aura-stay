@@ -41,6 +41,26 @@ public sealed class ServiceTableDirectoryTests
         });
     }
 
+    /// <summary>Solo la mesa que más lleva esperando a la cocina se resalta; las demás dicen sus minutos sin color.</summary>
+    [Fact]
+    public async Task Only_the_longest_wait_is_highlighted()
+    {
+        var now = DateTime.UtcNow;
+        TableSummary[] tables =
+        [
+            new(Guid.NewGuid(), "Camila Gallardo", 2, new(20, 0), TableStatus.Seated, false, 0, 1, false, OldestSentUtc: now.AddMinutes(-5.5)),
+            new(Guid.NewGuid(), "Andrea Molina", 2, new(20, 0), TableStatus.Seated, false, 0, 2, false, OldestSentUtc: now.AddMinutes(-12.5))
+        ];
+
+        await Render(tables, false, async (html, _) =>
+        {
+            Assert.Matches("data-tone=\"late\"[^>]*>12 min en cocina", html());
+            Assert.Matches("data-tone=\"info\"[^>]*>5 min en cocina", html());
+            Assert.Single(Regex.Matches(html(), "data-tone=\"late\""));
+            await Task.CompletedTask;
+        });
+    }
+
     /// <summary>
     /// Cada mesa dice lo que tiene pendiente sin abrirla, y la de un hospedado
     /// dice en qué cabaña duerme; también se le encuentra por la cabaña.

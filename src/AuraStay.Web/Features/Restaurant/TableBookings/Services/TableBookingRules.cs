@@ -89,7 +89,7 @@ public static class TableBookingRules
         var seated = day.Where(r => r.Status == TableStatus.Seated).ToList();
 
         return new TableKpis(
-            GuestsToday: active.Sum(r => r.PartySize),
+            GuestsToday: day.Where(r => r.IsActive || r.Status == TableStatus.Released).Sum(r => r.PartySize),
             ActiveBookings: active.Count,
             PendingBookings: day.Count(r => r.Status == TableStatus.Pending),
             SeatedTables: seated.Count,

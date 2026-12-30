@@ -52,11 +52,13 @@ public enum EmptyArt
     Devices,
     LostProperty,
     TableBookings,
+    TableService,
     Goals,
     Alerts,
     Media,
     Sections,
-    Unplugged
+    Unplugged,
+    VenueClosed
 }
 
 /// <summary>Lo que cada situación y cada módulo traen de serie.</summary>
@@ -109,6 +111,8 @@ public static class EmptyDefaults
     {
         EmptyArt.LostProperty => "lost-property",
         EmptyArt.TableBookings => "table-bookings",
+        EmptyArt.TableService => "table-service",
+        EmptyArt.VenueClosed => "venue-closed",
         _ => art.ToString().ToLowerInvariant()
     };
 }

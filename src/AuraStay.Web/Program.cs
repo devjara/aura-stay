@@ -214,6 +214,7 @@ builder.Services.AddScoped<CashShiftService>();
 builder.Services.AddScoped<TableOrderStore>();
 builder.Services.AddScoped<TableCheckStore>();
 builder.Services.AddScoped<TipPayoutStore>();
+builder.Services.AddScoped<TableHistoryStore>();
 builder.Services.AddScoped<TableServiceDesk>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Dashboard.Services.DashboardService>();

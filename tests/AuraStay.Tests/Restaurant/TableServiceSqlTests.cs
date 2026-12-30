@@ -9,6 +9,7 @@ using AuraStay.Web.Features.Restaurant.TableService.Models;
 using AuraStay.Web.Features.Restaurant.TableService.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using E = AuraStay.Web.Common.Persistence.Entities;
 
@@ -44,6 +45,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         };
 
         db.Restaurants.Add(restaurant);
+        db.RestaurantSchedules.AddRange(Enum.GetValues<DayOfWeek>().Select(day => new E.RestaurantSchedule { Id = Guid.CreateVersion7(), RestaurantId = restaurant.Id, DayOfWeek = (byte)day, CategoryId = MealTags.Dinner.Id, OpenTime = new(19, 0), CloseTime = new(23, 0) }));
         await db.SaveChangesAsync();
         _restaurants.Add(restaurant.Id);
         _restaurant = restaurant.Id;
@@ -87,8 +89,9 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         var shrimp = await DishAsync("Aguachile", 290m, DietTag.Shellfish, DietTag.GlutenFree);
         var salad = await DishAsync("Ensalada", 180m, DietTag.GlutenFree, DietTag.Vegan);
 
-        var table = await Orders.WalkInAsync(Property, _restaurant, 3, "  ");
-        Assert.Equal("Sin reserva", table.GuestName);
+        var unnamed = await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.WalkInAsync(Property, _restaurant, new(3, "  ")));
+        Assert.Equal(TableHistoryStore.NameMessage, unnamed.Message);
+        var table = await Orders.WalkInAsync(Property, _restaurant, new(3, "Familia Soto"));
         Assert.Equal(TableStatus.Seated, table.Status);
 
         await Orders.SetFlagsAsync(Property, table.ReservationId, 2, [DietFlag.Shellfish]);
@@ -108,7 +111,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeProvider.System.LocalTimeZone));
         var summary = Assert.Single(await Orders.TablesAsync(Property, _restaurant, today));
-        Assert.Equal((0, 3, 0, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
+        Assert.Equal((0, 4, 0, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
         Assert.NotNull(summary.OldestSentUtc);
 
         view = await Orders.ServeKitchenAsync(Property, table.ReservationId);
@@ -116,7 +119,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal(2, view.Lines.Count(l => l.State == TableLineState.Served));
 
         summary = Assert.Single(await Orders.TablesAsync(Property, _restaurant, today));
-        Assert.Equal((0, 1, 2, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
+        Assert.Equal((0, 1, 3, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
         Assert.False(summary.AllServed);
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.ServeAsync(Property, clash.Id, confirmClash: false));
@@ -124,6 +127,38 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
 
         view = await Orders.ServeAsync(Property, clash.Id, confirmClash: true);
         Assert.All(view.Lines, l => Assert.Equal(TableLineState.Served, l.State));
+    }
+
+    /// <summary>
+    /// Pedir lo mismo para la misma silla suma en su renglón, salvo que cambie la
+    /// nota o la silla, o que ya se haya mandado. Quitar baja de uno en uno.
+    /// </summary>
+    [Fact]
+    public async Task Repeating_a_dish_adds_to_its_line_until_it_is_sent()
+    {
+        var dish = await DishAsync("Tacos", 150m);
+        var table = (await Orders.WalkInAsync(Property, _restaurant, new(2, "Familia Soto"))).ReservationId;
+
+        await Orders.AddLineAsync(Property, table, 1, dish, 1, null, null);
+        var view = await Orders.AddLineAsync(Property, table, 1, dish, 1, null, null);
+        Assert.Equal(2, Assert.Single(view.Lines).Quantity);
+
+        await Orders.AddLineAsync(Property, table, 1, dish, 1, "sin cebolla", null);
+        view = await Orders.AddLineAsync(Property, table, 2, dish, 1, null, null);
+        Assert.Equal(3, view.Lines.Count);
+        Assert.Equal(600m, view.Total);
+
+        var repeated = view.Lines.Single(l => l.Quantity == 2).Id;
+        view = await Orders.RemoveLineAsync(Property, repeated);
+        Assert.Equal(1, view.Lines.Single(l => l.Id == repeated).Quantity);
+
+        await Orders.SendToKitchenAsync(Property, table);
+        view = await Orders.AddLineAsync(Property, table, 1, dish, 1, null, null);
+        Assert.Equal(1, view.Lines.Single(l => l.State == TableLineState.Pending).Quantity);
+        Assert.Equal(4, view.Lines.Count);
+
+        view = await Orders.AddLineAsync(Property, table, 1, dish, 20, null, null);
+        Assert.Equal([1, 20], view.Lines.Where(l => l.State == TableLineState.Pending).Select(l => l.Quantity).Order());
     }
 
     /// <summary>
@@ -135,7 +170,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     {
         var dish = await DishAsync("Tacos", 150m);
         var gone = await DishAsync("Pescado del día", 320m, available: false);
-        var table = await Orders.WalkInAsync(Property, _restaurant, 2, "Familia Soto");
+        var table = await Orders.WalkInAsync(Property, _restaurant, new(2, "Familia Soto"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table.ReservationId, 3, dish, 1, null, null));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table.ReservationId, 1, gone, 1, null, null));
@@ -148,6 +183,75 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         view = await Orders.AddLineAsync(Property, table.ReservationId, 2, dish, 1, null, null);
         await Orders.SendToKitchenAsync(Property, table.ReservationId);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.RemoveLineAsync(Property, view.Lines[0].Id));
+    }
+
+    /// <summary>
+    /// Sin reserva también se respeta el cupo: cuentan los sentados y los reservados del horario en curso, no los de otra hora.
+    /// </summary>
+    [Fact]
+    public async Task A_walk_in_only_takes_the_seats_that_are_left()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 3, 4, 20, 10, 0, TimeSpan.Zero));
+        var orders = new TableOrderStore(new Factory(database), clock, NullLogger<TableOrderStore>.Instance);
+        await using (var db = database.CreateContext())
+        {
+            db.Add(Reserved(new(21, 0), 30));
+            db.Add(Reserved(new(20, 0), 25));
+            db.Add(Reserved(new(20, 0), 9, TableStatus.Cancelled));
+            await db.SaveChangesAsync();
+        }
+
+        await orders.WalkInAsync(Property, _restaurant, new(5, "Prueba"));
+        var room = await orders.RoomAsync(Property, _restaurant);
+        Assert.Equal((new TimeOnly(20, 0), 5, 25, 10), (room.Seating, room.Seated, room.Expected, room.Free));
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WalkInAsync(Property, _restaurant, new(11, "Prueba")));
+        Assert.Equal("Quedan 10 lugares y son 11.", refusal.Message);
+        await orders.WalkInAsync(Property, _restaurant, new(10, "Prueba"));
+        Assert.Equal(0, (await orders.RoomAsync(Property, _restaurant)).Free);
+
+        E.RestaurantReservation Reserved(TimeOnly time, int people, TableStatus status = TableStatus.Confirmed) => new()
+        {
+            Id = Guid.CreateVersion7(), RestaurantId = _restaurant, ReservationDate = new(2027, 3, 4), TimeSlot = time,
+            PartySize = people, GuestName = "Prueba", Status = status, CreatedAtUtc = clock.GetUtcNow().UtcDateTime
+        };
+    }
+
+    /// <summary>
+    /// Fuera de horario no se sienta a nadie. Con lugar pero con gente esperando,
+    /// quien llega pasa a la lista; de ahí se sienta o se va, sin contar como mesa mientras espera.
+    /// </summary>
+    [Fact]
+    public async Task Arrivals_wait_their_turn_and_nobody_sits_outside_the_schedule()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 3, 4, 17, 0, 0, TimeSpan.Zero));
+        var orders = new TableOrderStore(new Factory(database), clock, NullLogger<TableOrderStore>.Instance);
+        var day = new DateOnly(2027, 3, 4);
+
+        var closed = await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WalkInAsync(Property, _restaurant, new(2, "Soto")));
+        Assert.EndsWith("abre a las 19:00.", closed.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WaitAsync(Property, _restaurant, new(2, " ")));
+        await orders.WaitAsync(Property, _restaurant, new(2, "Soto"));
+        var soto = Assert.Single((await orders.RoomAsync(Property, _restaurant)).Queue);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orders.SeatAsync(Property, soto.Id));
+
+        clock.Advance(TimeSpan.FromHours(3));
+        Assert.Empty(await orders.TablesAsync(Property, _restaurant, day));
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WalkInAsync(Property, _restaurant, new(2, "Prado")));
+        Assert.Equal("Hay 1 grupo esperando antes.", refusal.Message);
+        await orders.WaitAsync(Property, _restaurant, new(3, "Prado"));
+
+        var seated = await orders.SeatAsync(Property, soto.Id);
+        Assert.Equal((TableStatus.Seated, new TimeOnly(20, 0)), (seated.Status, seated.Time));
+        var prado = Assert.Single((await orders.RoomAsync(Property, _restaurant)).Queue);
+        await orders.LeaveAsync(Property, prado.Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orders.LeaveAsync(Property, soto.Id));
+
+        Assert.Equal("Soto", Assert.Single(await orders.TablesAsync(Property, _restaurant, day)).GuestName);
+        await orders.WalkInAsync(Property, _restaurant, new(2, "Prueba"));
+
+        clock.Advance(TimeSpan.FromHours(3.5));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WaitAsync(Property, _restaurant, new(2, "Tarde")));
     }
 
     /// <summary>
@@ -220,6 +324,122 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.Groups, Groups: new Dictionary<int, string> { [2] = "a" })));
+    }
+
+    /// <summary>
+    /// Con todo pagado la mesa queda libre: devuelve sus lugares, no admite más
+    /// platillos ni se vuelve a sentar. Mientras falte una cuenta, sigue ocupada.
+    /// </summary>
+    [Fact]
+    public async Task Paying_everything_releases_the_table_and_its_seats()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Birria", 100m);
+        var table = await ServedTableAsync(dish, seats: 2);
+        var free = (await Orders.RoomAsync(Property, _restaurant)).Free;
+        var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.Each));
+
+        view = await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash), SeedIds.Reception);
+        Assert.Equal(TableStatus.Seated, view.Status);
+        Assert.False(view.IsReleased);
+        Assert.Equal(free, (await Orders.RoomAsync(Property, _restaurant)).Free);
+
+        view = await Checks.PayAsync(Property, view.Checks[1].Id, new CheckPayment(TableCheckBilling.Cash), SeedIds.Reception);
+        Assert.Equal(TableStatus.Released, view.Status);
+        Assert.Equal(free + 2, (await Orders.RoomAsync(Property, _restaurant)).Free);
+        Assert.True(Assert.Single(await Orders.TablesAsync(Property, _restaurant, DateOnly.FromDateTime(DateTime.Today))).IsReleased);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table, 1, dish, 1, null, null));
+        Assert.Equal(TableOrderStore.ReleasedMessage, refused.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.SeatAsync(Property, table));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.SetFlagsAsync(Property, table, 1, [DietFlag.Shellfish]));
+
+        await using (var db = database.CreateContext())
+            await db.RestaurantReservations.Where(r => r.Id == table).ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, TableStatus.Seated));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table, 1, dish, 1, null, null));
+    }
+
+    /// <summary>
+    /// La mesa entra al historial al pagar lo último. El externo queda con su nombre y teléfono, y se corrigen; el hospedado se sienta con su estancia.
+    /// </summary>
+    [Fact]
+    public async Task A_paid_table_moves_to_the_history_with_who_came()
+    {
+        await OpenShiftAsync();
+        var history = new TableHistoryStore(new Factory(database));
+        var dish = await DishAsync("Pozole", 150m);
+        var stay = await BookAsync(BookingStatus.CheckedIn);
+        Assert.Contains(await Orders.InHouseAsync(Property, _restaurant), g => g.BookingId == stay && g.People == 2 && g.Reserved is null);
+
+        var reserved = new E.RestaurantReservation { Id = Guid.CreateVersion7(), RestaurantId = _restaurant, BookingId = stay, ReservationDate = DateOnly.FromDateTime(Evening.GetLocalNow().DateTime), TimeSlot = new(21, 0), PartySize = 4, GuestName = "Huésped", Status = TableStatus.Confirmed, CreatedAtUtc = DateTime.UtcNow };
+        await using (var db = database.CreateContext())
+        {
+            db.Add(reserved);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(new ReservedTable(reserved.Id, new(21, 0), 4), (await Orders.InHouseAsync(Property, _restaurant)).Single(g => g.BookingId == stay).Reserved);
+        await Orders.SeatAsync(Property, reserved.Id);
+        Assert.Null((await Orders.InHouseAsync(Property, _restaurant)).Single(g => g.BookingId == stay).Reserved);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.WalkInAsync(Property, _restaurant, new(1, "Soto", "12")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.WalkInAsync(Property, _restaurant, new(1, null, null, Guid.NewGuid())));
+
+        var outsider = await PaidAsync(new(1, "General", "55 1234 5678"));
+        var guest = await PaidAsync(new(1, null, null, stay));
+
+        await history.RenameAsync(Property, outsider, "Laura Soto", "5512345679");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => history.RenameAsync(Property, guest, "Otro", null));
+
+        var rows = await history.ListAsync(Property, _restaurant, null, null);
+        Assert.Equal(2, rows.Count);
+        var row = rows.Single(r => r.Id == outsider);
+        Assert.Equal(("Laura Soto", "5512345679", false, 150m, 15m), (row.GuestName, row.Phone, row.InHouse, row.Total, row.Tip));
+        Assert.True(row.Matches(HistoryOrigin.External) && !row.Matches(HistoryOrigin.InHouse));
+        Assert.True(rows.Single(r => r.Id == guest).InHouse);
+        Assert.Empty(await history.ListAsync(Property, _restaurant, new DateOnly(2020, 1, 1), new DateOnly(2020, 1, 2)));
+
+        async Task<Guid> PaidAsync(Arrival arrival)
+        {
+            var table = (await Orders.WalkInAsync(Property, _restaurant, arrival)).ReservationId;
+            await Orders.AddLineAsync(Property, table, 1, dish, 1, null, null);
+            await Orders.SendToKitchenAsync(Property, table);
+            await Orders.ServeKitchenAsync(Property, table);
+            Assert.DoesNotContain(await history.ListAsync(Property, _restaurant, null, null), r => r.Id == table);
+            var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.One));
+            await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash, Tip: 15m), SeedIds.Reception);
+            return table;
+        }
+    }
+
+    /// <summary>
+    /// Quien no se hospeda no tiene folio: su historial es el libro de Pagos. Cada cobro de mesa sale ahí con su cuenta y su restaurante, y junto con la propina suma lo mismo que la caja.
+    /// </summary>
+    [Fact]
+    public async Task Table_charges_appear_in_payments_and_match_the_cash_box()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Tacos", 200m);
+        var outsider = await ServedTableAsync(dish, seats: 1);
+        var guest = await ServedTableAsync(dish, seats: 1, await BookAsync(BookingStatus.CheckedIn));
+
+        foreach (var table in new[] { outsider, guest })
+        {
+            var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.One));
+            await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash, Tip: 20m), SeedIds.Reception);
+        }
+
+        var rows = (await new PaymentService(new Factory(database), null!, null!, null!, null!, null!).AllAsync())
+            .Where(m => m.TableId == outsider || m.TableId == guest).ToList();
+
+        Assert.Equal(4, rows.Count);
+        Assert.All(rows.Where(m => m.TableId == outsider), m => Assert.Equal(PaymentSource.RestaurantExternal, m.Source));
+        Assert.All(rows.Where(m => m.TableId == guest), m => Assert.Equal(PaymentSource.RestaurantGuest, m.Source));
+        Assert.All(rows, m => Assert.True(m.BookingCode.StartsWith("CHK-") && m.GuestName == "Mesa de prueba" && m.UnitName.StartsWith("Terraza") && m.CanRefund == !m.IsTip));
+
+        await using var db = database.CreateContext();
+        Assert.Equal(await db.Payments.IgnoreQueryFilters().Where(p => p.CashShiftId == _shift).SumAsync(p => p.Amount), rows.Sum(m => m.SignedAmount));
+        Assert.Equal((400m, 40m), (PaymentKpis.From(rows, 0m).NetCollected, PaymentKpis.From(rows, 0m).Tips));
     }
 
     /// <summary>
@@ -351,7 +571,19 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal(0m, (await Tips.DayAsync(Property, day)).Remaining);
     }
 
-    private TableOrderStore Orders => new(new Factory(database), TimeProvider.System, NullLogger<TableOrderStore>.Instance);
+    /// <summary>Hoy a las 20:10, para que las pruebas no dependan de la hora en que corren.</summary>
+    private static readonly FakeTimeProvider Evening = EveningClock();
+
+    private static FakeTimeProvider EveningClock()
+    {
+        var zone = TimeProvider.System.LocalTimeZone;
+        var evening = DateTime.SpecifyKind(DateTime.Today.AddHours(20).AddMinutes(10), DateTimeKind.Unspecified);
+        var clock = new FakeTimeProvider(new DateTimeOffset(evening, zone.GetUtcOffset(evening)).ToUniversalTime());
+        clock.SetLocalTimeZone(zone);
+        return clock;
+    }
+
+    private TableOrderStore Orders => new(new Factory(database), Evening, NullLogger<TableOrderStore>.Instance);
 
     private TableCheckStore Checks => new(new Factory(database), TimeProvider.System, NullLogger<TableCheckStore>.Instance);
 
@@ -361,7 +593,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
 
     private async Task<Guid> ServedTableAsync(Guid dish, int seats, Guid? booking = null)
     {
-        var table = await Orders.WalkInAsync(Property, _restaurant, seats, "Mesa de prueba");
+        var table = await Orders.WalkInAsync(Property, _restaurant, new(seats, "Mesa de prueba"));
 
         if (booking is { } bookingId)
         {

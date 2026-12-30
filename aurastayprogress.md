@@ -11886,3 +11886,37 @@ El usuario aprobó la maqueta (`docs/design/table-booking-clock/`) y pidió prog
 **Corregido al probar:** salir de un campo de contacto tumbaba la pantalla. `TextField` no admite ese evento; va en su contenedor.
 
 **Comprobado:** la suite completa, 2898 pruebas correctas. En el navegador: alta guardada a las 20:17, minutos escritos, Kōji cerrado en martes, contacto mal escrito, edición de una mesa ya sentada, modo oscuro y 390 px de ancho simulados. La reserva de prueba y su aviso se borraron. No se probó en un teléfono real.
+
+## 207. Reservar mesa: servicios completos y espacio repartido · Claude · 29 de diciembre de 2026
+
+El apartado 206 está en `develop` desde el PR #61. El usuario pidió añadir Desayuno y repartir bien los espacios.
+
+- Desayuno no salía porque Brasa & Mar solo tiene Comida y Cena. Ahora se ven todos los servicios; el que el restaurante no da sale apagado y dice dónde se agrega. No se inventaron horas.
+- Los servicios ocupan todo el ancho y Comensales va bajo el calendario, donde había un hueco.
+- Hoy se marca solo con borde, para no confundirlo con el día elegido.
+
+**Comprobado:** la suite completa, 2899 pruebas correctas, y en el navegador con Brasa & Mar y Terraza Alba.
+
+## 208. Servicio: cupo al sentar sin reserva y colores · Claude · 29 de diciembre de 2026
+
+Pedido por el usuario, en `feature/table-booking-services` junto con el apartado 207.
+
+- **Corregido:** «Sentar sin reserva» no miraba el cupo. Ahora enseña sentados, reservados por llegar y libres del horario en curso, y no deja sentar un grupo que no cabe. El servidor lo comprueba otra vez.
+- **Fuera de horario o sin horario no se sienta a nadie**, hospedado o no. Vale también para reservas y desde Mesas.
+- **Lista de espera** (nueva): si no hay lugar, todavía no abre o hay alguien antes, el grupo pasa a espera. No existía en la base ni en pantallas; es un estado más de la mesa, sin migración.
+- **Mesa pagada, mesa libre:** al cobrar lo último pasa a «Liberada», devuelve sus lugares y no admite más platillos.
+- **Cuenta de la mesa** rehecha con la maqueta aprobada: todo el ancho, pestañas con icono y explicación, cuentas que se arman solas y propina con su importe.
+- El aviso de cerrado dice cuándo vuelve a abrir y tiene su dibujo.
+- **Historial de externos:** Pagos solo enseñaba cobros de reservas, así que no cuadraba con el corte. Ahora salen también los de mesas y eventos, con filtro por origen y enlace a lo que consumió.
+- **Pestaña «Historial» en Servicio:** lo pagado deja de salir en «En servicio», y los horarios sin nadie por atender desaparecen. En el historial se filtra a los externos y se corrige su nombre.
+- **Sentar sin reserva** pregunta si es externo (nombre obligatorio, teléfono opcional) u hospedado (se elige su cabaña, con sus personas ya puestas). Si el huésped ya tenía mesa hoy, avisa y ofrece sentar esa. Antes todos quedaban como externos.
+- **Devolver el cobro de una mesa** desde Pagos, con dos PIN. La propina no se devuelve.
+- **Corregido:** un cobro devuelto entero se restaba dos veces en Pagos, Reportes y el panel.
+- Bordes finos y en tonos suaves; lo elegido, en verde.
+- **Colores:** los tonos pastel por zona no gustaron («no transmiten nada»). Se hizo una maqueta con tres propuestas y se eligió la B, «El color avisa» (`docs/design/service-colors`): color fuerte solo donde hay que actuar: ámbar por mandar, naranja en cocina, rojo en alergia.
+- La comanda va en tres columnas, con «Mandar a cocina» dentro de la suya. En la lista, la mesa que más espera a la cocina sale en naranja con sus minutos.
+- El fondo principal es el homologado del sistema y no se cambia por pantalla: se probó en gris y el usuario pidió volver.
+- **Muchos platillos:** la comanda ya no alarga la página. Los repetidos suman en su renglón, los renglones son compactos y cada columna se desplaza por dentro, con «Mandar a cocina» y el total siempre a la vista. Quitar baja de uno en uno.
+- «Elige una mesa para atenderla» tiene su ilustración (`table-service.svg`), también pedida en el apartado 200.
+
+**Comprobado:** la suite completa, 2786 pruebas correctas. En el navegador, los colores en claro, oscuro y ancho de teléfono, con platillos de ejemplo pintados solo en la página, y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.

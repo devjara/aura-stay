@@ -1,6 +1,6 @@
 @typeparam TValue
 
-<div id="@Id" class="app-tabs" role="tablist" aria-label="@Label" aria-orientation="horizontal" aria-busy="@(Disabled ? "true" : null)" data-app-tabs>
+<div id="@Id" class="app-tabs @(Items.Any(i => i.Hint is not null) ? "app-tabs--rich" : null)" role="tablist" aria-label="@Label" aria-orientation="horizontal" aria-busy="@(Disabled ? "true" : null)" data-app-tabs>
     @for (var index = 0; index < Items.Count; index++)
     {
         var item = Items[index];
@@ -10,7 +10,7 @@
                 aria-selected="@(selected ? "true" : "false")" aria-controls="@item.PanelId"
                 tabindex="@(selected ? 0 : -1)" aria-disabled="@(Disabled ? "true" : null)" @onclick="() => SelectAsync(item.Value)">
             <i class="@item.Icon app-tabs__icon" aria-hidden="true"></i>
-            <span>@item.Label</span>
+            <span class="app-tabs__label">@item.Label@if (item.Hint is { } hint) { <small class="app-tabs__hint">@hint</small> }</span>
             @if (item.Count is { } count) { <span class="app-tabs__count">@count</span> }
             @if (item.Attention) { <i class="ri-alert-line app-tabs__attention" role="img" aria-label="Hay diferencias"></i> }
         </button>

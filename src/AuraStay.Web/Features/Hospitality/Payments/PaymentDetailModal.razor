@@ -1,5 +1,6 @@
 @using AuraStay.Web.Features.Configuration.Appearance
 @using AuraStay.Web.Features.Configuration.Appearance.Models
+@using Microsoft.AspNetCore.Components.Authorization
 ﻿@using AuraStay.Web.Common.Ui
 @inject IJSRuntime Js
 
@@ -38,14 +39,17 @@
 
                     <dl class="row mb-0 fs-12">
 
-                        <dt class="col-5 text-muted fw-normal">Reserva</dt>
-                        <dd class="col-7 fw-semibold">@m.BookingCode</dd>
+                        <dt class="col-5 text-muted fw-normal">@m.Source.OwnerLabel()</dt>
+                        <dd class="col-7 fw-semibold">@m.BookingCode@(m.CheckLabel is { } part ? $" · {part}" : "")</dd>
 
-                        <dt class="col-5 text-muted fw-normal">Huésped</dt>
-                        <dd class="col-7">@m.GuestName</dd>
+                        <dt class="col-5 text-muted fw-normal">@(m.Source == PaymentSource.Stay ? "Huésped" : "Cliente")</dt>
+                        <dd class="col-7">@m.GuestName@(m.Source switch { PaymentSource.RestaurantExternal => " · externo", PaymentSource.RestaurantGuest => " · hospedado", _ => "" })</dd>
 
-                        <dt class="col-5 text-muted fw-normal">Unidad</dt>
-                        <dd class="col-7">@m.UnitName</dd>
+                        @if (m.Source != PaymentSource.Event)
+                        {
+                            <dt class="col-5 text-muted fw-normal">@(m.IsRestaurant ? "Restaurante" : "Unidad")</dt>
+                            <dd class="col-7">@m.UnitName</dd>
+                        }
 
                         <dt class="col-5 text-muted fw-normal">Concepto</dt>
                         <dd class="col-7">@m.Concept.Label()</dd>
@@ -109,6 +113,12 @@
                 </div>
 
                 <div class="modal-footer">
+                    @if (m.IsRestaurant && m.TableId is { } table)
+                    {
+                        <AuthorizeView Policy="@AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant">
+                            <a class="btn btn-light me-auto" href="@($"/restaurant/checks/{table}")"><i class="ti ti-tools-kitchen-2 me-1"></i>Ver qué consumió</a>
+                        </AuthorizeView>
+                    }
                     <button type="button" class="btn btn-light" @onclick="PrintAsync">
                         <i class="ti ti-printer me-1"></i>Imprimir recibo
                     </button>

@@ -327,13 +327,14 @@ public sealed record StayOption(
 /// <summary>Cómo se enseña cada estado de una mesa.</summary>
 public static class TableStatusText
 {
-    public static readonly TableStatus[] All = Enum.GetValues<TableStatus>();
+    public static readonly TableStatus[] All = [.. Enum.GetValues<TableStatus>().Where(s => s != TableStatus.Waiting)];
 
     public static string Label(this TableStatus status) => status switch
     {
         TableStatus.Pending => "Pendiente",
         TableStatus.Confirmed => "Confirmada",
         TableStatus.Seated => "Sentada",
+        TableStatus.Released => "Liberada",
         TableStatus.Cancelled => "Cancelada",
         _ => "No-show"
     };
@@ -343,6 +344,7 @@ public static class TableStatusText
         TableStatus.Pending => "bg-warning-transparent text-warning",
         TableStatus.Confirmed => "bg-info-transparent text-info",
         TableStatus.Seated => "bg-success-transparent text-success",
+        TableStatus.Released => "bg-primary-transparent text-primary",
 
         TableStatus.Cancelled => "bg-dark-transparent text-muted",
         _ => "bg-danger-transparent text-danger"
@@ -353,6 +355,7 @@ public static class TableStatusText
         TableStatus.Pending => "ti ti-clock",
         TableStatus.Confirmed => "ti ti-circle-check",
         TableStatus.Seated => "ti ti-armchair",
+        TableStatus.Released => "ti ti-door-exit",
         TableStatus.Cancelled => "ti ti-ban",
         _ => "ti ti-user-x"
     };

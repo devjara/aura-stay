@@ -62,7 +62,11 @@ public sealed record TableView(
     public decimal Due => Total - Paid;
 
     /// <summary>Sin nada pendiente: todas las líneas vivas están en una cuenta cerrada.</summary>
-    public bool IsSettled => Lines.Any(l => l.State != TableLineState.Cancelled) && Due == 0;
+    public bool IsSettled => Lines.Any(l => l.State != TableLineState.Cancelled)
+        && Lines.All(l => l.State == TableLineState.Cancelled || Checks.Any(c => c.IsClosed && c.Id == l.CheckId));
+
+    /// <summary>Ya pagó todo y la mesa quedó libre: no admite más platillos.</summary>
+    public bool IsReleased => Status == TableStatus.Released || (Status == TableStatus.Seated && IsSettled);
 }
 
 /// <summary>Cómo se reparte la cuenta de una mesa.</summary>
@@ -138,8 +142,14 @@ public sealed record TableSummary(
     DateTime? OldestSentUtc = null,
     string? Unit = null)
 {
+    /// <summary>Ya pagó todo y la mesa quedó libre.</summary>
+    public bool IsReleased => Status == TableStatus.Released || (Status == TableStatus.Seated && Settled);
+
+    /// <summary>Sigue ocupando la mesa.</summary>
+    public bool IsSeated => Status == TableStatus.Seated && !Settled;
+
     /// <summary>Ya comió todo lo pedido: hay platillos y ninguno espera.</summary>
-    public bool AllServed => Served > 0 && Pending == 0 && InKitchen == 0;
+    public bool AllServed => !IsReleased && Served > 0 && Pending == 0 && InKitchen == 0;
 }
 
 /// <summary>Una cifra del pulso del turno, con su explicación corta.</summary>
@@ -153,27 +163,36 @@ public static class ShiftPulse
 {
     public static IReadOnlyList<PulseFigure> From(IReadOnlyList<TableSummary> tables, DateTime utcNow)
     {
-        var seated = tables.Where(t => t.Status == TableStatus.Seated).ToList();
+        var seated = tables.Where(t => t.IsSeated).ToList();
         var pending = tables.Where(t => t.Pending > 0).ToList();
         var kitchen = tables.Sum(t => t.InKitchen);
-        var oldest = tables.Where(t => t.InKitchen > 0 && t.OldestSentUtc is not null).Min(t => t.OldestSentUtc);
+        var oldest = LongestWait(tables);
         var clashes = tables.Where(t => t.Clashes > 0).ToList();
 
         return
         [
-            new("seated", seated.Count, "Mesas sentadas", $"{TableServiceText.Count(seated.Sum(t => t.PartySize), "comensal", "comensales")} en sala"),
-            new("pending", pending.Sum(t => t.Pending), "Por mandar a cocina", pending.Count == 0 ? "Nada esperando" : $"En {TableServiceText.Count(pending.Count, "mesa", "mesas")}"),
-            new("kitchen", kitchen, "En cocina", oldest is { } sent ? $"El más antiguo hace {Minutes(utcNow - sent)}" : "Cocina libre"),
+            new("pending", pending.Sum(t => t.Pending), "Por mandar a cocina", pending.Count switch
+            {
+                0 => "Nada esperando",
+                1 => $"En {pending[0].GuestName}",
+                _ => $"En {TableServiceText.Count(pending.Count, "mesa", "mesas")}"
+            }),
+            new("kitchen", kitchen, "En cocina", oldest is { OldestSentUtc: { } sent } ? $"{oldest.GuestName} espera hace {Minutes(utcNow - sent)}" : "Cocina libre"),
             new("clash", clashes.Sum(t => t.Clashes), "Alerta de alergia", clashes.Count switch
             {
                 0 => "Sin choques por servir",
                 1 => clashes[0].GuestName,
                 _ => $"{clashes[0].GuestName} y {TableServiceText.Count(clashes.Count - 1, "mesa más", "mesas más")}"
-            })
+            }),
+            new("seated", seated.Count, "Mesas sentadas", $"{TableServiceText.Count(seated.Sum(t => t.PartySize), "comensal", "comensales")} en sala")
         ];
     }
 
-    private static string Minutes(TimeSpan elapsed) =>
+    /// <summary>La mesa que más lleva esperando a la cocina, o ninguna.</summary>
+    public static TableSummary? LongestWait(IReadOnlyList<TableSummary> tables) =>
+        tables.Where(t => t.InKitchen > 0 && t.OldestSentUtc is not null).MinBy(t => t.OldestSentUtc);
+
+    public static string Minutes(TimeSpan elapsed) =>
         TableServiceText.Count(Math.Max(0, (int)elapsed.TotalMinutes), "min", "min");
 }
 

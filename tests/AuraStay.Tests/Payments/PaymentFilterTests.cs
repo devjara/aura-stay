@@ -254,10 +254,10 @@ public class PaymentFilterTests
     }
 
     /// <summary>
-    /// Un cobro en estado «Reembolsado» tampoco suma.
+    /// Un cobro devuelto entero entró y salió: el neto es cero, como en el corte de caja, y no se resta dos veces.
     /// </summary>
     [Fact]
-    public void A_payment_already_refunded_adds_nothing_to_the_cut()
+    public void A_fully_refunded_payment_nets_to_zero()
     {
         List<PaymentMovement> rows =
         [
@@ -267,9 +267,9 @@ public class PaymentFilterTests
 
         var kpis = PaymentKpis.From(rows, outstanding: 0m);
 
-        Assert.Equal(0m, kpis.GrossCollected);
+        Assert.Equal(4000m, kpis.GrossCollected);
         Assert.Equal(4000m, kpis.Refunded);
-        Assert.Equal(-4000m, kpis.NetCollected);
+        Assert.Equal(0m, kpis.NetCollected);
     }
 
     /// <summary>
@@ -377,6 +377,21 @@ public class PaymentFilterTests
 
         Assert.Equal(PaymentKpis.Empty, kpis);
         Assert.False(kpis.HasTrouble);
+    }
+
+    /// <summary>
+    /// El origen separa a los externos del restaurante de los hospedados y de las reservas.
+    /// </summary>
+    [Fact]
+    public void The_source_filter_isolates_the_restaurant_outsiders()
+    {
+        var filter = new PaymentFilter { Source = PaymentSource.RestaurantExternal };
+        var outsider = On(2026, 11, 20) with { BookingId = null, Source = PaymentSource.RestaurantExternal };
+
+        Assert.True(filter.HasAnyFilter);
+        Assert.True(filter.Matches(outsider, Today));
+        Assert.False(filter.Matches(On(2026, 11, 20), Today));
+        Assert.False(filter.Matches(outsider with { Source = PaymentSource.RestaurantGuest }, Today));
     }
 
     /// <summary>El bloque de cada canal enseña su neto y cuántas filas lo forman.</summary>

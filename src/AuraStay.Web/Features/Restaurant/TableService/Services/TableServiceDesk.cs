@@ -16,6 +16,7 @@ public sealed class TableServiceDesk(
     TableOrderStore orders,
     TableCheckStore checks,
     TipPayoutStore tips,
+    TableHistoryStore history,
     CashShiftStore cash,
     ITenantContext tenant,
     SessionUser session,
@@ -82,10 +83,47 @@ public sealed class TableServiceDesk(
         return await orders.SeatAsync(PropertyId, reservationId, ct);
     }
 
-    public async Task<TableView> WalkInAsync(Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    /// <summary>Los lugares que quedan ahora, para sentar sin reserva.</summary>
+    public async Task<SeatingRoom> RoomAsync(Guid restaurantId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await orders.RoomAsync(PropertyId, restaurantId, ct);
+    }
+
+    public async Task<TableView> WalkInAsync(Guid restaurantId, Arrival arrival, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
-        return await orders.WalkInAsync(PropertyId, restaurantId, partySize, guestName, ct);
+        return await orders.WalkInAsync(PropertyId, restaurantId, arrival, ct);
+    }
+
+    public async Task WaitAsync(Guid restaurantId, Arrival arrival, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        await orders.WaitAsync(PropertyId, restaurantId, arrival, ct);
+    }
+
+    public async Task<IReadOnlyList<InHouseGuest>> InHouseAsync(Guid restaurantId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.InHouseAsync(PropertyId, restaurantId, ct);
+    }
+
+    public async Task<IReadOnlyList<TableHistoryRow>> HistoryAsync(Guid restaurantId, DateOnly? from, DateOnly? to, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await history.ListAsync(PropertyId, restaurantId, from, to, ct);
+    }
+
+    public async Task RenameAsync(Guid reservationId, string? name, string? phone, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        await history.RenameAsync(PropertyId, reservationId, name, phone, ct);
+    }
+
+    public async Task LeaveAsync(Guid reservationId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        await orders.LeaveAsync(PropertyId, reservationId, ct);
     }
 
     public async Task<TableView> SetFlagsAsync(Guid reservationId, int seat, IReadOnlyCollection<DietFlag> flags, CancellationToken ct = default)

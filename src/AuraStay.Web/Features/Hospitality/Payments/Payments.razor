@@ -27,7 +27,7 @@
         <div>
             <h1 class="page-title fw-medium fs-18 mb-0">Pagos y cortes</h1>
             <span class="text-muted fs-12">
-                Control de cobros de hospedaje, anticipos, saldos en recepción y reembolsos.
+                Cobros de hospedaje, restaurante y eventos, con sus anticipos, saldos y reembolsos.
             </span>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -70,7 +70,7 @@
 
 @if (_loading)
 {
-    <Skeleton Shape="SkeletonShape.Table" Label="Cargando movimientos…" Title="Movimientos" Columns="@(["Fecha / Referencia", "Reserva / Huésped", "Método", "Concepto", "Monto", "Estado", "Registro", "Acciones"])" />
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando movimientos…" Title="Movimientos" Columns="@(["Fecha / Referencia", "Reserva o cuenta / Cliente", "Método", "Concepto", "Monto", "Estado", "Registro", "Acciones"])" />
 }
 else
 {
@@ -451,7 +451,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         [
             .. Enum.GetValues<D.PaymentProvider>().Select(provider =>
             {
-                var rows = forStrip.Where(m => m.Provider == provider && m.IsSettled).ToList();
+                var rows = forStrip.Where(m => m.Provider == provider && m.MovedMoney).ToList();
 
                 return new MethodCut(
                     provider,
@@ -548,7 +548,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
     private async Task<string?> RefundAsync(RefundDraft draft)
     {
         PaymentResult result;
-        try { result = await Store.RefundAsync(draft); }
+        try { result = _selected is { IsRestaurant: true } ? await Store.RefundTableAsync(draft) : await Store.RefundAsync(draft); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return Log.ReportAction(ex, "No pudimos confirmar el reembolso. Vuelve a enviarlo: si ya se registró, no se repite.");
@@ -567,7 +567,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 
         Toasts.Success(
             $"Reembolso de {Money.FormatExact(saved.Amount)} registrado en {saved.BookingCode} "
-            + $"por {saved.Provider.Label()}. El saldo de la reserva se ha actualizado."
+            + $"por {saved.Provider.Label()}.{(saved.IsRestaurant ? "" : " El saldo de la reserva se ha actualizado.")}"
             + (hidden ? " No entra en el filtro activo, así que no se ve en la lista." : ""));
 
         StateHasChanged();
@@ -602,7 +602,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         var csv = new StringBuilder();
 
         csv.AppendLine(string.Join(';',
-            "Fecha", "Hora", "Referencia", "Reserva", "Huesped", "Unidad",
+            "Fecha", "Hora", "Origen", "Referencia", "Reserva o cuenta", "Cliente", "Unidad o restaurante",
             "Metodo", "Concepto", "Importe", "Moneda", "Estado", "Registrado por"));
 
         foreach (var m in rows)
@@ -610,6 +610,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             csv.AppendLine(string.Join(';',
                 Cell(m.PaidAtLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
                 Cell(m.PaidAtLocal.ToString("HH:mm", CultureInfo.InvariantCulture)),
+                Cell(m.Source.Label()),
                 Cell(m.Reference),
                 Cell(m.BookingCode),
                 Cell(m.GuestName),

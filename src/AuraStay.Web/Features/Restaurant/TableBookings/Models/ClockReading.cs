@@ -1,3 +1,5 @@
+using AuraStay.Web.Common.Domain;
+
 namespace AuraStay.Web.Features.Restaurant.TableBookings.Models;
 
 /// <summary>Si a una hora se puede reservar.</summary>
@@ -16,7 +18,7 @@ public sealed record ClockReading(ClockLevel Level, string Hint)
 }
 
 /// <summary>Una vuelta del reloj: un servicio, o doce horas de uno más largo.</summary>
-public sealed record ClockFace(string Key, string Name, TimeOnly First, TimeOnly Last)
+public sealed record ClockFace(string Key, string Name, CategoryTag Service, TimeOnly First, TimeOnly Last)
 {
     /// <summary>Cada cuántos minutos hay una marca.</summary>
     public const int MinuteStep = 5;
@@ -48,7 +50,7 @@ public sealed record ClockFace(string Key, string Name, TimeOnly First, TimeOnly
                 var last = end >= window.Last.Hour ? window.Last : new TimeOnly(end, 59);
                 var name = isAmbiguous ? $"{window.Service.Name} {first:HH}–{last:HH} h" : window.Service.Name;
 
-                faces.Add(new ClockFace($"{window.Service.Id:N}-{first:HHmm}", name, first, last));
+                faces.Add(new ClockFace($"{window.Service.Id:N}-{first:HHmm}", name, window.Service, first, last));
             }
         }
 

@@ -254,7 +254,7 @@ cambia de color en modo oscuro.
 
 **Cuándo va:** siempre que de verdad no hay nada (`FirstUse`, `NoneInPeriod`,
 `AllDone`) en tamaño `Page` o `Block`; lo vigila `EmptyStateTests`. El icono
-queda para filtros, «elige algo» y sin acceso. El «+» del dibujo solo aparece si
+queda para filtros, «elige algo» y sin acceso, salvo en Servicio: «Elige una mesa para atenderla» lleva `TableService` porque ocupa el centro de la pantalla. El «+» del dibujo solo aparece si
 el botón crea algo (`data-create`, variable `--empty-badge`).
 
 Un dibujo nuevo necesita `id="art"`, sus colores
@@ -640,6 +640,8 @@ Microsoft.AspNetCore.Components.Web, Razor no reconoce @@onclick como
 directiva y lo escribe como un atributo HTML literal, sin avisar.
 
 ### [`Common/Ui/Tabs/AppTabs.razor`](../../../src/AuraStay.Web/Common/Ui/Tabs/AppTabs.razor)
+
+Con `TabOption.Hint` en alguna pestaña, todas se reparten el ancho con el icono en recuadro y una línea de explicación (`app-tabs--rich`). En teléfono van de dos en dos y sin explicación. La usa la cuenta de la mesa.
 
 En `private Task SelectAsync(TValue value) => Disabled ? Task.CompletedTask : ValueChanged.InvokeAsync(value);`:
 

@@ -91,11 +91,11 @@
     [Parameter, EditorRequired] public DashboardTableToday Table { get; set; } = new(new(default, default, default, "", 0, default, null, null, null), "", null, [], []);
     private FloorTable T => Table.Table;
     private TableView? CurrentOrder => Order is { } order && order.ReservationId == T.Id ? order : null;
-    private bool Seated => T.Status == D.TableStatus.Seated;
+    private bool Seated => T.Status is D.TableStatus.Seated or D.TableStatus.Released;
     private int Missing => Table.People.Count(p => p.Role == StayPersonRole.Unnamed);
     private string ImageSource => $"/assets/images/restaurant/table-{(T.Party <= 2 ? "round" : T.Party <= 4 ? "square" : "long")}.webp";
     private string Origin => T.InHouse ? T.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado" : "Externo";
     private string ServiceHref => $"/restaurant/service?mesa={T.Id}";
-    private string ArrivalText => T.Status switch { D.TableStatus.Seated => "La mesa ya está sentada.", D.TableStatus.NoShow => "La mesa no llegó.", D.TableStatus.Cancelled => "La reserva está cancelada.", _ => "La mesa aún no llega." };
+    private string ArrivalText => T.Status switch { D.TableStatus.Seated => "La mesa ya está sentada.", D.TableStatus.Released => "La mesa ya pagó y quedó libre.", D.TableStatus.NoShow => "La mesa no llegó.", D.TableStatus.Cancelled => "La reserva está cancelada.", _ => "La mesa aún no llega." };
     private static string RoleLabel(StayPersonRole role) => role switch { StayPersonRole.Holder => "Reservó la mesa", StayPersonRole.Child => "Menor de la estancia", StayPersonRole.Companion => "Acompañante de la estancia", _ => "Sin nombre registrado" };
 }

@@ -183,6 +183,13 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
         check.ClosedAtUtc = now;
         check.ClosedByUserId = staffUserId;
 
+        var owed = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(l => l.RestaurantReservationId == table && l.State != TableLineState.Cancelled && l.TableCheckId != checkId
+                && (l.Check == null || l.Check.ClosedAtUtc == null), ct);
+
+        if (!owed && check.Reservation is { Status: TableStatus.Seated } reservation)
+            reservation.Status = TableStatus.Released;
+
         try
         {
             await db.SaveChangesAsync(ct);
