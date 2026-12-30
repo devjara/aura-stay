@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 30 de diciembre de 2026 · apartado 213, formularios homologados.
+**Última actualización:** 30 de diciembre de 2026 · apartado 214, mesas ilustradas y juntas, e historial de propinas.
 **Base integrada:** `develop` hasta el PR #66, desplegado en DEV como `0.2.0-dev.271`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
-**Trabajo en curso:** ninguno. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2866 pruebas correctas en GitHub (30 de diciembre), con el PR #66 ya en `develop`.
-**Dónde empezar:** «Sigue el 31 de diciembre» del apartado 213 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Trabajo en curso:** PR #68, apartado 214. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2897 pruebas correctas en local (30 de diciembre), con el apartado 214.
+**Dónde empezar:** «Sigue» del apartado 214 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11993,3 +11993,24 @@ Del paquete del apartado 200, en `feature/guest-requests-agenda`, desde `develop
 **Entrega:** PR #66 a `develop`, con este apartado y el 212. Integrado el 30 de diciembre y desplegado en DEV como `0.2.0-dev.271`.
 
 **Sigue el 31 de diciembre:** rama nueva desde `develop`, con el PR ya integrado. Primero las maquetas de mesas ilustradas con sillas y del portal del huésped; al final, iCal.
+
+## 214. Mesas ilustradas y juntas, e historial de propinas · Claude · 30 de diciembre de 2026
+
+En `feature/illustrated-tables`, desde `develop` tras el PR #66. El usuario aprobó la segunda maqueta (`docs/design/illustrated-tables/`): la primera no cubría a un grupo grande que junta mesas.
+
+- **Dibujo:** Servicio enseña la mesa con una silla por persona, con el color de lo que más urge. Sustituye a las pestañas de sillas.
+- **Grupo grande:** «Sentar sin reserva» propone una mesa por cada 4 personas a partir de 5. Hasta 40 personas y 10 mesas.
+- **Juntar mesas ya sentadas:** las sillas se numeran de corrido y cada platillo y alergia sigue con su persona. De entrada cada mesa conserva su cuenta, decisión del usuario; se puede elegir una sola.
+- **Cuenta «Por mesa»:** el cargo a la cabaña depende de quién está en esas sillas. Si una cuenta mezcla dos cabañas, no se ofrece.
+- **Propinas:** pestaña «Historial» de hasta 90 días contando hoy, con Excel y PDF, a petición del usuario. «Ir a Servicio» va en color.
+- Migración `JoinedTables`, aplicada en la base de desarrollo: tres columnas opcionales.
+
+**Comprobado:** la suite completa, 2897 pruebas correctas. En el navegador: juntar tres mesas de prueba que se borraron, sus cuentas, Reservas de mesa y el historial de propinas, en claro y en oscuro.
+
+**Sin probar:** sentar en vivo a un grupo grande, mandar a cocina y cobrar una mesa juntada; el PDF ya guardado; el historial con repartos registrados; un teléfono real.
+
+**Límites conocidos:** una mesa juntada no se puede separar. Un turno tiene las mismas horas en todos sus días y no puede cerrar después de medianoche.
+
+**Entrega:** PR #68 a `develop`, con este apartado. Al escribir esto seguía abierto, a la espera de las comprobaciones de GitHub.
+
+**Sigue:** la maqueta del portal del huésped; al final, iCal.
