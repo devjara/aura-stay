@@ -124,6 +124,14 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("--pv-rgb: 46, 90, 68", html);
     }
 
+    /// <summary>La entrada del portal lleva la cabaña ilustrada, salvo que el negocio suba su propia foto.</summary>
+    [Fact]
+    public async Task The_portal_entrance_only_uses_the_photo_of_the_business()
+    {
+        Assert.Contains("/assets/images/cabins/", await Preview("gate", new() { Cover = "resort" }));
+        Assert.Contains("/cover.webp", await Preview("gate", new() { Cover = BrandDefaults.CustomCover }));
+    }
+
     /// <summary>La clave del Wi-Fi no sale en la vista de antes del PIN.</summary>
     [Fact]
     public async Task The_wifi_is_only_shown_inside_the_portal()

@@ -11,95 +11,125 @@
 <main id="guest-portal" class="guest-portal @(_session is null ? "is-gate" : "is-authenticated")" style="@BrandStyle">
 @if (!_ready)
 {
-    <div class="guest-gate"><div class="guest-brand">@if ((_brand.WideLogoUrl ?? _brand.SquareLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i><span>AuraStay</span> }</div><span class="spinner-border guest-spinner" role="status"><span class="visually-hidden">Cargando tu unidad…</span></span></div>
+    <div class="guest-loading"><span class="spinner-border guest-spinner" role="status"><span class="visually-hidden">Cargando tu unidad…</span></span></div>
 }
 else if (_session is null)
 {
-    <section class="guest-gate has-cover" aria-label="Acceso a tu unidad">
-        <img class="guest-cover" src="@_brand.LoginCoverUrl" alt="" />
-        <div class="guest-brand">@if ((_brand.WideLogoUrl ?? _brand.SquareLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i><span>AuraStay</span> }</div>
-        @if (_unit is not null) { <p class="guest-property">@_unit.PropertyName</p> }
-        <span class="guest-unit-pill"><i class="@(_active ? "ri-door-open-line" : "ri-door-closed-line")" aria-hidden="true"></i>@(_unit?.UnitName ?? UnitSlug)</span>
-        @if (_notice is not null) { <div class="guest-alert" role="status">@_notice</div> }
-        @if (_unit is null)
-        {
-            <div class="guest-gate-icon"><i class="ri-map-pin-line" aria-hidden="true"></i></div><h1>Este enlace no está disponible</h1><p>Escanea de nuevo la placa de tu unidad o solicita apoyo en recepción.</p>
-        }
-        else if (!_active)
-        {
-            <div class="guest-gate-icon"><i class="ri-door-closed-line" aria-hidden="true"></i></div><h1>Por ahora, no hay una estancia activa</h1><p>Esta unidad no tiene una estancia activa en este momento. Si ya realizaste tu check-in, solicita apoyo en recepción.</p>
-        }
-        else
-        {
-            <div class="guest-gate-icon"><i class="ri-lock-password-line" aria-hidden="true"></i></div><h1>Ingresa el PIN de tu estancia</h1><p>@_brand.Settings.PortalWelcome</p>
-            <form class="guest-pin-form" @onsubmit="SignInAsync" @onsubmit:preventDefault>
-                <label for="guest-pin">PIN de tu estancia</label><input id="guest-pin" class="guest-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-describedby="guest-pin-help" @bind="_pin" @bind:event="oninput" />
-                @if (_error is not null) { <div class="guest-alert is-error" role="alert">@_error</div> }
-                <button type="submit" class="guest-primary" disabled="@_busy">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> } else { <i class="ri-lock-unlock-line" aria-hidden="true"></i> }Acceder a mi unidad</button>
-            </form>
-            <p id="guest-pin-help" class="guest-help">¿Olvidaste tu PIN? @if (PortalPhones.Reception(Phones) is { } reception) { <text>Llama a recepción al <strong>@reception.Number</strong> o acude directamente.</text> } else { <text>Acude a recepción.</text> }</p>
-        }
-        @if (Phones.Count > 0) { <button type="button" class="guest-text-button" @onclick="OpenPhones"><i class="ri-phone-line" aria-hidden="true"></i>Teléfonos útiles</button> }
-        <div class="guest-gate-footer"><i class="ri-shield-check-line" aria-hidden="true"></i>Un espacio privado durante tu estancia</div>
+    <section class="guest-gate" aria-label="Acceso a tu unidad">
+        <div class="guest-gate-top @(HasOwnPhoto ? "has-photo" : "")">
+            <div class="guest-brand">@if ((_brand.WideLogoUrl ?? _brand.SquareLogoUrl) is { } logo) { <img src="@logo" alt="@(_unit?.PropertyName ?? _brand.PropertyName)" /> } else { <strong>@(_unit?.PropertyName ?? "AuraStay")</strong> }</div>
+            @if (HasOwnPhoto) { <img class="guest-photo" src="@_brand.CustomCoverUrl" alt="" /> } else { <img class="guest-cabin" src="@(_unit?.CabinImage ?? "/assets/images/cabins/cabin-porch.webp")" alt="" /> }
+        </div>
+        <div class="guest-gate-body">
+            @if (_notice is not null) { <div class="guest-alert" role="status">@_notice</div> }
+            @if (_unit is null)
+            {
+                <h1>Este enlace no está disponible</h1><p>Escanea de nuevo la placa de tu unidad o pide ayuda en recepción.</p>
+            }
+            else if (!_active)
+            {
+                <h1>@_unit.UnitName</h1><p>Esta unidad no tiene una estancia activa en este momento. Si ya hiciste tu check-in, pide ayuda en recepción.</p>
+            }
+            else
+            {
+                <div><h1>@_unit.UnitName</h1><p>@_brand.Settings.PortalWelcome</p></div>
+                <form class="guest-pin-form" @onsubmit="SignInAsync" @onsubmit:preventDefault>
+                    <label for="guest-pin">PIN de tu estancia</label><input id="guest-pin" class="guest-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" placeholder="0000" @bind="_pin" @bind:event="oninput" />
+                    @if (_error is not null) { <div class="guest-alert is-error" role="alert">@_error</div> }
+                    <button type="submit" class="guest-primary" disabled="@_busy">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> }Entrar</button>
+                </form>
+            }
+            <div class="guest-help"><div><strong>@(_unit is not null && _active ? "¿No tienes tu PIN?" : "¿Necesitas ayuda?")</strong><span>@(_unit is not null && _active ? "Recepción te da uno nuevo." : "Recepción te atiende.")</span></div>@if (PortalPhones.Reception(Phones) is { } reception && PortalPhones.Dial(reception.Number) is { } dial) { <a href="@dial" aria-label="@($"Llamar a recepción, {reception.Number}")">Llamar</a> } else if (Phones.Count > 0) { <button type="button" @onclick="OpenPhones">Teléfonos</button> }</div>
+        </div>
     </section>
 }
 else
 {
-    <header class="guest-header"><div class="guest-header-unit"><span class="guest-mini-brand">@if ((_brand.SquareLogoUrl ?? _brand.WideLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i> }</span><div><h1>@_session.UnitName</h1><span class="guest-connection" role="status"><span class="guest-led" aria-hidden="true"></span><span class="guest-connected-label">Recepción en línea</span><span class="guest-reconnecting-label">Reconectando…</span></span></div></div><div class="guest-header-actions">@if (Phones.Count > 0) { <button type="button" class="guest-icon-button" @onclick="OpenPhones" aria-label="Teléfonos útiles"><i class="ri-phone-line" aria-hidden="true"></i></button> }<button type="button" class="guest-icon-button" @onclick="SignOutAsync" aria-label="Cerrar sesión" title="Cerrar sesión"><i class="ri-logout-box-r-line" aria-hidden="true"></i></button></div></header>
-    @if (_brand.Settings.WifiName is { Length: > 0 } wifi) { <div class="guest-wifi"><i class="ri-wifi-line" aria-hidden="true"></i><span>Wi-Fi <strong>@wifi</strong></span>@if (_brand.Settings.WifiPassword is { Length: > 0 } key) { <span>Clave <strong>@key</strong></span> }</div> }
-    <nav class="guest-tabs" role="tablist" aria-label="Portal del huésped"><button id="guest-chat-tab" type="button" role="tab" aria-selected="@(_tab == 0 ? "true" : "false")" aria-controls="guest-chat-panel" class="@(_tab == 0 ? "active" : "")" @onclick="OpenChat"><i class="ri-chat-1-line" aria-hidden="true"></i>Chat con recepción @if (_unread) { <span class="guest-unread" aria-label="Hay mensajes nuevos"></span> }</button><button id="guest-services-tab" type="button" role="tab" aria-selected="@(_tab == 1 ? "true" : "false")" aria-controls="guest-services-panel" class="@(_tab == 1 ? "active" : "")" @onclick="() => _tab = 1"><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Pedir servicios @if (ItemCount > 0) { <span class="guest-count">@ItemCount</span> }</button></nav>
-    @if (_tab == 0)
+    @if (_tab == PortalTab.Home)
     {
-        <section id="guest-chat-panel" class="guest-chat-panel" role="tabpanel" aria-labelledby="guest-chat-tab">
-            <div id="guest-message-list" class="guest-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Mensajes con recepción">
-                <span class="guest-thread-date">Tu estancia · @_unit?.PropertyName</span>
-                @if (_messages.Count == 0 && _orders.Count == 0) { <div class="guest-empty"><span><i class="ri-chat-smile-2-line" aria-hidden="true"></i></span><h2>Estamos para ayudarte</h2><p>Hola @_session.GuestName, bienvenido a @_session.UnitName. Escríbenos aquí si necesitas apoyo durante tu estancia.</p></div> }
-                @foreach (var entry in Timeline)
+        <GuestPortalHome Brand="_brand" Unit="_unit!" Guest="@_session.GuestName" Stay="@(_stay is null ? null : PortalStay.Of(_stay, Today))" Orders="PortalOrders.ForHome(_orders, Today)" Categories="Categories" Venues="_venues" Copied="_copied" OnSignOut="SignOutAsync" OnCopyKey="CopyWifiKeyAsync" OnPhones="OpenPhones" OnPick="OpenOrder" />
+    }
+    else if (_tab == PortalTab.Order)
+    {
+        <section class="guest-shop" aria-labelledby="guest-shop-title">
+            <h1 id="guest-shop-title">¿Qué necesitas?</h1><p>Para @_session.UnitName</p>
+            @if (Categories.Count > 1) { <div class="guest-chips" role="group" aria-label="Categorías">@foreach (var category in Categories) { <button type="button" @key="category.Id" aria-pressed="@(_category == category.Id ? "true" : "false")" class="@category.Tone.Css()" @onclick="() => PickCategory(category.Id)">@category.Name</button> }</div> }
+            @if (Subcategories.Count > 0) { <div class="guest-chips is-sub" role="group" aria-label="Subcategorías"><button type="button" aria-pressed="@(_subcategory is null ? "true" : "false")" @onclick="() => _subcategory = null">Todo</button>@foreach (var option in Subcategories) { <button type="button" @key="option.SubcategoryId" aria-pressed="@(_subcategory == option.SubcategoryId ? "true" : "false")" @onclick="() => _subcategory = option.SubcategoryId">@option.Subcategory</button> }</div> }
+            <div class="guest-catalog">
+                @foreach (var item in VisibleCatalog)
                 {
-                    if (entry.Message is { } message)
-                    {
-                        if (message.IsInternal) { continue; }
-                        if (message.Author == ChatAuthor.System) { <p @key="message.Id" class="guest-event"><i class="ri-information-line" aria-hidden="true"></i>@message.Body</p> }
-                        else
-                        {
-                            var mine = message.Author == ChatAuthor.Guest;
-                            <div @key="message.Id" class="guest-message-row @(mine ? "mine" : "theirs")">@if (!mine) { <span class="guest-avatar" aria-hidden="true">@if (_brand.SquareLogoUrl is { } mark) { <img src="@mark" alt="" /> } else { <i class="ri-customer-service-2-line"></i> }</span> }<div class="guest-bubble"><span class="guest-message-author">@(mine ? "Tú" : "Recepción")</span><p>@message.Body</p><time datetime="@message.SentAtUtc.ToString("O")">@LocalTime(message.SentAtUtc).ToString("HH:mm")</time></div></div>
-                        }
-                    }
-                    else if (entry.Order is { } order)
-                    {
-                        <article @key="order.Id" class="guest-order-card" aria-label="@($"Pedido {order.Code}")"><div class="guest-order-title"><span><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>@order.Code</span><span class="guest-state state-@order.State.ToString().ToLowerInvariant()">@CareLabels.State(order.State)</span></div><p>@order.Summary</p>@if (order.ScheduledAt is { } at) { <span class="guest-order-note"><i class="ri-time-line" aria-hidden="true"></i>Programado @at.ToLocalTime().ToString("dd/MM · HH:mm")</span> }<div class="guest-order-total"><strong>@Money(order.Total)</strong><span>@(order.Total > 0 ? "Cargo pendiente de confirmar al folio" : "Sin costo")</span></div><time>@order.CreatedAt.ToLocalTime().ToString("HH:mm")</time></article>
-                    }
+                    <article class="guest-item" @key="item.Key">
+                        <span class="guest-item-icon @item.Category.Tone.Css()" aria-hidden="true"><i class="@PortalCategoryIcon.For(item.Category)"></i></span>
+                        <div class="guest-item-info"><h2>@item.Name</h2><span>@Price(item.Price)</span>@if (item.IsFood && _venues.Count > 1) { <small>@item.Source</small> }</div>
+                        @if (Quantity(item.Key) == 0) { <button type="button" class="guest-add" aria-label="@($"Agregar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, 1)">Agregar</button> }
+                        else { <div class="guest-stepper"><button type="button" aria-label="@($"Quitar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, -1)">−</button><span aria-live="polite">@Quantity(item.Key)</span><button type="button" aria-label="@($"Agregar {item.Name}")" disabled="@(Quantity(item.Key) >= 20)" @onclick="() => ChangeQuantity(item.Key, 1)">+</button></div> }
+                    </article>
                 }
+                @if (!VisibleCatalog.Any()) { <p class="guest-none">Por ahora no hay servicios para pedir aquí. Escríbenos por Recepción y te ayudamos.</p> }
             </div>
-            <footer class="guest-composer">@if (_brand.Settings.QuickMessages.Count > 0) { <div class="guest-quick-actions" role="group" aria-label="Mensajes rápidos">@foreach (var text in _brand.Settings.QuickMessages) { <button type="button" @key="text" disabled="@_busy" @onclick="() => QuickSendAsync(text)">@text</button> }</div> }<p class="guest-privacy"><i class="ri-shield-check-line" aria-hidden="true"></i>No compartas tarjetas, contraseñas ni documentos.</p>
-                @if (_error is not null) { <div class="guest-alert" role="alert">@_error</div> }
-                <form @onsubmit="SendAsync" @onsubmit:preventDefault><label for="guest-message" class="visually-hidden">Mensaje a recepción</label><input id="guest-message" maxlength="@ChatRules.MaxBody" autocomplete="off" placeholder="Escribe un mensaje a recepción…" @bind="_text" @bind:event="oninput" /><button type="submit" class="guest-send" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))" aria-label="Enviar mensaje">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> } else { <i class="ri-send-plane-2-fill" aria-hidden="true"></i> }</button></form><span class="guest-reconnect-hint" role="status">Reconectando con recepción. Tu texto se conserva.</span>
-            </footer>
         </section>
     }
     else
     {
-        <section id="guest-services-panel" class="guest-services-panel" role="tabpanel" aria-labelledby="guest-services-tab"><div class="guest-service-heading"><span class="guest-eyebrow">A TU UNIDAD</span><h2>Disfruta tu estancia</h2><p>Elige lo que necesitas. Recepción atenderá tu solicitud.</p></div><div class="guest-category-filters" role="group" aria-label="Categorías de servicios">@foreach (var category in Categories) { <button type="button" aria-pressed="@(_category == category.Id ? "true" : "false")" class="@category.Tone.Css() @(_category == category.Id ? "active" : "")" @key="category.Id" @onclick="() => PickCategory(category.Id)">@category.Name</button> }</div>@if (Subcategories.Count > 0) { <div class="guest-category-filters guest-category-filters--sub" role="group" aria-label="Subcategorías"><button type="button" aria-pressed="@(_subcategory is null ? "true" : "false")" class="@(_subcategory is null ? "active" : "")" @onclick="() => _subcategory = null">Todo</button>@foreach (var option in Subcategories) { <button type="button" aria-pressed="@(_subcategory == option.SubcategoryId ? "true" : "false")" class="@(_subcategory == option.SubcategoryId ? "active" : "")" @key="option.SubcategoryId" @onclick="() => _subcategory = option.SubcategoryId">@option.Subcategory</button> }</div> }<div class="guest-catalog">
-            @foreach (var item in VisibleCatalog)
-            {
-                <article class="guest-service-card" @key="item.Key"><span class="guest-service-icon" aria-hidden="true"><i class="@(item.IsFood ? "ri-restaurant-2-line" : "ri-hand-heart-line")"></i></span><div class="guest-service-info"><h3>@item.Name</h3><p>@item.Source</p><span class="guest-service-tag">@(item.Price == 0 ? "Sin costo" : item.Area)</span><strong>@(item.Price == 0 ? "Cortesía" : Money(item.Price))</strong></div><div class="guest-item-controls">@if (Quantity(item.Key) == 0) { <button type="button" class="guest-add" @onclick="() => ChangeQuantity(item.Key, 1)"><i class="ri-add-line" aria-hidden="true"></i>Agregar</button> } else { <div class="guest-stepper"><button type="button" aria-label="@($"Quitar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, -1)">−</button><span aria-live="polite">@Quantity(item.Key)</span><button type="button" aria-label="@($"Agregar {item.Name}")" disabled="@(Quantity(item.Key) >= 20)" @onclick="() => ChangeQuantity(item.Key, 1)">+</button></div> }</div></article>
-            }
-            @if (!VisibleCatalog.Any()) { <p class="guest-empty-category">Por ahora no hay servicios disponibles en esta categoría.</p> }
-        </div></section>
-        @if (ItemCount > 0) { <div class="guest-cart-bar"><button type="button" class="guest-primary" @onclick="OpenOrderSheet"><span><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Revisar pedido (@ItemCount ítems)</span><strong>@Money(CartTotal)</strong><i class="ri-arrow-right-line" aria-hidden="true"></i></button></div> }
+        <section class="guest-chat" aria-labelledby="guest-chat-title">
+            <header><div><h1 id="guest-chat-title">Recepción</h1><span class="guest-connection" role="status"><span class="guest-connected-label">En línea</span><span class="guest-reconnecting-label">Reconectando… Tu texto se conserva.</span></span></div>@if (Phones.Count > 0) { <button type="button" @onclick="OpenPhones">Llamar</button> }</header>
+            <div id="guest-message-list" class="guest-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Mensajes con recepción">
+                <span class="guest-event">Tu estancia · @_unit?.PropertyName</span>
+                @if (_messages.Count == 0 && _orders.Count == 0) { <div class="guest-bubble">Hola@(_session.GuestName.Length > 0 ? $", {_session.GuestName}" : ""). Escríbenos por aquí si necesitas algo durante tu estancia.</div> }
+                @foreach (var entry in Timeline)
+                {
+                    if (entry.Message is { } message)
+                    {
+                        if (message.Author == ChatAuthor.System) { <p @key="message.Id" class="guest-event">@message.Body</p> }
+                        else
+                        {
+                            var mine = message.Author == ChatAuthor.Guest;
+                            <div @key="message.Id" class="guest-bubble @(mine ? "mine" : "")"><p>@message.Body</p><small>@(mine ? "Tú" : "Recepción") · <time datetime="@message.SentAtUtc.ToString("O")">@LocalTime(message.SentAtUtc).ToString("HH:mm")</time></small></div>
+                        }
+                    }
+                    else if (entry.Order is { } order)
+                    {
+                        <article @key="order.Id" class="guest-order-card" aria-label="@($"Pedido {order.Code}")"><div class="guest-order-title"><strong>@order.Code</strong><span class="guest-state state-@order.State.ToString().ToLowerInvariant()">@CareLabels.State(order.State)</span></div><p>@order.Summary</p>@if (order.ScheduledAt is { } at) { <small>Programado @at.ToLocalTime().ToString("dd/MM · HH:mm")</small> }<div class="guest-order-title"><strong>@Price(order.Total)</strong><small>@order.CreatedAt.ToLocalTime().ToString("HH:mm")</small></div></article>
+                    }
+                }
+            </div>
+            <footer class="guest-composer">
+                @if (_brand.Settings.QuickMessages.Count > 0) { <div class="guest-quick" role="group" aria-label="Mensajes rápidos">@foreach (var text in _brand.Settings.QuickMessages) { <button type="button" @key="text" disabled="@_busy" @onclick="() => QuickSendAsync(text)">@text</button> }</div> }
+                @if (_error is not null) { <div class="guest-alert" role="alert">@_error</div> }
+                <form @onsubmit="SendAsync" @onsubmit:preventDefault><label for="guest-message" class="visually-hidden">Mensaje a recepción</label><input id="guest-message" maxlength="@ChatRules.MaxBody" autocomplete="off" placeholder="Escribe a recepción" @bind="_text" @bind:event="oninput" /><button type="submit" class="guest-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))">Enviar</button></form>
+                <p>No compartas tarjetas, contraseñas ni documentos.</p>
+            </footer>
+        </section>
     }
+    <div class="guest-bottom">
+        @if (_tab == PortalTab.Order && ItemCount > 0) { <button type="button" class="guest-primary guest-cart" @onclick="OpenOrderSheet"><span>Ver pedido (@ItemCount)</span><strong>@Price(CartTotal)</strong></button> }
+        <nav aria-label="Portal del huésped">
+            <button type="button" aria-current="@(_tab == PortalTab.Home ? "page" : null)" @onclick="() => _tab = PortalTab.Home"><i class="ri-home-5-line" aria-hidden="true"></i>Inicio</button>
+            <button type="button" aria-current="@(_tab == PortalTab.Order ? "page" : null)" @onclick="() => _tab = PortalTab.Order"><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Pedir @if (ItemCount > 0) { <span class="guest-count" aria-label="@($"{ItemCount} en tu pedido")">@ItemCount</span> }</button>
+            <button type="button" aria-current="@(_tab == PortalTab.Chat ? "page" : null)" @onclick="OpenChatAsync"><i class="ri-chat-1-line" aria-hidden="true"></i>Recepción @if (_unread) { <span class="guest-count is-dot"><span class="visually-hidden">Hay mensajes nuevos</span></span> }</button>
+        </nav>
+    </div>
 }
 @if (_phonesOpen || _orderOpen)
 {
-    <dialog id="guest-sheet" class="guest-sheet" aria-labelledby="guest-sheet-title"><div class="guest-sheet-handle" aria-hidden="true"></div><header><div><span class="guest-eyebrow">@(_phonesOpen ? _brand.PropertyName : _session?.UnitName)</span><h2 id="guest-sheet-title">@(_phonesOpen ? "Teléfonos útiles" : "Confirmar pedido a tu unidad")</h2></div><button type="button" class="guest-icon-button" aria-label="Cerrar" @onclick="CloseSheet"><i class="ri-close-line" aria-hidden="true"></i></button></header>
+    <dialog id="guest-sheet" class="guest-sheet" aria-labelledby="guest-sheet-title">
+    <header><h2 id="guest-sheet-title">@(_phonesOpen ? "Teléfonos útiles" : "Tu pedido")</h2><button type="button" class="guest-close" @onclick="CloseSheet">Cerrar</button></header>
     @if (_phonesOpen)
     {
-        <ul class="guest-directory">@foreach (var line in Phones) { <li @key="line"><span><i class="ri-phone-line" aria-hidden="true"></i>@line.Area</span>@if (PortalPhones.Dial(line.Number) is { } dial) { <a href="@dial">@line.Number</a> } else { <strong>@line.Number</strong> }</li> }</ul><p class="guest-sheet-footnote">Si necesitas apoyo, también puedes acudir a recepción.</p>
+        <ul class="guest-phones">@foreach (var line in Phones) { <li @key="line"><div><strong>@line.Area</strong><span>@line.Number</span></div>@if (PortalPhones.Dial(line.Number) is { } dial) { <a href="@dial" aria-label="@($"Llamar a {line.Area}")">Llamar</a> }</li> }</ul>
     }
     else
     {
-        <form id="guest-order-form" @onsubmit="SubmitOrderAsync" @onsubmit:preventDefault><fieldset disabled="@_busy" class="border-0 p-0 m-0"><div class="guest-review-items">@foreach (var item in CartItems) { <div class="guest-review-item"><div><strong>@item.Name</strong><span>@Money(item.Price) por servicio</span></div><div class="guest-stepper"><button type="button" disabled="@_busy" aria-label="@($"Quitar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, -1)">−</button><span>@Quantity(item.Key)</span><button type="button" disabled="@(_busy || Quantity(item.Key) >= 20)" aria-label="@($"Agregar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, 1)">+</button></div><strong>@Money(item.Price * Quantity(item.Key))</strong></div> }</div><div class="guest-review-total"><span>Total del pedido</span><strong>@Money(CartTotal)</strong></div><label for="guest-delivery">¿Cuándo lo necesitas?</label><select id="guest-delivery" @bind="DeliveryTiming"><option value="asap">Lo antes posible</option><option value="scheduled">Programar hora</option></select>@if (_scheduled) { <div class="guest-schedule"><div><label for="guest-delivery-date-display">Fecha</label><AuraStay.Web.Common.Ui.Forms.AppDatePicker Id="guest-delivery-date" Label="Fecha de entrega" Value="DateOnly.FromDateTime(_scheduledDate)" Min="DateOnly.FromDateTime(DateTime.Today)" Max="_stay?.Departure" Disabled="_busy" ValueChanged="day => _scheduledDate = day.ToDateTime(TimeOnly.MinValue)" /></div><div><label for="guest-delivery-time-display">Hora</label><AuraStay.Web.Common.Ui.Forms.AppTimePicker Id="guest-delivery-time" Label="Hora de entrega" Value="_scheduledTime" Disabled="_busy" ValueChanged="time => _scheduledTime = time" /></div></div> }<label for="guest-order-notes">Notas o indicaciones <span>(opcional)</span></label><textarea id="guest-order-notes" maxlength="500" rows="2" placeholder="¿Hay algo que debamos saber?" @bind="_notes"></textarea><div class="guest-order-advice"><i class="ri-information-line" aria-hidden="true"></i><p>@(CartTotal > 0 ? $"Recepción debe confirmar los consumos con costo y su cargo a tu estancia ({_stay?.BookingCode})." : "Solicitud de cortesía sin costo adicional.")<span>Recepción confirmará la disponibilidad y cualquier cargo al folio.</span></p></div>@if (_orderError is not null) { <div class="guest-alert" role="alert">@_orderError</div> }<button type="submit" class="guest-primary" disabled="@(_busy || ItemCount == 0 || _scheduled && _scheduledTime is null)">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> } else { <i class="ri-send-plane-2-line" aria-hidden="true"></i> }Confirmar y enviar a recepción</button></fieldset></form>
+        <form id="guest-order-form" @onsubmit="SubmitOrderAsync" @onsubmit:preventDefault><fieldset disabled="@_busy">
+            <div>@foreach (var item in CartItems) { <div class="guest-review" @key="item.Key"><div><strong>@item.Name</strong><span>@Price(item.Price)</span></div><div class="guest-stepper is-soft"><button type="button" aria-label="@($"Quitar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, -1)">−</button><span aria-live="polite">@Quantity(item.Key)</span><button type="button" disabled="@(Quantity(item.Key) >= 20)" aria-label="@($"Agregar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, 1)">+</button></div></div> }</div>
+            <div class="guest-when" role="group" aria-labelledby="guest-when-label"><span id="guest-when-label">¿Cuándo lo necesitas?</span><div><button type="button" aria-pressed="@(_scheduled ? "false" : "true")" @onclick="() => _scheduled = false">Lo antes posible</button><button type="button" aria-pressed="@(_scheduled ? "true" : "false")" @onclick="() => _scheduled = true">Elegir hora</button></div></div>
+            @if (_scheduled) { <div class="guest-schedule"><div><label for="guest-delivery-date-display">Día</label><AuraStay.Web.Common.Ui.Forms.AppDatePicker Id="guest-delivery-date" Label="Fecha de entrega" Value="DateOnly.FromDateTime(_scheduledDate)" Min="Today" Max="_stay?.Departure" Disabled="_busy" ValueChanged="day => _scheduledDate = day.ToDateTime(TimeOnly.MinValue)" /></div><div><label for="guest-delivery-time-display">Hora</label><AuraStay.Web.Common.Ui.Forms.AppTimePicker Id="guest-delivery-time" Label="Hora de entrega" Value="_scheduledTime" Disabled="_busy" ValueChanged="time => _scheduledTime = time" /></div></div> }
+            <div><label for="guest-order-notes">Notas <span>opcional</span></label><textarea id="guest-order-notes" maxlength="500" rows="2" placeholder="Por ejemplo, sin cebolla" @bind="_notes"></textarea></div>
+            <div class="guest-total"><span>Total</span><strong>@Price(CartTotal)</strong></div>
+            <p>@(CartTotal > 0 ? $"Recepción confirma tu pedido antes de cargarlo a tu estancia ({_stay?.BookingCode})." : "Este pedido no tiene costo.")</p>
+            @if (_orderError is not null) { <div class="guest-alert" role="alert">@_orderError</div> }
+            <button type="submit" class="guest-primary" disabled="@(_busy || ItemCount == 0 || _scheduled && _scheduledTime is null)">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> }Enviar pedido</button>
+        </fieldset></form>
     }
     </dialog>
 }

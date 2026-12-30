@@ -54,7 +54,7 @@ Los textos van tal cual se escriben. Vacío es «sin texto», salvo `TicketBusin
 
 La igualdad compara el contenido: un `record` con listas compararía las referencias, y la pantalla diría siempre «Tienes cambios sin guardar».
 
-**Parámetro `LoginCover`:** `resort`, `forest`, `boutique` o `custom`. `custom` pide que antes se haya subido la foto propia. También sale en la entrada del portal.
+**Parámetro `LoginCover`:** `resort`, `forest`, `boutique` o `custom`. `custom` pide que antes se haya subido la foto propia. Solo la foto propia sale también en la entrada del portal; con las demás, el portal enseña la cabaña ilustrada (30 de diciembre de 2026).
 
 **Parámetro `WifiPassword`:** El portal la pinta solo con la sesión del PIN abierta. No se escribe en la bitácora, que solo dice «Wi-Fi». Se guarda sin cifrar: el huésped tiene que poder leerla.
 

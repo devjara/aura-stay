@@ -34,6 +34,19 @@ public static class VenueHours
     public static IReadOnlyList<VenueSchedule> On(Venue venue, DayOfWeek day) =>
         [.. venue.Schedules.Where(s => s.OpensOn(day)).OrderBy(s => s.OpenTime)];
 
+    /// <summary>Los horarios de un día en una línea: «Hoy, 13:00–16:30 y 18:30–23:00».</summary>
+    public static string Today(Venue venue, DayOfWeek day)
+    {
+        if (venue.Schedules.All(s => s.Days.Count == 0)) return "Consulta el horario en recepción";
+        var shifts = On(venue, day).Select(s => $"{s.OpenTime:HH\\:mm}–{s.CloseTime:HH\\:mm}").ToArray();
+        return shifts.Length switch
+        {
+            0 => "Hoy no abre",
+            1 => $"Hoy, {shifts[0]}",
+            _ => $"Hoy, {string.Join(", ", shifts[..^1])} y {shifts[^1]}"
+        };
+    }
+
     /// <summary>«Todos los días», «Cierra lunes y martes» o «Abre viernes y sábado».</summary>
     public static string DescribeDays(IReadOnlyList<DayOfWeek> days)
     {

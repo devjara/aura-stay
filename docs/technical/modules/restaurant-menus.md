@@ -515,7 +515,11 @@ La ficha a todo el ancho cuando la propiedad tiene **un solo** restaurante, acti
 
 Los botones de la tarjeta y de la ficha. Horarios, desactivar y eliminar van en el menú de tres puntos: con un solo restaurante no hay tabla desde donde hacerlo.
 
+**`VenuesAsync`** (30 de diciembre de 2026): los restaurantes activos de una propiedad para el Inicio del portal del huésped, que no tiene sesión de personal.
+
 ### `Models/VenueHours.cs`
+
+**`Today`** es la línea del portal. Sin horarios configurados manda a recepción; no se inventa ninguno.
 
 Deduce de los turnos «Abierto: comida hasta las 16:30» o «Hoy no abre. Mañana, desde las 19:30», con la hora del servidor (`TimeProvider`), como Servicio. `Menus.razor` lo repinta cada minuto sin consultar la base. La mesa ilustrada solo acompaña; no indica capacidad.
 

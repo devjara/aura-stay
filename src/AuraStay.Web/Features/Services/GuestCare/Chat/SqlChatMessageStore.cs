@@ -106,6 +106,15 @@ public sealed class SqlChatMessageStore(IDbContextFactory<AppDbContext> dbFactor
             .ToListAsync(ct);
     }
 
+    public async Task<DateTime?> GuestReadAtAsync(Guid propertyId, Guid bookingId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.GuestConversations.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.PropertyId == propertyId && c.BookingId == bookingId)
+            .Select(c => c.GuestReadAtUtc)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task MarkReadAsync(Guid propertyId, Guid bookingId, ChatAuthor reader, DateTime atUtc, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);

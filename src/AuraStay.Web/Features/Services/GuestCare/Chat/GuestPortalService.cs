@@ -8,12 +8,15 @@ using AuraStay.Web.Features.Services.GuestCare.Models;
 namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 
 /// <summary>La unidad que abrió el huésped, por el enlace de su placa.</summary>
-public sealed record PortalUnit(Guid PropertyId, Guid UnitId, string UnitName, string PropertyName);
+public sealed record PortalUnit(Guid PropertyId, Guid UnitId, string UnitName, string PropertyName, string CabinImage = "");
 
 /// <summary>
 /// Una sesión del portal ya validada.
 /// </summary>
 public sealed record PortalSession(string Token, Guid PropertyId, Guid BookingId, Guid? UnitId, string GuestName, string UnitName);
+
+/// <summary>La conversación de una estancia y si recepción escribió algo que el huésped no ha visto.</summary>
+public sealed record PortalThread(IReadOnlyList<StoredMessage> Messages, bool HasUnread);
 
 /// <summary>
 /// El lado del huésped del chat: el portal al que se entra con el PIN. Cada operación abre su propio contexto.
@@ -48,7 +51,14 @@ public sealed class GuestPortalService(
             .Take(2)
             .ToListAsync(ct);
 
-        return units.Count == 1 ? new PortalUnit(units[0].PropertyId, units[0].Id, units[0].Name, units[0].PropertyName) : null;
+        if (units.Count != 1) return null;
+
+        var unit = units[0];
+        var siblings = await db.Units.IgnoreQueryFilters()
+            .Where(u => u.PropertyId == unit.PropertyId && !u.IsDeleted && u.Status != UnitStatus.Inactive)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+        return new PortalUnit(unit.PropertyId, unit.Id, unit.Name, unit.PropertyName, Dashboard.CabinArt.For(unit.Id, siblings));
     }
 
     public async Task<PortalSession> SignInAsync(PortalUnit unit, string pin, string? client = null, CancellationToken ct = default)
@@ -155,13 +165,19 @@ public sealed class GuestPortalService(
         return new PortalSession(token, row.PropertyId, row.Id, row.UnitId, row.First ?? "", row.Unit);
     }
 
-    /// <summary>La conversación que ve el huésped: sin notas internas.</summary>
-    public async Task<IReadOnlyList<StoredMessage>> GetMessagesAsync(PortalSession session, CancellationToken ct = default)
+    /// <summary>La conversación que ve el huésped, sin notas internas. Solo queda leída si la tiene delante.</summary>
+    public async Task<PortalThread> GetThreadAsync(PortalSession session, bool isOpen, CancellationToken ct = default)
     {
         var current = await RequireAsync(session, ct);
         var messages = await store.GetMessagesAsync(current.PropertyId, current.BookingId, includeInternal: false, ct);
-        await store.MarkReadAsync(current.PropertyId, current.BookingId, ChatAuthor.Guest, Now, ct);
-        return messages;
+        if (isOpen)
+        {
+            await store.MarkReadAsync(current.PropertyId, current.BookingId, ChatAuthor.Guest, Now, ct);
+            return new(messages, HasUnread: false);
+        }
+
+        var readAt = await store.GuestReadAtAsync(current.PropertyId, current.BookingId, ct) ?? DateTime.MinValue;
+        return new(messages, messages.Any(m => m.Author == ChatAuthor.Staff && m.SentAtUtc > readAt));
     }
 
     /// <summary>

@@ -147,6 +147,51 @@ public sealed class GuestPortalPinSqlTests(SqlTestDatabase database)
         });
     }
 
+    /// <summary>
+    /// Lo que escribe recepción sigue sin leer mientras el huésped está en otra vista, y queda leído al abrir la conversación.
+    /// </summary>
+    [Fact]
+    public async Task A_reception_message_stays_unread_until_the_chat_is_opened()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await WithStayAsync(async stay =>
+        {
+            var session = await Portal(clock).SignInAsync(stay.Unit, await Chat(clock).RegeneratePinAsync(stay.Id));
+            await Portal(clock).GetThreadAsync(session, isOpen: true);
+            clock.Advance(TimeSpan.FromSeconds(5));
+
+            var store = new SqlChatMessageStore(new SqlContextFactory(database), NullLogger<SqlChatMessageStore>.Instance);
+            await store.AppendAsync(new StoredMessage(Guid.CreateVersion7(), SeedIds.Property, stay.Id, ChatAuthor.Staff, false, null,
+                "Recepción", "Tus toallas van en camino.", clock.GetUtcNow().UtcDateTime));
+            clock.Advance(TimeSpan.FromSeconds(5));
+
+            Assert.True((await Portal(clock).GetThreadAsync(session, isOpen: false)).HasUnread);
+            Assert.True((await Portal(clock).GetThreadAsync(session, isOpen: false)).HasUnread);
+            Assert.False((await Portal(clock).GetThreadAsync(session, isOpen: true)).HasUnread);
+            Assert.False((await Portal(clock).GetThreadAsync(session, isOpen: false)).HasUnread);
+
+            await using var db = database.CreateContext();
+            await db.GuestMessages.IgnoreQueryFilters().Where(m => db.GuestConversations.IgnoreQueryFilters().Any(c => c.Id == m.ConversationId && c.BookingId == stay.Id)).ExecuteDeleteAsync();
+            await db.GuestConversations.IgnoreQueryFilters().Where(c => c.BookingId == stay.Id).ExecuteDeleteAsync();
+        });
+    }
+
+    /// <summary>La cabaña del portal es la misma que ve recepción en su panel.</summary>
+    [Fact]
+    public async Task The_portal_shows_the_same_cabin_as_the_dashboard()
+    {
+        await using var db = database.CreateContext();
+        var units = await db.Units.IgnoreQueryFilters()
+            .Where(u => u.PropertyId == SeedIds.Property && !u.IsDeleted && u.Status != UnitStatus.Inactive)
+            .ToListAsync();
+        var slug = await db.Properties.IgnoreQueryFilters().Where(p => p.Id == SeedIds.Property).Select(p => p.Slug).SingleAsync();
+        var unit = units[0];
+
+        var portal = await Portal(TimeProvider.System).ResolveAsync(slug, unit.Slug);
+
+        Assert.Equal(AuraStay.Web.Features.Dashboard.CabinArt.For(unit.Id, units.Select(u => u.Id)), portal?.CabinImage);
+    }
+
     private sealed record Stay(Guid Id, PortalUnit Unit, DateTime CheckoutUtc);
 
     /// <summary>

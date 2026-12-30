@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0b5f58}a:hover{color:#084b45}
+button,input,textarea,select{font-family:inherit;color:inherit;box-sizing:border-box}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}
+.chat-wall{background:#efe7dc url("/_blob/4666dea64c094df1369230ad066582f9") 0 0 / 420px 360px}
+:is(button,input,textarea,select,a):focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: 'Space Grotesk', system-ui, sans-serif; color: #1c2733; background: #f4f6f7; min-height: 100vh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; position: relative; font-size: 15px; line-height: 1.45">
+
+<sc-if value="{{ isGate }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; display: flex; flex-direction: column">
+<div style="background: #dcecea; padding: 32px 24px 0; text-align: center"><div style="font-size: 20px; font-weight: 700; color: #0b5f58">Aura Cabañas</div><img src="/_blob/6ba5fd9d14247c0e23e1820ca50c0521" alt="" style="display: block; width: 290px; max-width: 100%; height: 218px; object-fit: contain; margin: 12px auto -14px; mix-blend-mode: multiply"></div>
+<div style="flex: 1; padding: 34px 24px 28px; background: #fff; border-radius: 26px 26px 0 0; position: relative; display: flex; flex-direction: column; gap: 18px">
+<div><h1 style="margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -.02em">Cabaña Olivo</h1><p style="margin: 8px 0 0; color: #51606d; font-size: 16px">Escribe el PIN que te dio recepción para entrar.</p></div>
+<label style="display: flex; flex-direction: column; gap: 8px; font-weight: 600">PIN de tu estancia<input inputmode="numeric" maxlength="4" autocomplete="one-time-code" value="{{ pin }}" onInput="{{ typePin }}" placeholder="0000" style="height: 68px; border: 2px solid #b9c7cc; border-radius: 16px; background: #fff; text-align: center; font-size: 32px; font-weight: 600; letter-spacing: 16px; padding: 0 0 0 16px"></label>
+<button type="button" onClick="{{ enter }}" disabled="{{ noPin }}" style="min-height: 54px; border: 0; border-radius: 16px; background: #0f766e; color: #fff; font-size: 17px; font-weight: 600">Entrar</button>
+<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #f4f6f7"><div><strong style="font-weight: 600">¿No tienes tu PIN?</strong><div style="color: #51606d; font-size: 14px">Recepción te da uno nuevo.</div></div><button type="button" onClick="{{ openPhones }}" style="min-height: 46px; padding: 0 18px; border: 1px solid #b9c7cc; border-radius: 13px; background: #fff; font-weight: 600">Llamar</button></div>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<main style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding-bottom: 20px">
+<header style="background: #dcecea; padding: 22px 20px 0; border-radius: 0 0 28px 28px; overflow: hidden"><div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><span style="font-weight: 700; color: #0b5f58">Aura Cabañas</span><button type="button" onClick="{{ leave }}" style="min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #0b5f58; font-weight: 600; font-size: 14px">Salir</button></div><h1 style="margin: 6px 0 0; font-size: 30px; line-height: 1.12; letter-spacing: -.02em">Hola, Mariana</h1><p style="margin: 6px 0 0; font-size: 16px; color: #33444f">Estás en Cabaña Olivo</p><img src="/_blob/6ba5fd9d14247c0e23e1820ca50c0521" alt="" style="display: block; width: 270px; max-width: 100%; height: 194px; object-fit: contain; margin: 4px auto -10px; mix-blend-mode: multiply"></header>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 16px">
+<section aria-label="Tu estancia" style="background: #fff; border-radius: 20px; padding: 16px 18px"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><h2 style="margin: 0; font-size: 18px">Sales el viernes 1 de enero</h2><strong style="font-weight: 600; white-space: nowrap">12:00</strong></div><div aria-hidden="true" style="display: flex; gap: 6px; margin: 12px 0 8px"><span style="flex: 1; height: 8px; border-radius: 8px; background: #0f766e"></span><span style="flex: 1; height: 8px; border-radius: 8px; background: #0f766e"></span><span style="flex: 1; height: 8px; border-radius: 8px; background: #0f766e"></span><span style="flex: 1; height: 8px; border-radius: 8px; background: #d5dee2"></span></div><div style="color: #51606d; font-size: 14px">Noche 3 de 4</div></section>
+<sc-for list="{{ orders }}" as="o" hint-placeholder-count="1"><section aria-label="{{ o.aria }}" style="background: #fff; border-radius: 20px; padding: 16px 18px"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><h2 style="margin: 0; font-size: 18px">{{ o.title }}</h2><span style="color: #51606d; font-size: 14px; white-space: nowrap">{{ o.code }}</span></div><p style="margin: 4px 0 14px; color: #33444f">{{ o.summary }}</p><ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{ o.steps }}" as="s" hint-placeholder-count="3"><li style="font-size: 13px; font-weight: {{ s.weight }}; color: {{ s.ink }}"><span aria-hidden="true" style="display: block; height: 8px; border-radius: 8px; margin-bottom: 6px; background: {{ s.fill }}"></span>{{ s.label }}</li></sc-for></ol></section></sc-for>
+<section aria-label="Wi-Fi" style="background: #e3edf8; border-radius: 20px; padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px"><div style="min-width: 0"><div style="font-size: 14px; color: #3b5068">Wi-Fi · Aura-Huespedes</div><strong style="font-size: 20px; font-weight: 600; overflow-wrap: anywhere">olivo2026</strong></div><button type="button" onClick="{{ copy }}" style="min-height: 46px; padding: 0 16px; border: 0; border-radius: 13px; background: #fff; color: #234a77; font-weight: 600; white-space: nowrap">{{ copyLabel }}</button></section>
+<section aria-label="Pide a tu cabaña"><h2 style="margin: 8px 2px 10px; font-size: 20px">Pide a tu cabaña</h2><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><sc-for list="{{ cats }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.open }}" style="min-height: 116px; padding: 14px; border: 0; border-radius: 20px; background: {{ c.bg }}; color: {{ c.ink }}; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 12px"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ c.d }}"></path></svg><span style="font-size: 16px; font-weight: 600">{{ c.name }}</span></button></sc-for></div></section>
+<section aria-label="Restaurante" style="background: #fff; border-radius: 20px; padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px"><div><h2 style="margin: 0; font-size: 18px">Brasa &amp; Mar</h2><div style="color: #51606d; font-size: 14px">Hoy, 13:00–16:30 y 18:30–23:00</div></div><button type="button" style="min-height: 46px; padding: 0 16px; border: 1px solid #b9c7cc; border-radius: 13px; background: #fff; font-weight: 600; white-space: nowrap">Ver carta</button></section>
+<section aria-label="Teléfonos útiles" style="background: #fff; border-radius: 20px; padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px"><div><h2 style="margin: 0; font-size: 18px">¿Prefieres llamar?</h2><div style="color: #51606d; font-size: 14px">Recepción y otros teléfonos</div></div><button type="button" onClick="{{ openPhones }}" style="min-height: 46px; padding: 0 16px; border: 1px solid #b9c7cc; border-radius: 13px; background: #fff; font-weight: 600">Teléfonos</button></section>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ isShop }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 24px 16px 20px">
+<div style="padding: 0 2px"><h1 style="margin: 0; font-size: 28px; letter-spacing: -.02em">Pide a tu cabaña</h1><p style="margin: 6px 0 0; color: #51606d">Lo llevamos a Cabaña Olivo.</p></div>
+<div role="group" aria-label="Categorías" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px"><sc-for list="{{ cats }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.open }}" aria-pressed="{{ c.on }}" style="min-height: 48px; padding: 0 2px; border: 2px solid {{ c.ring }}; border-radius: 15px; background: {{ c.bg }}; color: {{ c.ink }}; font-size: 14px; font-weight: 600">{{ c.short }}</button></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{ items }}" as="i" hint-placeholder-count="4"><article style="background: #fff; border-radius: 20px; padding: 16px; display: flex; align-items: center; gap: 14px"><span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 17px; display: grid; place-items: center; background: {{ i.bg }}; color: {{ i.ink }}"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ i.d }}"></path></svg></span><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 16px; line-height: 1.3">{{ i.name }}</h2><div style="margin-top: 3px; color: #51606d">{{ i.price }}</div></div>
+<sc-if value="{{ i.none }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ i.add }}" aria-label="{{ i.addLabel }}" style="min-height: 46px; padding: 0 16px; border: 0; border-radius: 13px; background: #dcecea; color: #0b5f58; font-weight: 600">Agregar</button></sc-if>
+<sc-if value="{{ i.some }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; border-radius: 13px; background: #0f766e; color: #fff"><button type="button" onClick="{{ i.sub }}" aria-label="{{ i.subLabel }}" style="width: 40px; height: 46px; border: 0; background: transparent; color: #fff; font-size: 22px">−</button><span aria-live="polite" style="min-width: 18px; text-align: center; font-weight: 600">{{ i.qty }}</span><button type="button" onClick="{{ i.add }}" aria-label="{{ i.addLabel }}" style="width: 40px; height: 46px; border: 0; background: transparent; color: #fff; font-size: 22px">+</button></div></sc-if>
+</article></sc-for></div>
+</main>
+</sc-if>
+
+<sc-if value="{{ isChat }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; display: flex; flex-direction: column">
+<header style="padding: 22px 18px 14px; background: #fff; border-bottom: 1px solid #dfe6ea; display: flex; align-items: center; justify-content: space-between; gap: 12px"><div><h1 style="margin: 0; font-size: 24px; letter-spacing: -.01em">Recepción</h1><div style="color: #1d6b4a; font-size: 14px; font-weight: 500">En línea</div></div><button type="button" onClick="{{ openPhones }}" style="min-height: 46px; padding: 0 16px; border: 1px solid #b9c7cc; border-radius: 13px; background: #fff; font-weight: 600">Llamar</button></header>
+<div class="chat-wall" role="log" aria-label="Mensajes con recepción" style="flex: 1; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px"><sc-for list="{{ msgs }}" as="m" hint-placeholder-count="3"><div style="align-self: {{ m.side }}; max-width: 82%; padding: 12px 15px; border-radius: {{ m.radius }}; background: {{ m.bg }}; color: {{ m.ink }}; font-size: 16px"><div style="overflow-wrap: anywhere">{{ m.text }}</div><div style="margin-top: 4px; font-size: 13px; color: {{ m.soft }}">{{ m.at }}</div></div></sc-for></div>
+<div style="background: #fff; border-top: 1px solid #dfe6ea; padding: 12px 14px"><div role="group" aria-label="Mensajes rápidos" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 10px"><sc-for list="{{ quick }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.send }}" style="flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: #dcecea; color: #0b5f58; font-size: 15px; font-weight: 500">{{ q.text }}</button></sc-for></div><div style="display: flex; gap: 8px"><input aria-label="Mensaje a recepción" value="{{ text }}" onInput="{{ type }}" placeholder="Escribe a recepción" style="flex: 1; min-width: 0; height: 50px; padding: 0 15px; border: 1px solid #b9c7cc; border-radius: 15px; background: #fff; font-size: 16px"><button type="button" onClick="{{ send }}" disabled="{{ noText }}" style="min-height: 50px; padding: 0 18px; border: 0; border-radius: 15px; background: #0f766e; color: #fff; font-weight: 600">Enviar</button></div><p style="margin: 9px 2px 0; font-size: 13px; color: #51606d">No compartas tarjetas, contraseñas ni documentos.</p></div>
+</main>
+</sc-if>
+
+<sc-if value="{{ inside }}" hint-placeholder-val="{{ true }}">
+<div style="position: sticky; bottom: 0; background: #fff; border-top: 1px solid #dfe6ea">
+<sc-if value="{{ showCart }}" hint-placeholder-val="{{ false }}"><div style="padding: 12px 16px 4px"><button type="button" onClick="{{ openOrder }}" style="width: 100%; min-height: 54px; padding: 0 18px; border: 0; border-radius: 16px; background: #0f766e; color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: space-between"><span>{{ cartLabel }}</span><span>{{ total }}</span></button></div></sc-if>
+<nav aria-label="Portal del huésped" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 10px 12px"><sc-for list="{{ nav }}" as="n" hint-placeholder-count="3"><button type="button" onClick="{{ n.go }}" aria-current="{{ n.current }}" style="min-height: 58px; border: 0; border-radius: 16px; background: {{ n.bg }}; color: {{ n.ink }}; font-size: 14px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ n.d }}"></path></svg>{{ n.label }}</button></sc-for></nav>
+</div>
+</sc-if>
+
+<sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; max-width: 480px; margin: 0 auto; background: rgba(20, 34, 42, .5); display: flex; flex-direction: column; justify-content: flex-end">
+<div role="dialog" aria-modal="true" aria-label="{{ sheetTitle }}" style="background: #fff; border-radius: 26px 26px 0 0; padding: 22px 18px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="margin: 0; font-size: 22px">{{ sheetTitle }}</h2><button type="button" onClick="{{ close }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: #eef2f4; font-weight: 600">Cerrar</button></div>
+<sc-if value="{{ phonesOpen }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{ phones }}" as="p" hint-placeholder-count="3"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 16px; background: #f4f6f7"><div><strong style="font-weight: 600">{{ p.area }}</strong><div style="color: #51606d">{{ p.number }}</div></div><button type="button" aria-label="{{ p.aria }}" style="min-height: 46px; padding: 0 18px; border: 0; border-radius: 13px; background: #0f766e; color: #fff; font-weight: 600">Llamar</button></div></sc-for></div></sc-if>
+<sc-if value="{{ orderOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column"><sc-for list="{{ cart }}" as="i" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #dfe6ea"><div style="flex: 1; min-width: 0"><strong style="font-weight: 600">{{ i.name }}</strong><div style="color: #51606d">{{ i.price }}</div></div><button type="button" onClick="{{ i.sub }}" aria-label="{{ i.subLabel }}" style="width: 44px; height: 44px; border: 0; border-radius: 13px; background: #dcecea; color: #0b5f58; font-size: 22px">−</button><span style="min-width: 18px; text-align: center; font-weight: 600">{{ i.qty }}</span><button type="button" onClick="{{ i.add }}" aria-label="{{ i.addLabel }}" style="width: 44px; height: 44px; border: 0; border-radius: 13px; background: #dcecea; color: #0b5f58; font-size: 22px">+</button></div></sc-for></div>
+<div role="group" aria-label="¿Cuándo lo necesitas?"><div style="font-weight: 600; margin-bottom: 8px">¿Cuándo lo necesitas?</div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><button type="button" onClick="{{ setNow }}" aria-pressed="{{ isNow }}" style="min-height: 50px; border: 2px solid {{ nowRing }}; border-radius: 15px; background: {{ nowBg }}; font-weight: 600">Lo antes posible</button><button type="button" onClick="{{ setLater }}" aria-pressed="{{ isLater }}" style="min-height: 50px; border: 2px solid {{ laterRing }}; border-radius: 15px; background: {{ laterBg }}; font-weight: 600">Elegir hora</button></div></div>
+<sc-if value="{{ isLater }}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><label style="font-weight: 600; font-size: 14px">Día<input type="text" value="Hoy" readonly style="width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid #b9c7cc; border-radius: 13px; background: #fff; font-size: 16px"></label><label style="font-weight: 600; font-size: 14px">Hora<input type="text" value="19:30" readonly style="width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid #b9c7cc; border-radius: 13px; background: #fff; font-size: 16px"></label></div></sc-if>
+<label style="font-weight: 600">Notas <span style="font-weight: 400; color: #51606d">opcional</span><textarea rows="2" maxlength="500" placeholder="Por ejemplo, sin cebolla" style="width: 100%; margin-top: 8px; padding: 12px 14px; border: 1px solid #b9c7cc; border-radius: 15px; background: #fff; font-size: 16px; resize: none"></textarea></label>
+<div style="display: flex; align-items: baseline; justify-content: space-between"><span>Total</span><strong style="font-size: 26px">{{ total }}</strong></div>
+<p style="margin: -6px 0 0; color: #51606d; font-size: 14px">{{ costNote }}</p>
+<button type="button" onClick="{{ place }}" disabled="{{ emptyCart }}" style="min-height: 54px; border: 0; border-radius: 16px; background: #0f766e; color: #fff; font-size: 17px; font-weight: 600">Enviar pedido</button>
+</sc-if>
+</div></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1262}}'>
+const PLATE = 'M4 3v7a2.5 2.5 0 0 0 5 0V3M6.5 3v18M17 21v-7M17 14c-2.5 0-3.5-2-3.5-5S15 3 17 3z', TOWEL = 'M5 7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v12H9V7M9 7a2 2 0 0 0-4 0v9h4M9 15h10', FIRE = 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 2 1.5 2.5 2 2.5 1-2 0-5 1-8.5zM5 21h14', HAND = 'M12 21c-5-2-8-5-8-10 3 0 6 1 8 4 2-3 5-4 8-4 0 5-3 8-8 10zM12 15c-2-3-2-7 0-11 2 4 2 8 0 11z';
+const CATS = [['food', 'Comida y bebida', 'Comida', '#ffe7cf', '#7a3d06', PLATE], ['linen', 'Toallas y blancos', 'Toallas', '#dbe8f7', '#234a77', TOWEL], ['fire', 'Fogata y aire libre', 'Fogata', '#fbdcd4', '#8a2f1b', FIRE], ['care', 'Masajes y bienestar', 'Bienestar', '#dfeedd', '#2c5a34', HAND]];
+const ITEMS = [['a', 'food', 'Desayuno en la cabaña', 280], ['b', 'food', 'Tabla de quesos', 340], ['c', 'food', 'Café de olla', 60], ['d', 'food', 'Botella de vino de la casa', 420], ['e', 'linen', 'Toallas extra', 0], ['f', 'linen', 'Almohada extra', 0], ['g', 'linen', 'Cobija extra', 0], ['h', 'fire', 'Leña para fogata', 120], ['i', 'fire', 'Bombones para asar', 80], ['j', 'care', 'Masaje relajante', 900], ['k', 'care', 'Tapete de yoga', 0]];
+const money = (v) => v ? '$' + v.toLocaleString('es-MX') : 'Sin costo';
+class Component extends DCLogic {
+  state = Object.assign({ tab: 'home', cat: 'food', cart: {}, sheet: '', later: false, copied: false, pin: '', text: '', orders: [{ code: 'PED-0148', summary: '2 toallas extra · 1 leña para fogata', step: 1 }], msgs: [['r', 'Hola, Mariana. Bienvenida a Cabaña Olivo. Escríbenos por aquí si necesitas algo.', '15:02'], ['g', '¿A qué hora se puede usar la alberca?', '16:20'], ['r', 'Todos los días de 9:00 a 21:00. Las toallas están junto a la entrada.', '16:22']] }, {});
+  qty(id, by) { this.setState((s) => { const cart = { ...s.cart, [id]: Math.min(20, Math.max(0, (s.cart[id] || 0) + by)) }; return { cart }; }); }
+  say(t) { this.setState((s) => ({ msgs: [...s.msgs, ['g', t, 'Ahora']], text: '' })); }
+  renderVals() {
+    const s = this.state, go = (tab) => () => this.setState({ tab, sheet: '' });
+    const row = ([id, cat, name, price]) => { const c = CATS.find((x) => x[0] === cat), q = s.cart[id] || 0; return { id, name, bg: c[3], ink: c[4], d: c[5], price: money(price), qty: q, none: !q, some: q > 0, add: () => this.qty(id, 1), sub: () => this.qty(id, -1), addLabel: 'Agregar ' + name, subLabel: 'Quitar ' + name }; };
+    const inCart = ITEMS.filter((i) => s.cart[i[0]]), count = inCart.reduce((n, i) => n + s.cart[i[0]], 0), sum = inCart.reduce((n, i) => n + s.cart[i[0]] * i[3], 0);
+    const NAV = [['home', 'Inicio', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['shop', 'Pedir', 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0'], ['chat', 'Recepción', 'M4 5h16v11H11l-5 4v-4H4z']];
+    return {
+      isGate: s.tab === 'gate', isHome: s.tab === 'home', isShop: s.tab === 'shop', isChat: s.tab === 'chat', inside: s.tab !== 'gate',
+      pin: s.pin, typePin: (e) => this.setState({ pin: e.target.value.replace(/\D/g, '').slice(0, 4) }), noPin: s.pin.length < 4, enter: go('home'), leave: () => this.setState({ tab: 'gate', pin: '', sheet: '' }),
+      copyLabel: s.copied ? 'Copiada' : 'Copiar clave', copy: () => this.setState({ copied: true }),
+      orders: s.orders.map((o) => ({ code: o.code, summary: o.summary, aria: 'Pedido ' + o.code, title: ['Recibimos tu pedido', 'Estamos en tu pedido', 'Pedido entregado'][o.step], steps: ['Recibido', 'En proceso', 'Entregado'].map((label, i) => ({ label, fill: i <= o.step ? '#e08a1e' : '#d5dee2', ink: i <= o.step ? '#1c2733' : '#51606d', weight: i === o.step ? 700 : 400 })) })),
+      cats: CATS.map((c) => ({ name: c[1], short: c[2], bg: c[3], ink: c[4], d: c[5], on: s.cat === c[0], ring: s.cat === c[0] ? c[4] : 'transparent', open: () => this.setState({ tab: 'shop', cat: c[0] }) })),
+      items: ITEMS.filter((i) => i[1] === s.cat).map(row), cart: inCart.map(row), total: sum ? money(sum) : '$0', emptyCart: !count, costNote: sum ? 'Recepción confirma tu pedido antes de cargarlo a tu estancia.' : 'Este pedido no tiene costo.',
+      showCart: s.tab === 'shop' && count > 0, cartLabel: 'Ver pedido (' + count + ')', openOrder: () => this.setState({ sheet: 'order' }),
+      nav: NAV.map(([id, label, d]) => ({ label, d, go: go(id), current: s.tab === id ? 'page' : 'false', bg: s.tab === id ? '#dcecea' : 'transparent', ink: s.tab === id ? '#0b5f58' : '#51606d' })),
+      msgs: s.msgs.map(([who, text, at]) => { const me = who === 'g'; return { text, at: (me ? 'Tú' : 'Recepción') + ' · ' + at, side: me ? 'flex-end' : 'flex-start', bg: me ? '#0f766e' : '#fff', ink: me ? '#fff' : '#1c2733', soft: me ? '#dff2ef' : '#51606d', radius: me ? '18px 18px 5px 18px' : '18px 18px 18px 5px' }; }),
+      quick: ['Necesito limpieza', 'Quiero salir más tarde', 'Algo no funciona'].map((text) => ({ text, send: () => this.say(text) })),
+      text: s.text, type: (e) => this.setState({ text: e.target.value }), noText: !s.text.trim(), send: () => s.text.trim() && this.say(s.text.trim()),
+      sheet: !!s.sheet, phonesOpen: s.sheet === 'phones', orderOpen: s.sheet === 'order', sheetTitle: s.sheet === 'phones' ? 'Teléfonos útiles' : 'Tu pedido', openPhones: () => this.setState({ sheet: 'phones' }), close: () => this.setState({ sheet: '' }),
+      phones: [['Recepción', '624 555 0100'], ['Restaurante', '624 555 0101'], ['Emergencias', '911']].map(([area, number]) => ({ area, number, aria: 'Llamar a ' + area })),
+      isNow: !s.later, isLater: s.later, setNow: () => this.setState({ later: false }), setLater: () => this.setState({ later: true }), nowRing: s.later ? '#d5dee2' : '#0f766e', laterRing: s.later ? '#0f766e' : '#d5dee2', nowBg: s.later ? '#fff' : '#eaf5f2', laterBg: s.later ? '#eaf5f2' : '#fff',
+      place: () => this.setState({ orders: [{ code: 'PED-0' + (148 + s.orders.length), summary: inCart.map((i) => s.cart[i[0]] + ' ' + i[2].toLowerCase()).join(' · '), step: 0 }, ...s.orders], cart: {}, sheet: '', tab: 'home', later: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

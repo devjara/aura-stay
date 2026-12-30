@@ -25,13 +25,13 @@
         break;
     case "gate":
         <div class="pv-phone" style="@Style">
-            <img class="pv-cover" src="@Cover" alt="" />
-            <div class="pv-gate"><img src="@Logo" alt="" /><strong>Ingresa el PIN de tu estancia</strong><span>@Draft.Welcome</span><div class="pv-pin"></div><span class="pv-button">Acceder a mi unidad</span></div>
+            <img class="pv-cover @(OwnPhoto ? "" : "is-cabin")" src="@(OwnPhoto ? Cover : "/assets/images/cabins/cabin-porch.webp")" alt="" />
+            <div class="pv-gate"><img src="@Logo" alt="" /><strong>Cabaña frente al mar</strong><span>@Draft.Welcome</span><div class="pv-pin"></div><span class="pv-button">Entrar</span></div>
         </div>
         break;
     case "inside":
         <div class="pv-phone" style="@Style">
-            <div class="pv-bar is-brand" style="@($"background: {BrandRules.ReadableShade(Color)}")"><img src="@Square" alt="" /><strong>Cabaña frente al mar</strong></div>
+            <div class="pv-hello-guest"><img src="@Logo" alt="" /><strong>Hola, Ana</strong><span>Estás en Cabaña frente al mar</span></div>
             <div class="pv-inside">
                 @if (Draft.WifiName.Trim().Length > 0) { <div class="pv-wifi"><i class="ri-wifi-line"></i><span><strong>@Draft.WifiName</strong>@if (Draft.WifiPassword.Trim().Length > 0) { <text>Clave: @Draft.WifiPassword</text> }</span></div> }
                 @if (Draft.QuickMessages.Count > 0) { <strong>Mensajes rápidos</strong><div class="pv-chips">@foreach (var text in Draft.QuickMessages.Take(4)) { <span>@text</span> }</div> }
@@ -68,5 +68,6 @@
     [Parameter] public string Cover { get; set; } = "";
     [Parameter] public string Qr { get; set; } = "";
     private string Style => $"--pv-rgb: {BrandRules.RgbTriplet(Color)}";
+    private bool OwnPhoto => Draft.Cover == BrandDefaults.CustomCover;
     private IEnumerable<PhoneDraft> Phones => Draft.Phones.Where(p => p.Area.Trim().Length > 0 && p.Number.Trim().Length > 0).Take(3);
 }

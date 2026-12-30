@@ -1,0 +1,85 @@
+@using AuraStay.Web.Features.Restaurant.Menus.Services
+
+<section class="home" aria-label="Inicio">
+    <header class="home-top">
+        <div class="home-brand">@if ((Brand.WideLogoUrl ?? Brand.SquareLogoUrl) is { } logo) { <img src="@logo" alt="@Unit.PropertyName" /> } else { <strong>@Unit.PropertyName</strong> }<button type="button" @onclick="OnSignOut">Salir</button></div>
+        <h1>@(Guest.Length > 0 ? $"Hola, {Guest}" : "Hola")</h1>
+        <p>Estás en @Unit.UnitName</p>
+        <img class="home-cabin" src="@Unit.CabinImage" alt="" />
+    </header>
+    <div class="home-body">
+        @if (Stay is { } stay)
+        {
+            <section class="home-card" aria-label="Tu estancia">
+                <div class="home-line"><h2>@stay.Title</h2><strong>@stay.CheckoutTime</strong></div>
+                @if (stay.Caption is { } caption)
+                {
+                    @if (stay.Nights <= MaxSegments)
+                    {
+                        <div class="home-steps" aria-hidden="true">@for (var night = 1; night <= stay.Nights; night++) { <span class="@(night <= stay.Night ? "is-done" : null)"></span> }</div>
+                    }
+                    else
+                    {
+                        <div class="home-steps" aria-hidden="true"><span class="is-done" style="flex-grow: @stay.Night"></span><span style="flex-grow: @(stay.Nights - stay.Night)"></span></div>
+                    }
+                    <small>@caption</small>
+                }
+            </section>
+        }
+        @foreach (var order in Orders)
+        {
+            <section class="home-card" @key="order.Id" aria-label="@($"Pedido {order.Code}")">
+                <div class="home-line"><h2>@PortalOrders.Title(order.State)</h2><small>@order.Code</small></div>
+                <p>@order.Summary</p>
+                @if (PortalOrders.Step(order.State) is { } step)
+                {
+                    <ol class="home-order">@for (var i = 0; i < PortalOrders.Steps.Count; i++) { <li class="@(i <= step ? "is-done" : null)" aria-current="@(i == step ? "step" : null)">@PortalOrders.Steps[i]</li> }</ol>
+                    @if (order.Active && order.ScheduledAt is { } at) { <small>Para el @at.ToLocalTime().ToString("dd/MM") a las @at.ToLocalTime().ToString("HH:mm")</small> }
+                }
+                else
+                {
+                    <small>Si tienes dudas, escríbenos por Recepción.</small>
+                }
+            </section>
+        }
+        @if (Brand.Settings.WifiName is { Length: > 0 } wifi)
+        {
+            <section class="home-card home-wifi" aria-label="Wi-Fi">
+                <div><small>Wi-Fi · @wifi</small>@if (Brand.Settings.WifiPassword is { Length: > 0 } key) { <strong>@key</strong> }</div>
+                @if (Brand.Settings.WifiPassword.Length > 0) { <button type="button" @onclick="OnCopyKey"><span aria-live="polite">@(Copied ? "Copiada" : "Copiar clave")</span></button> }
+            </section>
+        }
+        @if (Categories.Count > 0)
+        {
+            <section aria-label="Pedir">
+                <h2 class="home-title">¿Qué necesitas?</h2>
+                <div class="home-tiles">@foreach (var category in Categories) { <button type="button" @key="category.Id" class="@category.Tone.Css()" @onclick="() => OnPick.InvokeAsync(category.Id)"><i class="@PortalCategoryIcon.For(category)" aria-hidden="true"></i><span>@category.Name</span></button> }</div>
+            </section>
+        }
+        @foreach (var venue in Venues)
+        {
+            <section class="home-card home-row" @key="venue.Id" aria-label="@venue.Name"><div><h2>@venue.Name</h2><small>@venue.Hours</small></div><a href="/@MenuQr.PathFor(venue.Id)" target="_blank" rel="noopener">Ver carta</a></section>
+        }
+        @if (Brand.Settings.Phones.Count > 0)
+        {
+            <section class="home-card home-row" aria-label="Teléfonos útiles"><div><h2>¿Prefieres llamar?</h2><small>Teléfonos útiles</small></div><button type="button" @onclick="OnPhones">Teléfonos</button></section>
+        }
+    </div>
+</section>
+
+@code {
+    private const int MaxSegments = 10;
+
+    [Parameter, EditorRequired] public AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot Brand { get; set; } = default!;
+    [Parameter, EditorRequired] public PortalUnit Unit { get; set; } = default!;
+    [Parameter] public string Guest { get; set; } = "";
+    [Parameter] public PortalStay? Stay { get; set; }
+    [Parameter] public IReadOnlyList<CareOrderRow> Orders { get; set; } = [];
+    [Parameter] public IReadOnlyList<CategoryTag> Categories { get; set; } = [];
+    [Parameter] public IReadOnlyList<PortalVenue> Venues { get; set; } = [];
+    [Parameter] public bool Copied { get; set; }
+    [Parameter] public EventCallback OnSignOut { get; set; }
+    [Parameter] public EventCallback OnCopyKey { get; set; }
+    [Parameter] public EventCallback OnPhones { get; set; }
+    [Parameter] public EventCallback<Guid> OnPick { get; set; }
+}
