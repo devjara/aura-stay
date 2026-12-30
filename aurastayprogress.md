@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 29 de diciembre de 2026 · apartado 198, avisos con plazo, fechas fuertes y equipaje hacia n8n.
-**Base integrada:** `develop` hasta el PR #56, desplegado en DEV como `0.2.0-dev.238`: correos «Postal» y avisos nuevos hacia n8n. Nada a UAT ni a producción.
+**Última actualización:** 30 de diciembre de 2026 · apartado 213, formularios homologados.
+**Base integrada:** `develop` hasta el PR #66, desplegado en DEV como `0.2.0-dev.271`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
 **Trabajo en curso:** ninguno. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2659 pruebas correctas en local (29 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** «Para continuar» del apartado 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última validación registrada:** 2866 pruebas correctas en GitHub (30 de diciembre), con el PR #66 ya en `develop`.
+**Dónde empezar:** «Sigue el 31 de diciembre» del apartado 213 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -163,7 +163,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 26 de diciembre de 2026 | 167 – 181 · Categorías, excepciones, sin dobles cobros, nomenclatura, Apariencia y correos al huésped | PR #30 a #42; el 181 entra con el #43 |
 | 27 de diciembre de 2026 | 182 – 193 · Cabañas, Docker, eventos a n8n, Solicitudes de eventos, Oportunidades y «Tu zona» · 2600 pruebas | PR #43 a #52 |
 | 28 de diciembre de 2026 | 194 · Bitácora al día y pendientes en una sola lista · 195 · Resumen del día y noches vacías hacia n8n · 196 · n8n conectado, validación de webhooks e historial de envíos · 197 · Buzón de pruebas y diseño nuevo de los correos al huésped · 2653 pruebas | PR #53 y #54; el 197, integrado el día 29 desde `feature/test-inbox` |
-| 29 de diciembre de 2026 | 198 · Avisos con plazo, fechas fuertes y equipaje hacia n8n · 2659 pruebas | PR #55 (apartado 197); el 198, en la rama `feature/n8n-pending-events` |
+| 29 de diciembre de 2026 | 198 – 212 · Avisos hacia n8n, limpieza de cabañas, Caja y Reportes, Restaurante y Servicio, solicitudes de eventos, avisos de cocina, responsables y participantes · 2847 pruebas | PR #55 (apartado 197) a #65; el 212 entra con el #66 |
+| 30 de diciembre de 2026 | 213 · Formularios homologados · 2866 pruebas | PR #66, fusionada |
 
 ---
 
@@ -11578,7 +11579,7 @@ Lo que solo puede hacer él. Claude no escribe contraseñas ni secretos, ni acep
 **1. n8n**
 
 1. Hecho: ferias y eventos por vencer, repartidos en n8n con sus flujos publicados (apartado 198).
-2. Hecho: equipaje y resguardo por vencer (apartado 198). La regla del resguardo se encendió en DEV el 29 de diciembre. **Unidad lista** no se puede emitir: nada guarda cuándo queda lista. Necesita una pantalla de Housekeeping, con maqueta primero.
+2. Hecho: equipaje y resguardo por vencer (apartado 198). La regla del resguardo se encendió en DEV el 29 de diciembre. **Unidad lista:** hecho, ya se emite al marcarla en la pestaña «Limpieza» (apartado 199).
 3. Hecho: n8n descarta repetidos por la firma (apartado 195).
 4. Hecho: destino suscrito, secreto puesto y tres flujos publicados (apartado 196). El primer resumen del día llegó el 29 de diciembre, tras volver a publicar dos flujos (apartado 197).
 5. Guardar si el huésped acepta recibir ofertas, antes de ofrecerle noches vacías.
@@ -11845,7 +11846,7 @@ El usuario preguntó de dónde salían Desayuno, Comida y Cena: eran una lista f
 
 **Cuidado:** DEV usa la misma base con el código anterior. Restaurante, Mesas y la carta fallan allí hasta que esta rama llegue a `develop`.
 
-**Comprobado:** la suite completa, 2871 pruebas correctas. En el navegador, alta de «Brunch» desde el modal, Categorías, tarjetas y Mesas; el servicio de prueba se borró.
+**Comprobado:** la suite completa, 2742 pruebas correctas según GitHub (aquí decía 2871). En el navegador, alta de «Brunch» desde el modal, Categorías, tarjetas y Mesas; el servicio de prueba se borró.
 
 **Por aprobar:** la maqueta de «Aforo por restaurante», en `docs/design/venue-occupancy/`.
 
@@ -11859,7 +11860,7 @@ El usuario aprobó la maqueta y pidió subir lo anterior: los apartados 201, 202
 - Varios: tarjetas con los lugares libres por hora; al tocar una se filtra la tabla.
 - «Lleno a las 20:30» solo mira las horas que faltan del día.
 
-**Comprobado:** la suite completa, 2869 pruebas correctas. En el navegador, con los cuatro restaurantes en claro y oscuro, y la ficha única con una compilación de prueba, también a 358 px de ancho.
+**Comprobado:** la suite completa, 2740 pruebas correctas según GitHub (aquí decía 2869). En el navegador, con los cuatro restaurantes en claro y oscuro, y la ficha única con una compilación de prueba, también a 358 px de ancho.
 
 **Corregido, con el visto bueno del usuario:** las mesas abiertas desde Servicio sin reserva no ocupaban lugar en su hora, ni en el aforo ni al reservar, y no salían en la agenda por turno. Ahora cuentan en el horario que ya empezó: una de las 13:59 cuenta en las 13:00.
 
@@ -11872,7 +11873,7 @@ El apartado 204 está en `develop` desde el PR #60 y desplegado en DEV. Con el v
 - **«Otra» etiqueta:** texto libre, hasta seis por platillo. Se lee en la lista, la carta pública y Servicio. No avisa de alergias.
 - Migración `DishPhotosAndCustomTags`, solo agrega; aplicada a `AuraStay`.
 
-**Comprobado:** la suite completa, 2872 pruebas correctas. En el navegador: platillo con foto y etiqueta, visto en la lista y la carta pública, y un PDF publicado al guardar Kōji. Los datos de prueba se quitaron. No se probó crear un restaurante completo con PDF ni subir fotos desde un teléfono.
+**Comprobado:** la suite completa, sin fallos; el total anotado, 2872, parece inflado como el de los apartados 203, 204 y 206, y GitHub no lo contó por separado. En el navegador: platillo con foto y etiqueta, visto en la lista y la carta pública, y un PDF publicado al guardar Kōji. Los datos de prueba se quitaron. No se probó crear un restaurante completo con PDF ni subir fotos desde un teléfono.
 
 ## 206. Reservar mesa con calendario y reloj · Claude · 29 de diciembre de 2026
 
@@ -11885,7 +11886,7 @@ El usuario aprobó la maqueta (`docs/design/table-booking-clock/`) y pidió prog
 
 **Corregido al probar:** salir de un campo de contacto tumbaba la pantalla. `TextField` no admite ese evento; va en su contenedor.
 
-**Comprobado:** la suite completa, 2898 pruebas correctas. En el navegador: alta guardada a las 20:17, minutos escritos, Kōji cerrado en martes, contacto mal escrito, edición de una mesa ya sentada, modo oscuro y 390 px de ancho simulados. La reserva de prueba y su aviso se borraron. No se probó en un teléfono real.
+**Comprobado:** la suite completa, 2769 pruebas correctas según GitHub (aquí decía 2898). En el navegador: alta guardada a las 20:17, minutos escritos, Kōji cerrado en martes, contacto mal escrito, edición de una mesa ya sentada, modo oscuro y 390 px de ancho simulados. La reserva de prueba y su aviso se borraron. No se probó en un teléfono real.
 
 ## 207. Reservar mesa: servicios completos y espacio repartido · Claude · 29 de diciembre de 2026
 
@@ -11895,7 +11896,7 @@ El apartado 206 está en `develop` desde el PR #61. El usuario pidió añadir De
 - Los servicios ocupan todo el ancho y Comensales va bajo el calendario, donde había un hueco.
 - Hoy se marca solo con borde, para no confundirlo con el día elegido.
 
-**Comprobado:** la suite completa, 2899 pruebas correctas, y en el navegador con Brasa & Mar y Terraza Alba.
+**Comprobado:** la suite completa, sin fallos (el total anotado, 2899, parece inflado como el del apartado 206, y GitHub no lo contó por separado), y en el navegador con Brasa & Mar y Terraza Alba.
 
 ## 208. Servicio: cupo al sentar sin reserva y colores · Claude · 29 de diciembre de 2026
 
@@ -11989,6 +11990,6 @@ Del paquete del apartado 200, en `feature/guest-requests-agenda`, desde `develop
 
 **Comprobado:** la suite completa, 2866 pruebas correctas. En el navegador, sin guardar nada, unas veinticinco ventanas; una en oscuro y en ancho de teléfono. No se abrieron en el navegador el pago y el reembolso con datos, el cobro de eventos, los límites de precio, el detalle de un hallazgo ni el editor de secciones.
 
-**Entrega:** PR #66 a `develop`, con este apartado y el 212. Al escribir esto seguía abierto, a la espera de las comprobaciones de GitHub.
+**Entrega:** PR #66 a `develop`, con este apartado y el 212. Integrado el 30 de diciembre y desplegado en DEV como `0.2.0-dev.271`.
 
 **Sigue el 31 de diciembre:** rama nueva desde `develop`, con el PR ya integrado. Primero las maquetas de mesas ilustradas con sillas y del portal del huésped; al final, iCal.
