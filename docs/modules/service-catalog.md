@@ -53,3 +53,9 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [Notas técnicas del código](../technical/modules/service-catalog.md)
 
 [Volver al índice](README.md)
+
+## Área que atiende y validación · 29 de diciembre de 2026
+
+- El área se elige de una lista, que se administra en Categorías › «Áreas de atención». Ya no se escribe a mano.
+- Al renombrar un área cambia en todos sus servicios. Los pedidos ya hechos conservan el nombre de entonces.
+- Nombre, precio y área se validan en color y «Guardar» se apaga si falta algo. El servidor revisa lo mismo, así que no depende del navegador.

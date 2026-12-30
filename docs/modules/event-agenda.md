@@ -51,3 +51,14 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [Notas técnicas del código](../technical/modules/event-agenda.md)
 
 [Volver al índice](README.md)
+
+## Participantes · 29 de diciembre de 2026
+
+En la semana, abre la actividad y entra a la pestaña «Participantes»; en la tabla, usa la acción «Participantes». Se apunta la reserva y cuántas personas van.
+
+- **Quién puede ir:** quien ya está hospedado o dio un anticipo. Las reservas de esa fecha que todavía no pueden ir aparecen con su motivo.
+- **Cuándo:** dentro de su estancia. El día de llegada, desde la hora de entrada, salvo que ya haya llegado; el de salida, hasta la hora de salida.
+- **Cuántas:** no más que las personas de la reserva, ni que los lugares libres. La misma persona no puede estar en dos actividades a la vez; la familia sí se puede repartir.
+- **Cambiar la actividad:** el cupo no baja de quienes ya van, y no se puede mover a una fecha que deje a alguien fuera de su estancia.
+- **Si la reserva se cancela,** deja de contar para el cupo y la lista lo señala.
+- Cuando la actividad empieza, la lista queda como registro.

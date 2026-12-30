@@ -92,6 +92,46 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ActivitySignup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("People")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("ActivityId", "BookingId")
+                        .IsUnique();
+
+                    b.ToTable("ActivitySignups", "events", t =>
+                        {
+                            t.HasCheckConstraint("CK_ActivitySignups_People", "[People] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Addon", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3660,8 +3700,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.Property<string>("Area")
                         .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("nvarchar(60)");
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid?>("AreaId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uniqueidentifier");
@@ -3697,6 +3740,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AreaId");
 
                     b.HasIndex("CategoryId");
 
@@ -3847,8 +3892,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.Property<string>("Area")
                         .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("nvarchar(60)");
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid?>("AssignedToUserId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CatalogKey")
                         .IsRequired()
@@ -3888,6 +3936,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("decimal(12,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedToUserId");
 
                     b.HasIndex("PropertyId");
 
@@ -5381,6 +5431,36 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ActivitySignup", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.ResortActivity", "Activity")
+                        .WithMany("Signups")
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Activity");
+
+                    b.Navigation("Booking");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Addon", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -6459,6 +6539,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceCatalogItem", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "AreaCategory")
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Category", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId")
@@ -6475,6 +6560,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("SubcategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("AreaCategory");
 
                     b.Navigation("Category");
 
@@ -6527,6 +6614,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceOrderLine", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedToUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
                         .HasForeignKey("PropertyId")
@@ -7144,6 +7236,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Property", b =>
                 {
                     b.Navigation("Modules");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ResortActivity", b =>
+                {
+                    b.Navigation("Signups");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Restaurant", b =>

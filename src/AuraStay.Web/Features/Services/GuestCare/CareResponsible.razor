@@ -1,0 +1,20 @@
+<label class="form-label" for="@_id">Responsable de @Area</label>
+<select id="@_id" class="form-select" disabled="@Disabled" value="@(Value?.ToString() ?? "")" @onchange="PickAsync">
+    <option value="">Sin asignar</option>
+    @foreach (var person in Staff.Where(x => x.Active || x.Id == Value))
+    {
+        <option value="@person.Id" @key="person.Id">@person.Name@(person.Active ? "" : " (dada de baja)")</option>
+    }
+</select>
+
+@code {
+    private readonly string _id = $"care-responsible-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired] public string Area { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<CareStaff> Staff { get; set; } = [];
+    [Parameter] public Guid? Value { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<Guid?> OnPick { get; set; }
+
+    private Task PickAsync(ChangeEventArgs e) => OnPick.InvokeAsync(Guid.TryParse(e.Value?.ToString(), out var id) ? id : null);
+}

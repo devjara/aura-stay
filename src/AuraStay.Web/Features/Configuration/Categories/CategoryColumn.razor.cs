@@ -287,7 +287,7 @@ public partial class CategoryColumn
         CategoryCatalog.Units => EmptyArt.Units,
         CategoryCatalog.Dishes => EmptyArt.Dishes,
         CategoryCatalog.MealServices => EmptyArt.Venues,
-        CategoryCatalog.Services => EmptyArt.Services,
+        CategoryCatalog.Services or CategoryCatalog.ServiceAreas => EmptyArt.Services,
         CategoryCatalog.Supplies => EmptyArt.Supplies,
         _ => EmptyArt.LostProperty
     };

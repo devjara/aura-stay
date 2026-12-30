@@ -65,7 +65,28 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
 
         return await store.CreateAsync(PropertyId, stay, command, await GetCatalogAsync(), draft,
             ServiceOrderChannel.Phone, session.Id,
-            order => alerts.HousekeepingRequestedAsync(PropertyId, stay.Unit, order));
+            async order =>
+            {
+                await alerts.HousekeepingRequestedAsync(PropertyId, stay.Unit, order);
+                await alerts.AssignedAsync(PropertyId, stay.Unit, order, session.Id);
+            });
+    }
+
+    /// <summary>El equipo que puede hacerse cargo de un pedido.</summary>
+    public Task<IReadOnlyList<CareStaff>> StaffAsync() => store.StaffAsync(PropertyId);
+
+    /// <summary>
+    /// Pone o quita al responsable de un área y se lo avisa.
+    /// </summary>
+    public async Task<CareOrderRow> AssignAsync(CareOrderRow order, string area, Guid? userId)
+    {
+        var stay = await RequireStaffAsync(order.StayId);
+        var (saved, changed) = await store.AssignAsync(PropertyId, order.Id, area, userId);
+
+        if (changed && userId is not null)
+            await alerts.AssignedAsync(PropertyId, stay.Unit, saved with { Lines = [.. saved.Lines.Where(l => l.Area == area)] }, session.Id);
+
+        return saved;
     }
 
     /// <summary>

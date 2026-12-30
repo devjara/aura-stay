@@ -70,7 +70,7 @@ public partial class GuestPortal
     private void PickCategory(Guid id) => (_category, _subcategory) = (id, null);
     private sealed record ThreadEntry(DateTimeOffset At, StoredMessage? Message, CareOrderRow? Order);
     private IEnumerable<ThreadEntry> Timeline => _messages.Where(x => !x.IsInternal).Select(x => new ThreadEntry(new DateTimeOffset(DateTime.SpecifyKind(x.SentAtUtc, DateTimeKind.Utc)), x, null))
-        .Concat(_orders.Select(x => new ThreadEntry(x.CreatedAt, null, x))).OrderBy(x => x.At);
+        .Concat(_orders.Where(x => x.Channel == CareChannel.Portal).Select(x => new ThreadEntry(x.CreatedAt, null, x))).OrderBy(x => x.At);
     private static DateTime LocalTime(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
     private static string Money(decimal value) => value.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-MX"));
 

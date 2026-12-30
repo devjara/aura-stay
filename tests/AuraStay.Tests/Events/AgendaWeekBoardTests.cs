@@ -28,7 +28,7 @@ public sealed class AgendaWeekBoardTests
 
         Assert.Matches("class=\"agenda-day\" data-today=\"true\"", html);
         Assert.Matches("class=\"agenda-day\" data-today=\"false\" data-past=\"true\"", html);
-        Assert.Contains("20 plazas", html);
+        Assert.Contains("0 de 20 lugares", html);
         Assert.Contains("Acceso libre", html);
         Assert.Contains("Sin actividades", html);
         Assert.Contains("3 de 3 actividades caen en esta semana", html);

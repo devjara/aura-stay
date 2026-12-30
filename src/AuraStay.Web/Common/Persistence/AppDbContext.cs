@@ -69,6 +69,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
 
     public DbSet<ResortActivity> ResortActivities => Set<ResortActivity>();
+    public DbSet<ActivitySignup> ActivitySignups => Set<ActivitySignup>();
     public DbSet<PrivateEventInquiry> PrivateEventInquiries => Set<PrivateEventInquiry>();
     public DbSet<InquiryGuest> InquiryGuests => Set<InquiryGuest>();
     public DbSet<InquiryUnit> InquiryUnits => Set<InquiryUnit>();
@@ -178,6 +179,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<CmsBlockReference>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.Content!.Block!.Page!.PropertyId == _tenant.PropertyId);
         b.Entity<MediaAsset>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<ResortActivity>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<ActivitySignup>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<PrivateEventInquiry>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<NotificationTemplate>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Notification>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

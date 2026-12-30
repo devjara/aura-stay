@@ -11,7 +11,7 @@ namespace AuraStay.Web.Features.Notifications.Center.Services;
 public static class AlertScope
 {
     /// <summary>
-    /// Los eventos que la persona puede ver, o <c>null</c> si ve el centro de notificaciones completo.
+    /// Los eventos que la persona puede ver, o <c>null</c> si ve el centro de notificaciones completo. El pedido asignado le llega a su responsable tenga el perfil que tenga.
     /// </summary>
     public static string[]? EventsFor(UserGrants grants)
     {
@@ -20,7 +20,7 @@ public static class AlertScope
 
         var events = NotificationCatalog.Events
             .Select(e => e.Key)
-            .Where(key => grants.Allows(StaffEmailRules.ModuleOf(key), AccessLevel.View))
+            .Where(key => (key == GuestCareAlerts.AssignedEvent && grants.Modules.Count > 0) || grants.Allows(StaffEmailRules.ModuleOf(key), AccessLevel.View))
             .ToList();
 
         if (events.Contains(GuestCareAlerts.ServiceEvent))
@@ -32,6 +32,10 @@ public static class AlertScope
     /// <summary>Lo que no suena en la campana de quien ve el centro completo: las comandas, si no trabaja con Cocina.</summary>
     public static string[] SkippedFor(UserGrants grants) =>
         grants.Allows(ModuleAccess.Kitchen, AccessLevel.View) ? [] : [TableAlerts.OrderSent];
+
+    /// <summary>Si el aviso abre una pantalla de quien lo lee. Un responsable sin Atención al huésped tiene lo necesario en el texto.</summary>
+    public static bool CanOpen(string eventKey, IReadOnlyCollection<string>? events) =>
+        eventKey != GuestCareAlerts.AssignedEvent || HearsGuests(events);
 
     /// <summary>Si la campana se pone al día con lo que hace el huésped.</summary>
     public static bool HearsGuests(IReadOnlyCollection<string>? events) =>

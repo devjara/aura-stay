@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Events.Agenda.Models;
@@ -47,7 +48,10 @@ public sealed class AgendaService
                 a.EndTime,
                 a.Location,
                 a.Capacity,
-                a.IsPublished))
+                a.IsPublished)
+            {
+                Taken = a.Signups.Where(s => s.Booking!.Status != BookingStatus.Cancelled).Sum(s => s.People)
+            })
             .ToListAsync(ct);
     }
 
@@ -75,24 +79,22 @@ public sealed class AgendaService
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var title = (draft.Title ?? "").Trim();
 
-        if (title.Length == 0)
-            return "La actividad necesita un título.";
-
-        if (draft.EndTime is { } end && end <= draft.StartTime)
-            return "La hora de fin tiene que ser posterior a la de inicio.";
-
-        if (draft.Capacity is { } cap && cap < 1)
-            return "El cupo tiene que ser de al menos una persona.";
+        if (AgendaRules.Problem(draft, Today) is { } problem)
+            return problem;
 
         var location = string.IsNullOrWhiteSpace(draft.Location) ? null : draft.Location.Trim();
         var description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description.Trim();
 
         if (draft.Id is { } id)
         {
+            await using var tx = await DbLocks.BeginAsync(db, DbLocks.Agenda(await PropertyIdAsync(db, ct)), ct);
             var entity = await db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
 
             if (entity is null)
                 return "Esa actividad ya no existe.";
+
+            if (await SignupQueries.ChangeProblemAsync(db, id, draft, ct) is { } outside)
+                return outside;
 
             entity.Title = title;
             entity.Description = description;
@@ -104,6 +106,7 @@ public sealed class AgendaService
             entity.IsPublished = draft.IsPublished;
 
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
 
             return null;
         }

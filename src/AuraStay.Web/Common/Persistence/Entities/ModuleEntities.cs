@@ -119,6 +119,26 @@ public class ResortActivity
     public string? Location { get; set; }
     public int? Capacity { get; set; }
     public bool IsPublished { get; set; }
+
+    public ICollection<ActivitySignup> Signups { get; set; } = [];
+}
+
+/// <summary>Las personas de una reserva que van a una actividad.</summary>
+public class ActivitySignup
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid ActivityId { get; set; }
+    public Guid BookingId { get; set; }
+
+    /// <summary>Cuántas personas de la reserva van.</summary>
+    public int People { get; set; }
+
+    public Guid? CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+
+    public ResortActivity? Activity { get; set; }
+    public Booking? Booking { get; set; }
 }
 
 /// <summary>Solicitud de boda o evento privado. Bandeja de leads.</summary>

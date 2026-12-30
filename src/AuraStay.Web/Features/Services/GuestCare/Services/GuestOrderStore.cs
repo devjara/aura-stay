@@ -71,6 +71,9 @@ public sealed class GuestOrderStore(IDbContextFactory<AppDbContext> dbFactory, I
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (await ByCommandAsync(db, propertyId, stay.Id, command, ct) is { } repeated) return repeated;
 
+        var responsibles = channel == ServiceOrderChannel.Portal ? [] : draft.Responsibles;
+        await RequireStaffAsync(db, propertyId, responsibles.Values, ct);
+
         for (var attempt = 1; ; attempt++)
         {
             var order = new E.ServiceOrder
@@ -102,6 +105,7 @@ public sealed class GuestOrderStore(IDbContextFactory<AppDbContext> dbFactory, I
                     Category = line.Category.Name,
                     CategoryTone = line.Category.Tone,
                     Area = line.Area,
+                    AssignedToUserId = responsibles.TryGetValue(line.Area, out var person) ? person : null,
                     UnitPrice = line.UnitPrice,
                     Quantity = line.Quantity,
                     LineTotal = Math.Round(line.Total, 2)
@@ -230,6 +234,59 @@ public sealed class GuestOrderStore(IDbContextFactory<AppDbContext> dbFactory, I
         await NotifyAsync(propertyId, delivered, ChatEventKind.OrderUpdated);
 
         return new CareDelivery(delivered, charge, order.ChargeReference, paymentId);
+    }
+
+    /// <summary>El equipo de la propiedad. Quien se dio de baja viene para poder nombrarlo, no para elegirlo.</summary>
+    public async Task<IReadOnlyList<CareStaff>> StaffAsync(Guid propertyId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => u.PropertyId == propertyId)
+            .OrderBy(u => u.FullName)
+            .Select(u => new CareStaff(u.Id, u.FullName, u.IsActive))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Pone o quita al responsable de un área del pedido. Devuelve el pedido y si cambió algo.
+    /// </summary>
+    public async Task<(CareOrderRow Order, bool Changed)> AssignAsync(Guid propertyId, Guid id, string area, Guid? userId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var order = await Query(db, propertyId).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct)
+            ?? throw new InvalidOperationException("El pedido ya no está disponible.");
+
+        if (order.State is not (ServiceOrderState.Received or ServiceOrderState.InProgress))
+            throw new InvalidOperationException("El pedido ya se cerró: no se puede cambiar de responsable.");
+
+        var lines = order.Lines.Where(l => l.Area == area).ToList();
+        if (lines.Count == 0)
+            throw new InvalidOperationException("Ese pedido no lleva nada de esa área.");
+
+        if (lines.All(l => l.AssignedToUserId == userId))
+            return (ServiceOrderMapping.ToRow(order), false);
+
+        if (userId is { } person)
+            await RequireStaffAsync(db, propertyId, [person], ct);
+
+        foreach (var line in lines)
+            line.AssignedToUserId = userId;
+
+        await SaveAsync(db, ct);
+
+        var assigned = ServiceOrderMapping.ToRow(order);
+        await NotifyAsync(propertyId, assigned, ChatEventKind.OrderUpdated);
+        return (assigned, true);
+    }
+
+    private static async Task RequireStaffAsync(AppDbContext db, Guid propertyId, IEnumerable<Guid> people, CancellationToken ct)
+    {
+        var ids = people.Distinct().ToArray();
+        if (ids.Length == 0) return;
+
+        var found = await db.Users.IgnoreQueryFilters().CountAsync(u => ids.Contains(u.Id) && u.PropertyId == propertyId && u.IsActive, ct);
+        if (found != ids.Length)
+            throw new InvalidOperationException("Esa persona ya no está activa. Elige a otra.");
     }
 
     /// <summary>

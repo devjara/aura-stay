@@ -591,6 +591,9 @@ public class ServiceOrderLine
     /// <summary>Quién lo prepara: cocina, spa, mantenimiento.</summary>
     public string Area { get; set; } = "";
 
+    /// <summary>La persona del área que se hace cargo, si se eligió a alguien.</summary>
+    public Guid? AssignedToUserId { get; set; }
+
     public decimal UnitPrice { get; set; }
     public int Quantity { get; set; }
 
@@ -622,8 +625,13 @@ public class ServiceCatalogItem
     public Category? Category { get; set; }
     public Subcategory? Subcategory { get; set; }
 
-    /// <summary>Quién lo atiende: Spa, Limpieza, Recepción, Mantenimiento.</summary>
+    /// <summary>El nombre del área que lo atiende. Manda <see cref="AreaId"/>; esto cubre a los servicios que aún no la eligieron de la lista.</summary>
     public string Area { get; set; } = "";
+
+    /// <summary>El área que lo atiende, de las que el negocio tiene en Categorías.</summary>
+    public Guid? AreaId { get; set; }
+
+    public Category? AreaCategory { get; set; }
 
     /// <summary>Cero es gratuito: las asistencias no generan cargo.</summary>
     public decimal Price { get; set; }

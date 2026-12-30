@@ -155,7 +155,7 @@ public sealed class GuestCareAlertsTests
     }
 
     /// <summary>
-    /// Del portal del huésped nacen dos avisos y ninguno más es de Atención al huésped.
+    /// Del portal del huésped nacen dos avisos. El otro de Atención al huésped es del equipo: el pedido que se asigna a alguien.
     /// </summary>
     [Fact]
     public void The_guest_portal_raises_only_two_events()
@@ -164,6 +164,6 @@ public sealed class GuestCareAlertsTests
 
         var others = NotificationCatalog.Events.Where(e => !GuestCareAlerts.Events.Contains(e.Key)).ToArray();
         Assert.NotEmpty(others);
-        Assert.DoesNotContain(others, e => e.Module == "Atención al huésped");
+        Assert.Equal([GuestCareAlerts.AssignedEvent], others.Where(e => e.Module == "Atención al huésped").Select(e => e.Key));
     }
 }

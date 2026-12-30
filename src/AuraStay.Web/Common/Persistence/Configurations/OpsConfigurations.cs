@@ -594,7 +594,7 @@ public sealed class ServiceOrderLineConfiguration : IEntityTypeConfiguration<Ser
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
         b.Property(x => x.Category).HasMaxLength(80).IsRequired();
         b.Property(x => x.CategoryTone).HasConversion(EnumMaps.CategoryTone).HasMaxLength(10).IsRequired();
-        b.Property(x => x.Area).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Area).HasMaxLength(80).IsRequired();
         b.Property(x => x.UnitPrice).HasPrecision(12, 2);
         b.Property(x => x.LineTotal).HasPrecision(12, 2);
 
@@ -609,6 +609,8 @@ public sealed class ServiceOrderLineConfiguration : IEntityTypeConfiguration<Ser
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne(x => x.Order).WithMany(x => x.Lines).HasForeignKey(x => x.ServiceOrderId).OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -621,12 +623,13 @@ public sealed class ServiceCatalogItemConfiguration : IEntityTypeConfiguration<S
 
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
         b.Property(x => x.Description).HasMaxLength(300);
-        b.Property(x => x.Area).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Area).HasMaxLength(80).IsRequired();
         b.Property(x => x.Price).HasPrecision(12, 2);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
         b.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Subcategory).WithMany().HasForeignKey(x => x.SubcategoryId).OnDelete(DeleteBehavior.SetNull);
+        b.HasOne(x => x.AreaCategory).WithMany().HasForeignKey(x => x.AreaId).OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(x => new { x.PropertyId, x.Name }).IsUnique();
 

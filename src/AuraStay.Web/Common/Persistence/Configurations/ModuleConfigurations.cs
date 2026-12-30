@@ -156,6 +156,25 @@ public sealed class ResortActivityConfiguration : IEntityTypeConfiguration<Resor
     }
 }
 
+public sealed class ActivitySignupConfiguration : IEntityTypeConfiguration<ActivitySignup>
+{
+    public void Configure(EntityTypeBuilder<ActivitySignup> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => new { x.ActivityId, x.BookingId }).IsUnique();
+
+        b.ToTable("ActivitySignups", "events", t => t.HasCheckConstraint("CK_ActivitySignups_People", "[People] >= 1"));
+
+        b.HasOne(x => x.Activity).WithMany(x => x.Signups).HasForeignKey(x => x.ActivityId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<PrivateEventInquiry>
 {
     public void Configure(EntityTypeBuilder<PrivateEventInquiry> b)

@@ -13,7 +13,7 @@ public sealed record CatalogInfo(CategoryCatalog Catalog, string Key, string Nam
     public string Counted(int count) => $"{count:N0} {(count == 1 ? Singular : Plural)}";
 }
 
-/// <summary>Los seis catálogos, en el orden en que los enseña la pantalla.</summary>
+/// <summary>Los siete catálogos, en el orden en que los enseña la pantalla.</summary>
 public static class CategoryCatalogs
 {
     public static readonly IReadOnlyList<CatalogInfo> All =
@@ -33,6 +33,9 @@ public static class CategoryCatalogs
         new(CategoryCatalog.Services, "services", "Servicios", "Módulos",
             "Lo que el huésped puede pedir. Se ven en el catálogo y en su portal.", "Será un grupo de servicios en el portal del huésped.",
             "servicio", "servicios", ModuleAccess.Bookings, ModuleAccess.Pricing, "Tarifas", "spa, asistencia, mantenimiento…"),
+        new(CategoryCatalog.ServiceAreas, "service-areas", "Áreas de atención", "Módulos",
+            "Quién atiende cada servicio. Se eligen en el catálogo y se ven en los pedidos.", "Será un área que puede atender servicios del huésped.",
+            "servicio", "servicios", ModuleAccess.Bookings, ModuleAccess.Pricing, "Tarifas", "spa, limpieza, mantenimiento…", Subdivided: false),
         new(CategoryCatalog.LostItems, "lost-items", "Objetos perdidos", "Módulos",
             "Lo que se encuentra y se guarda. Se ven al registrar y buscar hallazgos.", "Servirá para clasificar y buscar hallazgos.",
             "objeto", "objetos", ModuleAccess.LostProperty, ModuleAccess.LostProperty, "Objetos perdidos", "ropa, electrónica, documentos…")
@@ -96,7 +99,7 @@ public static class CategoryRules
             return "Hay dos subcategorías con el mismo nombre.";
 
         if (names.Count > 0 && !CategoryCatalogs.For(draft.Catalog).Subdivided)
-            return "Los servicios del restaurante no llevan subcategorías.";
+            return $"«{CategoryCatalogs.For(draft.Catalog).Name}» no lleva subcategorías.";
 
         return null;
     }

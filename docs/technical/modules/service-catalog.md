@@ -74,3 +74,9 @@ AsyncLocal, y fijado dentro de un método async no le llega a quien llama.
 ### `ServiceCategoryCard.Reveal`
 
 La tarjeta enseña tres servicios por página y el nuevo queda al final: parecía que no se había guardado. Ahora salta a la página donde quedó.
+
+## Área y reglas · 29 de diciembre de 2026
+
+- `ServiceCatalogRules` concentra las reglas; las usan el formulario y `SaveAsync`.
+- `AreaId` apunta a `core.Categories` y `Area` guarda el nombre: los pedidos lo copian. `CategoryService` actualiza los dos al renombrar o pasar servicios a otra área.
+- La columna admite nulo para que una versión anterior de la aplicación pueda seguir escribiendo durante un despliegue; el servicio nunca guarda sin área.

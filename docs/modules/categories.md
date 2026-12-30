@@ -45,3 +45,7 @@ Un solo lugar para ordenar unidades, platillos, servicios, turnos del restaurant
 
 - [tests/AuraStay.Tests/Configuration/CategoryRulesTests.cs](../../tests/AuraStay.Tests/Configuration/CategoryRulesTests.cs)
 - [tests/AuraStay.Tests/Configuration/CategoryServiceSqlTests.cs](../../tests/AuraStay.Tests/Configuration/CategoryServiceSqlTests.cs)
+
+## Áreas de atención · 29 de diciembre de 2026
+
+Lista nueva en la sección Módulos: quién atiende cada servicio. No lleva subcategorías. Nació con las áreas que ya usaban los servicios. Un área en uso no se borra sin pasar antes sus servicios a otra.

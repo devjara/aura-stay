@@ -11960,3 +11960,17 @@ Del paquete del apartado 200, en `feature/kitchen-service-alerts`, desde `develo
 **Comprobado:** 2818 pruebas correctas. En el navegador, con dos pestañas y una mesa de prueba que se borró: el aviso, abrir la mesa, marcar listo, modo oscuro y la comanda en angosto. También la ventana de solicitud de eventos en oscuro. No se probó con dos personas distintas en sesión, ni las ventanas de eventos en teléfono.
 
 **Pendiente:** decidir si Cocina quiere su propia pestaña con todas las comandas juntas; iría con maqueta antes.
+
+## 212. Áreas, responsables y participantes · Claude · 29 de diciembre de 2026
+
+Del paquete del apartado 200, en `feature/guest-requests-agenda`, desde `develop` tras el PR #65.
+
+- **Huéspedes:** queda un solo botón, «Registrar pedido»; «Cargar servicio» hacía lo mismo. Lo pedido por teléfono ya no entra al chat, y cada área del pedido puede llevar su responsable, que recibe un aviso.
+- **Servicios:** el área se elige de una lista, administrada en Categorías. La validación es la misma en la pantalla y en el servidor.
+- **Agenda:** pestaña «Participantes». Solo van hospedados o reservas con anticipo, dentro de sus fechas y horas, y sin pasar del cupo.
+- **Formularios:** `FieldState` y `FieldProblem` son la base compartida para los colores y el botón apagado. Usan esa base Servicios y Agenda; Registrar pedido solo apaga el botón y dice qué falta.
+- Migración `GuestRequestsAndActivitySignups`, aplicada en la base de desarrollo.
+
+**Comprobado:** la suite completa, 2847 pruebas correctas. En el navegador: participantes con una actividad de prueba que se borró, el formulario de servicios, registrar pedido sin guardarlo y el detalle de un pedido sin cambiarlo. No se probó asignar un responsable real desde la pantalla ni la llegada del aviso a otra persona.
+
+**Pendiente:** homologar unos 40 formularios más. Después, con maqueta: mesas ilustradas y portal del huésped. Al final, iCal.

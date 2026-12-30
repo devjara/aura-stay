@@ -130,6 +130,7 @@ public static class DatabaseSeeder
                     Description = item.Description,
                     CategoryId = item.Category.Id,
                     Area = item.Area,
+                    AreaId = AreaTags.Named(item.Area).Id,
                     Price = item.Price,
                     IsActive = true,
                     SortOrder = order += 10,

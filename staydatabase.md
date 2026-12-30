@@ -741,6 +741,17 @@ misma razón que en los logos. El texto alternativo es por idioma y va en el blo
 | `Capacity` | `int?` | NULL | Cupo máximo (opcional) |
 | `IsPublished` | `bool` | NOT NULL | Visible en web |
 
+### `events.ActivitySignups` *(Quién va a cada actividad; migración `GuestRequestsAndActivitySignups`)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `ActivityId` | `Guid` | **FK** → `events.ResortActivities`, en cascada | Actividad |
+| `BookingId` | `Guid` | **FK** → `core.Bookings`, en cascada | Reserva. Una fila por actividad y reserva |
+| `People` | `int` | CHECK ≥ 1 | Cuántas personas de la reserva van |
+| `CreatedByUserId` | `Guid?` | **FK** → `auth.Users` | Quién la apuntó |
+| `CreatedAtUtc` | `datetime2(3)` | NOT NULL | Cuándo |
+
 ### `events.PrivateEventInquiries` *(Solicitudes de Bodas y Eventos Privados)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
@@ -1840,7 +1851,8 @@ Pagos, se niega.
 | `Description` | `nvarchar(300)` | ✓ | Lo que lee el huésped debajo del nombre |
 | `CategoryId` | `uniqueidentifier` | | FK → `core.Categories` (`Restrict`) |
 | `SubcategoryId` | `uniqueidentifier` | ✓ | FK → `core.Subcategories` (`SET NULL`) |
-| `Area` | `nvarchar(60)` | | Quién lo atiende |
+| `AreaId` | `uniqueidentifier` | ✓ | FK → `core.Categories` (`Restrict`), catálogo `service_areas`. Obligatoria al guardar |
+| `Area` | `nvarchar(80)` | | El nombre del área; cambia al renombrarla |
 | `Price` | `decimal(12,2)` | | CHECK ≥ 0; cero es sin cargo |
 | `IsActive` | `bit` | | Apagado = no se ofrece, pero no se pierde |
 | `SortOrder` | `int` | | Orden dentro de la categoría |
@@ -1862,7 +1874,8 @@ las líneas guardadas antes del 4 de diciembre de 2026.
 | `CatalogKey` | `nvarchar(60)` | | **Copia, no FK**: el catálogo puede dejar de tener la clave |
 | `Name` | `nvarchar(120)` | | El nombre con el que se pidió |
 | `Category` / `CategoryTone` | `nvarchar(80)` / `nvarchar(10)` | | **Copia, no FK**: nombre y color de la categoría cuando se pidió. Los platillos llevan «Alimentos» |
-| `Area` | `nvarchar(60)` | | Quién lo prepara |
+| `Area` | `nvarchar(80)` | | Quién lo prepara |
+| `AssignedToUserId` | `uniqueidentifier` | ✓ | FK → `auth.Users`. El responsable de esa área en este pedido |
 | `UnitPrice` / `LineTotal` | `decimal(12,2)` | | CHECK ≥ 0 |
 | `Quantity` | `int` | | CHECK entre 1 y 20 |
 

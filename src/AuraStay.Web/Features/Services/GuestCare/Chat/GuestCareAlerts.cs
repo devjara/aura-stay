@@ -13,6 +13,9 @@ public static class GuestCareAlerts
     /// <summary>El huésped pidió un servicio desde el portal.</summary>
     public const string ServiceEvent = "guestcare.service_requested";
 
+    /// <summary>A alguien del equipo le tocó un pedido.</summary>
+    public const string AssignedEvent = "guestcare.order_assigned";
+
     /// <summary>
     /// Los dos eventos que nacen en el portal del huésped.
     /// </summary>
@@ -24,10 +27,10 @@ public static class GuestCareAlerts
     public static string Destination(string eventKey, string fallback, Guid? bookingId, Guid? orderId = null)
     {
         if (bookingId is not { } id || id == Guid.Empty) return fallback;
-        if (eventKey != MessageEvent && eventKey != ServiceEvent) return fallback;
+        if (eventKey is not (MessageEvent or ServiceEvent or AssignedEvent)) return fallback;
 
         var thread = $"{fallback}?bookingId={id:D}";
-        if (eventKey != ServiceEvent) return thread;
+        if (eventKey == MessageEvent) return thread;
 
         return orderId is { } order && order != Guid.Empty
             ? $"{thread}&tab=orders&orderId={order:D}"

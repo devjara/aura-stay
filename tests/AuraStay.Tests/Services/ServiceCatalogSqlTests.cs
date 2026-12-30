@@ -104,8 +104,51 @@ public sealed class ServiceCatalogSqlTests(SqlTestDatabase database)
         Assert.False(await db.ServiceCatalogItems.AnyAsync(i => i.Id == item.Id));
     }
 
+    /// <summary>El área sale de la lista: una de otro catálogo no entra, y al renombrarla el servicio dice el nombre nuevo.</summary>
+    [Fact]
+    public async Task The_area_comes_from_its_list_and_follows_its_name()
+    {
+        var catalog = Catalog();
+        var item = NewItem();
+
+        Assert.Contains("área", await catalog.SaveAsync(item with { AreaId = null }));
+        Assert.Contains("ya no existe", await catalog.SaveAsync(item with { AreaId = ServiceTags.Spa.Id }));
+        Assert.Null(await catalog.SaveAsync(item));
+
+        await using var db = database.CreateContext();
+        try
+        {
+            await db.Categories.Where(c => c.Id == AreaTags.Spa.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Name, "Bienestar"));
+            Assert.Equal("Bienestar", Assert.Single(await catalog.ListAsync(), i => i.Id == item.Id).Area);
+        }
+        finally
+        {
+            await db.Categories.Where(c => c.Id == AreaTags.Spa.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Name, "Spa"));
+            await catalog.DeleteAsync(item.Id);
+        }
+    }
+
+    /// <summary>Lo que el formulario marca en rojo es lo mismo que el servidor rechaza.</summary>
+    [Theory]
+    [InlineData("", "Escribe")]
+    [InlineData("ab", "al menos")]
+    [InlineData("12345", "letras")]
+    public void A_name_needs_real_text(string name, string expected) =>
+        Assert.Contains(expected, ServiceCatalogRules.NameProblem(name));
+
+    [Fact]
+    public void A_price_has_two_decimals_and_a_ceiling()
+    {
+        Assert.Null(ServiceCatalogRules.PriceProblem(0m));
+        Assert.Null(ServiceCatalogRules.PriceProblem(1200.50m));
+        Assert.NotNull(ServiceCatalogRules.PriceProblem(null));
+        Assert.NotNull(ServiceCatalogRules.PriceProblem(-1m));
+        Assert.NotNull(ServiceCatalogRules.PriceProblem(10.555m));
+        Assert.NotNull(ServiceCatalogRules.PriceProblem(1_000_000m));
+    }
+
     private static ServiceItem NewItem() =>
-        new(Guid.NewGuid(), $"Servicio {Guid.NewGuid():N}"[..24], "De prueba", ServiceTags.Spa, "Spa", 1200m, true, 0);
+        new(Guid.NewGuid(), $"Servicio {Guid.NewGuid():N}"[..24], "De prueba", ServiceTags.Spa, "Spa", 1200m, true, 0) { AreaId = AreaTags.Spa.Id };
 
     private static ClaimsPrincipal Admin => new(new ClaimsIdentity(
     [

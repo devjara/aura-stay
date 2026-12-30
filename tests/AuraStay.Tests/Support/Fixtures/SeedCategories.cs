@@ -57,6 +57,19 @@ public static class MealTags
     public static IReadOnlyList<CategoryTag> All => [Breakfast, Lunch, Dinner];
 }
 
+/// <summary>Las áreas de atención de la base de pruebas.</summary>
+public static class AreaTags
+{
+    public static readonly CategoryTag Spa = SeedCategories.Tag(51, "Spa", CategoryTone.Lilac);
+    public static readonly CategoryTag Cleaning = SeedCategories.Tag(52, "Limpieza", CategoryTone.Blue);
+    public static readonly CategoryTag Reception = SeedCategories.Tag(53, "Recepción", CategoryTone.Sand);
+    public static readonly CategoryTag Maintenance = SeedCategories.Tag(54, "Mantenimiento", CategoryTone.Green);
+    public static IReadOnlyList<CategoryTag> All => [Spa, Cleaning, Reception, Maintenance];
+
+    /// <summary>La que lleva ese nombre.</summary>
+    public static CategoryTag Named(string name) => All.Single(x => x.Name == name);
+}
+
 /// <summary>Las filas que respaldan a las categorías de arriba.</summary>
 public static class SeedCategories
 {
@@ -70,7 +83,8 @@ public static class SeedCategories
             (CategoryCatalog.Services, ServiceTags.All),
             (CategoryCatalog.Supplies, SupplyTags.All),
             (CategoryCatalog.LostItems, LostTags.All),
-            (CategoryCatalog.MealServices, MealTags.All)
+            (CategoryCatalog.MealServices, MealTags.All),
+            (CategoryCatalog.ServiceAreas, AreaTags.All)
         }.SelectMany(group => group.Tags.Select(tag => new E.Category
         {
             Id = tag.Id,

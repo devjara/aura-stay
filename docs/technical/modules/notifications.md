@@ -467,3 +467,7 @@ La disposición del panel viene de [guest-emails-proposal.html](../../design/ema
 #### Pruebas
 
 `GuestEmailTemplateTests` (textos y condiciones) y `GuestEmailSqlTests` (cuándo sale cada uno, con el reloj en 2031 para no mezclarse con las reservas sembradas).
+
+## Pedido asignado · 29 de diciembre de 2026
+
+`guestcare.order_assigned` va dirigido a una persona. `AlertScope.EventsFor` lo incluye en todo perfil con algún permiso y la campana solo enseña los propios. Si esa persona no puede abrir Atención al huésped, el botón dice «Enterado» y no lleva a una pantalla cerrada (`AlertScope.CanOpen`).

@@ -58,8 +58,9 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         : alert.EventKey == GuestCareAlerts.MessageEvent ? "primary" : alert.Color;
 
     /// <summary>El botón de una llegada dice lo que hará.</summary>
-    private static string ActionLabel(AlertCard alert) => alert.IsOverbooking ? "Revisar"
-        : IsService(alert) ? "Ver pedido"
+    private string ActionLabel(AlertCard alert) => alert.IsOverbooking ? "Revisar"
+        : !AlertScope.CanOpen(alert.EventKey, _events) ? "Enterado"
+        : IsService(alert) || alert.EventKey == GuestCareAlerts.AssignedEvent ? "Ver pedido"
         : alert.EventKey == GuestCareAlerts.MessageEvent ? "Responder" : "Abrir";
 
     private static string ActionTone(AlertCard alert) => alert.IsOverbooking ? "danger"
@@ -234,7 +235,8 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         }
 
         await LoadAsync();
-        Navigation.NavigateTo(alert.Destination);
+        if (AlertScope.CanOpen(alert.EventKey, _events))
+            Navigation.NavigateTo(alert.Destination);
     }
 
     private async Task MarkAllReadAsync()

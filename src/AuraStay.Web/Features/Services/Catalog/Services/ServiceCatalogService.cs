@@ -24,6 +24,9 @@ public sealed record ServiceItem(
 {
     /// <summary>La clave con que lo guarda cada línea de pedido.</summary>
     public string CatalogKey => ServiceCatalogRules.KeyFor(Id);
+
+    /// <summary>El área elegida de la lista. <c>null</c> en los servicios anteriores que aún no la eligen.</summary>
+    public Guid? AreaId { get; init; }
 }
 
 /// <summary>
@@ -33,29 +36,41 @@ public static class ServiceCatalogRules
 {
     public static string KeyFor(Guid id) => $"service:{id}";
 
+    public const int MinName = 3;
+    public const int MaxName = 120;
+    public const int MaxDescription = 300;
+    public const decimal MaxPrice = 999_999.99m;
+
     /// <summary>El primer motivo por el que un servicio no se puede guardar, o <c>null</c>.</summary>
-    public static string? Validate(ServiceItem item)
+    public static string? Validate(ServiceItem item) =>
+        NameProblem(item.Name)
+        ?? (item.Category.Id == Guid.Empty ? "Elige una categoría." : null)
+        ?? AreaProblem(item.AreaId)
+        ?? PriceProblem(item.Price)
+        ?? DescriptionProblem(item.Description);
+
+    public static string? NameProblem(string? name) => (name ?? "").Trim() switch
     {
-        if (string.IsNullOrWhiteSpace(item.Name))
-            return "El servicio necesita un nombre.";
+        "" => "Escribe el nombre del servicio.",
+        { Length: < MinName } => $"El nombre necesita al menos {MinName} letras.",
+        { Length: > MaxName } => $"El nombre admite {MaxName} caracteres como máximo.",
+        var text when !text.Any(char.IsLetter) => "El nombre tiene que llevar letras.",
+        _ => null
+    };
 
-        if (item.Name.Trim().Length > 120)
-            return "El nombre admite 120 caracteres como máximo.";
+    public static string? AreaProblem(Guid? area) => area is null || area == Guid.Empty ? "Elige el área que lo atiende." : null;
 
-        if (item.Category.Id == Guid.Empty)
-            return "Elige una categoría.";
+    public static string? PriceProblem(decimal? price) => price switch
+    {
+        null => "Escribe el precio, o 0 si es sin cargo.",
+        < 0m => "El precio no puede ser negativo.",
+        > MaxPrice => $"El precio admite hasta {MaxPrice:N2}.",
+        { } amount when decimal.Round(amount, 2) != amount => "El precio lleva dos decimales como máximo.",
+        _ => null
+    };
 
-        if (string.IsNullOrWhiteSpace(item.Area))
-            return "Indica qué área lo atiende.";
-
-        if (item.Price < 0m)
-            return "El precio no puede ser negativo.";
-
-        if (item.Description is { Length: > 300 })
-            return "La descripción admite 300 caracteres como máximo.";
-
-        return null;
-    }
+    public static string? DescriptionProblem(string? text) =>
+        text is { Length: > MaxDescription } ? $"La descripción admite {MaxDescription} caracteres como máximo." : null;
 
     /// <summary>Los servicios activos como renglones del catálogo de pedidos.</summary>
     public static IEnumerable<CareCatalogItem> ToCatalog(IEnumerable<ServiceItem> items) =>
@@ -68,8 +83,8 @@ public static class ServiceCatalogRules
                 i.Area));
 
     internal static ServiceItem ToModel(E.ServiceCatalogItem row) => new(
-        row.Id, row.Name, row.Description, CategoryLookup.Tag(row.Category, row.Subcategory), row.Area, row.Price,
-        row.IsActive, row.SortOrder);
+        row.Id, row.Name, row.Description, CategoryLookup.Tag(row.Category, row.Subcategory), row.AreaCategory?.Name ?? row.Area, row.Price,
+        row.IsActive, row.SortOrder) { AreaId = row.AreaId };
 }
 
 /// <summary>
@@ -94,7 +109,7 @@ public sealed class ServiceCatalogService(
 
         await using var db = await factory.CreateDbContextAsync();
         var rows = await db.ServiceCatalogItems.AsNoTracking()
-            .Include(i => i.Category).Include(i => i.Subcategory)
+            .Include(i => i.Category).Include(i => i.Subcategory).Include(i => i.AreaCategory)
             .ToListAsync();
 
         return [.. rows.Select(ServiceCatalogRules.ToModel).OrderByCategory(i => i.Category).ThenBy(i => i.SortOrder).ThenBy(i => i.Name)];
@@ -105,6 +120,13 @@ public sealed class ServiceCatalogService(
     {
         await using var db = await factory.CreateDbContextAsync();
         return await CategoryLookup.OptionsAsync(db, CategoryCatalog.Services, tenant.PropertyId);
+    }
+
+    /// <summary>Las áreas que pueden atender un servicio.</summary>
+    public async Task<IReadOnlyList<CategoryOption>> AreasAsync()
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await CategoryLookup.OptionsAsync(db, CategoryCatalog.ServiceAreas, tenant.PropertyId);
     }
 
     /// <summary>Si quien mira puede cambiar el catálogo: la pantalla esconde los botones si no.</summary>
@@ -118,7 +140,7 @@ public sealed class ServiceCatalogService(
     {
         await using var db = await factory.CreateDbContextAsync();
         var rows = await db.ServiceCatalogItems.IgnoreQueryFilters().AsNoTracking()
-            .Include(i => i.Category).Include(i => i.Subcategory)
+            .Include(i => i.Category).Include(i => i.Subcategory).Include(i => i.AreaCategory)
             .Where(i => i.PropertyId == propertyId && i.IsActive)
             .ToListAsync();
 
@@ -142,9 +164,11 @@ public sealed class ServiceCatalogService(
         if (await db.ServiceCatalogItems.AnyAsync(i => i.Id != item.Id && i.Name.ToLower() == lowered))
             return $"Ya hay un servicio llamado «{name}».";
 
+        CategoryTag area;
         try
         {
             await CategoryLookup.ResolveAsync(db, CategoryCatalog.Services, actor.PropertyId, item.Category.Id, item.Category.SubcategoryId);
+            area = await CategoryLookup.ResolveAsync(db, CategoryCatalog.ServiceAreas, actor.PropertyId, item.AreaId!.Value, null);
         }
         catch (InvalidOperationException ex) when (ex.IsExplained())
         {
@@ -176,7 +200,8 @@ public sealed class ServiceCatalogService(
         row.Description = string.IsNullOrWhiteSpace(item.Description) ? null : item.Description.Trim();
         row.CategoryId = item.Category.Id;
         row.SubcategoryId = item.Category.SubcategoryId;
-        row.Area = item.Area.Trim();
+        row.Area = area.Name;
+        row.AreaId = area.Id;
         row.Price = item.Price;
         row.IsActive = item.IsActive;
 

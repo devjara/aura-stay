@@ -18,19 +18,16 @@ public static class HousekeepingOrders
     public static bool Handles(string area) => Areas.Contains(Plain(area));
 
     /// <summary>
-    /// El aviso con lo que toca llevar o hacer, o <c>null</c> si nada del pedido es de Housekeeping.
+    /// El aviso con lo que toca llevar o hacer, o <c>null</c> si nada del pedido es de Housekeeping o ya tiene responsable.
     /// </summary>
     public static StaffAlert? AlertFor(CareOrderRow order, string unit)
     {
-        var lines = order.Lines.Where(l => Handles(l.Area)).ToArray();
+        var lines = order.Lines.Where(l => Handles(l.Area) && l.AssignedToUserId is null).ToArray();
         if (lines.Length == 0) return null;
 
-        var items = string.Join(" · ", lines.Select(l => $"{l.Quantity}× {l.Name}"));
-        var when = order.ScheduledAt is { } at
-            ? $" Para el {at.ToLocalTime().ToString("dd/MM 'a las' HH:mm", CultureInfo.InvariantCulture)}."
-            : "";
+        var items = CareAssignment.Items(lines);
 
-        return new StaffAlert(Event, Fit($"Pedido · {unit}", 200), Fit($"{items}.{when}", 2000), order.Code, order.Id,
+        return new StaffAlert(Event, Fit($"Pedido · {unit}", 200), Fit($"{items}.{CareAssignment.When(order)}", 2000), order.Code, order.Id,
             new { orderCode = order.Code, unit, items });
     }
 

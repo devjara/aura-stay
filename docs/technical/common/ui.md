@@ -746,3 +746,7 @@ El selector de hora compartido. Usa el Flatpickr que ya trae el template, con el
 - El idioma español de Flatpickr fuerza 24 horas; por eso se pasa `time_24hr: false`.
 - Con `OnClear` la hora es opcional.
 - Los días fuera de rango se ven tachados en cualquier calendario (`aurastay.css`), también en los que aún usan `<Flatpickr>` directo.
+
+## Validación de formularios · 29 de diciembre de 2026
+
+`Common/Ui/Forms/FieldState.cs` y `FieldProblem.razor` son la forma compartida de marcar un campo: rojo al salir de él si está mal, verde cuando está bien, y el mensaje debajo. El formulario apaga su botón mientras `Problem` no sea nulo y dice en el pie lo primero que falta. Las reglas van en una clase aparte que también usa el servidor.

@@ -1,5 +1,3 @@
-@using FlatpickrBlazor
-@using FlatpickrBlazor.Components
 @using AuraStay.Web.Common.Ui
 
 @if (_overlay.IsMounted)
@@ -17,7 +15,7 @@
                         </span>
                         <div>
                             <h6 id="ac-dialog-title" class="modal-title">@Title</h6>
-                            <p id="ac-dialog-description">Organiza una experiencia para los huéspedes del resort.</p>
+                            <p id="ac-dialog-description">@(Editing is { } shown ? $"{shown.Title} · {shown.DateLabel} · {shown.TimeLabel}" : "Organiza una experiencia para los huéspedes del resort.")</p>
                         </div>
                     </div>
                     <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
@@ -31,7 +29,19 @@
                         </div>
                     }
 
-                    <div class="activity-editor-layout">
+                    @if (Editing is { } activity)
+                    {
+                        <div class="mb-3">
+                            <AppTabs TValue="bool" Id="ac-tabs" Label="Secciones de la actividad" Items="Tabs" Value="_people" ValueChanged="value => _people = value" Disabled="_saving" />
+                        </div>
+                        @if (_people)
+                        {
+                            <div id="ac-panel-people" role="tabpanel" aria-labelledby="ac-tab-people">
+                                <ActivityParticipants ActivityId="activity.Id" OnChanged="CountAsync" />
+                            </div>
+                        }
+                    }
+                    <div class="activity-editor-layout" id="ac-panel-details" hidden="@_people">
                         <div class="activity-editor-main">
                             <section class="activity-editor-section" aria-labelledby="ac-details-heading">
                                 <div class="activity-editor-section-heading">
@@ -41,9 +51,10 @@
                                 <div class="activity-editor-fields">
                                     <div>
                                         <label class="form-label" for="ac-title">Nombre de la actividad <span class="activity-editor-required">Obligatorio</span></label>
-                                        <input id="ac-title" type="text" class="form-control"
-                                               placeholder="Ej. Yoga frente al mar" maxlength="150" aria-required="true"
+                                        <input id="ac-title" type="text" class="@_fields.Css("title", TitleProblem, _title.Length > 0)" @onblur="@(() => _fields.Touch("title"))"
+                                               placeholder="Ej. Yoga frente al mar" maxlength="@AgendaRules.MaxTitle" aria-required="true"
                                                value="@_title" @oninput="OnTitleInput" />
+                                        <FieldProblem State="_fields" Field="title" Problem="@TitleProblem" />
                                     </div>
                                     <div>
                                         <label class="form-label" for="ac-location">Ubicación <span class="activity-editor-optional">Opcional</span></label>
@@ -75,10 +86,8 @@
                                 </div>
                                 <div class="activity-editor-schedule">
                                     <div class="activity-editor-date">
-                                        <label class="form-label" for="ac-date">Fecha</label>
-                                        <Flatpickr id="ac-date" class="form-control"
-                                                   placeholder="Elige el día"
-                                                   Options="_dateOptions" OnChange="OnDateChanged" />
+                                        <label class="form-label" for="ac-date-display">Fecha</label>
+                                        <AppDatePicker Id="ac-date" Label="Fecha de la actividad" Value="_date" Min="FirstDay" Disabled="_saving" ValueChanged="OnDateChanged" />
                                     </div>
                                     <div>
                                         <label class="form-label" for="ac-start-display">Hora de inicio</label>
@@ -89,6 +98,7 @@
                                         <AppTimePicker Id="ac-end" Label="Hora de fin" Placeholder="Sin hora de fin" Value="_end" ValueChanged="time => _end = time" OnClear="() => _end = null" />
                                     </div>
                                 </div>
+                                <FieldProblem Problem="@AgendaRules.EndProblem(_start, _end)" />
 
                                 @if (!IsEditing)
                                 {
@@ -140,10 +150,11 @@
                                     <p id="ac-free-help" class="activity-editor-help">Permite asistir sin límite de participantes.</p>
                                 </div>
                                 <label class="form-label" for="ac-capacity">Cupo máximo</label>
-                                <input id="ac-capacity" type="number" class="form-control"
-                                       min="1" max="9999" placeholder="Ej. 20" aria-describedby="ac-capacity-help"
-                                       disabled="@_freeAccess" value="@(_capacity?.ToString() ?? "")"
-                                       @onchange="OnCapacityChanged" />
+                                <input id="ac-capacity" type="number" class="@(_freeAccess ? "form-control" : _fields.Css("capacity", CapacityProblem, _capacity is not null))"
+                                       min="1" max="@AgendaRules.MaxCapacity" placeholder="Ej. 20" aria-describedby="ac-capacity-help"
+                                       disabled="@_freeAccess" value="@(_capacity?.ToString() ?? "")" @onblur="@(() => _fields.Touch("capacity"))"
+                                       @oninput="OnCapacityChanged" />
+                                <FieldProblem State="_fields" Field="capacity" Problem="@CapacityProblem" />
                                 <p id="ac-capacity-help" class="activity-editor-help">@(_freeAccess ? "Desactiva el acceso libre para definir un cupo." : "Número máximo de personas que pueden asistir.")</p>
                             </section>
 
@@ -171,10 +182,17 @@
                 </div>
 
                 <div class="modal-footer">
-                    <span class="activity-editor-footer-note">@(_isPublished ? "Se publicará al guardar." : "Se guardará como borrador.")</span>
+                    @if (_people)
+                    {
+                        <span class="activity-editor-footer-note">Cada cambio queda guardado al momento.</span>
+                        <button type="button" class="btn btn-light" @onclick="OnClose">Cerrar</button>
+                    }
+                    else
+                    {
+                    <span class="activity-editor-footer-note">@(Problem ?? (_isPublished ? "Se publicará al guardar." : "Se guardará como borrador."))</span>
                     <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
                     <button type="button" class="btn btn-primary"
-                            disabled="@(_saving || _title.Trim().Length == 0)" @onclick="SubmitAsync">
+                            disabled="@(_saving || Problem is not null)" @onclick="SubmitAsync">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status">
@@ -183,6 +201,7 @@
                         }
                         @SubmitLabel
                     </button>
+                    }
                 </div>
             </div>
         </div>
@@ -200,6 +219,18 @@
     /// <summary>La fecha con la que arranca un alta nueva.</summary>
     [Parameter]
     public DateOnly DefaultDate { get; set; }
+
+    /// <summary>El día de hoy: una actividad nueva no puede ser anterior.</summary>
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    /// <summary>Si se abre directamente en los participantes.</summary>
+    [Parameter]
+    public bool StartOnPeople { get; set; }
+
+    /// <summary>Cambió quién va, así que la agenda cuenta otra vez.</summary>
+    [Parameter]
+    public EventCallback OnPeopleChanged { get; set; }
 
     [Parameter, EditorRequired]
     public IReadOnlyList<string> Locations { get; set; } = [];
@@ -223,7 +254,9 @@
     ];
 
     private OverlayAnimator _overlay = null!;
-    private FlatpickrOptions _dateOptions = new();
+    private readonly FieldState _fields = new();
+    private bool _people;
+    private int _taken;
 
     private string _title = "";
     private string _description = "";
@@ -242,6 +275,41 @@
     private string? _error;
 
     private bool IsEditing => Editing is not null;
+
+    private IReadOnlyList<TabOption<bool>> Tabs =>
+    [
+        new(false, "Datos", "ti ti-file-text", "ac-tab-details", "ac-panel-details"),
+        new(true, "Participantes", "ti ti-users", "ac-tab-people", "ac-panel-people", _taken)
+    ];
+
+    /// <summary>Hoy, o la fecha que ya tenía si es anterior.</summary>
+    private DateOnly FirstDay => Editing is { } row && row.Date < Today ? row.Date : Today;
+
+    private string? TitleProblem => AgendaRules.TitleProblem(_title);
+
+    private string? CapacityProblem => _freeAccess ? null
+        : _capacity is null ? "Escribe cuántas personas caben." : AgendaRules.CapacityProblem(_capacity);
+
+    /// <summary>Lo primero que falta o está mal; <c>null</c> si se puede guardar.</summary>
+    private string? Problem => AgendaRules.Problem(Draft, Today) ?? CapacityProblem;
+
+    private ActivityDraft Draft => new(
+        Editing?.Id,
+        _title,
+        _description,
+        _date,
+        _start,
+        _end,
+        _location,
+        _freeAccess ? null : _capacity,
+        _isPublished,
+        _repeat ? [.. _days] : ActivityDraft.NoRepeat);
+
+    private Task CountAsync(int taken)
+    {
+        _taken = taken;
+        return OnPeopleChanged.InvokeAsync();
+    }
 
     private string Title => IsEditing ? "Editar actividad" : "Nueva actividad";
 
@@ -290,6 +358,9 @@
         _saving = false;
         _repeat = false;
         _days.Clear();
+        _fields.Clear();
+        _people = IsEditing && StartOnPeople;
+        _taken = Editing?.Taken ?? 0;
 
         if (Editing is { } row)
         {
@@ -315,29 +386,12 @@
             _freeAccess = true;
             _isPublished = true;
         }
-
-        BuildDateOptions();
     }
 
-    private void BuildDateOptions() =>
-        _dateOptions = new FlatpickrOptions
-        {
-            DateFormat = "Y-m-d",
-            Locale = "es",
-            EnableTime = false,
-            DefaultDate = [_date.ToString("yyyy-MM-dd")]
-        };
-
-    private void OnDateChanged(List<DateTimeOffset> dates)
+    private void OnDateChanged(DateOnly date)
     {
-        if (dates.Count == 0)
-            return;
-
-        _date = DateOnly.FromDateTime(dates[0].Date);
-
-        _days.Remove(_date.DayOfWeek);
-
-        _ = InvokeAsync(StateHasChanged);
+        _date = date;
+        _days.Remove(date.DayOfWeek);
     }
 
     private void OnTitleInput(ChangeEventArgs e) => _title = Text(e);
@@ -349,9 +403,7 @@
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
 
     private void OnCapacityChanged(ChangeEventArgs e) =>
-        _capacity = int.TryParse(e.Value?.ToString(), out var n) && n > 0
-            ? Math.Min(n, 9999)
-            : null;
+        _capacity = int.TryParse(e.Value?.ToString(), out var n) ? n : null;
 
     private void OnFreeAccessChanged(ChangeEventArgs e)
     {
@@ -388,25 +440,13 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null)
+        if (OnSubmit is null || _saving || Problem is not null)
             return;
 
         _saving = true;
         _error = null;
 
-        var draft = new ActivityDraft(
-            Editing?.Id,
-            _title,
-            _description,
-            _date,
-            _start,
-            _end,
-            _location,
-            _freeAccess ? null : _capacity,
-            _isPublished,
-            _repeat ? [.. _days] : ActivityDraft.NoRepeat);
-
-        _error = await OnSubmit(draft);
+        _error = await OnSubmit(Draft);
         _saving = false;
     }
 }

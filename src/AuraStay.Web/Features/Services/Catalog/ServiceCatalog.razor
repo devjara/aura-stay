@@ -61,7 +61,9 @@
                 <div class="sc-section-heading"><span><i class="ti ti-notes" aria-hidden="true"></i></span><div><h3 id="sc-content-heading">Información del servicio</h3><p>El nombre y la descripción ayudan al huésped a elegir.</p></div></div>
                 <div class="sc-editor-field">
                     <label class="form-label fs-12" for="sc-name">Nombre del servicio</label>
-                    <input id="sc-name" class="form-control" required maxlength="120" placeholder="Ej. Masaje relajante de 60 minutos" @bind="draft.Name" />
+                    <input id="sc-name" class="@_fields.Css("name", NameProblem(draft), draft.Name.Length > 0)" maxlength="@ServiceCatalogRules.MaxName" aria-required="true" placeholder="Ej. Masaje relajante de 60 minutos"
+                           @bind="draft.Name" @bind:event="oninput" @onblur="@(() => _fields.Touch("name"))" />
+                    <FieldProblem State="_fields" Field="name" Problem="@NameProblem(draft)" />
                 </div>
                 <div class="sc-editor-field">
                     <CategoryFields Id="sc" Catalog="CategoryCatalog.Services" Options="_categories"
@@ -70,7 +72,7 @@
                 </div>
                 <div class="sc-editor-field">
                     <label class="form-label fs-12" for="sc-description">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
-                    <textarea id="sc-description" class="form-control" rows="5" maxlength="300" aria-describedby="sc-description-help" placeholder="Explica qué incluye el servicio y los detalles útiles para solicitarlo." @bind="draft.Description"></textarea>
+                    <textarea id="sc-description" class="form-control" rows="5" maxlength="@ServiceCatalogRules.MaxDescription" aria-describedby="sc-description-help" placeholder="Explica qué incluye el servicio y los detalles útiles para solicitarlo." @bind="draft.Description"></textarea>
                     <span id="sc-description-help" class="text-muted fs-11">Visible para el huésped · Hasta 300 caracteres.</span>
                 </div>
             </section>
@@ -78,22 +80,22 @@
                 <div class="sc-section-heading"><span><i class="ti ti-settings" aria-hidden="true"></i></span><div><h3 id="sc-operation-heading">Precio y atención</h3><p>Define el importe, el área responsable y su disponibilidad.</p></div></div>
                 <div class="sc-editor-field">
                     <label class="form-label fs-12" for="sc-price">Precio</label>
-                    <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input id="sc-price" type="number" min="0" step="0.01" class="form-control" aria-describedby="sc-price-help" @bind="draft.Price" />
-                    </div>
+                    <CurrencyInput id="sc-price" class="@(ServiceCatalogRules.PriceProblem(draft.Price) is null ? "form-control is-valid" : "form-control is-invalid")" aria-describedby="sc-price-help" @bind-Value="draft.Price" />
+                    <FieldProblem Problem="@ServiceCatalogRules.PriceProblem(draft.Price)" />
                     <span id="sc-price-help" class="text-muted fs-11">Escribe 0 si se ofrece sin cargo.</span>
                 </div>
                 <div class="sc-editor-field">
                     <label class="form-label fs-12" for="sc-area">Área que lo atiende</label>
-                    <input id="sc-area" class="form-control" required maxlength="60" list="sc-areas"
-                           placeholder="Spa, Limpieza, Recepción…" @bind="draft.Area" />
-                    <datalist id="sc-areas">
-                        @foreach (var area in _items.Select(i => i.Area).Distinct().Order())
+                    <select id="sc-area" class="@_fields.Css("area", ServiceCatalogRules.AreaProblem(draft.AreaId), true, "form-select")" aria-required="true" aria-describedby="sc-area-help"
+                            disabled="@(_areas.Count == 0)" value="@(draft.AreaId?.ToString() ?? "")" @onchange="e => draft.AreaId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" @onblur="@(() => _fields.Touch("area"))">
+                        <option value="">Elige un área</option>
+                        @foreach (var area in _areas)
                         {
-                            <option value="@area"></option>
+                            <option value="@area.Id" @key="area.Id">@area.Name</option>
                         }
-                    </datalist>
+                    </select>
+                    <FieldProblem State="_fields" Field="area" Problem="@ServiceCatalogRules.AreaProblem(draft.AreaId)" />
+                    <span id="sc-area-help" class="text-muted fs-11">@(_areas.Count == 0 ? "Aún no hay áreas." : "¿Falta alguna?") <a href="@CategoryCatalogs.PathFor(CategoryCatalog.ServiceAreas)">Agregar áreas en Categorías</a></span>
                 </div>
                 <div class="sc-editor-field sc-editor-availability">
                     <div class="form-check form-switch">
@@ -106,8 +108,9 @@
             </div>
         </div>
         <div class="modal-footer">
+            @if (Problem(draft) is { } missing) { <span class="text-muted me-auto">@missing</span> }
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseEditorAsync"><i class="ti ti-x me-1" aria-hidden="true"></i>Cancelar</button>
-            <button type="submit" class="btn btn-primary" disabled="@_saving">
+            <button type="submit" class="btn btn-primary" disabled="@(_saving || Problem(draft) is not null)">
                 <i class="ti ti-device-floppy me-1" aria-hidden="true"></i>@(_saving ? "Guardando…" : "Guardar servicio")
             </button>
         </div>
@@ -154,6 +157,8 @@ else
 @code {
     private IReadOnlyList<ServiceItem> _items = [];
     private IReadOnlyList<CategoryOption> _categories = [];
+    private IReadOnlyList<CategoryOption> _areas = [];
+    private readonly FieldState _fields = new();
     private bool _loading = true;
     private LoadFailure? _failure;
     private bool _canEdit;
@@ -190,14 +195,20 @@ else
         public string Name { get; set; } = "";
         public string? Description { get; set; }
         public CategoryFilter Category { get; set; } = CategoryFilter.All;
-        public string Area { get; set; } = "";
+        public Guid? AreaId { get; set; }
         public decimal Price { get; set; }
         public bool IsActive { get; set; } = true;
         public int SortOrder { get; set; }
 
         public ServiceItem ToItem(IReadOnlyList<CategoryOption> options) => new(Id, Name, Description,
-            options.FirstOrDefault(o => o.Id == Category.CategoryId)?.Tag(Category.SubcategoryId) ?? CategoryTag.None, Area, Price, IsActive, SortOrder);
+            options.FirstOrDefault(o => o.Id == Category.CategoryId)?.Tag(Category.SubcategoryId) ?? CategoryTag.None, "", Price, IsActive, SortOrder) { AreaId = AreaId };
     }
+
+    private string? NameProblem(Draft draft) => ServiceCatalogRules.NameProblem(draft.Name)
+        ?? (_items.Any(i => i.Id != draft.Id && string.Equals(i.Name, draft.Name.Trim(), StringComparison.OrdinalIgnoreCase)) ? "Ya hay un servicio con ese nombre." : null);
+
+    /// <summary>Lo primero que falta o está mal; <c>null</c> si se puede guardar.</summary>
+    private string? Problem(Draft draft) => NameProblem(draft) ?? ServiceCatalogRules.Validate(draft.ToItem(_categories));
 
     protected override async Task OnInitializedAsync()
     {
@@ -211,6 +222,7 @@ else
         try
         {
             _categories = await Store.CategoriesAsync();
+            _areas = await Store.AreasAsync();
             _items = await Store.ListAsync();
             _failure = null;
         }
@@ -230,6 +242,7 @@ else
         if (!_canEdit || _saving) return;
         _editorError = null;
         _isNew = true;
+        _fields.Clear();
         _draft = new Draft { Id = Guid.NewGuid(), Category = category };
         _editorOverlay.RequestOpen();
     }
@@ -239,11 +252,12 @@ else
         if (!_canEdit || _saving) return Task.CompletedTask;
         _editorError = null;
         _isNew = false;
+        _fields.Clear();
         _editingName = item.Name;
         _draft = new Draft
         {
             Id = item.Id, Name = item.Name, Description = item.Description, Category = new(item.Category.Id, item.Category.SubcategoryId),
-            Area = item.Area, Price = item.Price, IsActive = item.IsActive, SortOrder = item.SortOrder
+            AreaId = item.AreaId, Price = item.Price, IsActive = item.IsActive, SortOrder = item.SortOrder
         };
         _editorOverlay.RequestOpen();
         StateHasChanged();
