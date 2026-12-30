@@ -258,8 +258,10 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         await tx.CommitAsync(ct);
     }
 
-    /// <summary>Las estancias en casa, por cabaña: solo a ellas se les puede cargar el consumo.</summary>
-    public async Task<IReadOnlyList<InHouseGuest>> InHouseAsync(Guid propertyId, CancellationToken ct = default)
+    /// <summary>
+    /// Las estancias en casa, por cabaña: solo a ellas se les puede cargar el consumo. Cada una trae la mesa que ya reservó hoy en este restaurante, para no sentarla dos veces.
+    /// </summary>
+    public async Task<IReadOnlyList<InHouseGuest>> InHouseAsync(Guid propertyId, Guid restaurantId, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var stays = await db.Bookings.IgnoreQueryFilters().AsNoTracking()
@@ -268,7 +270,18 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             .Select(b => new { b.Id, b.BookingCode, Unit = b.Unit!.Name, First = b.Guest!.FirstName, Last = b.Guest.LastName, People = b.Adults + b.Children })
             .ToListAsync(ct);
 
-        return [.. stays.Select(s => new InHouseGuest(s.Id, $"{s.First} {s.Last}".Trim() is { Length: > 0 } name ? name : s.BookingCode, s.Unit, s.BookingCode, s.People))];
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var reserved = (await db.RestaurantReservations.AsNoTracking()
+                .Where(r => r.RestaurantId == restaurantId && r.ReservationDate == today && r.BookingId != null
+                    && (r.Status == TableStatus.Pending || r.Status == TableStatus.Confirmed)
+                    && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
+                .OrderBy(r => r.TimeSlot)
+                .Select(r => new { BookingId = r.BookingId!.Value, r.Id, r.TimeSlot, r.PartySize })
+                .ToListAsync(ct))
+            .ToLookup(r => r.BookingId, r => new ReservedTable(r.Id, r.TimeSlot, r.PartySize));
+
+        return [.. stays.Select(s => new InHouseGuest(s.Id, $"{s.First} {s.Last}".Trim() is { Length: > 0 } name ? name : s.BookingCode, s.Unit, s.BookingCode, s.People,
+            reserved[s.Id].FirstOrDefault()))];
     }
 
     /// <summary>

@@ -102,10 +102,10 @@ public sealed class TableServiceDesk(
         await orders.WaitAsync(PropertyId, restaurantId, arrival, ct);
     }
 
-    public async Task<IReadOnlyList<InHouseGuest>> InHouseAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<InHouseGuest>> InHouseAsync(Guid restaurantId, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
-        return await orders.InHouseAsync(PropertyId, ct);
+        return await orders.InHouseAsync(PropertyId, restaurantId, ct);
     }
 
     public async Task<IReadOnlyList<TableHistoryRow>> HistoryAsync(Guid restaurantId, DateOnly? from, DateOnly? to, CancellationToken ct = default)

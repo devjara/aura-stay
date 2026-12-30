@@ -71,10 +71,18 @@ else
             </ul>
         }
     </div>
+    @if (Stay?.Reserved is { } reserved)
+    {
+        <div class="walkin-reserved" role="alert">
+            <i class="ti ti-calendar-check" aria-hidden="true"></i>
+            <div><strong>Ya tiene mesa reservada a las @T.Time(reserved.Time)</strong><span>Es para @(reserved.People == 1 ? "1 persona" : $"{reserved.People} personas"). Siéntalo en esa para no apartar lugares dos veces.</span></div>
+            <button type="button" class="btn btn-primary" disabled="@(Busy || Room is not { IsOpen: true })" @onclick="() => OnSeatReserved.InvokeAsync(reserved.Id)"><i class="ti ti-armchair me-2" aria-hidden="true"></i>Sentar esa mesa</button>
+        </div>
+    }
     <div class="walkin-actions">
         <p id="walkin-problem" role="status" data-soft="@(Problem is null ? "true" : null)">@((Problem == Refusal && Room is { IsOpen: false } ? "" : Problem) ?? (Waits ? $"{Refusal} {Missing ?? "El grupo pasa a la lista de espera."}" : Room is null ? null : Missing ?? PartyHint))</p>
         <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCancel">Cancelar</button>
-        <button type="submit" class="btn btn-primary" disabled="@(!CanSubmit)"><i class="@(Waits ? "ti ti-hourglass" : "ti ti-armchair") me-2" aria-hidden="true"></i>@(Waits ? "Mandar a espera" : "Sentar")</button>
+        <button type="submit" class="btn @(Stay?.Reserved is null ? "btn-primary" : "btn-light")" disabled="@(!CanSubmit)"><i class="@(Waits ? "ti ti-hourglass" : "ti ti-armchair") me-2" aria-hidden="true"></i>@(Waits ? "Mandar a espera" : Stay?.Reserved is null ? "Sentar" : "Sentar en otra mesa")</button>
     </div>
 </form>
 }
@@ -102,6 +110,10 @@ else
     /// <summary>Todavía no se puede sentar: el grupo pasa a la lista de espera.</summary>
     [Parameter]
     public EventCallback<Arrival> OnWait { get; set; }
+
+    /// <summary>El huésped elegido ya tenía mesa hoy: se sienta esa.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnSeatReserved { get; set; }
 
     [Parameter]
     public EventCallback OnCancel { get; set; }

@@ -370,7 +370,18 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         var history = new TableHistoryStore(new Factory(database));
         var dish = await DishAsync("Pozole", 150m);
         var stay = await BookAsync(BookingStatus.CheckedIn);
-        Assert.Contains(await Orders.InHouseAsync(Property), g => g.BookingId == stay && g.People == 2);
+        Assert.Contains(await Orders.InHouseAsync(Property, _restaurant), g => g.BookingId == stay && g.People == 2 && g.Reserved is null);
+
+        var reserved = new E.RestaurantReservation { Id = Guid.CreateVersion7(), RestaurantId = _restaurant, BookingId = stay, ReservationDate = DateOnly.FromDateTime(Evening.GetLocalNow().DateTime), TimeSlot = new(21, 0), PartySize = 4, GuestName = "Huésped", Status = TableStatus.Confirmed, CreatedAtUtc = DateTime.UtcNow };
+        await using (var db = database.CreateContext())
+        {
+            db.Add(reserved);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(new ReservedTable(reserved.Id, new(21, 0), 4), (await Orders.InHouseAsync(Property, _restaurant)).Single(g => g.BookingId == stay).Reserved);
+        await Orders.SeatAsync(Property, reserved.Id);
+        Assert.Null((await Orders.InHouseAsync(Property, _restaurant)).Single(g => g.BookingId == stay).Reserved);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.WalkInAsync(Property, _restaurant, new(1, "Soto", "12")));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.WalkInAsync(Property, _restaurant, new(1, null, null, Guid.NewGuid())));
 

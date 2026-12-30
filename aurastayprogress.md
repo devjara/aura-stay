@@ -11909,7 +11909,7 @@ Pedido por el usuario, en `feature/table-booking-services` junto con el apartado
 - El aviso de cerrado dice cuándo vuelve a abrir y tiene su dibujo.
 - **Historial de externos:** Pagos solo enseñaba cobros de reservas, así que no cuadraba con el corte. Ahora salen también los de mesas y eventos, con filtro por origen y enlace a lo que consumió.
 - **Pestaña «Historial» en Servicio:** lo pagado deja de salir en «En servicio», y los horarios sin nadie por atender desaparecen. En el historial se filtra a los externos y se corrige su nombre.
-- **Sentar sin reserva** pregunta si es externo (nombre obligatorio, teléfono opcional) u hospedado (se elige su cabaña). Antes todos quedaban como externos.
+- **Sentar sin reserva** pregunta si es externo (nombre obligatorio, teléfono opcional) u hospedado (se elige su cabaña, con sus personas ya puestas). Si el huésped ya tenía mesa hoy, avisa y ofrece sentar esa. Antes todos quedaban como externos.
 - **Devolver el cobro de una mesa** desde Pagos, con dos PIN. La propina no se devuelve.
 - **Corregido:** un cobro devuelto entero se restaba dos veces en Pagos, Reportes y el panel.
 - Bordes finos y en tonos suaves; lo elegido, en verde.

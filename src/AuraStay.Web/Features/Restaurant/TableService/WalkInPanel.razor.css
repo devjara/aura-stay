@@ -28,6 +28,10 @@
 .walkin-room li[data-part=expected]::before { background: #74b8e4; }
 .walkin-room li[data-part=waiting]::before { background: var(--service-act); }
 .walkin-room li[data-part=free]::before { border-color: var(--text-muted); background: var(--custom-white); }
+.walkin-reserved { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: .75rem 1rem; border-radius: .75rem; background: color-mix(in srgb, #f2be6e 28%, var(--custom-white)); }
+.walkin-reserved > i { font-size: 1.375rem; }
+.walkin-reserved > div { flex: 1 1 16rem; display: grid; gap: .125rem; font-size: .8125rem; }
+.walkin-reserved strong { font-size: .9375rem; }
 .walkin-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .625rem; }
 .walkin-actions > p { flex: 1 1 14rem; margin: 0; color: rgb(var(--danger-rgb)); font-size: .8125rem; }
 .walkin-actions > p[data-soft] { color: var(--default-text-color); }

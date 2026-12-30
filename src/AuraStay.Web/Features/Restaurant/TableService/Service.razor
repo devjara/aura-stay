@@ -31,7 +31,7 @@
     {
         @if (_walkIn && _access.Edit)
         {
-            <WalkInPanel Room="_room" Stays="_stays" Busy="_busy" OnSeat="WalkInAsync" OnWait="WaitAsync" OnCancel="() => _walkIn = false" />
+            <WalkInPanel Room="_room" Stays="_stays" Busy="_busy" OnSeat="WalkInAsync" OnWait="WaitAsync" OnSeatReserved="SeatReservedAsync" OnCancel="() => _walkIn = false" />
         }
         @if (_room is { Queue.Count: > 0 } waiting)
         {
@@ -250,7 +250,7 @@
     private Task ToggleWalkInAsync()
     {
         _walkIn = !_walkIn;
-        return _walkIn ? GuardAsync(async () => { await LoadRoomAsync(); _stays = await Desk.InHouseAsync(); }) : Task.CompletedTask;
+        return _walkIn ? GuardAsync(async () => { await LoadRoomAsync(); _stays = await Desk.InHouseAsync(_venue); }) : Task.CompletedTask;
     }
 
     /// <summary>Los lugares de ahora y quién espera.</summary>
@@ -262,6 +262,13 @@
         _walkIn = false;
         await LoadRoomAsync();
     });
+
+    /// <summary>Sienta la mesa que el huésped ya tenía reservada, en vez de crearle otra.</summary>
+    private async Task SeatReservedAsync(Guid id)
+    {
+        await SeatWaitingAsync(id);
+        if (_view?.ReservationId == id) _walkIn = false;
+    }
 
     private async Task SeatWaitingAsync(Guid id)
     {

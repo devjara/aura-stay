@@ -5,8 +5,11 @@ namespace AuraStay.Web.Features.Restaurant.TableService.Models;
 /// <summary>Quien llega sin reserva: alguien de fuera, con su nombre y teléfono, o una estancia en casa.</summary>
 public sealed record Arrival(int People, string? Name, string? Phone = null, Guid? BookingId = null);
 
+/// <summary>La mesa que una estancia ya reservó para hoy y todavía no se sienta.</summary>
+public sealed record ReservedTable(Guid Id, TimeOnly Time, int People);
+
 /// <summary>Una estancia en casa, para sentar a su huésped y poder cargarle el consumo.</summary>
-public sealed record InHouseGuest(Guid BookingId, string Name, string Unit, string Code, int People)
+public sealed record InHouseGuest(Guid BookingId, string Name, string Unit, string Code, int People, ReservedTable? Reserved = null)
 {
     public string Label => $"{Unit} · {Name} · {TableServiceText.Count(People, "persona", "personas")}";
 }
