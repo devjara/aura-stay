@@ -7,6 +7,7 @@ using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Events.Leads.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using AuraStay.Web.Features.Hospitality.Payments.Models;
 using AuraStay.Web.Features.Hospitality.Payments.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -258,6 +259,9 @@ public sealed class PaymentIdempotencySqlTests(SqlTestDatabase database) : IAsyn
         var row = (await new LeadService(new SqlContextFactory(database), new Tenant(), TestGuard.Allow, NullLogger<LeadService>.Instance).AllAsync())
             .Single(r => r.Id == _event);
         Assert.Equal((600m, 9400m), (row.Paid, row.Owed));
+
+        var listed = (await payments.AllAsync()).Single(m => m.Id == part);
+        Assert.Equal((PaymentSource.Event, false), (listed.Source, listed.CanRefund));
 
         var plan = (await new EventPlanService(new SqlContextFactory(database), TestGuard.Allow, new SessionUser(Principal()),
             NullLogger<EventPlanService>.Instance).LoadAsync(_event))!;

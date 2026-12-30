@@ -379,6 +379,21 @@ public class PaymentFilterTests
         Assert.False(kpis.HasTrouble);
     }
 
+    /// <summary>
+    /// El origen separa a los externos del restaurante de los hospedados y de las reservas.
+    /// </summary>
+    [Fact]
+    public void The_source_filter_isolates_the_restaurant_outsiders()
+    {
+        var filter = new PaymentFilter { Source = PaymentSource.RestaurantExternal };
+        var outsider = On(2026, 11, 20) with { BookingId = null, Source = PaymentSource.RestaurantExternal };
+
+        Assert.True(filter.HasAnyFilter);
+        Assert.True(filter.Matches(outsider, Today));
+        Assert.False(filter.Matches(On(2026, 11, 20), Today));
+        Assert.False(filter.Matches(outsider with { Source = PaymentSource.RestaurantGuest }, Today));
+    }
+
     /// <summary>El bloque de cada canal enseña su neto y cuántas filas lo forman.</summary>
     [Fact]
     public void A_channel_block_sums_up_net_and_movement_count()

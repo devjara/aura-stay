@@ -54,7 +54,7 @@ public static class PaymentPeriodText
 }
 
 /// <summary>
-/// Los cinco criterios de la barra de filtros.
+/// Los seis criterios de la barra de filtros.
 /// </summary>
 public sealed record PaymentFilter
 {
@@ -64,6 +64,9 @@ public sealed record PaymentFilter
     /// Arranca en el mes en curso.
     /// </summary>
     public PaymentPeriod Period { get; init; } = PaymentPeriod.ThisMonth;
+
+    /// <summary><c>null</c> = hospedaje, restaurante y eventos.</summary>
+    public PaymentSource? Source { get; init; }
 
     /// <summary><c>null</c> = todos los métodos.</summary>
     public PaymentProvider? Provider { get; init; }
@@ -78,6 +81,7 @@ public sealed record PaymentFilter
     public bool HasAnyFilter =>
         !string.IsNullOrWhiteSpace(Search)
         || Period != PaymentPeriod.ThisMonth
+        || Source is not null
         || Provider is not null
         || Concept is not null
         || Status is not null;
@@ -97,6 +101,9 @@ public sealed record PaymentFilter
             return false;
 
         if (Period.To(today) is { } to && day > to)
+            return false;
+
+        if (Source is not null && movement.Source != Source)
             return false;
 
         if (Concept is not null && movement.Concept != Concept)
@@ -138,6 +145,9 @@ public readonly record struct PaymentKpis(
     int PendingCount,
     decimal Outstanding)
 {
+    /// <summary>Lo que pasó por la caja y es del personal, no del negocio.</summary>
+    public decimal Tips { get; init; }
+
     public static readonly PaymentKpis Empty = new(0m, 0m, 0m, 0m, 0, 0m, 0, 0m);
 
     /// <summary>
@@ -147,7 +157,7 @@ public readonly record struct PaymentKpis(
     {
         var settled = shown.Where(m => m.IsSettled).ToList();
 
-        var charges = settled.Where(m => !m.IsRefund).ToList();
+        var charges = settled.Where(m => !m.IsRefund && !m.IsTip).ToList();
         var refunds = settled.Where(m => m.IsRefund).ToList();
 
         decimal NetOf(Func<PaymentProvider, bool> side) =>
@@ -164,7 +174,10 @@ public readonly record struct PaymentKpis(
             FailedCount: shown.Count(m => m.Status == PaymentStatus.Failed),
             PendingAmount: pending.Sum(m => m.Amount),
             PendingCount: pending.Count,
-            Outstanding: outstanding);
+            Outstanding: outstanding)
+        {
+            Tips = settled.Where(m => m.IsTip).Sum(m => m.Amount)
+        };
     }
 
     /// <summary>Lo que de verdad entró: cobros menos devoluciones.</summary>

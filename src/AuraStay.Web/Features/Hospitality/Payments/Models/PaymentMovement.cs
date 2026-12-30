@@ -3,14 +3,38 @@ using Money = AuraStay.Web.Features.Hospitality.Bookings.Models.Money;
 
 namespace AuraStay.Web.Features.Hospitality.Payments.Models;
 
+/// <summary>De dónde sale el dinero de un movimiento.</summary>
+public enum PaymentSource
+{
+    Stay,
+    RestaurantExternal,
+    RestaurantGuest,
+    Event
+}
+
 /// <summary>
 /// Una línea del libro de movimientos: un cobro o un reembolso.
 /// </summary>
 public sealed record PaymentMovement
 {
     public required Guid Id { get; init; }
-    public required Guid BookingId { get; init; }
+    /// <summary>La reserva de hospedaje. <c>null</c> en los cobros de mesas y eventos.</summary>
+    public Guid? BookingId { get; init; }
 
+    public PaymentSource Source { get; init; }
+
+    /// <summary>La mesa que se cobró, para abrir su cuenta.</summary>
+    public Guid? TableId { get; init; }
+
+    /// <summary>Qué parte de la mesa pagó: «Mesa completa», «Silla 2», «Grupo A».</summary>
+    public string? CheckLabel { get; init; }
+
+    public bool IsRestaurant => Source is PaymentSource.RestaurantExternal or PaymentSource.RestaurantGuest;
+
+    /// <summary>La propina es del personal: pasa por la caja, pero no es ingreso.</summary>
+    public bool IsTip => Concept == PaymentType.Tip;
+
+    /// <summary>El código de la reserva, el folio de la cuenta de la mesa o el nombre del evento.</summary>
     public required string BookingCode { get; init; }
     public required string GuestName { get; init; }
     public required string UnitName { get; init; }
@@ -71,9 +95,9 @@ public sealed record PaymentMovement
     public bool IsSettled => Status == PaymentStatus.Succeeded;
 
     /// <summary>
-    /// Solo se reembolsa un cobro liquidado que no sea ya un reembolso.
+    /// Solo se reembolsa un cobro liquidado que no sea ya un reembolso, y desde aquí solo los de una reserva.
     /// </summary>
-    public bool CanRefund => IsSettled && !IsRefund;
+    public bool CanRefund => IsSettled && !IsRefund && Source == PaymentSource.Stay;
 
     public string AmountLabel => (IsRefund ? "-" : "") + Money.FormatExact(Amount);
 
@@ -122,6 +146,32 @@ public sealed record PayableBooking
 /// <summary>Etiquetas, iconos y colores de los enums de pago.</summary>
 public static class PaymentText
 {
+    public static string Label(this PaymentSource source) => source switch
+    {
+        PaymentSource.Stay => "Hospedaje",
+        PaymentSource.RestaurantExternal => "Restaurante · externos",
+        PaymentSource.RestaurantGuest => "Restaurante · hospedados",
+        PaymentSource.Event => "Eventos",
+        _ => source.ToString()
+    };
+
+    /// <summary>De quién es un movimiento, en singular; <c>null</c> en los de hospedaje, que es lo habitual.</summary>
+    public static string? Tag(this PaymentSource source) => source switch
+    {
+        PaymentSource.RestaurantExternal => "Restaurante · externo",
+        PaymentSource.RestaurantGuest => "Restaurante · hospedado",
+        PaymentSource.Event => "Evento",
+        _ => null
+    };
+
+    /// <summary>Cómo se llama lo que se cobró en el recibo.</summary>
+    public static string OwnerLabel(this PaymentSource source) => source switch
+    {
+        PaymentSource.Stay => "Reserva",
+        PaymentSource.Event => "Evento",
+        _ => "Cuenta"
+    };
+
     public static string Label(this PaymentProvider provider) => provider switch
     {
         PaymentProvider.Stripe => "Stripe",

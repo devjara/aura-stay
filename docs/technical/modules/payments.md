@@ -880,6 +880,13 @@ Una cancelada no se cobra, y una que ya salió cerró su folio: si debe algo es 
 
 #### `PaymentService.AllAsync()`
 
+**Todo el dinero, no solo el de reservas** (29 dic 2026). Antes la consulta unía cada cobro con su reserva y dejaba fuera las mesas y los eventos, que sí entran al corte, a los reportes y al panel: Pagos no cuadraba con la caja y el cobro a un comensal externo no tenía dónde consultarse. Ahora las uniones son opcionales y `PaymentMovement.Source` dice de dónde viene: hospedaje, restaurante externo, restaurante hospedado o evento.
+
+- La propina sale como movimiento y suma en la tira por método, igual que en el corte. En «Ingresos cobrados» va aparte, porque es del personal; es la misma regla que en reportes y panel.
+- Lo cargado al folio de un hospedado no sale como cobro de mesa: todavía no es dinero. Sale cuando paga su reserva.
+- Desde aquí solo se devuelven cobros de una reserva. Los de eventos, desde Solicitudes. **Los de mesa todavía no se pueden devolver.**
+- Una unidad o un restaurante dados de baja ya no esconden sus cobros.
+
 
 Una sola consulta con los tres `join` resueltos. La página filtra en memoria sobre esto: el libro de una propiedad son cientos de filas, no millones, y repetir la consulta por cada tecla del buscador costaría más que recorrer la lista.
 

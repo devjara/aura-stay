@@ -360,6 +360,36 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     }
 
     /// <summary>
+    /// Quien no se hospeda no tiene folio: su historial es el libro de Pagos. Cada cobro de mesa sale ahí con su cuenta y su restaurante, y junto con la propina suma lo mismo que la caja.
+    /// </summary>
+    [Fact]
+    public async Task Table_charges_appear_in_payments_and_match_the_cash_box()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Tacos", 200m);
+        var outsider = await ServedTableAsync(dish, seats: 1);
+        var guest = await ServedTableAsync(dish, seats: 1, await BookAsync(BookingStatus.CheckedIn));
+
+        foreach (var table in new[] { outsider, guest })
+        {
+            var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.One));
+            await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash, Tip: 20m), SeedIds.Reception);
+        }
+
+        var rows = (await new PaymentService(new Factory(database), null!, null!, null!, null!, null!).AllAsync())
+            .Where(m => m.TableId == outsider || m.TableId == guest).ToList();
+
+        Assert.Equal(4, rows.Count);
+        Assert.All(rows.Where(m => m.TableId == outsider), m => Assert.Equal(PaymentSource.RestaurantExternal, m.Source));
+        Assert.All(rows.Where(m => m.TableId == guest), m => Assert.Equal(PaymentSource.RestaurantGuest, m.Source));
+        Assert.All(rows, m => Assert.True(m.BookingCode.StartsWith("CHK-") && m.GuestName == "Mesa de prueba" && m.UnitName.StartsWith("Terraza") && !m.CanRefund));
+
+        await using var db = database.CreateContext();
+        Assert.Equal(await db.Payments.IgnoreQueryFilters().Where(p => p.CashShiftId == _shift).SumAsync(p => p.Amount), rows.Sum(m => m.SignedAmount));
+        Assert.Equal((400m, 40m), (PaymentKpis.From(rows, 0m).NetCollected, PaymentKpis.From(rows, 0m).Tips));
+    }
+
+    /// <summary>
     /// La mesa de un hospedado se carga al folio: sube los servicios de su
     /// reserva y no deja cobro de consumo. La propina no va al folio; en
     /// efectivo, entra a la caja.

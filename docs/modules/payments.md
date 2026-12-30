@@ -14,7 +14,7 @@ Registrar movimientos del folio, reembolsar con motivo y operar turnos, salidas 
 
 ## Datos y reglas funcionales
 
-core.Payments y core.Bookings; ops.CashShifts, ops.CashOutflows, ops.CashCuts, ops.CashCutDenominations y ops.CashCutOutflows.
+core.Payments con core.Bookings, restaurant.TableChecks y events.PrivateEventInquiries; ops.CashShifts, ops.CashOutflows, ops.CashCuts, ops.CashCutDenominations y ops.CashCutOutflows.
 
 Las acciones críticas se autorizan en servidor. Un corte guardado es un snapshot. El comprobante incorpora marca y ancho 58/80 mm; no es CFDI. Falta validación física de impresora.
 
@@ -27,6 +27,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 1 | Registrar un pago a una reserva | El movimiento y el saldo quedan consistentes con método, importe y folio. |
 | 2 | Reembolsar o consultar un cargo de servicio | Se conserva el vínculo y motivo; se exige el nivel de permiso correspondiente. |
 | 3 | Abrir turno y registrar salida de efectivo | La caja calcula el efectivo esperado con movimientos persistidos. |
+| 5 | Filtrar por «Restaurante · externos» | Salen los cobros a quien no se hospeda, con su cuenta, su restaurante y lo que consumió. |
 | 4 | Guardar corte X o Z e imprimir | El corte conserva sus cifras y conteo; X mantiene abierto el turno, Z lo cierra. |
 
 ## Preparación y validación por ambiente

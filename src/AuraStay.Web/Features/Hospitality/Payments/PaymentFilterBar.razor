@@ -2,15 +2,27 @@
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
 
-            <div class="col-xl-4 col-lg-4 col-md-6">
+            <div class="col-xl-3 col-lg-4 col-md-6">
                 <SearchField MaxChars="60"
-                             Placeholder="Reserva, huésped o referencia"
-                             AriaLabel="Buscar por código de reserva, huésped o referencia de transacción"
+                             Placeholder="Reserva, cuenta, cliente o referencia"
+                             AriaLabel="Buscar por código de reserva, cuenta de mesa, cliente o referencia"
                              Value="@Filter.Search"
                              ValueChanged="OnSearchChanged" />
             </div>
 
-            <div class="col-xl-2 col-lg-2 col-md-6">
+            <div class="col-xl col-lg-4 col-md-6">
+                <select class="form-select" aria-label="Origen del cobro"
+                        value="@(Filter.Source?.ToString() ?? "")"
+                        @onchange="OnSourceChanged">
+                    <option value="">Todos los orígenes</option>
+                    @foreach (var source in Sources)
+                    {
+                        <option value="@source" @key="source">@source.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl col-lg-4 col-md-6">
                 <select class="form-select" aria-label="Periodo del corte"
                         value="@Filter.Period"
                         @onchange="OnPeriodChanged">
@@ -21,7 +33,7 @@
                 </select>
             </div>
 
-            <div class="col-xl-2 col-lg-2 col-md-6">
+            <div class="col-xl col-lg-4 col-md-6">
                 <select class="form-select" aria-label="Método de pago"
                         value="@(Filter.Provider?.ToString() ?? "")"
                         @onchange="OnProviderChanged">
@@ -33,7 +45,7 @@
                 </select>
             </div>
 
-            <div class="col-xl-2 col-lg-2 col-md-6">
+            <div class="col-xl col-lg-4 col-md-6">
                 <select class="form-select" aria-label="Concepto del movimiento"
                         value="@(Filter.Concept?.ToString() ?? "")"
                         @onchange="OnConceptChanged">
@@ -45,7 +57,7 @@
                 </select>
             </div>
 
-            <div class="col-xl col-lg col-md-6">
+            <div class="col-xl col-lg-4 col-md-6">
                 <select class="form-select" aria-label="Estado del movimiento"
                         value="@(Filter.Status?.ToString() ?? "")"
                         @onchange="OnStatusChanged">
@@ -72,6 +84,7 @@
 
 @code {
     private static readonly PaymentPeriod[] Periods = Enum.GetValues<PaymentPeriod>();
+    private static readonly PaymentSource[] Sources = Enum.GetValues<PaymentSource>();
     private static readonly D.PaymentProvider[] Providers = Enum.GetValues<D.PaymentProvider>();
     private static readonly D.PaymentType[] Concepts = Enum.GetValues<D.PaymentType>();
     private static readonly D.PaymentStatus[] Statuses = Enum.GetValues<D.PaymentStatus>();
@@ -92,6 +105,12 @@
         Enum.TryParse<PaymentPeriod>(e.Value?.ToString(), out var period)
             ? EmitAsync(Filter with { Period = period })
             : Task.CompletedTask;
+
+    private Task OnSourceChanged(ChangeEventArgs e) =>
+        EmitAsync(Filter with
+        {
+            Source = Enum.TryParse<PaymentSource>(e.Value?.ToString(), out var s) ? s : null
+        });
 
     private Task OnProviderChanged(ChangeEventArgs e) =>
         EmitAsync(Filter with

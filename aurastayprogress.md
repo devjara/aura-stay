@@ -11907,6 +11907,7 @@ Pedido por el usuario, en `feature/table-booking-services` junto con el apartado
 - **Mesa pagada, mesa libre:** al cobrar lo último pasa a «Liberada», devuelve sus lugares y no admite más platillos.
 - **Cuenta de la mesa** rehecha con la maqueta aprobada: todo el ancho, pestañas con icono y explicación, cuentas que se arman solas y propina con su importe.
 - El aviso de cerrado dice cuándo vuelve a abrir y tiene su dibujo.
+- **Historial de externos:** Pagos solo enseñaba cobros de reservas, así que no cuadraba con el corte. Ahora salen también los de mesas y eventos, con filtro por origen y enlace a lo que consumió. Falta poder devolver el cobro de una mesa.
 - Bordes finos y en tonos suaves; lo elegido, en verde.
 - **Colores:** los tonos pastel por zona no gustaron («no transmiten nada»). Se hizo una maqueta con tres propuestas y se eligió la B, «El color avisa» (`docs/design/service-colors`): color fuerte solo donde hay que actuar: ámbar por mandar, naranja en cocina, rojo en alergia.
 - La comanda va en tres columnas, con «Mandar a cocina» dentro de la suya. En la lista, la mesa que más espera a la cocina sale en naranja con sus minutos.
@@ -11914,4 +11915,4 @@ Pedido por el usuario, en `feature/table-booking-services` junto con el apartado
 - **Muchos platillos:** la comanda ya no alarga la página. Los repetidos suman en su renglón, los renglones son compactos y cada columna se desplaza por dentro, con «Mandar a cocina» y el total siempre a la vista. Quitar baja de uno en uno.
 - «Elige una mesa para atenderla» tiene su ilustración (`table-service.svg`), también pedida en el apartado 200.
 
-**Comprobado:** la suite completa, 2911 pruebas correctas. En el navegador, los colores en claro, oscuro y ancho de teléfono, con platillos de ejemplo pintados solo en la página, y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.
+**Comprobado:** la suite completa, 2915 pruebas correctas. En el navegador, los colores en claro, oscuro y ancho de teléfono, con platillos de ejemplo pintados solo en la página, y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.

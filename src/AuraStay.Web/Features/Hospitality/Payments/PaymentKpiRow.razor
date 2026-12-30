@@ -53,7 +53,8 @@
     private IReadOnlyList<KpiDetail> CollectedDetails =>
     [
         new("Cobrado", Money.Format(Kpis.GrossCollected), KpiTone.Success),
-        new("Devuelto", Money.Format(Kpis.Refunded), Kpis.Refunded > 0m ? KpiTone.Danger : KpiTone.Neutral)
+        new("Devuelto", Money.Format(Kpis.Refunded), Kpis.Refunded > 0m ? KpiTone.Danger : KpiTone.Neutral),
+        .. Kpis.Tips > 0m ? [new KpiDetail("Propinas, aparte", Money.Format(Kpis.Tips), KpiTone.Neutral)] : Array.Empty<KpiDetail>()
     ];
 
     private IReadOnlyList<KpiSegment> MixSegments =>

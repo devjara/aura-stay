@@ -28,7 +28,7 @@ Lleva `Code` (`CHK-0412`), que la propuesta no tenía: la maqueta lo enseña en 
 
 ### Lecturas de `core.Payments` que cambiaron
 
-- **`PaymentService`:** el libro de Pagos une los cobros con su reserva, así que los cobros de mesa no aparecen ahí. El reembolso solo recalcula `PaidAmount` si el cobro tiene reserva.
+- **`PaymentService`:** desde el 29 de diciembre de 2026 el libro de Pagos enseña también los cobros de mesa, separados en externos y hospedados. El reembolso solo recalcula `PaidAmount` si el cobro tiene reserva.
 - **`DashboardService.CollectionsAsync()` y `ReportingService.PaymentRowsAsync()`:** dejan fuera `PaymentType.Tip`. La propina no es ingreso del negocio.
 - **`CashShiftStore`:** no cambia. Toma todo lo sellado con el turno, así que los cobros de mesa y sus propinas entran al corte, que es lo decidido.
 
