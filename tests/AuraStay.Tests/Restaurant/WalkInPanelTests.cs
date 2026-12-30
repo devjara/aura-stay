@@ -83,12 +83,34 @@ public sealed class WalkInPanelTests
         Assert.Contains("Mandar a espera", html);
         Assert.True(IsSeatDisabled(html));
 
-        html = await RenderAsync(new("Brasa", null, 20, 0, 0, Closed: "Brasa ya cerró por hoy."));
-        Assert.Contains("Ahora no se puede sentar", html);
-        Assert.DoesNotContain("Mandar a espera", html);
-        Assert.True(IsSeatDisabled(html));
-
         Assert.True(IsSeatDisabled(await RenderAsync(null)));
+    }
+
+    /// <summary>
+    /// Cerrado, el aviso dice qué pasa y cuándo vuelve a abrir, y no deja un
+    /// formulario que no sirve. Si abre más tarde, se puede apuntar en espera.
+    /// </summary>
+    [Fact]
+    public async Task A_closed_restaurant_says_when_it_opens_again()
+    {
+        var html = await RenderAsync(SeatingRoom.At(Restaurant, Tuesday.Date.AddHours(23.5), []));
+        Assert.Contains("Brasa ya cerró por hoy", html);
+        Assert.Contains("Hoy atendió de ", html);
+        Assert.Contains("Vuelve a abrir el martes ", html);
+        Assert.Contains("Reservar para otro día", html);
+        Assert.DoesNotContain("<form", html);
+
+        html = await RenderAsync(SeatingRoom.At(Restaurant, Tuesday.Date.AddDays(6).AddHours(12), []));
+        Assert.Contains("Hoy Brasa no abre", html);
+        Assert.Contains("Vuelve a abrir mañana a las ", html);
+
+        html = await RenderAsync(SeatingRoom.At(Restaurant with { Schedules = [] }, Tuesday, []));
+        Assert.Contains("Brasa todavía no tiene horarios", html);
+        Assert.Contains("Poner horarios", html);
+
+        html = await RenderAsync(SeatingRoom.At(Restaurant, Tuesday.Date.AddHours(17), []));
+        Assert.Contains("Brasa abre a las 18:30", html);
+        Assert.Contains("Mandar a espera", html);
     }
 
     private static bool IsSeatDisabled(string html) => html.Split("type=\"submit\"")[1].Split('>')[0].Contains("disabled");

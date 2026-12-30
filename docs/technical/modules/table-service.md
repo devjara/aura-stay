@@ -87,6 +87,8 @@ Rehace las cuentas abiertas en una transacción y no toca las cobradas. El folio
 
 #### `PayAsync()`
 
+**Al cobrar lo último, la mesa se libera** (29 dic 2026): pasa a `released` en la misma transacción. Devuelve sus lugares y ya no admite platillos, alergias ni volver a sentarse; quien quiera algo más se sienta como mesa nueva. Las mesas pagadas antes de que existiera el estado siguen como `seated`, pero `TableView.IsReleased` y `IsReleasedAsync` las tratan igual. Si una silla paga y las demás no han pedido nada, no queda nada por cobrar y también se libera.
+
 **Requisitos:** que todo lo de la cuenta esté servido y que haya caja abierta, salvo un cargo al folio sin propina.
 
 **Al folio:** suma el consumo a `ServicesAmount` y `TotalAmount` de la reserva, que tiene que estar en casa, y escribe el código de la cuenta en `ChargeReference`. No deja cobro: lo paga la estancia en su salida.
@@ -130,7 +132,7 @@ Todas están en [`Features/Restaurant/TableService/`](../../../src/AuraStay.Web/
 - **Operaciones:** los callbacks de `ServiceWorkspace` llegan a los mismos métodos de `TableServiceDesk`. La página mantiene `GuardAsync`, permisos, errores y el segundo toque de `ServeAsync`. `TableServiceDesk.UtcNow` da la hora para medir la espera en cocina.
 - **Sin reserva:** formulario desplegable con nombre opcional y personas; cancelar no escribe datos. La mesa pendiente se presenta con explicación y «Sentar» para quien puede editar; la carta sigue consultable, con pedidos deshabilitados hasta sentarla.
 - **Lista de espera (`WaitingList`):** sale bajo el encabezado solo si alguien espera, con personas, minutos y los botones «Sentar» y «Se fue». Si no cabe, dice por qué.
-- **Lugares al sentar sin reserva (`WalkInPanel`, 29 dic 2026):** cuando no se puede sentar, el botón pasa a «Mandar a espera». al abrir el panel se consulta `RoomAsync` y se ven sentados, reservados por llegar y libres del horario en curso. Si el grupo no cabe, lo dice y «Sentar» queda apagado; si el servidor lo rechaza, los lugares se vuelven a consultar.
+- **Lugares al sentar sin reserva (`WalkInPanel`, 29 dic 2026):** cuando no se puede sentar, el botón pasa a «Mandar a espera». Si hoy ya no se recibe a nadie, en lugar del formulario sale el aviso `SeatingRoom.Notice` con dibujo (`venue-closed.svg`): qué pasa, a qué hora atendió y cuándo vuelve a abrir. Si no hay ningún horario, lleva a ponerlo. Con cupo, al abrir el panel se consulta `RoomAsync` y se ven sentados, reservados por llegar y libres del horario en curso. Si el grupo no cabe, lo dice y «Sentar» queda apagado; si el servidor lo rechaza, los lugares se vuelven a consultar.
 
 ### `ServiceTableDirectory.razor`
 
@@ -193,7 +195,18 @@ Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permi
 
 ## Pruebas
 
-### `Checks` · presentación del 16 de diciembre de 2026
+### `Checks` · presentación del 29 de diciembre de 2026
+
+Sustituye a la del 16 de diciembre. Maqueta aprobada: https://claude.ai/artifact/D3Ni11KtL2TJBEyPXE7eZn
+
+- Ocupa todo el ancho en tres partes: quién paga, qué consumió y el cobro. Arriba, cuánto falta y cuánto va pagado.
+- Las pestañas son `AppTabs` con icono y una línea de explicación (`TabOption.Hint`).
+- **Las cuentas se arman solas** al elegir la forma de pagar o cambiar una silla. Por grupos empieza repartiendo las sillas entre A y B; en pago parcial, la primera paga ahora.
+- Si después se pide algo en una silla que no estaba en ninguna cuenta, se avisa y se ofrece repartir de nuevo.
+- La propina empieza en «Sin». Con terminal, llega por la terminal salvo que se cambie.
+- La pantalla no está en el menú: `MenuPlan.OwnerPath` marca Servicio.
+
+### `Checks` · presentación del 16 de diciembre de 2026 (sustituida)
 
 CSS aislado sobre la estructura aprobada de `Cuentas.dc.html`: superficies del tema, texto de lectura de 14 px, totales de 26 px, cuatro modos en escritorio/dos en tableta/uno en móvil estrecho y cuentas en dos/una columna. Los grupos A/B/C tienen color contenido, conservando siempre la letra escrita y el estado seleccionado. Navegación, elección de método/propina y cobro usan botones nativos del panel. El recibo usa la superficie de éxito y un icono; no se cambian cálculos, autorizaciones, porcentajes ni condiciones para cobrar. Los controles se bloquean durante la operación existente `_busy`.
 

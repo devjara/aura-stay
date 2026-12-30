@@ -16,6 +16,8 @@ namespace AuraStay.Web.Features.Restaurant.TableService.Services;
 /// </summary>
 public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, TimeProvider clock, ILogger<TableOrderStore> log)
 {
+    public const string ReleasedMessage = "Esa mesa ya se pagó y quedó libre. Para atender a alguien más, siéntalo como mesa nueva.";
+
     public const int MaxNotes = 200;
     public const int MaxQuantity = 20;
 
@@ -120,6 +122,9 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
 
         if (table.Status is TableStatus.Cancelled or TableStatus.NoShow)
             throw new InvalidOperationException("Esa mesa está cancelada o no llegó: no se puede sentar.");
+
+        if (table.Status == TableStatus.Released)
+            throw new InvalidOperationException(ReleasedMessage);
 
         if (table.Status != TableStatus.Seated)
         {
@@ -263,6 +268,9 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         await using var db = await factory.CreateDbContextAsync(ct);
         var table = await TableAsync(db, propertyId, reservationId, ct);
 
+        if (await IsReleasedAsync(db, propertyId, table, ct))
+            throw new InvalidOperationException(ReleasedMessage);
+
         if (seat < 0 || seat > table.PartySize)
             throw new InvalidOperationException($"La mesa tiene {table.PartySize} sillas.");
 
@@ -287,6 +295,9 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         await using var db = await factory.CreateDbContextAsync(ct);
         await using var tx = await DbLocks.BeginAsync(db, DbLocks.Table(reservationId), ct);
         var table = await TableAsync(db, propertyId, reservationId, ct);
+
+        if (await IsReleasedAsync(db, propertyId, table, ct))
+            throw new InvalidOperationException(ReleasedMessage);
 
         if (table.Status != TableStatus.Seated)
             throw new InvalidOperationException("Primero sienta la mesa.");
@@ -433,6 +444,19 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             .Where(r => r.Id == reservationId && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
             .FirstOrDefaultAsync(ct)
         ?? throw new InvalidOperationException("Esa mesa no existe.");
+
+    /// <summary>Ya se cobró todo lo pedido, también en mesas pagadas antes de que existiera el estado.</summary>
+    private static async Task<bool> IsReleasedAsync(AppDbContext db, Guid propertyId, E.RestaurantReservation table, CancellationToken ct)
+    {
+        if (table.Status == TableStatus.Released) return true;
+
+        var closed = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
+            .Where(l => l.RestaurantReservationId == table.Id && l.PropertyId == propertyId && l.State != TableLineState.Cancelled)
+            .Select(l => l.Check != null && l.Check.ClosedAtUtc != null)
+            .ToListAsync(ct);
+
+        return closed.Count > 0 && closed.TrueForAll(paid => paid);
+    }
 
     private static async Task<E.TableOrderLine> LineAsync(AppDbContext db, Guid propertyId, Guid lineId, CancellationToken ct) =>
         await db.TableOrderLines.IgnoreQueryFilters().FirstOrDefaultAsync(l => l.Id == lineId && l.PropertyId == propertyId, ct)

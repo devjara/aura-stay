@@ -47,6 +47,35 @@ public sealed class ServiceWorkspaceTests
     }
 
     /// <summary>
+    /// Pagada, la mesa ya es de quien sigue: se lee la comanda, pero no queda
+    /// ningún botón para pedir ni cambiar alergias.
+    /// </summary>
+    [Fact]
+    public async Task A_released_table_cannot_order_anything_else()
+    {
+        var check = Guid.NewGuid();
+        var paid = Table() with
+        {
+            Lines = [Line(1, "Rib eye", TableLineState.Served) with { CheckId = check }],
+            Checks = [new(check, "CHK-0001", "Silla 1", [1], 100m, 0m, 0m, TableCheckBilling.Cash, null, Created)]
+        };
+
+        foreach (var view in new[] { paid, paid with { Status = TableStatus.Released } })
+        {
+            Assert.True(view.IsReleased);
+            await RenderAsync(view, true, 1, async (html, _, _) =>
+            {
+                Assert.Contains("la mesa ya está libre", html());
+                Assert.Contains("Rib eye", html());
+                Assert.DoesNotContain("Agregar ", html());
+                Assert.DoesNotContain("Alergias de la mesa", html());
+                Assert.DoesNotContain("+ Alergia", html());
+                await Task.CompletedTask;
+            });
+        }
+    }
+
+    /// <summary>
     /// Una mesa que no ha llegado deja leer la carta, pero no se puede pedir
     /// hasta sentarla.
     /// </summary>

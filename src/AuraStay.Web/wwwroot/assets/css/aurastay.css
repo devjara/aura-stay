@@ -1187,6 +1187,18 @@ body:has(.access-modal) { overflow: hidden; }
 .app-tabs__count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.375rem; height: 1.375rem; padding-inline: .375rem; border-radius: .375rem; background: rgba(var(--primary-rgb), .08); color: var(--primary-color); font-size: .6875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .app-tabs__attention { color: var(--warning-color, #b7791f); }
 @media (max-width: 575.98px) { .app-tabs__tab { padding-inline: .75rem; } }
+.app-tabs--rich { gap: .5rem; padding: .5rem; border-color: transparent; border-radius: .875rem; background: color-mix(in srgb, #7f9aa8 13%, var(--custom-white)); }
+.app-tabs--rich .app-tabs__tab { flex: 1 1 0; justify-content: flex-start; gap: .75rem; min-width: 11rem; min-height: 60px; padding: .5rem .75rem; border-radius: .625rem; color: var(--default-text-color); font-size: .9375rem; font-weight: 600; text-align: start; }
+.app-tabs--rich .app-tabs__icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .625rem; background: var(--custom-white); color: var(--text-muted); font-size: 1.25rem; transition: color .15s, background-color .15s; }
+.app-tabs--rich .app-tabs__hint { display: block; color: var(--text-muted); font-size: .8125rem; font-weight: 400; }
+.app-tabs--rich .app-tabs__tab.active { border-color: color-mix(in srgb, var(--primary-color) 40%, var(--custom-white)); background: var(--custom-white); color: var(--default-text-color); }
+.app-tabs--rich .app-tabs__tab.active .app-tabs__icon { background: var(--primary-color); color: #fff; }
+@media (max-width: 767.98px) {
+    .app-tabs--rich { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .app-tabs--rich .app-tabs__tab { min-width: 0; min-height: 52px; gap: .5rem; padding: .375rem .5rem; font-size: .875rem; white-space: normal; }
+    .app-tabs--rich .app-tabs__icon { width: 2rem; height: 2rem; font-size: 1rem; }
+    .app-tabs--rich .app-tabs__hint { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .app-tabs__tab { transition: none; } }
 
 /* Diálogos nativos: foco contenido, Escape y estética del modal de Bootstrap. */

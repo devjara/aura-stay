@@ -21,6 +21,7 @@ public enum TableStatusFilter
     Pending,
     Confirmed,
     Seated,
+    Released,
     Cancelled,
     NoShow,
     All
@@ -58,6 +59,7 @@ public sealed record TableBookingFilter
         TableStatusFilter.Pending => status is TableStatus.Pending,
         TableStatusFilter.Confirmed => status is TableStatus.Confirmed,
         TableStatusFilter.Seated => status is TableStatus.Seated,
+        TableStatusFilter.Released => status is TableStatus.Released,
         TableStatusFilter.Cancelled => status is TableStatus.Cancelled,
         _ => status is TableStatus.NoShow
     };
@@ -77,6 +79,7 @@ public static class TableFilterText
         TableStatusFilter.Pending => "Pendientes",
         TableStatusFilter.Confirmed => "Confirmadas",
         TableStatusFilter.Seated => "Sentadas",
+        TableStatusFilter.Released => "Liberadas (ya pagaron)",
         TableStatusFilter.Cancelled => "Canceladas",
         TableStatusFilter.NoShow => "No-show",
         _ => "Todas"

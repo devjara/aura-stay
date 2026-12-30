@@ -326,6 +326,40 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     }
 
     /// <summary>
+    /// Con todo pagado la mesa queda libre: devuelve sus lugares, no admite más
+    /// platillos ni se vuelve a sentar. Mientras falte una cuenta, sigue ocupada.
+    /// </summary>
+    [Fact]
+    public async Task Paying_everything_releases_the_table_and_its_seats()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Birria", 100m);
+        var table = await ServedTableAsync(dish, seats: 2);
+        var free = (await Orders.RoomAsync(Property, _restaurant)).Free;
+        var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.Each));
+
+        view = await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash), SeedIds.Reception);
+        Assert.Equal(TableStatus.Seated, view.Status);
+        Assert.False(view.IsReleased);
+        Assert.Equal(free, (await Orders.RoomAsync(Property, _restaurant)).Free);
+
+        view = await Checks.PayAsync(Property, view.Checks[1].Id, new CheckPayment(TableCheckBilling.Cash), SeedIds.Reception);
+        Assert.Equal(TableStatus.Released, view.Status);
+        Assert.Equal(free + 2, (await Orders.RoomAsync(Property, _restaurant)).Free);
+        Assert.True(Assert.Single(await Orders.TablesAsync(Property, _restaurant, DateOnly.FromDateTime(DateTime.Today))).IsReleased);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table, 1, dish, 1, null, null));
+        Assert.Equal(TableOrderStore.ReleasedMessage, refused.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.SeatAsync(Property, table));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.SetFlagsAsync(Property, table, 1, [DietFlag.Shellfish]));
+
+        await using (var db = database.CreateContext())
+            await db.RestaurantReservations.Where(r => r.Id == table).ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, TableStatus.Seated));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table, 1, dish, 1, null, null));
+    }
+
+    /// <summary>
     /// La mesa de un hospedado se carga al folio: sube los servicios de su
     /// reserva y no deja cobro de consumo. La propina no va al folio; en
     /// efectivo, entra a la caja.

@@ -149,6 +149,7 @@ public sealed class MenuPlanTests
         Assert.Equal("Usuarios y Roles", plan.Find("/configuration/users-and-roles/0b8f")?.Title);
         Assert.Equal("Dashboard", plan.Find("/")?.Title);
         Assert.Null(plan.Find("/restaurant/service-extra"));
+        Assert.Equal("Servicio", plan.Find("/restaurant/checks/0b8f")?.Title);
     }
 
     /// <summary>

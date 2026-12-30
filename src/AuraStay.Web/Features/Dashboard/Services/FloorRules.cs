@@ -30,7 +30,7 @@ public static class FloorRules
     {
         var live = floor.Tables.Where(t => t.Live).ToList();
         var counted = floor.Tables.Count(t => t.Status != D.TableStatus.Cancelled);
-        var confirmed = live.Count(t => t.Status is D.TableStatus.Confirmed or D.TableStatus.Seated);
+        var confirmed = live.Count(t => t.Status is D.TableStatus.Confirmed or D.TableStatus.Seated or D.TableStatus.Released);
         var noShows = floor.Tables.Count(t => t.Status == D.TableStatus.NoShow);
 
         decimal Share(int part, int whole) => whole == 0 ? 0 : Math.Round(part * 100m / whole, 1);
@@ -107,6 +107,7 @@ public static class FloorRules
     {
         D.TableStatus.Confirmed => "Confirmada",
         D.TableStatus.Seated => "Sentada",
+        D.TableStatus.Released => "Liberada",
         D.TableStatus.Pending => "Por confirmar",
         D.TableStatus.NoShow => "No llegó",
         _ => "Cancelada"

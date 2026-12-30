@@ -641,6 +641,8 @@ directiva y lo escribe como un atributo HTML literal, sin avisar.
 
 ### [`Common/Ui/Tabs/AppTabs.razor`](../../../src/AuraStay.Web/Common/Ui/Tabs/AppTabs.razor)
 
+Con `TabOption.Hint` en alguna pestaña, todas se reparten el ancho con el icono en recuadro y una línea de explicación (`app-tabs--rich`). En teléfono van de dos en dos y sin explicación. La usa la cuenta de la mesa.
+
 En `private Task SelectAsync(TValue value) => Disabled ? Task.CompletedTask : ValueChanged.InvokeAsync(value);`:
 
 Mantiene el foco durante recargas asíncronas; el bloqueo se aplica también al evento.

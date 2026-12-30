@@ -1,4 +1,6 @@
 .walkin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 1.25rem; padding: 1.25rem; border: 1px solid var(--default-border); border-radius: .875rem; background: var(--custom-white); }
+.walkin-closed { border: 1px solid var(--default-border); border-radius: .875rem; background: var(--custom-white); }
+.walkin-closed-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .625rem; }
 .walkin-fields { display: grid; grid-template-columns: minmax(0, 1fr) 11rem; align-content: start; gap: 1rem; }
 .walkin .form-label { font-size: .875rem; font-weight: 600; }
 .walkin .form-label > span { color: var(--text-muted); font-size: .75rem; font-weight: 400; }

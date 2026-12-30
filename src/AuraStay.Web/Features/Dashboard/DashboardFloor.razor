@@ -130,7 +130,7 @@
     private int _pageSize = 8;
     private IReadOnlyList<FloorTable> _searched = [];
     private PageSlice<FloorTable> _slice = PageSlice<FloorTable>.Empty;
-    private static readonly D.TableStatus[] Statuses = [D.TableStatus.Pending, D.TableStatus.Confirmed, D.TableStatus.Seated, D.TableStatus.NoShow];
+    private static readonly D.TableStatus[] Statuses = [D.TableStatus.Pending, D.TableStatus.Confirmed, D.TableStatus.Seated, D.TableStatus.Released, D.TableStatus.NoShow];
     private FloorRestaurant? Restaurant => Floor.Restaurants.FirstOrDefault(r => r.Id == _restaurant);
     private TimeOnly Turn
     {
@@ -178,6 +178,6 @@
     private void Select(Guid id) { _showInline = id != _selected || !_showInline; _selected = id; }
     private static string Origin(FloorTable table) => table.InHouse ? table.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado" : "Externo";
     private static string Art(int party) => $"/assets/images/restaurant/table-{(party <= 2 ? "round" : party <= 4 ? "square" : "long")}.webp";
-    private static string FilterLabel(D.TableStatus status) => status switch { D.TableStatus.Confirmed => "Confirmadas", D.TableStatus.Seated => "Sentadas", D.TableStatus.NoShow => "No llegaron", _ => "Por confirmar" };
+    private static string FilterLabel(D.TableStatus status) => status switch { D.TableStatus.Confirmed => "Confirmadas", D.TableStatus.Seated => "Sentadas", D.TableStatus.Released => "Liberadas", D.TableStatus.NoShow => "No llegaron", _ => "Por confirmar" };
     private static string TableAria(FloorTable table) => $"Mesa de {table.Guest}, {table.Party} personas, {FloorRules.Label(table.Status)}, {Origin(table)}" + (table.HasDiet ? $", {table.Diet}" : "");
 }

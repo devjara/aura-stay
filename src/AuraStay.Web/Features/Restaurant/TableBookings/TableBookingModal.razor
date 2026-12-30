@@ -157,8 +157,8 @@
                                 {
                                     <div class="mb-3">
                                         <label class="form-label" for="tb-status">Estado</label>
-                                        <select id="tb-status" class="form-select" value="@_status" @onchange="OnStatusChanged">
-                                            @foreach (var status in TableStatusText.All)
+                                        <select id="tb-status" class="form-select" value="@_status" disabled="@(_status == TableStatus.Released)" @onchange="OnStatusChanged">
+                                            @foreach (var status in TableStatusText.All.Where(s => s != TableStatus.Released || _status == s))
                                             {
                                                 <option value="@status" @key="status">@status.Label()</option>
                                             }

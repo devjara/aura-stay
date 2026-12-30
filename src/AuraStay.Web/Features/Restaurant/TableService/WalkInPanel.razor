@@ -1,3 +1,16 @@
+@if (Room is { IsDone: true, Notice: { } notice })
+{
+    <section class="walkin-closed">
+        <EmptyState Kind="EmptyKind.Notice" Art="EmptyArt.VenueClosed" Title="@notice.Title" Text="@notice.Detail">
+            <div class="walkin-closed-actions">
+                <a class="btn btn-primary" href="@(notice.NeedsSchedule ? "/restaurant/menus" : "/restaurant/table-bookings")"><i class="@(notice.NeedsSchedule ? "ti ti-clock-plus" : "ti ti-calendar-plus") me-2" aria-hidden="true"></i>@(notice.NeedsSchedule ? "Poner horarios" : "Reservar para otro día")</a>
+                <button type="button" class="btn btn-light" @onclick="OnCancel">Cerrar</button>
+            </div>
+        </EmptyState>
+    </section>
+}
+else
+{
 <form class="walkin" aria-label="Sentar sin reserva" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
     <div class="walkin-fields">
         <div>
@@ -20,8 +33,9 @@
         }
         else if (!room.IsOpen)
         {
-            <strong>Ahora no se puede sentar</strong>
-            <span>@room.RefuseWaiting(_people) @(room.CanWait(_people) ? "Puedes apuntar al grupo en la lista de espera." : "")</span>
+            <strong><i class="ti ti-clock me-2" aria-hidden="true"></i>@(room.Notice?.Title ?? room.Closed)</strong>
+            <span>@room.Notice?.Detail</span>
+            <span>@(room.CanWait(_people) ? "Mientras tanto, apunta al grupo en la lista de espera y siéntalo cuando abra." : $"El grupo no cabe: hay {room.Max} lugares por horario.")</span>
         }
         else
         {
@@ -37,11 +51,12 @@
         }
     </div>
     <div class="walkin-actions">
-        <p id="walkin-problem" role="status" data-soft="@(Waits && !NeedsName ? "true" : null)">@((Problem == Refusal && Room is { IsOpen: false } ? "" : Problem) ?? (Waits ? $"{Refusal} {(NeedsName ? "Escribe el nombre para apuntarlo en espera." : "Pasa a la lista de espera.")}" : null))</p>
+        <p id="walkin-problem" role="status" data-soft="@(Waits && !NeedsName ? "true" : null)">@((Problem == Refusal && Room is { IsOpen: false } ? "" : Problem) ?? (Waits ? $"{Refusal} {(NeedsName ? "Escribe el nombre para apuntarlo en espera." : "El grupo pasa a la lista de espera.")}" : null))</p>
         <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCancel">Cancelar</button>
         <button type="submit" class="btn btn-primary" disabled="@(!CanSubmit)"><i class="@(Waits ? "ti ti-hourglass" : "ti ti-armchair") me-2" aria-hidden="true"></i>@(Waits ? "Mandar a espera" : "Sentar")</button>
     </div>
 </form>
+}
 
 @code {
     /// <summary>El grupo más grande que se sienta de una vez.</summary>

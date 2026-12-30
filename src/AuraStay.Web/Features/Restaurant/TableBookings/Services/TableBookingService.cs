@@ -211,7 +211,7 @@ public sealed class TableBookingService(
         row.GuestEmail = Blank(booking.GuestEmail);
         row.GuestPhone = Blank(booking.GuestPhone);
         row.DietaryNotes = Blank(booking.DietaryNotes);
-        row.Status = booking.Status;
+        row.Status = row.Status == TableStatus.Released ? TableStatus.Released : booking.Status;
 
         Audit(db, actor, $"{(created ? "Reservó" : "Editó la reserva de")} mesa en {venue.Name} · {booking.Date:dd/MM} {booking.Slot:HH\\:mm} · {booking.PartySize} pers.");
 
@@ -261,6 +261,9 @@ public sealed class TableBookingService(
 
         if (row is null)
             return "Esa reserva ya no está en la agenda.";
+
+        if (row.Status == TableStatus.Released)
+            return "Esa mesa ya se pagó y quedó libre: su reserva no cambia.";
 
         if (target == TableStatus.Seated && row.ReservationDate == Today
             && (await MenuService.LoadVenuesAsync(db)).FirstOrDefault(v => v.Id == row.RestaurantId) is { } venue

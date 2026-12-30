@@ -62,7 +62,11 @@ public sealed record TableView(
     public decimal Due => Total - Paid;
 
     /// <summary>Sin nada pendiente: todas las líneas vivas están en una cuenta cerrada.</summary>
-    public bool IsSettled => Lines.Any(l => l.State != TableLineState.Cancelled) && Due == 0;
+    public bool IsSettled => Lines.Any(l => l.State != TableLineState.Cancelled)
+        && Lines.All(l => l.State == TableLineState.Cancelled || Checks.Any(c => c.IsClosed && c.Id == l.CheckId));
+
+    /// <summary>Ya pagó todo y la mesa quedó libre: no admite más platillos.</summary>
+    public bool IsReleased => Status == TableStatus.Released || (Status == TableStatus.Seated && IsSettled);
 }
 
 /// <summary>Cómo se reparte la cuenta de una mesa.</summary>
@@ -138,8 +142,14 @@ public sealed record TableSummary(
     DateTime? OldestSentUtc = null,
     string? Unit = null)
 {
+    /// <summary>Ya pagó todo y la mesa quedó libre.</summary>
+    public bool IsReleased => Status == TableStatus.Released || (Status == TableStatus.Seated && Settled);
+
+    /// <summary>Sigue ocupando la mesa.</summary>
+    public bool IsSeated => Status == TableStatus.Seated && !Settled;
+
     /// <summary>Ya comió todo lo pedido: hay platillos y ninguno espera.</summary>
-    public bool AllServed => Served > 0 && Pending == 0 && InKitchen == 0;
+    public bool AllServed => !IsReleased && Served > 0 && Pending == 0 && InKitchen == 0;
 }
 
 /// <summary>Una cifra del pulso del turno, con su explicación corta.</summary>
@@ -153,7 +163,7 @@ public static class ShiftPulse
 {
     public static IReadOnlyList<PulseFigure> From(IReadOnlyList<TableSummary> tables, DateTime utcNow)
     {
-        var seated = tables.Where(t => t.Status == TableStatus.Seated).ToList();
+        var seated = tables.Where(t => t.IsSeated).ToList();
         var pending = tables.Where(t => t.Pending > 0).ToList();
         var kitchen = tables.Sum(t => t.InKitchen);
         var oldest = LongestWait(tables);

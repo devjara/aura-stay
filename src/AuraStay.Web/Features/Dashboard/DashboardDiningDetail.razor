@@ -29,5 +29,5 @@
     [Parameter, EditorRequired] public string ImageSource { get; set; } = "";
     [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
     private string Origin => Table.InHouse ? Table.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado" : "Externo";
-    private string StatusIcon => Table.Status switch { TableStatus.Seated => "ti-armchair", TableStatus.Confirmed => "ti-circle-check", TableStatus.NoShow => "ti-user-x", _ => "ti-clock" };
+    private string StatusIcon => Table.Status switch { TableStatus.Seated => "ti-armchair", TableStatus.Released => "ti-door-exit", TableStatus.Confirmed => "ti-circle-check", TableStatus.NoShow => "ti-user-x", _ => "ti-clock" };
 }

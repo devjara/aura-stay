@@ -159,7 +159,8 @@ public static class EnumMaps
         (Domain.TableStatus.Seated, "seated"),
         (Domain.TableStatus.Cancelled, "cancelled"),
         (Domain.TableStatus.NoShow, "no_show"),
-        (Domain.TableStatus.Waiting, "waiting"));
+        (Domain.TableStatus.Waiting, "waiting"),
+        (Domain.TableStatus.Released, "released"));
 
     public static readonly ValueConverter<CategoryCatalog, string> CategoryCatalog = For(
         (Domain.CategoryCatalog.Units, "units"),

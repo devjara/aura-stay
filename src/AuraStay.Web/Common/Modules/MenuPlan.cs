@@ -86,13 +86,17 @@ public sealed class MenuPlan
     /// <summary>La pantalla que corresponde a una ruta: la misma o la que la contiene, como la ficha de una persona.</summary>
     public MenuScreen? Find(string path)
     {
-        var current = path is "" or "/" ? "/index" : path.TrimEnd('/');
+        var current = OwnerPath(path is "" or "/" ? "/index" : path.TrimEnd('/'));
 
         return Screens
             .Where(s => current.Equals(s.Path, StringComparison.OrdinalIgnoreCase)
                 || current.StartsWith(s.Path + "/", StringComparison.OrdinalIgnoreCase))
             .MaxBy(s => s.Path.Length);
     }
+
+    /// <summary>La cuenta de una mesa no sale en el menú: cuenta como Servicio, de donde se llega.</summary>
+    public static string OwnerPath(string path) =>
+        path.StartsWith("/restaurant/checks/", StringComparison.OrdinalIgnoreCase) ? "/restaurant/service" : path;
 
     /// <summary>La pestaña que contiene la pantalla abierta; la primera si está en todas o en ninguna.</summary>
     public MenuTab TabOf(MenuScreen? screen) =>

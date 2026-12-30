@@ -159,7 +159,10 @@ public enum TableStatus
     NoShow,
 
     /// <summary>Llegó sin reserva y espera lugar. No ocupa cupo.</summary>
-    Waiting
+    Waiting,
+
+    /// <summary>Pagó todo y dejó libre la mesa. No ocupa cupo ni admite más platillos.</summary>
+    Released
 }
 
 /// <summary>Qué es cada bulto que se recibe en el guardaequipaje.</summary>

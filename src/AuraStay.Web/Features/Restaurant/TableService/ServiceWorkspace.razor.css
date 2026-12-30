@@ -12,12 +12,17 @@
 .service-guest-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .service-chip { display: inline-flex; align-items: center; padding: .2rem .625rem; border-radius: 999px; font-size: .75rem; font-weight: 600; line-height: 1.5; background: color-mix(in srgb, #a0aec0 22%, var(--custom-white)); overflow-wrap: anywhere; }
 .service-chip[data-tone="success"] { background: color-mix(in srgb, #6cc296 24%, var(--custom-white)); }
+.service-chip[data-tone="neutral"] { background: var(--service-head); }
 .service-chip[data-tone="info"] { background: color-mix(in srgb, #74b8e4 28%, var(--custom-white)); }
 .service-chip[data-tone="warning"] { background: color-mix(in srgb, #f2be6e 34%, var(--custom-white)); }
 .service-chip[data-tone="primary"] { background: rgba(var(--primary-rgb), .16); }
 .service-flags-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 1.25rem 0; color: var(--text-muted); font-size: .8125rem; }
 .service-add-flag { min-height: 2rem; padding: 0 .75rem; border: 1px dashed var(--default-border); border-radius: 999px; background: var(--custom-white); color: var(--default-text-color); font: inherit; font-size: .8125rem; cursor: pointer; }
 .service-workspace ::deep .ts-flag-picker { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 1.25rem 0; }
+.service-released { display: flex; align-items: center; gap: .75rem; margin: .875rem 1.25rem .25rem; padding: .75rem 1rem; border-radius: .75rem; background: var(--service-pick-soft); }
+.service-released > i { flex: none; color: var(--primary-color); font-size: 1.5rem; }
+.service-released > div { display: flex; flex-direction: column; }
+.service-released span { color: var(--text-muted); font-size: .8125rem; }
 .service-seat-tabs { display: flex; flex-wrap: wrap; gap: .5rem; padding: .625rem 1.25rem 0; }
 .service-seat-tabs > button { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 2.75rem; padding: .375rem .875rem; border: 1px solid var(--default-border); border-radius: .625rem; background: var(--custom-white); color: var(--default-text-color); font: inherit; font-size: .875rem; cursor: pointer; }
 .service-seat-tabs > button > strong { font-weight: 600; }

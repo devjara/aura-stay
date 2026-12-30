@@ -496,7 +496,7 @@ public sealed class DashboardService(
             rows.Count(r => r.Status == TableStatus.Pending),
             rows.Count(r => r.Status == TableStatus.NoShow),
             rows.Count(r => r.Status == TableStatus.Cancelled),
-            live.Where(r => r.Status != TableStatus.Seated).OrderByDescending(r => r.Status == TableStatus.Pending).ThenBy(r => r.Time).Take(UpcomingTables).ToList());
+            live.Where(r => r.Status is not (TableStatus.Seated or TableStatus.Released)).OrderByDescending(r => r.Status == TableStatus.Pending).ThenBy(r => r.Time).Take(UpcomingTables).ToList());
     }
 
     private async Task<DashboardEvents> EventsAsync(AppDbContext db, Guid propertyId, DateOnly day, CancellationToken ct)

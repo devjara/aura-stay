@@ -21,11 +21,12 @@
 .service-dot { width: .45rem; height: .45rem; border-radius: 50%; background: #e2b75e; flex-shrink: 0; }
 .service-dot[data-status="Seated"] { background: #48a69b; }
 .service-dot[data-status="Confirmed"] { background: #74b8e4; }
-.service-dot[data-status="NoShow"], .service-dot[data-status="Cancelled"] { background: #a0aec0; }
+.service-dot[data-status="Released"], .service-dot[data-status="NoShow"], .service-dot[data-status="Cancelled"] { background: #a0aec0; }
 .service-card-chips { display: flex; flex-wrap: wrap; gap: .375rem; }
 .service-chip { padding: .125rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 600; background: color-mix(in srgb, #a0aec0 22%, var(--custom-white)); }
 .service-chip[data-tone="warning"] { background: var(--service-act); color: var(--service-act-ink); }
 .service-chip[data-tone="late"] { background: var(--service-late); color: var(--service-late-ink); }
+.service-chip[data-tone="neutral"] { background: var(--service-calm); color: var(--text-muted); }
 .service-chip[data-tone="info"] { background: var(--service-head); }
 .service-chip[data-tone="success"] { padding-inline: 0; background: transparent; color: var(--text-muted); }
 .service-chip[data-tone="danger"] { background: var(--service-stop); color: #fff; }
