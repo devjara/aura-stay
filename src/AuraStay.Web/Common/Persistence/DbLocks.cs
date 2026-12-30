@@ -15,6 +15,9 @@ public static class DbLocks
     /// <summary>Los lugares de un restaurante en un día.</summary>
     public static string Seats(Guid restaurantId, DateOnly day) => $"seats:{restaurantId:N}:{day:yyyyMMdd}";
 
+    /// <summary>Las mesas que reserva una estancia desde el portal.</summary>
+    public static string StayTables(Guid bookingId) => $"stay-tables:{bookingId:N}";
+
     /// <summary>Lo que ocupa noches en una propiedad: reservas y bloqueos.</summary>
     public static string Nights(Guid propertyId) => $"nights:{propertyId:N}";
 

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Elegir día y hora</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0b5f58}a:hover{color:#084b45}
+button,textarea{font-family:inherit;color:inherit;box-sizing:border-box}button{cursor:pointer}button:disabled{cursor:default}
+:is(button,textarea,a):focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: 'Space Grotesk', system-ui, sans-serif; color: #1c2733; background: #f4f6f7; min-height: 100vh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; position: relative; font-size: 15px; line-height: 1.45">
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding-bottom: 20px">
+<header style="background: #dcecea; padding: 22px 20px 0; border-radius: 0 0 28px 28px; overflow: hidden"><div style="font-weight: 700; color: #0b5f58">Aura Cabañas</div><h1 style="margin: 8px 0 0; font-size: 30px; line-height: 1.12; letter-spacing: -.02em">Hola, Mariana</h1><p style="margin: 6px 0 0; font-size: 16px; color: #33444f">Estás en Cabaña Olivo</p><img src="/_blob/6ba5fd9d14247c0e23e1820ca50c0521" alt="" style="display: block; width: 230px; max-width: 100%; height: 160px; object-fit: contain; margin: 4px auto -8px; mix-blend-mode: multiply"></header>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 16px">
+<sc-if value="{{ booked }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Tu mesa" style="background: #ffe7cf; color: #5e2f04; border-radius: 20px; padding: 16px 18px"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><div style="min-width: 0"><div style="font-weight: 600">Tu mesa en {{ venueName }}</div><h2 style="margin: 4px 0 0; font-size: 24px; line-height: 1.15; letter-spacing: -.01em">{{ when }}</h2><div style="margin-top: 5px">{{ peopleText }}</div></div><img src="/_blob/1c6372176625ee767885a3bd736040fa" alt="" style="flex: 0 0 auto; width: 104px; height: 88px; object-fit: contain; mix-blend-mode: multiply"></div><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px"><span style="padding: 6px 12px; border-radius: 10px; background: #dfeedd; color: #2c5a34; font-weight: 600">Confirmada</span><button type="button" onClick="{{ openManage }}" style="min-height: 46px; padding: 0 16px; border: 0; border-radius: 13px; background: #fff; color: #5e2f04; font-weight: 600">Cambiar o cancelar</button></div></section>
+</sc-if>
+<section aria-label="Tu estancia" style="background: #fff; border-radius: 20px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><h2 style="margin: 0; font-size: 18px">Sales el viernes 1 de enero</h2><strong style="font-weight: 600">12:00</strong></section>
+<h2 style="margin: 6px 2px -4px; font-size: 20px">Restaurantes</h2>
+<sc-for list="{{ venues }}" as="v" hint-placeholder-count="2"><section aria-label="{{ v.name }}" style="background: #fff; border-radius: 20px; padding: 16px 18px"><h3 style="margin: 0; font-size: 18px">{{ v.name }}</h3><div style="color: #51606d">{{ v.hours }}</div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px"><button type="button" onClick="{{ v.book }}" aria-label="{{ v.bookLabel }}" style="min-height: 48px; border: 0; border-radius: 14px; background: #0f766e; color: #fff; font-weight: 600">Reservar mesa</button><button type="button" style="min-height: 48px; border: 1px solid #b9c7cc; border-radius: 14px; background: #fff; font-weight: 600">Ver carta</button></div></section></sc-for>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ isForm }}" hint-placeholder-val="{{ true }}">
+<main style="flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 18px 16px 20px">
+<div><button type="button" onClick="{{ goHome }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; color: #0b5f58; font-weight: 600">Volver</button><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><div><h1 style="margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -.02em">{{ venueName }}</h1><p style="margin: 6px 0 0; color: #51606d">Reserva tu mesa</p></div><img src="/_blob/1c6372176625ee767885a3bd736040fa" alt="" style="width: 112px; height: 92px; object-fit: contain; mix-blend-mode: multiply"></div></div>
+<section aria-label="Personas" style="background: #fff; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px"><div><h2 style="margin: 0; font-size: 18px">¿Cuántos son?</h2><div style="color: #51606d; font-size: 14px">{{ limitText }}</div></div><div style="display: flex; align-items: center; gap: 8px"><button type="button" onClick="{{ less }}" aria-label="Una persona menos" style="width: 46px; height: 46px; border: 0; border-radius: 14px; background: #dcecea; color: #0b5f58; font-size: 24px">−</button><span aria-live="polite" style="min-width: 26px; text-align: center; font-size: 22px; font-weight: 700">{{ people }}</span><button type="button" onClick="{{ more }}" aria-label="Una persona más" style="width: 46px; height: 46px; border: 0; border-radius: 14px; background: #dcecea; color: #0b5f58; font-size: 24px">+</button></div></section>
+<section aria-label="Día"><h2 style="margin: 0 2px 8px; font-size: 18px">¿Qué día?</h2><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{ days }}" as="d" hint-placeholder-count="3"><button type="button" onClick="{{ d.pick }}" aria-pressed="{{ d.on }}" style="min-height: 64px; border: 2px solid {{ d.ring }}; border-radius: 16px; background: {{ d.bg }}; font-size: 16px; font-weight: 600"><span style="display: block">{{ d.name }}</span><span style="display: block; font-size: 14px; font-weight: 400; color: #51606d">{{ d.date }}</span></button></sc-for></div></section>
+<section aria-label="Hora"><h2 style="margin: 0 2px 8px; font-size: 18px">¿A qué hora?</h2><div style="display: flex; flex-direction: column; gap: 12px"><sc-for list="{{ services }}" as="s" hint-placeholder-count="2"><div><div style="margin: 0 2px 6px; color: #51606d; font-weight: 600">{{ s.name }}</div><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><sc-for list="{{ s.times }}" as="t" hint-placeholder-count="8"><button type="button" onClick="{{ t.pick }}" disabled="{{ t.full }}" aria-pressed="{{ t.on }}" style="min-height: 58px; padding: 2px; border: 2px solid {{ t.ring }}; border-radius: 14px; background: {{ t.bg }}; color: {{ t.ink }}; font-size: 16px; font-weight: 600; line-height: 1.2">{{ t.at }}<span style="display: block; margin-top: 2px; font-size: 13px; font-weight: 500">{{ t.note }}</span></button></sc-for></div></div></sc-for></div></section>
+<label style="font-size: 18px; font-weight: 700">Alergias o algo especial <span style="font-size: 15px; font-weight: 400; color: #51606d">opcional</span><textarea rows="2" maxlength="300" placeholder="Por ejemplo, alergia a mariscos" style="display: block; width: 100%; margin-top: 8px; padding: 12px 14px; border: 1px solid #b9c7cc; border-radius: 15px; background: #fff; font-size: 16px; font-weight: 400; resize: none"></textarea></label>
+</main>
+<div style="position: sticky; bottom: 0; padding: 12px 16px 16px; background: #fff; border-top: 1px solid #dfe6ea"><button type="button" onClick="{{ confirm }}" disabled="{{ noTime }}" style="width: 100%; min-height: 56px; padding: 6px 16px; border: 0; border-radius: 16px; background: {{ ctaBg }}; color: {{ ctaInk }}; font-size: 17px; font-weight: 600">{{ cta }}</button></div>
+</sc-if>
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Portal del huésped" style="position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 10px 12px; background: #fff; border-top: 1px solid #dfe6ea"><sc-for list="{{ nav }}" as="n" hint-placeholder-count="3"><button type="button" aria-current="{{ n.current }}" style="min-height: 58px; border: 0; border-radius: 16px; background: {{ n.bg }}; color: {{ n.ink }}; font-size: 14px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ n.d }}"></path></svg>{{ n.label }}</button></sc-for></nav>
+</sc-if>
+
+<sc-if value="{{ manage }}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; max-width: 480px; margin: 0 auto; background: rgba(20, 34, 42, .5); display: flex; flex-direction: column; justify-content: flex-end"><div role="dialog" aria-modal="true" aria-label="Tu mesa" style="background: #fff; border-radius: 26px 26px 0 0; padding: 22px 18px 24px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="margin: 0; font-size: 22px">Tu mesa</h2><button type="button" onClick="{{ closeManage }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: #eef2f4; font-weight: 600">Cerrar</button></div><p style="margin: 0 0 6px; font-size: 16px">{{ venueName }}<br>{{ when }}, {{ peopleText }}</p><button type="button" onClick="{{ change }}" style="min-height: 54px; border: 0; border-radius: 16px; background: #0f766e; color: #fff; font-size: 17px; font-weight: 600">Cambiar día, hora o personas</button><button type="button" onClick="{{ cancel }}" style="min-height: 54px; border: 0; border-radius: 16px; background: #fde4df; color: #8a2417; font-size: 17px; font-weight: 600">Cancelar la mesa</button></div></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+const VENUES = { brasa: ['Brasa & Mar', 'Hoy, 13:00–16:30 y 18:30–23:00', [['Comida', ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30']], ['Cena', ['18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00']]]], alba: ['Terraza Alba', 'Hoy, 12:30–17:30', [['Comida', ['12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30']]]] };
+const DAYS = [['Hoy', '30 dic'], ['Mañana', '31 dic'], ['Viernes', '1 ene']];
+const LEFT = { '14:00': 3, '14:30': 0, '20:00': 4, '20:30': 0, '21:00': 2 };
+class Component extends DCLogic {
+  state = Object.assign({ view: 'home', venue: 'brasa', people: 2, day: 0, time: '', booked: false, manage: false }, {"view":"form","time":"19:30"});
+  left(at) { return this.state.day === 0 ? LEFT[at] ?? 20 : this.state.day === 1 && at > '18:00' ? (LEFT[at] ?? 5) : 20; }
+  renderVals() {
+    const s = this.state, v = VENUES[s.venue], people = s.people === 1 ? '1 persona' : s.people + ' personas', when = DAYS[s.day][0] + (s.time ? ' a las ' + s.time : '');
+    const set = (o) => () => this.setState(o), noTime = !s.time;
+    const NAV = [['Inicio', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['Pedir', 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0'], ['Recepción', 'M4 5h16v11H11l-5 4v-4H4z']];
+    return {
+      isHome: s.view === 'home', isForm: s.view === 'form', booked: s.booked, manage: s.manage, venueName: v[0], when, peopleText: people, people: s.people,
+      venues: Object.keys(VENUES).map((id) => ({ name: VENUES[id][0], hours: VENUES[id][1], bookLabel: 'Reservar mesa en ' + VENUES[id][0], book: set({ view: 'form', venue: id, time: '' }) })),
+      goHome: set({ view: 'home' }), openManage: set({ manage: true }), closeManage: set({ manage: false }), change: set({ manage: false, view: 'form' }), cancel: set({ manage: false, booked: false, time: '' }),
+      less: () => this.setState({ people: Math.max(1, s.people - 1) }), more: () => { const people = Math.min(8, s.people + 1); this.setState({ people, time: s.time && this.left(s.time) < people ? '' : s.time }); },
+      limitText: s.people === 8 ? '¿Son más? Escribe a recepción.' : 'Hasta 8 personas',
+      days: DAYS.map((d, i) => ({ name: d[0], date: d[1], on: s.day === i, ring: s.day === i ? '#0f766e' : 'transparent', bg: s.day === i ? '#dcecea' : '#fff', pick: set({ day: i, time: '' }) })),
+      services: v[2].map(([name, times]) => ({ name, times: times.map((at) => { const left = this.left(at), full = left < s.people, few = !full && left <= 5, on = s.time === at; return { at, full, on, note: full ? 'Lleno' : few ? 'Quedan ' + left : 'Libre', ring: on ? '#0f766e' : 'transparent', bg: on ? '#0f766e' : full ? '#e6ebee' : few ? '#ffe7cf' : '#fff', ink: on ? '#fff' : full ? '#5b6872' : few ? '#7a3d06' : '#1c2733', pick: set({ time: at }) }; }) })),
+      noTime, cta: noTime ? 'Elige una hora' : 'Reservar: ' + when.toLowerCase() + ', ' + people, ctaBg: noTime ? '#dfe6ea' : '#0f766e', ctaInk: noTime ? '#44525e' : '#fff', confirm: () => s.time && this.setState({ booked: true, view: 'home' }),
+      nav: NAV.map(([label, d], i) => ({ label, d, current: i ? 'false' : 'page', bg: i ? 'transparent' : '#dcecea', ink: i ? '#51606d' : '#0b5f58' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

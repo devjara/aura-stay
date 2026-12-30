@@ -187,7 +187,7 @@ public sealed class NotificationRulesTests
     [Fact]
     public void Every_catalog_event_carries_its_own_sample_payload()
     {
-        Assert.Equal(26, NotificationCatalog.Events.Count);
+        Assert.Equal(27, NotificationCatalog.Events.Count);
         Assert.Equal(NotificationCatalog.Events.Count, NotificationCatalog.Events.Select(e => e.Key).Distinct().Count());
         Assert.All(NotificationCatalog.Events, e => Assert.Contains($"\"{e.Key}\"", e.SampleJson));
     }

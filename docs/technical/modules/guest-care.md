@@ -418,6 +418,20 @@ Lo que dice Inicio, sin base ni pantalla, para poder probarlo.
 - **`PortalCategoryIcon`:** las categorías no guardan icono, así que se deduce del principio de las palabras del nombre. Si no reconoce ninguna, una mano con un corazón.
 - **Tarjetas:** Wi-Fi, categorías, restaurantes y teléfonos salen solo si el negocio los tiene.
 
+### `PortalTableService.cs`, `PortalTables.cs` y `GuestTableForm.razor` · 30 de diciembre de 2026
+
+El huésped reserva, cambia o cancela su mesa desde Inicio. La mesa queda **confirmada al momento**, ligada a su estancia. Decisiones del usuario: 8 personas como máximo, solo días de la estancia y solo horas con lugar.
+
+- **Mismo cupo que el restaurante.** Las horas salen de `TableBookingRules.Slots` y `SlotPlan`. Se ofrecen cada media hora; la media hora comparte los lugares de su horario. «Quedan N» sale con 5 lugares o menos.
+- **Días:** de hoy al día de salida, incluido. El portal se cierra a la hora de salida, así que una mesa posterior ya no se puede cambiar desde ahí.
+- **Todo se vuelve a comprobar al guardar**, con el turno de `DbLocks.Seats`, el mismo que toma el restaurante. Antes se toma `DbLocks.StayTables`: dos teléfonos de la misma cabaña no reservan dos veces.
+- **Dos mesas de la misma estancia** necesitan 2 horas de diferencia, en cualquier restaurante. Permite comida y cena, y evita apartar varios sitios para la misma cena.
+- **El id lo pone el portal.** Repetir el envío tras un corte no reserva otra vez ni avisa otra vez.
+- **Cambiar o cancelar** solo mientras esté pendiente o confirmada y no haya llegado su hora. Se hace con `ExecuteUpdate` y el estado en el `Where`: si el equipo la sienta en ese instante, gana el equipo.
+- **Las mesas que anotó el equipo** para esa estancia también salen. Si son más de 8 personas se pueden cancelar, pero no cambiar.
+- **Avisos:** la nueva usa `restaurant.reservation_created`; cambiar o cancelar, `restaurant.reservation_changed`. La pantalla de Servicio se refresca con `LiveFeed.Tables`. Queda en la auditoría con el rol «Huésped».
+- **Sin horarios** (`PortalTableRules.TakesTables`), el restaurante enseña solo la carta.
+
 ### [`Features/Services/GuestCare/Chat/GuestPortalService.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Chat/GuestPortalService.cs)
 
 **`ResolveAsync` ordena antes de `Take(2)`** (16 de diciembre de 2026). El `Take(2)` sirve para detectar un enlace ambiguo, dos unidades con la misma dirección, y el orden no cambia el resultado. Solo quita el aviso `10102` de EF.

@@ -23,7 +23,7 @@ namespace AuraStay.Tests.Services;
 /// qué lo bloquea. Cada prueba usa una sola estancia propia.
 /// </summary>
 [Collection(SqlCollection.Name)]
-public sealed class GuestPortalPinSqlTests(SqlTestDatabase database)
+public sealed partial class GuestPortalPinSqlTests(SqlTestDatabase database)
 {
     private readonly IDataProtectionProvider _protection = new EphemeralDataProtectionProvider();
 

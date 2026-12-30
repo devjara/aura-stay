@@ -12,6 +12,8 @@
 .guest-portal ::deep .category-tone--pink { --category-tint: #fbdcd4; --category-ink: #8a2f1b; }
 .guest-portal :is(h1, h2, p) { margin: 0; color: inherit; }
 .guest-primary { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 54px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--guest-accent); color: #fff; font-size: 17px; font-weight: 600; }
+.guest-primary.is-danger { background: #fde4df; color: #8a2417; }
+.guest-table { display: grid; gap: 12px; font-size: 16px; }
 .guest-spinner { width: 20px; height: 20px; border-width: 2px; }
 .guest-loading { flex: 1; display: grid; place-items: center; color: var(--guest-accent); }
 .guest-alert { padding: 12px 14px; border-radius: 14px; background: #fff0cf; color: #6d4300; overflow-wrap: anywhere; }

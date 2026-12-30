@@ -8,7 +8,7 @@ namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 public enum PortalTab { Home, Order, Chat }
 
 /// <summary>Un restaurante de la propiedad y su horario de hoy, para el Inicio del portal.</summary>
-public sealed record PortalVenue(Guid Id, string Name, string Hours);
+public sealed record PortalVenue(Guid Id, string Name, string Hours, bool TakesTables = false);
 
 /// <summary>La estancia como la lee el huésped: cuándo sale y en qué noche va.</summary>
 public sealed record PortalStay(string Title, string CheckoutTime, int Night, int Nights)
