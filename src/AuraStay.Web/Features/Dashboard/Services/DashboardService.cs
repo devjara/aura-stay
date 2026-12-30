@@ -482,7 +482,7 @@ public sealed class DashboardService(
         var rows = await (
             from r in db.RestaurantReservations.AsNoTracking()
             join place in db.Restaurants.AsNoTracking() on r.RestaurantId equals place.Id
-            where place.PropertyId == propertyId && r.ReservationDate == day && r.Status != TableStatus.Waiting
+            where place.PropertyId == propertyId && r.ReservationDate == day && r.Status != TableStatus.Waiting && r.JoinedIntoId == null
             orderby r.TimeSlot, r.GuestName
             select new DashboardTable(r.Id, place.Name, r.TimeSlot, r.GuestName, r.PartySize, r.Status, r.BookingId != null, r.DietaryNotes))
             .ToListAsync(ct);

@@ -475,8 +475,21 @@ public sealed class RestaurantReservationConfiguration : IEntityTypeConfiguratio
 
         b.HasIndex(x => new { x.RestaurantId, x.ReservationDate, x.TimeSlot });
 
+        b.Property(x => x.TableSizes).HasMaxLength(60);
+
+        b.HasIndex(x => x.JoinedIntoId).HasFilter("[JoinedIntoId] IS NOT NULL");
+
         b.ToTable("RestaurantReservations", "restaurant", t =>
-            t.HasCheckConstraint("CK_RestaurantReservations_Party", "[PartySize] >= 1"));
+        {
+            t.HasCheckConstraint("CK_RestaurantReservations_Party", "[PartySize] >= 1");
+            t.HasCheckConstraint("CK_RestaurantReservations_Joined",
+                "([JoinedIntoId] IS NULL AND [JoinedFirstSeat] IS NULL) OR ([JoinedIntoId] <> [Id] AND [JoinedFirstSeat] >= 1)");
+        });
+
+        b.HasOne<RestaurantReservation>()
+            .WithMany()
+            .HasForeignKey(x => x.JoinedIntoId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne<Restaurant>()
             .WithMany()

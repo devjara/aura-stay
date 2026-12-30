@@ -599,6 +599,12 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal(60m, payout.Total);
         Assert.Equal(0m, (await Tips.DayAsync(Property, day)).Remaining);
 
+        var range = await Tips.RangeAsync(Property, TipRange.Earliest(day), day);
+        Assert.Contains(range.Lines, l => l.CheckId == view.Checks[0].Id && l.Card == 40m);
+        Assert.Contains(range.Payouts, p => p.Id == payout.Id && p.Shares.Count == 2);
+        var tooOld = await Assert.ThrowsAsync<InvalidOperationException>(() => Tips.RangeAsync(Property, TipRange.Earliest(day).AddDays(-1), day));
+        Assert.Contains("90 días", tooOld.Message);
+
         await using var db = database.CreateContext();
         var outflow = await db.CashOutflows.IgnoreQueryFilters().SingleAsync(o => o.Id == payout.CashOutflowId);
         Assert.Equal(TipPayoutStore.Concept, outflow.Concept);
@@ -635,6 +641,134 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal(0m, (await Tips.DayAsync(Property, day)).Remaining);
     }
 
+    /// <summary>
+    /// Tres mesas sentadas se vuelven una: las sillas se numeran de corrido, cada platillo y alergia sigue con la suya y cada mesa conserva su cuenta y su folio.
+    /// </summary>
+    [Fact]
+    public async Task Joining_seated_tables_keeps_each_dish_allergy_and_check_with_its_people()
+    {
+        var steak = await DishAsync("Rib eye", 500m);
+        var stay = await BookAsync(BookingStatus.CheckedIn);
+        var first = await ServedTableAsync(steak, 2);
+        var second = await ServedTableAsync(steak, 4, stay);
+        var third = (await Orders.WalkInAsync(Property, _restaurant, new(4, "Laura Vega"))).ReservationId;
+        await Orders.SetFlagsAsync(Property, first, 0, [DietFlag.Nuts]);
+        await Orders.SetFlagsAsync(Property, third, 1, [DietFlag.Shellfish]);
+
+        var view = await Joins.JoinAsync(Property, [first, second, third], oneCheck: false);
+
+        Assert.Equal((first, 10, "2,4,4"), (view.ReservationId, view.PartySize, view.TableSizes));
+        Assert.Equal([1, 2, 3, 4, 5, 6], view.Lines.Select(l => l.Seat).Order());
+        Assert.Equal([1, 2, 7], view.Flags.Keys.Order());
+        Assert.Equal([DietFlag.Shellfish], view.Flags[7]);
+        Assert.Equal(["Mesa A · Mesa de prueba", "Mesa B · Mesa de prueba"], view.Checks.Select(c => c.Label));
+        Assert.Equal([1000m, 2000m], view.Checks.Select(c => c.Subtotal));
+        Assert.Equal([TableCheckBilling.Pos, TableCheckBilling.Room], view.Checks.Select(c => c.Billing));
+
+        var today = DateOnly.FromDateTime(Evening.GetLocalNow().DateTime);
+        var summary = Assert.Single(await Orders.TablesAsync(Property, _restaurant, today));
+        Assert.Equal((10, 10, 3), (summary.PartySize, summary.Seats.Count, summary.Tables.Count));
+        Assert.Equal(10, (await Orders.RoomAsync(Property, _restaurant)).Seated);
+        Assert.Equal(first, (await Orders.GetAsync(Property, third))!.ReservationId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, third, 1, steak, 1, null, null));
+
+        view = await Orders.AddLineAsync(Property, first, 4, steak, 1, null, null);
+        Assert.Equal(view.Checks[1].Id, view.Lines.Single(l => l.State == TableLineState.Pending).CheckId);
+        await Orders.SendToKitchenAsync(Property, first);
+        await Orders.ServeKitchenAsync(Property, first);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Checks.PayAsync(Property, view.Checks[0].Id, new(TableCheckBilling.Room), null));
+        Assert.Equal("Solo se carga al folio la mesa de un hospedado.", refused.Message);
+        view = await Checks.PayAsync(Property, view.Checks[1].Id, new(TableCheckBilling.Room), null);
+        Assert.False(view.IsReleased);
+
+        await using var db = database.CreateContext();
+        Assert.Equal(2500m, await db.Bookings.IgnoreQueryFilters().Where(b => b.Id == stay).Select(b => b.ServicesAmount).SingleAsync());
+    }
+
+    /// <summary>
+    /// En una sola cuenta no se adivina el folio si hay dos estancias. Lo que una silla ya pagó sigue pagado y con su número nuevo, y unas mesas juntas se pueden volver a juntar.
+    /// </summary>
+    [Fact]
+    public async Task One_check_for_everyone_respects_what_was_already_paid()
+    {
+        await OpenShiftAsync();
+        var steak = await DishAsync("Rib eye", 500m);
+        var host = await ServedTableAsync(steak, 2, await BookAsync(BookingStatus.CheckedIn));
+        var guest = await ServedTableAsync(steak, 2, await BookAsync(BookingStatus.CheckedIn));
+        var split = await Checks.SplitAsync(Property, guest, new(SplitMode.Each));
+        await Checks.PayAsync(Property, split.Checks[0].Id, new(TableCheckBilling.Cash), SeedIds.Reception);
+
+        var view = await Joins.JoinAsync(Property, [host, guest], oneCheck: true);
+
+        Assert.Equal(["Mesa completa", "Silla 3"], view.Checks.Select(c => c.Label).Order());
+        Assert.Equal((2000m, 500m, 1500m), (view.Total, view.Paid, view.Due));
+        var open = view.Checks.Single(c => !c.IsClosed);
+        Assert.Equal((1500m, TableCheckBilling.Pos), (open.Subtotal, open.Billing));
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Checks.PayAsync(Property, open.Id, new(TableCheckBilling.Room), null));
+        Assert.Equal(TableCheckStore.SeveralStaysMessage, refused.Message);
+
+        var last = (await Orders.WalkInAsync(Property, _restaurant, new(3, "Pablo Méndez"))).ReservationId;
+        view = await Joins.JoinAsync(Property, [last, host], oneCheck: false);
+        Assert.Equal((last, 7, "3,2,2"), (view.ReservationId, view.PartySize, view.TableSizes));
+        Assert.Equal([(1, 3), (4, 2), (6, 2)], view.Groups.Select(g => (g.FirstSeat, g.People)));
+        Assert.Equal([4, 5, 6, 7], view.Lines.Select(l => l.Seat).Order());
+        Assert.Equal((2000m, 500m), (view.Total, view.Paid));
+        Assert.Equal(last, (await Orders.GetAsync(Property, guest))!.ReservationId);
+    }
+
+    /// <summary>Una mesa pagada, sin sentar o repetida no se junta, y nada cambia si se rechaza.</summary>
+    [Fact]
+    public async Task Tables_that_cannot_be_joined_are_refused()
+    {
+        await OpenShiftAsync();
+        var steak = await DishAsync("Rib eye", 500m);
+        var host = (await Orders.WalkInAsync(Property, _restaurant, new(4, "Ana Torres"))).ReservationId;
+        var paid = await ServedTableAsync(steak, 1);
+        var check = (await Checks.SplitAsync(Property, paid, new(SplitMode.One))).Checks[0];
+        await Checks.PayAsync(Property, check.Id, new(TableCheckBilling.Cash), SeedIds.Reception);
+
+        Assert.Equal(TableJoinStore.PaidMessage, (await Assert.ThrowsAsync<InvalidOperationException>(() => Joins.JoinAsync(Property, [host, paid], false))).Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Joins.JoinAsync(Property, [host, host], false));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Joins.JoinAsync(Guid.NewGuid(), [host, paid], false));
+        Assert.Equal((4, 0), ((await Orders.GetAsync(Property, host))!.PartySize, (await Orders.GetAsync(Property, host))!.Joined.Count));
+    }
+
+    /// <summary>Un grupo grande se sienta en varias mesas y se le pueden cambiar mientras no haya pagado.</summary>
+    [Fact]
+    public async Task A_large_group_arrives_to_several_tables()
+    {
+        var group = await Orders.WalkInAsync(Property, _restaurant, new(12, "Grupo Salgado", Tables: 4));
+        Assert.Equal("3,3,3,3", group.TableSizes);
+
+        Assert.Equal([6, 6], (await Joins.ArrangeAsync(Property, group.ReservationId, 2)).Tables);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Joins.ArrangeAsync(Property, group.ReservationId, 11));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.WalkInAsync(Property, _restaurant, new(2, "Dos", Tables: 3)));
+
+        var other = await Orders.WalkInAsync(Property, _restaurant, new(2, "Ana Torres"));
+        await Joins.JoinAsync(Property, [group.ReservationId, other.ReservationId], false);
+        Assert.Equal(TableJoinStore.JoinedMessage, (await Assert.ThrowsAsync<InvalidOperationException>(() => Joins.ArrangeAsync(Property, group.ReservationId, 3))).Message);
+    }
+
+    /// <summary>Dos meseros que juntan las mismas mesas en orden contrario no se bloquean: una entra y la otra se rechaza.</summary>
+    [Fact]
+    public async Task Crossed_joins_do_not_lose_people()
+    {
+        var one = (await Orders.WalkInAsync(Property, _restaurant, new(2, "Uno"))).ReservationId;
+        var two = (await Orders.WalkInAsync(Property, _restaurant, new(3, "Dos"))).ReservationId;
+
+        var results = await Task.WhenAll(Attempt([one, two]), Attempt([two, one]));
+
+        Assert.Single(results, r => r);
+        Assert.Equal(5, (await Orders.RoomAsync(Property, _restaurant)).Seated);
+
+        async Task<bool> Attempt(Guid[] tables)
+        {
+            try { await Joins.JoinAsync(Property, tables, false); return true; }
+            catch (InvalidOperationException) { return false; }
+        }
+    }
+
     /// <summary>Hoy a las 20:10, para que las pruebas no dependan de la hora en que corren.</summary>
     private static readonly FakeTimeProvider Evening = EveningClock();
 
@@ -658,7 +792,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         var alerts = new RecordedStaffAlerts();
         var live = new LiveFeed(NullLogger<LiveFeed>.Instance);
 
-        return (new TableServiceDesk(Orders, Checks, Tips, new TableHistoryStore(new Factory(database)), cash, new Tenant(), new SessionUser(principal), principal,
+        return (new TableServiceDesk(Orders, Checks, Joins, Tips, new TableHistoryStore(new Factory(database)), cash, new Tenant(), new SessionUser(principal), principal,
             new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance), alerts, live, TimeProvider.System), alerts, live);
     }
 
@@ -669,6 +803,8 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     }
 
     private TableCheckStore Checks => new(new Factory(database), TimeProvider.System, NullLogger<TableCheckStore>.Instance);
+
+    private TableJoinStore Joins => new(new Factory(database), Evening, NullLogger<TableJoinStore>.Instance);
 
     private TipPayoutStore Tips => new(new Factory(database),
         new CashShiftStore(new Factory(database), TimeProvider.System, NullLogger<CashShiftStore>.Instance),

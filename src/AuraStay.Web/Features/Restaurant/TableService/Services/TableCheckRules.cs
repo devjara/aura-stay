@@ -7,11 +7,15 @@ namespace AuraStay.Web.Features.Restaurant.TableService.Services;
 /// <summary>Las reglas de las cuentas de la mesa, sin base de datos.</summary>
 public static class TableCheckRules
 {
+    private const int MaxLabel = 40;
+    private const string TableMark = " · ";
+    private const string SeatPrefix = "Silla ";
+
     /// <summary>
     /// Las cuentas que salen de un reparto, con las sillas que paga cada una.
     /// Solo cuentan las sillas con algo por pagar; una cuenta sin sillas no se crea.
     /// </summary>
-    public static IReadOnlyList<(string Label, IReadOnlyList<int> Seats)> Plan(SplitRequest request, IReadOnlyCollection<int> seats)
+    public static IReadOnlyList<(string Label, IReadOnlyList<int> Seats)> Plan(SplitRequest request, IReadOnlyCollection<int> seats, TableView? table = null)
     {
         var open = seats.Distinct().Order().ToList();
 
@@ -56,10 +60,36 @@ public static class TableCheckRules
                     : [("Paga ahora", now), ("Lo pendiente", rest)];
             }
 
+            case SplitMode.Tables:
+            {
+                if (table is not { Joined.Count: > 0 })
+                    throw new InvalidOperationException("Esta mesa no se juntó con otra: no hay cuentas por mesa.");
+
+                return [.. open.GroupBy(table.GroupOf).OrderBy(g => g.Key.FirstSeat).Select(g => (TableLabel(table, g.Key), (IReadOnlyList<int>)[.. g]))];
+            }
+
             default:
                 throw new InvalidOperationException("Esa forma de pagar no existe.");
         }
     }
+
+    /// <summary>La cuenta de un grupo de unas mesas juntas: «Mesa B · Ana Torres».</summary>
+    public static string TableLabel(TableView table, SeatedGroup group)
+    {
+        var first = TableLayout.Letter(TableLayout.TableOf(table.Tables, group.FirstSeat));
+        var last = TableLayout.Letter(TableLayout.TableOf(table.Tables, group.FirstSeat + group.People - 1));
+        var label = $"{(first == last ? $"Mesa {first}" : $"Mesas {first}–{last}")}{TableMark}{group.Name}";
+        return label.Length <= MaxLabel ? label : $"{label[..(MaxLabel - 1)].TrimEnd()}…";
+    }
+
+    /// <summary>La cuenta se armó por mesa y no por silla, grupo o mesa completa.</summary>
+    public static bool IsByTable(string label) => label.Contains(TableMark, StringComparison.Ordinal);
+
+    /// <summary>El nombre de una cuenta ya cobrada cuando sus sillas cambian de número al juntarse la mesa.</summary>
+    public static string MovedLabel(string label, int offset) =>
+        label.StartsWith(SeatPrefix, StringComparison.Ordinal) && int.TryParse(label.AsSpan(SeatPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var seat)
+            ? $"{SeatPrefix}{seat + offset}"
+            : label;
 
     /// <summary>
     /// Revisa la propina contra la forma de pago. Al folio va solo el consumo,

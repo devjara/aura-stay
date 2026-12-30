@@ -4,20 +4,24 @@
 @inject TableServiceDesk Desk
 @inject TimeProvider Clock
 @inject ILogger<Tips> Log
-@using AuraStay.Web.Common.Ui.Forms
 
 <PageTitle>Propinas · AuraStay</PageTitle>
 
 <div class="tips-page">
     <header class="tips-heading">
-        <div><span class="tips-kicker">Restaurante · Propinas</span><h1>@(_day == Desk.Today ? "Propinas de hoy" : $"Propinas del {_day.ToString("d 'de' MMMM", Mx)}")</h1><p>@_day.ToString("dddd d 'de' MMMM 'de' yyyy", Mx) · las reparte el encargado.</p></div>
-        <div class="tips-tools"><div class="tips-date"><AppDatePicker Id="tips-day" Label="Día del servicio: hoy" Value="_day" Min="Desk.Today" Max="Desk.Today" Disabled="_busy" ValueChanged="PickDayAsync" /></div><a class="btn btn-outline-primary" href="/restaurant/service"><i class="ti ti-tools-kitchen-2 me-2" aria-hidden="true"></i>Ir a Servicio</a></div>
+        <div><span class="tips-kicker">Restaurante · Propinas</span><h1>@(_tab == HistoryTab ? "Historial de propinas" : _day == Desk.Today ? "Propinas de hoy" : $"Propinas del {_day.ToString("d 'de' MMMM", Mx)}")</h1><p>@(_tab == HistoryTab ? "Lo que dejó cada cuenta y cómo se repartió." : $"{_day.ToString("dddd d 'de' MMMM 'de' yyyy", Mx)} · las reparte el encargado.")</p></div>
+        <div class="tips-tools"><a class="btn btn-primary" href="/restaurant/service"><i class="ti ti-tools-kitchen-2 me-2" aria-hidden="true"></i>Ir a Servicio</a></div>
     </header>
     @if (_error is { } error)
     {
         <div class="alert alert-danger d-flex justify-content-between gap-3" role="alert"><span>@error</span><button type="button" class="btn-close" aria-label="Cerrar el aviso" @onclick="() => _error = null"></button></div>
     }
-    @if (_tips is { } tips)
+    <div class="tips-tabs"><AppTabs TValue="int" Id="tips-tabs" Label="Propinas de hoy e historial" Items="Tabs" Value="_tab" ValueChanged="PickTabAsync" Disabled="_busy" /></div>
+    @if (_tab == HistoryTab)
+    {
+        <TipsHistory />
+    }
+    else if (_tips is { } tips)
     {
         <TipsWorkspace Day="tips" Staff="_staff" Chosen="_chosen" Method="_method" CanPayout="_access.Payout" Busy="_busy" AmountOf="AmountOf" ShareTotal="ShareTotal" AmountErrors="_errors" CashOnHand="_cashOnHand" CashChecked="_cashChecked" Clock="Clock" MethodChanged="PickMethod" PersonToggled="Toggle" AmountChanged="@(change => SetAmount(change.UserId, change.Raw))" Register="RegisterAsync" />
     }
@@ -34,6 +38,9 @@
 @code {
     private static readonly System.Globalization.CultureInfo Mx = System.Globalization.CultureInfo.GetCultureInfo("es-MX");
 
+    private const int TodayTab = 0, HistoryTab = 1;
+
+    private int _tab = TodayTab;
     private (bool View, bool Edit, bool Payout) _access;
     private DateOnly _day;
     private TipDay? _tips;
@@ -49,6 +56,12 @@
     private bool _busy;
     private string? _error;
     private LoadFailure? _failure;
+
+    private IReadOnlyList<TabOption<int>> Tabs =>
+    [
+        new(TodayTab, "Hoy", "ti ti-coins", Id: "tips-today-tab"),
+        new(HistoryTab, "Historial", "ti ti-history", Id: "tips-history-tab", PanelId: _tab == HistoryTab ? "tips-history-panel" : null)
+    ];
 
     private decimal ShareTotal => _chosen.Sum(AmountOf);
 
@@ -86,11 +99,13 @@
         Suggest();
     }
 
-    private async Task PickDayAsync(DateOnly day)
+    private async Task PickTabAsync(int tab)
     {
-        if (_busy || day != Desk.Today || day == _day) return;
-        _day = day;
+        if (_busy || tab == _tab) return;
+        _tab = tab;
         _error = null;
+        if (tab == HistoryTab || _day == Desk.Today) return;
+        _day = Desk.Today;
         try
         {
             await LoadAsync();

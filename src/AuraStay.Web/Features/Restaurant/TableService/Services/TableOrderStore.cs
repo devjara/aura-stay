@@ -22,11 +22,14 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
     public const int MaxNotes = 200;
     public const int MaxQuantity = 20;
 
-    /// <summary>La mesa con su comanda, sus alergias y sus cuentas; <c>null</c> si no es de la propiedad.</summary>
+    /// <summary>
+    /// La mesa con su comanda, sus alergias y sus cuentas; <c>null</c> si no es de la propiedad. Si se juntó con otra, responde la que lleva la comanda.
+    /// </summary>
     public async Task<TableView?> GetAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        return await ReadAsync(db, propertyId, reservationId, ct);
+        var host = await db.RestaurantReservations.AsNoTracking().Where(r => r.Id == reservationId).Select(r => r.JoinedIntoId).FirstOrDefaultAsync(ct);
+        return await ReadAsync(db, propertyId, host ?? reservationId, ct);
     }
 
     /// <summary>Los restaurantes abiertos de la propiedad, por nombre.</summary>
@@ -51,12 +54,12 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
 
         var tables = await db.RestaurantReservations.AsNoTracking()
             .Where(r => r.RestaurantId == restaurantId && r.ReservationDate == day
-                && r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow && r.Status != TableStatus.Waiting
+                && r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow && r.Status != TableStatus.Waiting && r.JoinedIntoId == null
                 && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
             .OrderBy(r => r.TimeSlot).ThenBy(r => r.GuestName)
             .Select(r => new
             {
-                r.Id, r.GuestName, r.PartySize, r.TimeSlot, r.Status, InHouse = r.BookingId != null,
+                r.Id, r.GuestName, r.PartySize, r.TimeSlot, r.Status, r.TableSizes, InHouse = r.BookingId != null,
                 Unit = db.Bookings.IgnoreQueryFilters().Where(b => b.Id == r.BookingId).Select(b => b.Unit!.Name).FirstOrDefault()
             })
             .ToListAsync(ct);
@@ -84,17 +87,23 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             {
                 var own = lines.Where(l => l.RestaurantReservationId == t.Id).ToList();
                 var seats = flags.TryGetValue(t.Id, out var found) ? found : NoFlags();
-                var clashes = own.Count(l => l.State is TableLineState.Pending or TableLineState.InKitchen && l.DishId is { } dish
-                    && DietClash.Find(DietClash.ForSeat(seats, l.Seat), tags.TryGetValue(dish, out var dishTags) ? dishTags : []).Count > 0);
+                var dishes = own.Select(l => new SeatDish(l.Seat, l.State, l.ReadyAtUtc != null,
+                    l.State is TableLineState.Pending or TableLineState.InKitchen && l.DishId is { } dish
+                        && DietClash.Find(DietClash.ForSeat(seats, l.Seat), tags.TryGetValue(dish, out var dishTags) ? dishTags : []).Count > 0,
+                    l.Quantity)).ToList();
                 return new TableSummary(t.Id, t.GuestName, t.PartySize, t.TimeSlot, t.Status, t.InHouse,
                     own.Where(l => l.State == TableLineState.Pending).Sum(l => l.Quantity),
                     own.Where(l => l.State == TableLineState.InKitchen && l.ReadyAtUtc == null).Sum(l => l.Quantity),
                     own.Count > 0 && own.All(l => l.Closed),
                     own.Where(l => l.State == TableLineState.Served).Sum(l => l.Quantity),
-                    clashes,
+                    dishes.Count(d => d.HasClash),
                     own.Where(l => l.State == TableLineState.InKitchen && l.ReadyAtUtc == null).Min(l => l.SentAtUtc),
                     t.Unit,
-                    own.Where(l => l.State == TableLineState.InKitchen && l.ReadyAtUtc != null).Sum(l => l.Quantity));
+                    own.Where(l => l.State == TableLineState.InKitchen && l.ReadyAtUtc != null).Sum(l => l.Quantity))
+                {
+                    TableSizes = t.TableSizes,
+                    Seats = SeatLook.All(t.PartySize, seats, dishes)
+                };
             })
         ];
     }
@@ -211,6 +220,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             GuestName = guest.Name,
             GuestPhone = guest.Phone,
             BookingId = arrival.BookingId,
+            TableSizes = SizesFor(arrival),
             Status = TableStatus.Seated,
             CreatedAtUtc = now.UtcDateTime
         };
@@ -251,6 +261,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             GuestName = guest.Name,
             GuestPhone = guest.Phone,
             BookingId = arrival.BookingId,
+            TableSizes = SizesFor(arrival),
             Status = TableStatus.Waiting,
             CreatedAtUtc = now.UtcDateTime
         });
@@ -309,6 +320,9 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
 
         return (name, TableHistoryStore.Phone(arrival.Phone));
     }
+
+    /// <summary>Las mesas que se juntan para quien llega, si el mesero las dijo.</summary>
+    private static string? SizesFor(Arrival arrival) => arrival.Tables is { } tables ? TableJoinStore.SizesFor(arrival.People, tables) : null;
 
     /// <summary>Saca de la lista de espera a quien ya no quiso esperar.</summary>
     public async Task LeaveAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
@@ -377,7 +391,8 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         var check = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
             .Where(l => l.RestaurantReservationId == reservationId && l.Seat == seat && l.TableCheckId != null && l.Check!.ClosedAtUtc == null)
             .Select(l => l.TableCheckId)
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct)
+            ?? await GroupCheckAsync(db, propertyId, reservationId, seat, ct);
 
         var note = InputSanitizer.Text(notes, MaxNotes) is { Length: > 0 } clean ? clean : null;
         var repeated = await db.TableOrderLines.IgnoreQueryFilters()
@@ -530,14 +545,24 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         return (await ReadAsync(db, propertyId, reservationId, ct))!;
     }
 
-    private static async Task<E.RestaurantReservation> TableAsync(AppDbContext db, Guid propertyId, Guid reservationId, CancellationToken ct) =>
+    /// <summary>La cuenta abierta del grupo de una silla que aún no pedía, cuando unas mesas juntas pagan cada una lo suyo.</summary>
+    private static async Task<Guid?> GroupCheckAsync(AppDbContext db, Guid propertyId, Guid reservationId, int seat, CancellationToken ct)
+    {
+        if (!await db.RestaurantReservations.AnyAsync(r => r.JoinedIntoId == reservationId, ct)) return null;
+
+        var view = (await ReadAsync(db, propertyId, reservationId, ct))!;
+        var group = view.GroupOf(seat);
+        return view.Checks.FirstOrDefault(c => !c.IsClosed && TableCheckRules.IsByTable(c.Label) && c.Seats.Any(s => view.GroupOf(s) == group))?.Id;
+    }
+
+    internal static async Task<E.RestaurantReservation> TableAsync(AppDbContext db, Guid propertyId, Guid reservationId, CancellationToken ct) =>
         await db.RestaurantReservations
             .Where(r => r.Id == reservationId && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
             .FirstOrDefaultAsync(ct)
         ?? throw new InvalidOperationException("Esa mesa no existe.");
 
     /// <summary>Ya se cobró todo lo pedido, también en mesas pagadas antes de que existiera el estado.</summary>
-    private static async Task<bool> IsReleasedAsync(AppDbContext db, Guid propertyId, E.RestaurantReservation table, CancellationToken ct)
+    internal static async Task<bool> IsReleasedAsync(AppDbContext db, Guid propertyId, E.RestaurantReservation table, CancellationToken ct)
     {
         if (table.Status == TableStatus.Released) return true;
 
@@ -604,6 +629,17 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             ? await db.Bookings.IgnoreQueryFilters().AsNoTracking().Where(b => b.Id == stay).Select(b => b.Unit!.Name).FirstOrDefaultAsync(ct)
             : null;
 
-        return new TableView(table.Id, table.RestaurantId, restaurant, table.TimeSlot, unit, table.GuestName, table.PartySize, table.Status, table.BookingId, flags, views, checkViews);
+        var joined = await db.RestaurantReservations.AsNoTracking()
+            .Where(r => r.JoinedIntoId == reservationId)
+            .OrderBy(r => r.JoinedFirstSeat)
+            .Select(r => new SeatedGroup(r.JoinedFirstSeat!.Value, r.PartySize, r.GuestName, r.BookingId,
+                db.Bookings.IgnoreQueryFilters().Where(b => b.Id == r.BookingId).Select(b => b.Unit!.Name).FirstOrDefault()))
+            .ToListAsync(ct);
+
+        return new TableView(table.Id, table.RestaurantId, restaurant, table.TimeSlot, unit, table.GuestName, table.PartySize, table.Status, table.BookingId, flags, views, checkViews)
+        {
+            TableSizes = table.TableSizes,
+            Joined = joined
+        };
     }
 }

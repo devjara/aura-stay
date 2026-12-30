@@ -1,0 +1,18 @@
+<span class="table-glyph" aria-hidden="true">
+    @for (var index = 0; index < Table.Tables.Count; index++)
+    {
+        var (first, last) = TableLayout.Range(Table.Tables, index);
+        var top = (last - first + 2) / 2;
+        <span class="glyph-table" data-round="@(last - first < 2 && Table.Tables.Count == 1 ? "true" : null)" style="--cols: @top" @key="index">
+            <span class="glyph-seats">@for (var n = first; n < first + top; n++) { <i data-state="@StateOf(n)" @key="n"></i> }</span>
+            <span class="glyph-top"></span>
+            <span class="glyph-seats">@for (var n = first + top; n <= last; n++) { <i data-state="@StateOf(n)" @key="n"></i> }</span>
+        </span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public TableSummary Table { get; set; } = default!;
+
+    private SeatState StateOf(int seat) => seat <= Table.Seats.Count ? Table.Seats[seat - 1].State : SeatState.Empty;
+}

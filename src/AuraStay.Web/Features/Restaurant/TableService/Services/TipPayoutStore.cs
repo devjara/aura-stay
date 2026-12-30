@@ -20,10 +20,26 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
     /// <summary>Lo que dejó cada cuenta cerrada del día y lo ya repartido.</summary>
     public async Task<TipDay> DayAsync(Guid propertyId, DateOnly day, CancellationToken ct = default)
     {
+        var (lines, payouts) = await ReadAsync(propertyId, day, day, ct);
+        return new TipDay(day, lines, payouts);
+    }
+
+    /// <summary>Lo mismo entre dos días, dentro de los últimos <see cref="TipRange.MaxDays"/>.</summary>
+    public async Task<TipRange> RangeAsync(Guid propertyId, DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        if (TipRange.Problem(from, to, DateOnly.FromDateTime(clock.GetLocalNow().DateTime)) is { } problem)
+            throw new InvalidOperationException(problem);
+
+        var (lines, payouts) = await ReadAsync(propertyId, from, to, ct);
+        return new TipRange(from, to, [.. lines.Reverse()], [.. payouts.Reverse()]);
+    }
+
+    private async Task<(IReadOnlyList<TipLine> Lines, IReadOnlyList<TipPayoutView> Payouts)> ReadAsync(Guid propertyId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
         await using var db = await factory.CreateDbContextAsync(ct);
 
-        var start = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), clock.LocalTimeZone);
-        var end = TimeZoneInfo.ConvertTimeToUtc(day.AddDays(1).ToDateTime(TimeOnly.MinValue), clock.LocalTimeZone);
+        var start = TimeZoneInfo.ConvertTimeToUtc(from.ToDateTime(TimeOnly.MinValue), clock.LocalTimeZone);
+        var end = TimeZoneInfo.ConvertTimeToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue), clock.LocalTimeZone);
 
         var lines = await (
             from c in db.TableChecks.IgnoreQueryFilters().AsNoTracking()
@@ -37,13 +53,13 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
             .ToListAsync(ct);
 
         var payouts = await db.TipPayouts.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => p.PropertyId == propertyId && p.ServiceDate == day)
+            .Where(p => p.PropertyId == propertyId && p.ServiceDate >= from && p.ServiceDate <= to)
             .OrderBy(p => p.CreatedAtUtc)
             .Select(p => new TipPayoutView(p.Id, p.CreatedAtUtc, p.Method, p.Total, p.CashOutflowId,
                 p.Shares.OrderBy(s => s.Name).Select(s => new TipShare(s.UserId, s.Name, s.Amount)).ToList()))
             .ToListAsync(ct);
 
-        return new TipDay(day, lines, payouts);
+        return (lines, payouts);
     }
 
     /// <summary>

@@ -1,0 +1,18 @@
+<div class="table-stepper" role="group" aria-label="@Label">
+    <button type="button" class="btn btn-light" aria-label="Quitar una mesa" disabled="@(Disabled || Value <= TableLayout.Fewest(People))" @onclick="() => ValueChanged.InvokeAsync(Value - 1)"><i class="ti ti-minus" aria-hidden="true"></i></button>
+    <strong aria-live="polite">@Value<span class="visually-hidden"> @(Value == 1 ? "mesa" : "mesas")</span></strong>
+    <button type="button" class="btn btn-light" aria-label="Agregar una mesa" disabled="@(Disabled || Value >= TableLayout.Most(People))" @onclick="() => ValueChanged.InvokeAsync(Value + 1)"><i class="ti ti-plus" aria-hidden="true"></i></button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public int People { get; set; }
+    [Parameter, EditorRequired] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Lo que conviene saber de cómo quedan repartidos.</summary>
+    public static string Hint(int people, int tables) => TableLayout.Split(people, tables)[0] is > TableLayout.Crowded and var most
+        ? $"Quedan {most} en una mesa: conviene agregar otra."
+        : "Proponemos una mesa por cada 4 personas; puedes cambiarlo.";
+}

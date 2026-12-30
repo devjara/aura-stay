@@ -41,9 +41,9 @@ else
         <div>
             <label class="form-label" for="walkin-people">Personas</label>
             <div class="walkin-people">
-                <button type="button" class="btn btn-light" aria-label="Quitar una persona" disabled="@(Busy || _people <= 1)" @onclick="() => _people--"><i class="ti ti-minus" aria-hidden="true"></i></button>
-                <input id="walkin-people" class="form-control @(Problem is null ? "" : "is-invalid")" type="number" inputmode="numeric" min="1" max="@MaxPeople" aria-describedby="walkin-problem" disabled="@Busy" @bind="_people" @bind:event="oninput" />
-                <button type="button" class="btn btn-light" aria-label="Añadir una persona" disabled="@(Busy || _people >= MaxPeople)" @onclick="() => _people++"><i class="ti ti-plus" aria-hidden="true"></i></button>
+                <button type="button" class="btn btn-light" aria-label="Quitar una persona" disabled="@(Busy || _people <= 1)" @onclick="() => SetPeople(_people - 1)"><i class="ti ti-minus" aria-hidden="true"></i></button>
+                <input id="walkin-people" class="form-control @(Problem is null ? "" : "is-invalid")" type="number" inputmode="numeric" min="1" max="@MaxPeople" aria-describedby="walkin-problem" disabled="@Busy" @bind="_people" @bind:event="oninput" @bind:after="() => _tables = null" />
+                <button type="button" class="btn btn-light" aria-label="Añadir una persona" disabled="@(Busy || _people >= MaxPeople)" @onclick="() => SetPeople(_people + 1)"><i class="ti ti-plus" aria-hidden="true"></i></button>
             </div>
         </div>
     </div>
@@ -71,6 +71,17 @@ else
             </ul>
         }
     </div>
+    @if (IsLarge)
+    {
+        <div class="walkin-tables">
+            <div>
+                <strong>Mesas juntas</strong>
+                <TableStepper Label="Mesas juntas" People="_people" Value="Tables" ValueChanged="tables => _tables = tables" Disabled="Busy" />
+                <span>@TableStepper.Hint(_people, Tables)</span>
+            </div>
+            <TableDrawing Sizes="TableLayout.Split(_people, Tables)" Caption="@($"{_people} personas en {T.Count(Tables, "mesa", "mesas")}")" />
+        </div>
+    }
     @if (Stay?.Reserved is { } reserved)
     {
         <div class="walkin-reserved" role="alert">
@@ -123,6 +134,7 @@ else
     private Guid? _stay;
     private bool _inHouse;
     private int _people = DefaultPeople;
+    private int? _tables;
 
     private string? Problem => _people is < 1 or > MaxPeople
         ? $"Indica cuántas personas llegan, entre 1 y {MaxPeople}."
@@ -154,10 +166,25 @@ else
     /// <summary>Un hospedado llega con las personas de su estancia.</summary>
     private void CountPeople()
     {
+        _tables = null;
         if (Stay is { } stay) _people = Math.Clamp(stay.People, 1, MaxPeople);
     }
 
-    private Arrival Party => _inHouse ? new(_people, null, null, _stay) : new(_people, _name, _phone);
+    private void SetPeople(int people)
+    {
+        _people = people;
+        _tables = null;
+    }
+
+    /// <summary>Ya no caben en una sola mesa.</summary>
+    private bool IsLarge => _people is > TableLayout.Comfortable and <= MaxPeople;
+
+    /// <summary>Las mesas que eligió el mesero o las que se proponen.</summary>
+    private int Tables => _tables ?? TableLayout.Suggest(_people);
+
+    private int? Joined => IsLarge ? Tables : null;
+
+    private Arrival Party => _inHouse ? new(_people, null, null, _stay, Joined) : new(_people, _name, _phone, Tables: Joined);
 
     private bool CanSubmit => !Busy && Room is not null && Problem is null && Missing is null;
 

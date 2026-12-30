@@ -1,0 +1,39 @@
+<div id="@Id" class="d-none d-print-block">
+    <h1 class="fs-18 mb-1">Propinas</h1>
+    <p class="mb-3">@PropertyLine</p>
+    <table class="table table-sm mb-4">
+        <thead><tr><th scope="col">Propinas</th><th scope="col">Terminal</th><th scope="col">Efectivo</th><th scope="col">Repartido</th></tr></thead>
+        <tbody><tr><td>@T.Money(Range.Pool)</td><td>@T.Money(Range.Card)</td><td>@T.Money(Range.Cash)</td><td>@T.Money(Range.PaidOut)</td></tr></tbody>
+    </table>
+    <h2 class="fs-16">Lo que dejó cada cuenta</h2>
+    <table class="table table-sm mb-4">
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Mesa</th><th scope="col">Cuenta</th><th scope="col">Cobró</th><th scope="col" class="text-end">Terminal</th><th scope="col" class="text-end">Efectivo</th></tr></thead>
+        <tbody>
+            @foreach (var line in Range.Lines)
+            {
+                <tr @key="line.CheckId"><td>@T.Moment(line.ClosedAtUtc, Clock)</td><td>@line.Table</td><td>@line.Code</td><td>@line.ServedByName</td><td class="text-end">@T.Money(line.Card)</td><td class="text-end">@T.Money(line.Cash)</td></tr>
+            }
+        </tbody>
+    </table>
+    @if (Range.Payouts.Count > 0)
+    {
+        <h2 class="fs-16">Repartos</h2>
+        <table class="table table-sm">
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Método</th><th scope="col">Quién recibió</th><th scope="col" class="text-end">Total</th></tr></thead>
+            <tbody>
+                @foreach (var payout in Range.Payouts)
+                {
+                    <tr @key="payout.Id"><td>@T.Moment(payout.CreatedAtUtc, Clock)</td><td>@T.Method(payout.Method)</td><td>@T.Shares(payout)</td><td class="text-end">@T.Money(payout.Total)</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public TipRange Range { get; set; } = new(default, default, [], []);
+    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    private string PropertyLine => $"Del {T.Day(Range.From)} al {T.Day(Range.To)}";
+}

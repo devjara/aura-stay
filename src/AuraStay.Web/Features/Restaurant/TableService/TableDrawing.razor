@@ -1,0 +1,108 @@
+<div class="table-drawing" data-joined="@(Sizes.Count > 1 ? "true" : null)" data-many="@(Sizes.Sum(s => (s + 1) / 2) > FewColumns ? "true" : null)" data-preview="@(Live ? null : "true")">
+    <div class="table-drawing-row" role="@(Live ? "group" : "img")" aria-label="@(Live ? "Sillas de la mesa" : Caption)">
+        @for (var index = 0; index < Sizes.Count; index++)
+        {
+            var table = index;
+            var (first, last) = TableLayout.Range(Sizes, table);
+            var top = (Sizes[table] + 1) / 2;
+            <div class="table-module" style="--cols: @top" data-round="@(Sizes.Count == 1 && Sizes[0] <= 2 ? "true" : null)" data-one-side="@(Sizes[table] == top ? "true" : null)" @key="table">
+                <span class="table-top" aria-hidden="true"></span>
+                <div class="table-side">@for (var n = first; n < first + top; n++) { @Seat(n, true) }</div>
+                <div class="table-middle" aria-hidden="true">
+                    @if (Sizes.Count > 1)
+                    {
+                        <span class="table-letter">@(top > 1 ? "Mesa " : "")@TableLayout.Letter(table)</span>
+                    }
+                    else
+                    {
+                        <svg class="table-plant" viewBox="0 0 34 34"><ellipse cx="18" cy="20" rx="13" ry="11" fill="#5b4020" opacity=".18" /><g fill="#5f9a54"><path d="M17 17C9 16 4 11 5 5c7 0 12 5 12 12z" /><path d="M17 17c0-8 4-13 11-13 1 7-4 13-11 13z" fill="#78b168" /><path d="M17 17c8-1 13 2 14 9-7 2-13-2-14-9z" fill="#4c8545" /><path d="M17 17c-1 8-5 12-12 11-1-7 5-11 12-11z" fill="#78b168" /></g><circle cx="17" cy="17" r="5" fill="#efe4d0" stroke="#c9b48f" /></svg>
+                    }
+                </div>
+                @if (last >= first + top)
+                {
+                    <div class="table-side">@for (var n = first + top; n <= last; n++) { @Seat(n, false) }</div>
+                }
+            </div>
+        }
+    </div>
+    @if (Live)
+    {
+        <ul class="table-legend" aria-hidden="true">
+            <li data-state="Empty">Sin pedir o servida</li>
+            <li data-state="Pending">Por mandar</li>
+            <li data-state="Kitchen">En cocina</li>
+            <li data-state="Ready">Lista</li>
+            <li data-state="Clash">Alergia</li>
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>Las sillas por lado que caben con su texto; con más, el dibujo se compacta y usa la leyenda.</summary>
+    private const int FewColumns = 6;
+
+    /// <summary>Las personas de cada mesa física.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<int> Sizes { get; set; } = [];
+
+    /// <summary>Cómo va cada silla; sin ellas se dibujan vacías.</summary>
+    [Parameter] public IReadOnlyList<SeatLook> Looks { get; set; } = [];
+
+    /// <summary>La silla elegida, o cero.</summary>
+    [Parameter] public int Selected { get; set; }
+
+    /// <summary>Las sillas que se están viendo; las demás se atenúan. <c>null</c> son todas.</summary>
+    [Parameter] public (int First, int Last)? Focus { get; set; }
+
+    /// <summary>Cada silla es un botón y dice cómo va.</summary>
+    [Parameter] public bool Live { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string Caption { get; set; } = "Dibujo de la mesa";
+    [Parameter] public EventCallback<int> OnPick { get; set; }
+
+    private SeatLook LookOf(int seat) => seat <= Looks.Count ? Looks[seat - 1] : new(seat, SeatState.Empty, 0, []);
+
+    private bool IsDim(int seat) => Focus is { } focus && (seat < focus.First || seat > focus.Last);
+
+    private RenderFragment Seat(int seat, bool top) => __builder =>
+    {
+        var look = LookOf(seat);
+        if (Live)
+        {
+            <button type="button" class="table-seat" data-side="@(top ? "top" : "bottom")" data-state="@look.State" data-dim="@(IsDim(seat) ? "true" : null)" aria-pressed="@(Selected == seat ? "true" : "false")" aria-label="@look.Description" disabled="@Disabled" @onclick="() => OnPick.InvokeAsync(seat)" @key="seat">
+                <span class="table-pill">@look.Label</span>
+                @Chair(look)
+            </button>
+        }
+        else
+        {
+            <span class="table-seat" data-side="@(top ? "top" : "bottom")" data-state="@look.State" @key="seat">@Chair(look)</span>
+        }
+    };
+
+    private static RenderFragment Chair(SeatLook look) => __builder =>
+    {
+        <span class="table-chair">
+            <svg viewBox="0 0 80 124" aria-hidden="true">
+                <ellipse cx="40" cy="36" rx="35" ry="29" fill="#5b4020" opacity=".13" />
+                <path d="M7 47V29C7 11 20 3 40 3s33 8 33 26v18c0 5-8 5-8 0V31c0-13-9-19-25-19s-25 6-25 19v16c0 5-8 5-8 0z" fill="#d9ab6b" stroke="#a5743a" stroke-width="1.4" />
+                <path d="M11 46V30C11 14 23 7.5 40 7.5S69 14 69 30v16" fill="none" stroke="#f4dcb4" stroke-width="3" stroke-dasharray="2.5 2.5" />
+                <rect class="table-halo" x="14" y="13" width="52" height="47" rx="17" fill="none" stroke-width="5" />
+                <rect class="table-cushion" x="18" y="17" width="44" height="40" rx="14" stroke="#8a6231" stroke-opacity=".45" stroke-width="1.2" />
+                <path d="M25 24c8-3.5 22-3.5 30 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round" />
+                <rect x="10" y="69" width="60" height="43" rx="4" fill="#5b4020" opacity=".16" />
+                <rect x="10" y="67" width="60" height="43" rx="4" fill="#ece3d3" />
+                <rect x="13" y="70" width="54" height="37" rx="2.5" fill="none" stroke="#cdbfa6" stroke-dasharray="2 2" />
+                <circle cx="40" cy="89" r="17" fill="#fffdf8" stroke="#ddd0ba" stroke-width="1.2" />
+                <circle cx="40" cy="89" r="11.5" fill="#fbf6ec" stroke="#e8dcc6" />
+                <path d="M18 78v22M15.5 78v6.5h5V78M62 78v22M62 78c3 2 3 9 0 11" fill="none" stroke="#8d8a83" stroke-width="1.6" stroke-linecap="round" />
+                @if (look.State == SeatState.Served)
+                {
+                    <ellipse cx="38" cy="90" rx="7.5" ry="5.5" fill="#b5673a" /><circle cx="45" cy="85" r="3.5" fill="#5f9a54" /><circle cx="34" cy="84" r="2.5" fill="#e8b04a" />
+                }
+            </svg>
+            <strong aria-hidden="true">@look.Seat</strong>
+            @if (look.Allergies.Count > 0) { <span class="table-allergy" aria-hidden="true">!</span> }
+        </span>
+    };
+}

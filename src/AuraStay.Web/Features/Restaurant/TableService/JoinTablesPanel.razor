@@ -1,0 +1,107 @@
+<section class="join-tables" aria-labelledby="join-tables-title">
+    <header>
+        <h2 id="join-tables-title">Juntar mesas</h2>
+        <p>El grupo se atiende como una sola mesa: una comanda y un total.</p>
+    </header>
+    @if (CanArrange && Others.Count > 0)
+    {
+        <AppTabs TValue="bool" Id="join-tables-tabs" Label="Qué mesas se juntan" Items="Modes" Value="_merging" ValueChanged="merging => _merging = merging" Disabled="Busy" />
+    }
+    <div class="join-tables-body" id="join-tables-body">
+        <div class="join-tables-options">
+            @if (Merging)
+            {
+                <fieldset disabled="@Busy">
+                    <legend>¿Con qué mesas se junta la de @View.GuestName?</legend>
+                    <div class="join-tables-list">
+                        @foreach (var table in Others)
+                        {
+                            var on = _picked.Contains(table.Id);
+                            <button type="button" class="join-tables-choice" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(table.Id)" @key="table.Id">
+                                <TableGlyph Table="table" />
+                                <span><strong>@table.GuestName</strong><span>@T.Count(table.PartySize, "persona", "personas") · @T.Time(table.Time) · @(!table.InHouse ? "Externa" : table.Unit ?? "Hospedada")</span></span>
+                                @if (on) { <i class="ti ti-circle-check" aria-hidden="true"></i> }
+                            </button>
+                        }
+                    </div>
+                </fieldset>
+                <fieldset disabled="@Busy">
+                    <legend>¿Y las cuentas?</legend>
+                    <div class="join-tables-list">
+                        <button type="button" class="join-tables-choice" aria-pressed="@(_oneCheck ? "false" : "true")" @onclick="() => _oneCheck = false"><span><strong>Cada mesa conserva su cuenta</strong><span>Lo pedido hasta ahora sigue con quien lo pidió.</span></span></button>
+                        <button type="button" class="join-tables-choice" aria-pressed="@(_oneCheck ? "true" : "false")" @onclick="() => _oneCheck = true"><span><strong>Una sola cuenta</strong><span>Todo pasa a una cuenta; al cobrar se puede dividir.</span></span></button>
+                    </div>
+                </fieldset>
+            }
+            else if (CanArrange)
+            {
+                <div class="join-tables-count"><strong>Mesas para @T.Count(View.PartySize, "persona", "personas")</strong><TableStepper Label="Mesas juntas" People="View.PartySize" @bind-Value="_tables" Disabled="Busy" /></div>
+            }
+            else
+            {
+                <p class="join-tables-hint">No hay otra mesa sentada para juntar.</p>
+            }
+        </div>
+        <div class="join-tables-preview">
+            <strong aria-live="polite">@Caption</strong>
+            <TableDrawing Sizes="Preview" Caption="@Caption" />
+            <p class="join-tables-hint">@(Merging ? "Las sillas se numeran de corrido y cada platillo sigue con su silla." : TableStepper.Hint(View.PartySize, _tables))</p>
+        </div>
+    </div>
+    <footer>
+        <p role="status">@Problem</p>
+        <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCancel">Cancelar</button>
+        <button type="button" class="btn btn-primary" disabled="@(!CanSave)" @onclick="SaveAsync">@Action</button>
+    </footer>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TableView View { get; set; } = default!;
+
+    /// <summary>Las demás mesas sentadas del restaurante.</summary>
+    [Parameter] public IReadOnlyList<TableSummary> Others { get; set; } = [];
+
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(IReadOnlyList<Guid> Tables, bool OneCheck)> OnJoin { get; set; }
+    [Parameter] public EventCallback<int> OnArrange { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private static readonly TabOption<bool>[] Modes =
+    [
+        new(true, "Con otra mesa", "ti ti-arrows-join", PanelId: "join-tables-body"),
+        new(false, "Más mesas", "ti ti-layout-grid-add", PanelId: "join-tables-body")
+    ];
+
+    private readonly HashSet<Guid> _picked = [];
+    private bool _merging = true;
+    private bool _oneCheck;
+    private int _tables = 1;
+
+    /// <summary>Las mesas que se juntaron ya con gente no se reparten de nuevo.</summary>
+    private bool CanArrange => View.Joined.Count == 0 && TableLayout.Most(View.PartySize) > 1;
+
+    private bool Merging => Others.Count > 0 && (_merging || !CanArrange);
+    private IReadOnlyList<TableSummary> Picked => [.. Others.Where(t => _picked.Contains(t.Id))];
+    private IReadOnlyList<int> Preview => Merging ? [.. View.Tables, .. Picked.SelectMany(t => t.Tables)] : CanArrange ? TableLayout.Split(View.PartySize, _tables) : View.Tables;
+    private int People => View.PartySize + (Merging ? Picked.Sum(t => t.PartySize) : 0);
+    private string Caption => $"{T.Count(People, "persona", "personas")} en {(Preview.Count == 1 ? "una mesa" : $"{Preview.Count} mesas juntas")}";
+
+    private string? Problem => !Merging ? null
+        : People > TableJoinStore.MaxPeople ? $"Juntas pasan de {TableJoinStore.MaxPeople} personas."
+        : Preview.Count > TableLayout.MaxTables ? $"Se juntan hasta {TableLayout.MaxTables} mesas."
+        : null;
+
+    private bool CanSave => !Busy && Problem is null && (Merging ? Picked.Count > 0 : CanArrange && _tables != View.Tables.Count);
+    private string Action => !Merging ? "Guardar mesas" : Picked.Count == 0 ? "Elige otra mesa" : $"Juntar {Picked.Count + 1} mesas";
+
+    protected override void OnInitialized() => _tables = Math.Max(View.Tables.Count, TableLayout.Fewest(View.PartySize));
+
+    private void Toggle(Guid id)
+    {
+        if (!_picked.Remove(id)) _picked.Add(id);
+    }
+
+    private Task SaveAsync() => !CanSave ? Task.CompletedTask
+        : Merging ? OnJoin.InvokeAsync(([View.ReservationId, .. Picked.Select(t => t.Id)], _oneCheck))
+        : OnArrange.InvokeAsync(_tables);
+}

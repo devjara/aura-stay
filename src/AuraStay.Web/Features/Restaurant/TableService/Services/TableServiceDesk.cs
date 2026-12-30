@@ -17,6 +17,7 @@ namespace AuraStay.Web.Features.Restaurant.TableService.Services;
 public sealed class TableServiceDesk(
     TableOrderStore orders,
     TableCheckStore checks,
+    TableJoinStore joins,
     TipPayoutStore tips,
     TableHistoryStore history,
     CashShiftStore cash,
@@ -138,6 +139,20 @@ public sealed class TableServiceDesk(
         await orders.LeaveAsync(PropertyId, reservationId, ct);
     }
 
+    /// <summary>Junta mesas ya sentadas; la primera lleva la comanda de todas.</summary>
+    public async Task<TableView> JoinAsync(IReadOnlyList<Guid> reservations, bool oneCheck, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return Changed(await joins.JoinAsync(PropertyId, reservations, oneCheck, ct));
+    }
+
+    /// <summary>Cambia en cuántas mesas físicas se sienta un grupo.</summary>
+    public async Task<TableView> ArrangeAsync(Guid reservationId, int tables, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return Changed(await joins.ArrangeAsync(PropertyId, reservationId, tables, ct));
+    }
+
     public async Task<TableView> SetFlagsAsync(Guid reservationId, int seat, IReadOnlyCollection<DietFlag> flags, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
@@ -206,6 +221,12 @@ public sealed class TableServiceDesk(
     {
         await RequireAsync(AccessLevel.View, NoViewMessage);
         return await tips.DayAsync(PropertyId, day, ct);
+    }
+
+    public async Task<TipRange> TipRangeAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await tips.RangeAsync(PropertyId, from, to, ct);
     }
 
     /// <summary>

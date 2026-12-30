@@ -379,6 +379,15 @@ public class RestaurantReservation
     public string? DietaryNotes { get; set; }
     public TableStatus Status { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+
+    /// <summary>Cuántas personas van en cada mesa física: <c>4,4,4</c>. <c>null</c> si nadie lo ha dicho.</summary>
+    public string? TableSizes { get; set; }
+
+    /// <summary>La mesa con la que se juntó y que ahora lleva su comanda; <c>null</c> si va por su cuenta.</summary>
+    public Guid? JoinedIntoId { get; set; }
+
+    /// <summary>La silla en la que empieza este grupo dentro de la mesa que lo recibió.</summary>
+    public int? JoinedFirstSeat { get; set; }
 }
 
 /// <summary>Plantilla de mensaje por evento, canal e idioma.</summary>

@@ -18,8 +18,11 @@
         @foreach (var table in Slice.Items)
         {
             <li @key="table.Id"><button type="button" class="service-reservation-card" aria-pressed="@(Selected == table.Id ? "true" : "false")" disabled="@Busy" @onclick="() => OnSelect.InvokeAsync(table.Id)">
-                <span class="service-card-top"><strong>@table.GuestName</strong><span>@T.Time(table.Time)</span></span>
-                <span class="service-card-meta"><span class="service-dot" data-status="@table.Status" aria-hidden="true"></span>@Label(table.Status) · @T.Count(table.PartySize, "persona", "personas") · @Origin(table)</span>
+                <TableGlyph Table="table" />
+                <span class="service-card-text">
+                    <span class="service-card-top"><strong>@table.GuestName</strong><span>@T.Time(table.Time)</span></span>
+                    <span class="service-card-meta"><span class="service-dot" data-status="@table.Status" aria-hidden="true"></span>@Label(table.Status) · @T.Count(table.PartySize, "persona", "personas") · @Origin(table)@(table.Tables.Count > 1 ? $" · {table.Tables.Count} mesas" : "")</span>
+                </span>
                 @if (Chips(table) is { Count: > 0 } chips)
                 {
                     <span class="service-card-chips">@foreach (var (tone, text) in chips) { <span class="service-chip" data-tone="@tone">@text</span> }</span>
