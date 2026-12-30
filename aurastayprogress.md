@@ -11919,4 +11919,4 @@ Pedido por el usuario, en `feature/table-booking-services` junto con el apartado
 - **Muchos platillos:** la comanda ya no alarga la página. Los repetidos suman en su renglón, los renglones son compactos y cada columna se desplaza por dentro, con «Mandar a cocina» y el total siempre a la vista. Quitar baja de uno en uno.
 - «Elige una mesa para atenderla» tiene su ilustración (`table-service.svg`), también pedida en el apartado 200.
 
-**Comprobado:** la suite completa, 2917 pruebas correctas. En el navegador, los colores en claro, oscuro y ancho de teléfono, con platillos de ejemplo pintados solo en la página, y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.
+**Comprobado:** la suite completa, 2786 pruebas correctas. En el navegador, los colores en claro, oscuro y ancho de teléfono, con platillos de ejemplo pintados solo en la página, y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.
