@@ -11,7 +11,7 @@
                     <h2 id="service-guest-name">@View.GuestName</h2>
                     <span class="service-guest-meta">@T.Count(View.PartySize, "persona", "personas") · @Origin</span>
                 </div>
-                <img class="service-guest-art" src="/assets/images/restaurant/table-round.webp" alt="" width="80" height="80" />
+                <img class="service-guest-art" src="/assets/images/restaurant/table-round.webp" alt="" width="56" height="56" />
                 <div class="service-guest-actions">
                     <span class="service-chip" data-tone="@(Seated ? "success" : "info")">@StatusLabel</span>
                     @if (Seated && CanEdit)
@@ -46,12 +46,12 @@
                     <FlagPicker StandardButtons="true" Selected="@SeatFlags(0)" OnToggle="flag => OnToggleFlag.InvokeAsync((0, flag))" Disabled="Busy" />
                 }
                 <div class="service-seat-tabs" role="group" aria-label="Sillas de la mesa">
-                    <button type="button" aria-pressed="@(_tab == 0 ? "true" : "false")" disabled="@Busy" @onclick="() => _tab = 0"><strong>Toda la mesa</strong><span>@T.Count(LiveLines.Count, "platillo", "platillos")</span></button>
+                    <button type="button" aria-pressed="@(_tab == 0 ? "true" : "false")" disabled="@Busy" @onclick="() => _tab = 0"><strong>Toda la mesa</strong><span>@T.Count(LiveLines.Sum(l => l.Quantity), "platillo", "platillos")</span></button>
                     @for (var seat = 1; seat <= View.PartySize; seat++)
                     {
                         var n = seat;
                         var flags = DietClash.ForSeat(View.Flags, n);
-                        <button type="button" aria-pressed="@(_tab == n ? "true" : "false")" disabled="@Busy" @onclick="() => PickTab(n)" @key="n"><strong>Silla @n</strong><span>@T.Count(LiveLines.Count(l => l.Seat == n), "platillo", "platillos")</span>@if (flags.Count > 0) { <span class="service-chip" data-tone="warning">@string.Join(", ", flags.Select(DietClash.Label))</span> }</button>
+                        <button type="button" aria-pressed="@(_tab == n ? "true" : "false")" disabled="@Busy" @onclick="() => PickTab(n)" @key="n"><strong>Silla @n</strong><span>@T.Count(LiveLines.Where(l => l.Seat == n).Sum(l => l.Quantity), "platillo", "platillos")</span>@if (flags.Count > 0) { <span class="service-chip" data-tone="warning">@string.Join(", ", flags.Select(DietClash.Label))</span> }</button>
                     }
                 </div>
                 @if (_tab > 0)
@@ -74,25 +74,24 @@
                 <div class="service-groups">
                     @foreach (var (state, title, empty) in Groups)
                     {
-                        var lines = Visible.Where(l => l.State == state).ToList();
+                        var lines = InState(state);
                         <section class="service-group @(state == TableLineState.Pending && PendingCount > 0 ? "is-due" : null)" data-state="@state" aria-label="@title">
-                            <h3><i class="@StateIcon(state)" aria-hidden="true"></i><span>@title</span> <span>@lines.Count</span></h3>
+                            <h3><i class="@StateIcon(state)" aria-hidden="true"></i><span>@title</span> <span>@lines.Sum(l => l.Quantity)</span></h3>
                             @if (lines.Count == 0) { <p class="service-group-empty">@empty</p> }
-                            <ul class="service-order-lines">
+                            <ul class="service-order-lines" tabindex="@(lines.Count > 0 ? "0" : null)" aria-label="@title">
                                 @foreach (var line in lines)
                                 {
                                     <li class="service-line" data-clash="@(line.HasClash ? "true" : "false")" @key="line.Id">
                                         <div class="service-line-main">
                                             <span class="service-seat-tag">S@(line.Seat)</span>
-                                            <div><strong>@(line.Quantity > 1 ? $"{line.Quantity} × " : "")@line.Name</strong>@if (Note(line) is { } note) { <span>@note</span> }</div>
-                                            <strong class="service-price">@T.Money(line.LineTotal)</strong>
+                                            <div><strong>@(line.Quantity > 1 ? $"{line.Quantity} × " : "")@line.Name</strong><span><b>@T.Money(line.LineTotal)</b>@(Note(line) is { } note ? $" · {note}" : "")</span></div>
                                             @if (CanEdit && line.State == TableLineState.Pending)
                                             {
-                                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Busy" @onclick="() => OnRemove.InvokeAsync(line.Id)">Quitar<span class="visually-hidden"> @line.Name</span></button>
+                                                <button type="button" class="btn btn-outline-danger service-remove" disabled="@Busy" aria-label="@($"Quitar {(line.Quantity > 1 ? "uno de " : "")}{line.Name}")" @onclick="() => OnRemove.InvokeAsync(line.Id)"><i class="@(line.Quantity > 1 ? "ti ti-minus" : "ti ti-x")" aria-hidden="true"></i></button>
                                             }
                                             else if (CanEdit && line.State == TableLineState.InKitchen && ConfirmLine == line.Id)
                                             {
-                                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Busy" @onclick="() => OnServe.InvokeAsync((line, true))">Ya confirmé, servir</button>
+                                                <button type="button" class="btn btn-outline-danger btn-sm service-confirm" disabled="@Busy" @onclick="() => OnServe.InvokeAsync((line, true))">Ya confirmé, servir</button>
                                             }
                                             else if (CanEdit && line.State == TableLineState.InKitchen)
                                             {
@@ -114,7 +113,7 @@
             }
             @if (Seated)
             {
-                <footer class="service-order-footer"><div><span>Total de la mesa · @T.Count(LiveLines.Count, "platillo", "platillos")</span><strong>@T.Money(View.Total)</strong></div><div>
+                <footer class="service-order-footer"><div><span>Total de la mesa · @T.Count(LiveLines.Sum(l => l.Quantity), "platillo", "platillos")</span><strong>@T.Money(View.Total)</strong></div><div>
                     <a class="btn btn-outline-primary" href="@($"/restaurant/checks/{View.ReservationId}")">Ir a la cuenta</a>
                 </div></footer>
             }
@@ -193,7 +192,12 @@
     private int _tab;
     private Guid? _reservation;
     private bool Seated => View.Status == TableStatus.Seated;
-    private int PendingCount => View.Lines.Count(l => l.State == TableLineState.Pending);
+    private int PendingCount => View.Lines.Where(l => l.State == TableLineState.Pending).Sum(l => l.Quantity);
+    /// <summary>Lo último que se pidió va arriba, para verlo entrar sin buscarlo.</summary>
+    private List<TableLineView> InState(TableLineState state) => state == TableLineState.Pending
+        ? [.. Visible.Where(l => l.State == state).OrderByDescending(l => l.CreatedAtUtc)]
+        : [.. Visible.Where(l => l.State == state)];
+
     private int CurrentSeat => Math.Clamp(Seat, 1, Math.Max(1, View.PartySize));
     private string StatusLabel => Seated ? "Sentada" : View.Status == TableStatus.Confirmed ? "Confirmada" : "Por confirmar";
     private string Origin => View.BookingId is null ? "Externa" : View.Unit is { } unit ? $"Hospedada · {unit}" : "Hospedada";

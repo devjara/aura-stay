@@ -109,7 +109,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeProvider.System.LocalTimeZone));
         var summary = Assert.Single(await Orders.TablesAsync(Property, _restaurant, today));
-        Assert.Equal((0, 3, 0, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
+        Assert.Equal((0, 4, 0, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
         Assert.NotNull(summary.OldestSentUtc);
 
         view = await Orders.ServeKitchenAsync(Property, table.ReservationId);
@@ -117,7 +117,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal(2, view.Lines.Count(l => l.State == TableLineState.Served));
 
         summary = Assert.Single(await Orders.TablesAsync(Property, _restaurant, today));
-        Assert.Equal((0, 1, 2, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
+        Assert.Equal((0, 1, 3, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
         Assert.False(summary.AllServed);
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.ServeAsync(Property, clash.Id, confirmClash: false));
@@ -125,6 +125,38 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
 
         view = await Orders.ServeAsync(Property, clash.Id, confirmClash: true);
         Assert.All(view.Lines, l => Assert.Equal(TableLineState.Served, l.State));
+    }
+
+    /// <summary>
+    /// Pedir lo mismo para la misma silla suma en su renglón, salvo que cambie la
+    /// nota o la silla, o que ya se haya mandado. Quitar baja de uno en uno.
+    /// </summary>
+    [Fact]
+    public async Task Repeating_a_dish_adds_to_its_line_until_it_is_sent()
+    {
+        var dish = await DishAsync("Tacos", 150m);
+        var table = (await Orders.WalkInAsync(Property, _restaurant, 2, "Familia Soto")).ReservationId;
+
+        await Orders.AddLineAsync(Property, table, 1, dish, 1, null, null);
+        var view = await Orders.AddLineAsync(Property, table, 1, dish, 1, null, null);
+        Assert.Equal(2, Assert.Single(view.Lines).Quantity);
+
+        await Orders.AddLineAsync(Property, table, 1, dish, 1, "sin cebolla", null);
+        view = await Orders.AddLineAsync(Property, table, 2, dish, 1, null, null);
+        Assert.Equal(3, view.Lines.Count);
+        Assert.Equal(600m, view.Total);
+
+        var repeated = view.Lines.Single(l => l.Quantity == 2).Id;
+        view = await Orders.RemoveLineAsync(Property, repeated);
+        Assert.Equal(1, view.Lines.Single(l => l.Id == repeated).Quantity);
+
+        await Orders.SendToKitchenAsync(Property, table);
+        view = await Orders.AddLineAsync(Property, table, 1, dish, 1, null, null);
+        Assert.Equal(1, view.Lines.Single(l => l.State == TableLineState.Pending).Quantity);
+        Assert.Equal(4, view.Lines.Count);
+
+        view = await Orders.AddLineAsync(Property, table, 1, dish, 20, null, null);
+        Assert.Equal([1, 20], view.Lines.Where(l => l.State == TableLineState.Pending).Select(l => l.Quantity).Order());
     }
 
     /// <summary>

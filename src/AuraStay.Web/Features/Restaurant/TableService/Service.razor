@@ -28,7 +28,7 @@
         <KpiGrid Label="Pulso del turno">
             @foreach (var figure in ShiftPulse.From(VisibleTables, Desk.UtcNow))
             {
-                <KpiCard @key="figure.Key" Label="@figure.Label" Icon="@PulseIcon(figure.Key)" Tone="@PulseTone(figure)" Value="@figure.Value.ToString("N0")" Period="@(_turn is { } turn ? $"Turno {T.Time(turn)}" : "Hoy")" Attention="@(figure.Key == "clash" && figure.Value > 0 ? "Revisar" : null)" Caption="@figure.Hint" />
+                <KpiCard @key="figure.Key" Label="@figure.Label" Icon="@PulseIcon(figure.Key)" Tone="@PulseTone(figure)" Value="@figure.Value.ToString("N0")" Period="@(_turn is { } turn ? $"Turno {T.Time(turn)}" : "Hoy")" Caption="@figure.Hint" />
             }
         </KpiGrid>
         <div class="service-mobile-table-select"><label for="service-table-mobile">Mesa del turno</label><select id="service-table-mobile" class="form-select" value="@(_view?.ReservationId.ToString() ?? "")" disabled="@_busy" @onchange="PickTableAsync"><option value="">Elige una mesa</option>@foreach (var table in VisibleTables) { <option value="@table.Id">@table.GuestName · @T.Count(table.PartySize, "persona", "personas") · @TableOrigin(table)</option> }</select></div>

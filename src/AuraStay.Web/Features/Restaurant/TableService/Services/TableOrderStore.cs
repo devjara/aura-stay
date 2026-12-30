@@ -61,7 +61,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         var ids = tables.Select(t => t.Id).ToList();
         var lines = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
             .Where(l => l.PropertyId == propertyId && ids.Contains(l.RestaurantReservationId) && l.State != TableLineState.Cancelled)
-            .Select(l => new { l.RestaurantReservationId, l.Seat, l.DishId, l.State, l.SentAtUtc, Closed = l.Check != null && l.Check.ClosedAtUtc != null })
+            .Select(l => new { l.RestaurantReservationId, l.Seat, l.DishId, l.State, l.Quantity, l.SentAtUtc, Closed = l.Check != null && l.Check.ClosedAtUtc != null })
             .ToListAsync(ct);
 
         var flags = (await db.ReservationDietFlags.AsNoTracking().Where(f => ids.Contains(f.RestaurantReservationId)).ToListAsync(ct))
@@ -84,10 +84,10 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
                 var clashes = own.Count(l => l.State is TableLineState.Pending or TableLineState.InKitchen && l.DishId is { } dish
                     && DietClash.Find(DietClash.ForSeat(seats, l.Seat), tags.TryGetValue(dish, out var dishTags) ? dishTags : []).Count > 0);
                 return new TableSummary(t.Id, t.GuestName, t.PartySize, t.TimeSlot, t.Status, t.InHouse,
-                    own.Count(l => l.State == TableLineState.Pending),
-                    own.Count(l => l.State == TableLineState.InKitchen),
+                    own.Where(l => l.State == TableLineState.Pending).Sum(l => l.Quantity),
+                    own.Where(l => l.State == TableLineState.InKitchen).Sum(l => l.Quantity),
                     own.Count > 0 && own.All(l => l.Closed),
-                    own.Count(l => l.State == TableLineState.Served),
+                    own.Where(l => l.State == TableLineState.Served).Sum(l => l.Quantity),
                     clashes,
                     own.Where(l => l.State == TableLineState.InKitchen).Min(l => l.SentAtUtc),
                     t.Unit);
@@ -201,7 +201,8 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
 
     /// <summary>
     /// Anota un platillo en una silla, por mandar. Si choca con su alergia no
-    /// se impide: la pantalla avisa y el mesero confirma con el comensal.
+    /// se impide: la pantalla avisa y el mesero confirma con el comensal. El mismo
+    /// platillo repetido para la misma silla suma en su renglón.
     /// </summary>
     public async Task<TableView> AddLineAsync(Guid propertyId, Guid reservationId, int seat, Guid dishId, int quantity, string? notes,
         Guid? waiterId, CancellationToken ct = default)
@@ -231,6 +232,23 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             .Select(l => l.TableCheckId)
             .FirstOrDefaultAsync(ct);
 
+        var note = InputSanitizer.Text(notes, MaxNotes) is { Length: > 0 } clean ? clean : null;
+        var repeated = await db.TableOrderLines.IgnoreQueryFilters()
+            .Where(l => l.RestaurantReservationId == reservationId && l.PropertyId == propertyId && l.State == TableLineState.Pending
+                && l.Seat == seat && l.DishId == dish.Id && l.UnitPrice == dish.Price && l.Notes == note && l.TableCheckId == check
+                && l.CreatedByUserId == waiterId && l.Quantity + quantity <= MaxQuantity)
+            .OrderBy(l => l.CreatedAtUtc)
+            .Select(l => (Guid?)l.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (repeated is { } same && await db.TableOrderLines.IgnoreQueryFilters()
+                .Where(l => l.Id == same && l.State == TableLineState.Pending && l.Quantity + quantity <= MaxQuantity)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.Quantity, l => l.Quantity + quantity), ct) > 0)
+        {
+            await tx.CommitAsync(ct);
+            return (await ReadAsync(db, propertyId, reservationId, ct))!;
+        }
+
         db.TableOrderLines.Add(new E.TableOrderLine
         {
             Id = Guid.CreateVersion7(),
@@ -242,7 +260,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             UnitPrice = dish.Price,
             Quantity = quantity,
             State = TableLineState.Pending,
-            Notes = InputSanitizer.Text(notes, MaxNotes) is { Length: > 0 } clean ? clean : null,
+            Notes = note,
             TableCheckId = check,
             CreatedAtUtc = clock.GetUtcNow().UtcDateTime,
             CreatedByUserId = waiterId
@@ -253,7 +271,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         return (await ReadAsync(db, propertyId, reservationId, ct))!;
     }
 
-    /// <summary>Quita un platillo que todavía no se mandó a cocina.</summary>
+    /// <summary>Quita un platillo que todavía no se mandó a cocina; si hay varios iguales, uno a la vez.</summary>
     public async Task<TableView> RemoveLineAsync(Guid propertyId, Guid lineId, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
@@ -262,8 +280,15 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         if (line.State != TableLineState.Pending)
             throw new InvalidOperationException("Solo se quita lo que no se ha mandado a cocina.");
 
-        db.TableOrderLines.Remove(line);
-        await db.SaveChangesAsync(ct);
+        var reduced = await db.TableOrderLines.IgnoreQueryFilters()
+            .Where(l => l.Id == lineId && l.State == TableLineState.Pending && l.Quantity > 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.Quantity, l => l.Quantity - 1), ct);
+
+        if (reduced == 0)
+        {
+            db.TableOrderLines.Remove(line);
+            await db.SaveChangesAsync(ct);
+        }
 
         return (await ReadAsync(db, propertyId, line.RestaurantReservationId, ct))!;
     }

@@ -124,7 +124,7 @@
                 {
                     var draft = DraftOf(check);
                     var lines = view.Lines.Where(l => l.CheckId == check.Id && l.State != TableLineState.Cancelled).ToList();
-                    var unserved = lines.Count(l => l.State != TableLineState.Served);
+                    var unserved = lines.Where(l => l.State != TableLineState.Served).Sum(l => l.Quantity);
                     var tip = TipOf(check, draft);
                     <section class="ts-card checks-bill" aria-label="@check.Label" @key="check.Id">
                         <div class="ts-row-between">
