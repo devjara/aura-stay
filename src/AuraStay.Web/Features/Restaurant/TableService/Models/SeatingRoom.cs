@@ -48,7 +48,9 @@ public sealed record SeatingRoom(string Venue, TimeOnly? Seating, int Max, int S
     /// <summary>Tiene sentido esperar: hoy todavía se reciben mesas y el grupo cabe en el restaurante.</summary>
     public bool CanWait(int people) => (IsOpen || Opens is not null) && people <= Max;
 
-    /// <summary>Cuenta las mesas del horario en curso con la misma regla que las reservas de mesa.</summary>
+    /// <summary>
+    /// Cuenta toda mesa sentada hoy, llegara a la hora que llegara, hasta que se libere; y las reservas por llegar del horario en curso.
+    /// </summary>
     public static SeatingRoom At(Venue venue, DateTime now, IEnumerable<SeatedParty> day)
     {
         var time = TimeOnly.FromDateTime(now);
@@ -58,11 +60,11 @@ public sealed record SeatingRoom(string Venue, TimeOnly? Seating, int Max, int S
         if (closed is not null || SlotPlan.SlotOf(slots, time) is not { } seating)
             return new(venue.Name, null, venue.MaxCapacityPerSlot, 0, 0, slots.Where(s => s > time).Cast<TimeOnly?>().FirstOrDefault(), closed) { Notice = NoticeFor(venue, now, closed is not null) };
 
-        var current = day.Where(p => SlotPlan.SlotOf(slots, p.Time) == seating).ToList();
+        var parties = day.ToList();
 
         return new(venue.Name, seating, venue.MaxCapacityPerSlot,
-            current.Where(p => p.Status is TableStatus.Seated).Sum(p => p.People),
-            current.Where(p => p.Status is TableStatus.Pending or TableStatus.Confirmed).Sum(p => p.People));
+            parties.Where(p => p.Status is TableStatus.Seated).Sum(p => p.People),
+            parties.Where(p => p.Status is TableStatus.Pending or TableStatus.Confirmed && SlotPlan.SlotOf(slots, p.Time) == seating).Sum(p => p.People));
     }
 
     private static SeatingNotice NoticeFor(Venue venue, DateTime now, bool closed)

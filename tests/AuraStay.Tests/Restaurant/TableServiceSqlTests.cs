@@ -186,7 +186,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     }
 
     /// <summary>
-    /// Sin reserva también se respeta el cupo: cuentan los sentados y los reservados del horario en curso, no los de otra hora.
+    /// Sin reserva también se respeta el cupo: cuentan los reservados del horario en curso y todos los sentados, que a la hora siguiente siguen ocupando.
     /// </summary>
     [Fact]
     public async Task A_walk_in_only_takes_the_seats_that_are_left()
@@ -209,6 +209,10 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal("Quedan 10 lugares y son 11.", refusal.Message);
         await orders.WalkInAsync(Property, _restaurant, new(10, "Prueba"));
         Assert.Equal(0, (await orders.RoomAsync(Property, _restaurant)).Free);
+
+        clock.Advance(TimeSpan.FromHours(2));
+        room = await orders.RoomAsync(Property, _restaurant);
+        Assert.Equal((new TimeOnly(22, 0), 15, 0, 25), (room.Seating, room.Seated, room.Expected, room.Free));
 
         E.RestaurantReservation Reserved(TimeOnly time, int people, TableStatus status = TableStatus.Confirmed) => new()
         {

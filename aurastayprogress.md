@@ -11920,3 +11920,13 @@ Pedido por el usuario, en `feature/table-booking-services` junto con el apartado
 - «Elige una mesa para atenderla» tiene su ilustración (`table-service.svg`), también pedida en el apartado 200.
 
 **Comprobado:** la suite completa, 2786 pruebas correctas. En el navegador, los colores en claro, oscuro y ancho de teléfono, con platillos de ejemplo pintados solo en la página, y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.
+
+## 209. Mesa sentada resta lugares hasta que paga · Claude · 29 de diciembre de 2026
+
+En `feature/seated-tables-capacity`, desde `develop` tras el PR #62.
+
+- **Corregido:** al cambiar de hora, una mesa que seguía comiendo dejaba de contar y se podía sentar a más gente de la que cabe. Ahora resta lugares hasta que se paga o se cancela.
+- La misma regla vale en «Sentar sin reserva», en el aforo y la agenda de Mesas y al reservar para la hora en curso. Las horas que faltan no cambian.
+- Mesas lo explica: «5 siguen de otra hora».
+
+**Comprobado:** la suite completa, 2787 pruebas correctas. En el navegador, con las mesas de hoy: a las 20:18 Brasa & Mar decía 5 sentados y 43 de 48 libres en Servicio y en Mesas, y las 20:30 y 21:30 seguían en 48.

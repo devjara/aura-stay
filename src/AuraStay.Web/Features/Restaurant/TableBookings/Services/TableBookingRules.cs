@@ -98,28 +98,31 @@ public static class TableBookingRules
             DietaryAlerts: active.Count(r => r.HasDietaryNotes));
     }
 
-    /// <summary>El cupo de cada horario de un restaurante en una fecha.</summary>
-    public static IReadOnlyList<SlotCapacity> Slots(Venue venue, DateOnly date, IEnumerable<TableBooking> venueDay)
+    /// <summary>El cupo de cada horario de un restaurante en una fecha. <paramref name="now"/> es la hora que es, o <c>null</c> si la fecha no es hoy.</summary>
+    public static IReadOnlyList<SlotCapacity> Slots(Venue venue, DateOnly date, IEnumerable<TableBooking> venueDay, TimeOnly? now)
     {
         var plan = SlotPlan.For(venue, date);
         var hours = plan.Select(s => s.Slot).ToList();
-        var taken = venueDay.Where(r => r.IsActive).ToLookup(r => SlotPlan.SlotOf(hours, r.Slot), r => r.PartySize);
+        var active = venueDay.Where(r => r.IsActive).ToList();
+        var taken = active.ToLookup(r => SlotPlan.SlotOf(hours, r.Slot), r => r.PartySize);
+        int StayingAt(TimeOnly seating) => active.Where(r => SlotPlan.StaysInto(hours, seating, r.Slot, r.Status, now)).Sum(r => r.PartySize);
 
         return
         [
-            .. plan.Select(s => new SlotCapacity(
-                s.Slot,
-                s.Service,
-                taken[s.Slot].Sum(),
-                venue.MaxCapacityPerSlot))
+            .. plan.Select(s => (Seating: s, Staying: StayingAt(s.Slot))).Select(s => new SlotCapacity(
+                s.Seating.Slot,
+                s.Seating.Service,
+                taken[s.Seating.Slot].Sum() + s.Staying,
+                venue.MaxCapacityPerSlot,
+                s.Staying))
         ];
     }
 
     /// <summary>La tarjeta de ocupación de un restaurante en una fecha.</summary>
-    public static VenueOccupancy Occupancy(Venue venue, VenueLook look, DateOnly date, IReadOnlyList<TableBooking> day)
+    public static VenueOccupancy Occupancy(Venue venue, VenueLook look, DateOnly date, IReadOnlyList<TableBooking> day, TimeOnly? now)
     {
         var mine = day.Where(r => r.VenueId == venue.Id).ToList();
-        var slots = Slots(venue, date, mine);
+        var slots = Slots(venue, date, mine, now);
         var active = mine.Where(r => r.IsActive).ToList();
 
         return new VenueOccupancy(

@@ -43,6 +43,10 @@ public sealed class TableBookingService(
     /// </summary>
     public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Now);
 
+    /// <summary>La hora que es, si la fecha es hoy.</summary>
+    private static TimeOnly? ClockOn(DateOnly date) =>
+        DateTime.Now is var now && DateOnly.FromDateTime(now) == date ? TimeOnly.FromDateTime(now) : null;
+
     /// <summary>Los restaurantes activos: en uno apagado no se sienta a nadie.</summary>
     public async Task<IReadOnlyList<Venue>> VenuesAsync()
     {
@@ -93,7 +97,7 @@ public sealed class TableBookingService(
         var catalog = await MenuService.LoadVenuesAsync(db);
         var day = await DayAsync(date);
 
-        return [.. catalog.Where(v => v.IsActive).Select(v => TableBookingRules.Occupancy(v, VenueLook.Of(v, catalog), date, day))];
+        return [.. catalog.Where(v => v.IsActive).Select(v => TableBookingRules.Occupancy(v, VenueLook.Of(v, catalog), date, day, ClockOn(date)))];
     }
 
     /// <summary>
@@ -107,7 +111,7 @@ public sealed class TableBookingService(
             return [];
 
         var day = await DayAsync(date);
-        return TableBookingRules.Slots(venue, date, day.Where(r => r.VenueId == venueId && r.Id != excluding));
+        return TableBookingRules.Slots(venue, date, day.Where(r => r.VenueId == venueId && r.Id != excluding), ClockOn(date));
     }
 
     /// <summary>Las estancias en curso en la fecha, para el desplegable.</summary>
@@ -182,9 +186,10 @@ public sealed class TableBookingService(
                             && r.ReservationDate == booking.Date
                             && r.Id != booking.Id
                             && (r.Status == TableStatus.Pending || r.Status == TableStatus.Confirmed || r.Status == TableStatus.Seated))
-                .Select(r => new { r.TimeSlot, r.PartySize })
+                .Select(r => new { r.TimeSlot, r.PartySize, r.Status })
                 .ToListAsync();
-            var taken = seated.Where(r => SlotPlan.SlotOf(hours, r.TimeSlot) == seating).Sum(r => r.PartySize);
+            var now = ClockOn(booking.Date);
+            var taken = seated.Where(r => SlotPlan.SlotOf(hours, r.TimeSlot) == seating || SlotPlan.StaysInto(hours, seating, r.TimeSlot, r.Status, now)).Sum(r => r.PartySize);
 
             var remaining = Math.Max(0, venue.MaxCapacityPerSlot - taken);
 

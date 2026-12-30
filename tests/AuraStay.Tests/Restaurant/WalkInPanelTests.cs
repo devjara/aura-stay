@@ -20,22 +20,24 @@ public sealed class WalkInPanelTests
     private static readonly Venue Restaurant = new(Guid.NewGuid(), "Brasa", "Parrilla", "", 20, null, true,
         [new(MealTags.Dinner, [DayOfWeek.Tuesday], new(18, 30), new(23, 0))], false);
 
-    /// <summary>Solo cuenta el horario en curso: sentados por un lado y reservados por llegar por otro.</summary>
+    /// <summary>Quien sigue sentado ocupa lugar aunque llegara antes; de las reservas por llegar solo cuentan las del horario en curso.</summary>
     [Fact]
-    public void The_room_counts_only_the_seating_under_way()
+    public void The_room_counts_everyone_still_seated_and_the_arrivals_of_now()
     {
         var room = SeatingRoom.At(Restaurant, Tuesday,
         [
             new(new(19, 30), 6, TableStatus.Confirmed),
             new(new(19, 52), 4, TableStatus.Seated),
-            new(new(18, 30), 9, TableStatus.Seated),
+            new(new(18, 30), 3, TableStatus.Seated),
+            new(new(18, 30), 9, TableStatus.Released),
+            new(new(18, 30), 9, TableStatus.Confirmed),
             new(new(20, 30), 9, TableStatus.Pending),
             new(new(19, 30), 9, TableStatus.Cancelled)
         ]);
 
-        Assert.Equal((new TimeOnly(19, 30), 4, 6, 10), (room.Seating, room.Seated, room.Expected, room.Free));
-        Assert.Null(room.Refuse(10));
-        Assert.Equal("Quedan 10 lugares y son 11.", room.Refuse(11));
+        Assert.Equal((new TimeOnly(19, 30), 7, 6, 7), (room.Seating, room.Seated, room.Expected, room.Free));
+        Assert.Null(room.Refuse(7));
+        Assert.Equal("Quedan 7 lugares y son 8.", room.Refuse(8));
     }
 
     /// <summary>Fuera de horario no se sienta a nadie, y se dice por qué. Solo se espera si hoy todavía abre.</summary>

@@ -31,6 +31,10 @@
                             <span class="occupancy-meter" aria-hidden="true"><span style="height: @slot.Percent%"></span></span>
                             <span class="occupancy-free">@(slot.IsFull ? "Lleno" : slot.Remaining == 1 ? "Queda 1" : $"Quedan {slot.Remaining}")</span>
                             <span class="occupancy-used">@slot.Booked de @slot.Max</span>
+                            @if (slot.StayingLabel is { } staying)
+                            {
+                                <span class="occupancy-used">@staying</span>
+                            }
                             <button type="button" class="btn btn-light" disabled="@(past || slot.IsFull || !CanEdit)" aria-label="@($"Reservar a las {hour}")"
                                     @onclick="() => OnReserve.InvokeAsync((Venue.VenueId, slot.Slot))">@(past ? "Ya pasó" : slot.IsFull ? "Sin lugar" : "Reservar")</button>
                         </div>

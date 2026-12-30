@@ -77,8 +77,11 @@ public sealed record TableBooking(
 /// <summary>
 /// El cupo de un horario concreto en un restaurante.
 /// </summary>
-public sealed record SlotCapacity(TimeOnly Slot, CategoryTag Service, int Booked, int Max)
+public sealed record SlotCapacity(TimeOnly Slot, CategoryTag Service, int Booked, int Max, int Staying = 0)
 {
+    /// <summary>«5 siguen de otra hora», o <c>null</c> si nadie. Ya van contados en <c>Booked</c>.</summary>
+    public string? StayingLabel => Staying == 0 ? null : Staying == 1 ? "1 sigue de otra hora" : $"{Staying} siguen de otra hora";
+
     /// <summary>Lugares que quedan. Nunca negativo.</summary>
     public int Remaining => Math.Max(0, Max - Booked);
 
@@ -303,6 +306,12 @@ public static class SlotPlan
         var started = slots.Where(s => s <= time && time - s < Step).ToList();
         return started.Count == 0 ? null : started.Max();
     }
+
+    /// <summary>
+    /// Una mesa sentada en otro horario ocupa lugar también en el que está en curso, hasta que se libere. En los que no han empezado no cuenta.
+    /// </summary>
+    public static bool StaysInto(IReadOnlyList<TimeOnly> slots, TimeOnly seating, TimeOnly time, TableStatus status, TimeOnly? now) =>
+        status == TableStatus.Seated && now is { } clock && SlotOf(slots, clock) == seating && SlotOf(slots, time) != seating;
 
     /// <summary>A qué servicio pertenece una hora en este restaurante.</summary>
     public static CategoryTag? ServiceAt(Venue venue, TimeOnly slot) =>

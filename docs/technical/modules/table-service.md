@@ -44,7 +44,7 @@ Todos están en [`Features/Restaurant/TableService/Services/`](../../../src/Aura
 
 #### `RoomAsync()`, `WalkInAsync()`, `WaitAsync()` y `LeaveAsync()`
 
-Los lugares son los del restaurante por horario (`MaxCapacityPerSlot`) menos las mesas pendientes, confirmadas y sentadas del horario en curso, con la misma regla de Reservas de mesa (`SlotPlan.SlotOf`). `WalkInAsync` lo vuelve a contar con el turno `DbLocks.Seats` tomado: hasta el 29 de diciembre de 2026 sentaba sin mirar el cupo.
+Los lugares son los del restaurante por horario (`MaxCapacityPerSlot`) menos las mesas pendientes y confirmadas del horario en curso (`SlotPlan.SlotOf`) y **toda mesa sentada hoy**, llegara a la hora que llegara, hasta que se libere. `WalkInAsync` lo vuelve a contar con el turno `DbLocks.Seats` tomado: hasta el 29 de diciembre de 2026 sentaba sin mirar el cupo.
 
 **Fuera de horario no se sienta a nadie** (desde el 29 de diciembre de 2026), hospedado o no: ni sin reserva, ni desde la espera, ni una reserva, y tampoco desde Reservas de mesa (`TableBookingService.TransitionAsync`). `SeatingRoom.ClosedReason` dice si no tiene horario hoy, si todavía no abre o si ya cerró. Una reserva que llega tarde sí se sienta mientras el restaurante no cierre; sin reserva, solo hasta el último horario.
 
@@ -57,7 +57,7 @@ Los lugares son los del restaurante por horario (`MaxCapacityPerSlot`) menos las
 - Mientras espera no ocupa cupo ni aparece como mesa en Servicio, Reservas de mesa ni el panel.
 - La lista es del día: al siguiente empieza vacía.
 
-El cupo no descuenta la mesa sentada en una hora anterior que siga ocupada, porque el cupo del restaurante es por horario.
+La mesa sentada en una hora anterior sigue restando lugares hasta que se paga o se cancela. Hasta el 29 de diciembre de 2026 dejaba de contar al cambiar de horario y se podía sentar a más gente de la que cabe.
 
 #### `ReadAsync()`
 
