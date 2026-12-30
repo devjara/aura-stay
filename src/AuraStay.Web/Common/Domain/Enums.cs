@@ -156,7 +156,10 @@ public enum TableStatus
     Confirmed,
     Seated,
     Cancelled,
-    NoShow
+    NoShow,
+
+    /// <summary>Llegó sin reserva y espera lugar. No ocupa cupo.</summary>
+    Waiting
 }
 
 /// <summary>Qué es cada bulto que se recibe en el guardaequipaje.</summary>

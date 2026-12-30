@@ -48,7 +48,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
 
         var tables = await db.RestaurantReservations.AsNoTracking()
             .Where(r => r.RestaurantId == restaurantId && r.ReservationDate == day
-                && r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow
+                && r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow && r.Status != TableStatus.Waiting
                 && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
             .OrderBy(r => r.TimeSlot).ThenBy(r => r.GuestName)
             .Select(r => new
@@ -111,15 +111,36 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
     /// <summary>Sienta una mesa reservada.</summary>
     public async Task<TableView> SeatAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
     {
+        var now = clock.GetLocalNow();
         await using var db = await factory.CreateDbContextAsync(ct);
+        var restaurantId = (await TableAsync(db, propertyId, reservationId, ct)).RestaurantId;
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Seats(restaurantId, DateOnly.FromDateTime(now.DateTime)), ct);
         var table = await TableAsync(db, propertyId, reservationId, ct);
+        await db.Entry(table).ReloadAsync(ct);
 
         if (table.Status is TableStatus.Cancelled or TableStatus.NoShow)
             throw new InvalidOperationException("Esa mesa está cancelada o no llegó: no se puede sentar.");
 
-        table.Status = TableStatus.Seated;
-        await db.SaveChangesAsync(ct);
+        if (table.Status != TableStatus.Seated)
+        {
+            var room = await RoomAsync(db, propertyId, restaurantId, now.DateTime, ct);
 
+            if (room.Closed is { } closed)
+                throw new InvalidOperationException($"{closed} No se puede sentar.");
+
+            if (table.Status == TableStatus.Waiting)
+            {
+                if (room.RefuseWaiting(table.PartySize) is { } refusal)
+                    throw new InvalidOperationException(refusal);
+
+                table.TimeSlot = new TimeOnly(now.Hour, now.Minute);
+            }
+
+            table.Status = TableStatus.Seated;
+            await db.SaveChangesAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
         return (await ReadAsync(db, propertyId, reservationId, ct))!;
     }
 
@@ -144,11 +165,17 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             .Select(r => new SeatedParty(r.TimeSlot, r.PartySize, r.Status))
             .ToListAsync(ct);
 
-        return SeatingRoom.At(MenuService.ToModel(restaurant, true), now, day);
+        var queue = await db.RestaurantReservations.AsNoTracking()
+            .Where(r => r.RestaurantId == restaurantId && r.ReservationDate == today && r.Status == TableStatus.Waiting)
+            .OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.Id)
+            .Select(r => new WaitingParty(r.Id, r.GuestName, r.PartySize, r.CreatedAtUtc))
+            .ToListAsync(ct);
+
+        return SeatingRoom.At(MenuService.ToModel(restaurant, true), now, day) with { Queue = queue };
     }
 
     /// <summary>
-    /// Sienta a quien llega sin reserva, si hay lugar: se le crea su reserva de mesa, ya
+    /// Sienta a quien llega sin reserva, si está abierto, hay lugar y nadie espera antes: se le crea su reserva de mesa, ya
     /// sentada, para el turno de ahora.
     /// </summary>
     public async Task<TableView> WalkInAsync(Guid propertyId, Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
@@ -181,6 +208,53 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
 
         log.LogInformation("Mesa sin reserva de {Party} sentada en el restaurante {RestaurantId}.", partySize, restaurantId);
         return (await ReadAsync(db, propertyId, table.Id, ct))!;
+    }
+
+    /// <summary>Apunta en la lista de espera a quien llega y todavía no se puede sentar.</summary>
+    public async Task WaitAsync(Guid propertyId, Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    {
+        if (partySize is < 1 or > 40)
+            throw new InvalidOperationException("Indica cuántas personas llegan, entre 1 y 40.");
+
+        if (InputSanitizer.Text(guestName, 150) is not { Length: > 0 } name)
+            throw new InvalidOperationException("Escribe a nombre de quién espera la mesa.");
+
+        var now = clock.GetLocalNow();
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Seats(restaurantId, DateOnly.FromDateTime(now.DateTime)), ct);
+        var room = await RoomAsync(db, propertyId, restaurantId, now.DateTime, ct);
+
+        if (!room.CanWait(partySize))
+            throw new InvalidOperationException(partySize > room.Max ? $"En {room.Venue} caben {room.Max} personas por horario." : room.Refuse(partySize)!);
+
+        db.RestaurantReservations.Add(new E.RestaurantReservation
+        {
+            Id = Guid.CreateVersion7(),
+            RestaurantId = restaurantId,
+            ReservationDate = DateOnly.FromDateTime(now.DateTime),
+            TimeSlot = new TimeOnly(now.Hour, now.Minute),
+            PartySize = partySize,
+            GuestName = name,
+            Status = TableStatus.Waiting,
+            CreatedAtUtc = now.UtcDateTime
+        });
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    /// <summary>Saca de la lista de espera a quien ya no quiso esperar.</summary>
+    public async Task LeaveAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await TableAsync(db, propertyId, reservationId, ct);
+
+        var left = await db.RestaurantReservations
+            .Where(r => r.Id == reservationId && r.Status == TableStatus.Waiting)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, TableStatus.Cancelled), ct);
+
+        if (left == 0)
+            throw new InvalidOperationException("Ese grupo ya no está en la lista de espera.");
     }
 
     /// <summary>Cambia las alergias de una silla; la silla 0 es toda la mesa.</summary>

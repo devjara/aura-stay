@@ -24,10 +24,10 @@
             {
                 <div class="service-waiting">
                     <i class="ti ti-armchair" aria-hidden="true"></i>
-                    <div><h3>Todo listo para recibir la mesa</h3><p>La mesa aún no llega. Al sentarla, cada silla puede pedir.</p></div>
+                    <div><h3>@(Closed is null ? "Todo listo para recibir la mesa" : "Ahora no se puede sentar")</h3><p>@(Closed is { } closed ? $"{closed} No se puede sentar fuera de horario." : "La mesa aún no llega. Al sentarla, cada silla puede pedir.")</p></div>
                     @if (CanEdit)
                     {
-                        <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="OnSeatTable">Sentar</button>
+                        <button type="button" class="btn btn-primary" disabled="@(Busy || Closed is not null)" @onclick="OnSeatTable">Sentar</button>
                     }
                 </div>
             }
@@ -152,6 +152,8 @@
 
 @code {
     [Parameter, EditorRequired] public TableView View { get; set; } = default!;
+    /// <summary>Por qué el restaurante no atiende ahora; <c>null</c> si está abierto.</summary>
+    [Parameter] public string? Closed { get; set; }
     [Parameter] public IReadOnlyList<DishOption> Menu { get; set; } = [];
     [Parameter] public bool CanEdit { get; set; }
     [Parameter] public bool Busy { get; set; }

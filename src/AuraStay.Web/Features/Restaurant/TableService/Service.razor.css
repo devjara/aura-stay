@@ -1,4 +1,4 @@
-.service-page { --service-calm: color-mix(in srgb, #7f9aa8 13%, var(--custom-white)); --service-head: color-mix(in srgb, #7f9aa8 27%, var(--custom-white)); --service-act: #ffc53d; --service-act-ink: #3d2900; --service-act-soft: color-mix(in srgb, #ffc53d 26%, var(--custom-white)); --service-late: #ff8a5c; --service-late-ink: #3b1200; --service-stop: #c8322b; display: flex; flex-direction: column; gap: 1.25rem; padding: 1rem 0 2rem; color: var(--default-text-color); container: service-page / inline-size; }
+.service-page { --service-calm: color-mix(in srgb, #7f9aa8 13%, var(--custom-white)); --service-head: color-mix(in srgb, #7f9aa8 27%, var(--custom-white)); --service-act: #ffc53d; --service-act-ink: #3d2900; --service-act-soft: color-mix(in srgb, #ffc53d 26%, var(--custom-white)); --service-late: #ff8a5c; --service-late-ink: #3b1200; --service-stop: #c8322b; --service-line: color-mix(in srgb, #7f9aa8 32%, var(--custom-white)); --service-pick: color-mix(in srgb, var(--primary-color) 50%, var(--custom-white)); --service-pick-soft: color-mix(in srgb, var(--primary-color) 9%, var(--custom-white)); display: flex; flex-direction: column; gap: 1.25rem; padding: 1rem 0 2rem; color: var(--default-text-color); container: service-page / inline-size; }
 [data-theme-mode="dark"] .service-page { --service-act-soft: color-mix(in srgb, #ffc53d 16%, var(--custom-white)); }
 [data-theme-mode="dark"] .service-page .service-walkin { background: #e6ebef !important; border-color: #e6ebef !important; color: #1c2733 !important; }
 .service-page ::deep .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 0; }
@@ -25,6 +25,7 @@
 .service-heading h1 { margin: .25rem 0 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -.035em; }
 .service-heading-actions, .service-turns { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
 .service-heading-actions .btn { display: inline-flex; align-items: center; justify-content: center; }
+.service-page .btn-outline-primary:not(:hover, :active, [aria-expanded="true"]) { border-color: var(--service-line) !important; }
 .service-page .btn-outline-primary { color: color-mix(in srgb, var(--primary-color) 35%, var(--default-text-color)) !important; }
 .service-page .btn-outline-primary:focus:not(:hover):not(:active):not([aria-expanded="true"]) { background: transparent !important; box-shadow: none; }
 .service-page .btn-outline-primary:is(:hover, :active, [aria-expanded="true"]):not(:disabled) { color: #fff !important; background: var(--primary-color) !important; border-color: var(--primary-color); }

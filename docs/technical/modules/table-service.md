@@ -42,11 +42,22 @@ Todos están en [`Features/Restaurant/TableService/Services/`](../../../src/Aura
 
 ### `TableOrderStore`
 
-#### `RoomAsync()` y `WalkInAsync()`
+#### `RoomAsync()`, `WalkInAsync()`, `WaitAsync()` y `LeaveAsync()`
 
 Los lugares son los del restaurante por horario (`MaxCapacityPerSlot`) menos las mesas pendientes, confirmadas y sentadas del horario en curso, con la misma regla de Reservas de mesa (`SlotPlan.SlotOf`). `WalkInAsync` lo vuelve a contar con el turno `DbLocks.Seats` tomado: hasta el 29 de diciembre de 2026 sentaba sin mirar el cupo.
 
-Fuera de horario no hay cupo que contar: se avisa y se deja sentar. No descuenta la mesa sentada en una hora anterior que siga ocupada, porque el cupo del restaurante es por horario.
+**Fuera de horario no se sienta a nadie** (desde el 29 de diciembre de 2026), hospedado o no: ni sin reserva, ni desde la espera, ni una reserva, y tampoco desde Reservas de mesa (`TableBookingService.TransitionAsync`). `SeatingRoom.ClosedReason` dice si no tiene horario hoy, si todavía no abre o si ya cerró. Una reserva que llega tarde sí se sienta mientras el restaurante no cierre; sin reserva, solo hasta el último horario.
+
+**Lista de espera:** estado `waiting` en `RestaurantReservations`, sin migración porque la columna es texto sin restricción.
+
+- `WaitAsync` apunta a quien no se puede sentar: no hay lugar, todavía no abre o hay alguien esperando antes. Pide nombre. Si hoy ya no se reciben mesas o el grupo no cabe en el restaurante, no se apunta.
+- Quien llega no se salta la lista (`Refuse`). De la lista se puede sentar a cualquiera que quepa (`RefuseWaiting`): un grupo chico cabe donde el primero no.
+- Al sentarse, su hora pasa a ser la de ese momento, para que cuente en el horario en curso.
+- `LeaveAsync` lo deja como cancelado.
+- Mientras espera no ocupa cupo ni aparece como mesa en Servicio, Reservas de mesa ni el panel.
+- La lista es del día: al siguiente empieza vacía.
+
+El cupo no descuenta la mesa sentada en una hora anterior que siga ocupada, porque el cupo del restaurante es por horario.
 
 #### `ReadAsync()`
 
@@ -118,7 +129,8 @@ Todas están en [`Features/Restaurant/TableService/`](../../../src/AuraStay.Web/
 - **Contexto:** lista «Mesas del turno» con búsqueda sin acentos por huésped o cabaña, filtros Todas / Sentadas / Por llegar y paginación de ocho mesas. Cada fila dice hora, estado, personas, origen («Externa» u «Hospedada · cabaña») y lo pendiente en fichas: choques de alergia, por mandar, en cocina o «Todo servido». En anchos menores de 1050 px de contenido se usa el selector compacto de reserva. Cambiar restaurante o seleccionar una mesa limpia silla/selector de alergias/confirmación. Cambiar a un turno que no contiene la mesa elimina la ficha anterior y su parámetro de mesa, para no comandar una reserva fuera del contexto visible.
 - **Operaciones:** los callbacks de `ServiceWorkspace` llegan a los mismos métodos de `TableServiceDesk`. La página mantiene `GuardAsync`, permisos, errores y el segundo toque de `ServeAsync`. `TableServiceDesk.UtcNow` da la hora para medir la espera en cocina.
 - **Sin reserva:** formulario desplegable con nombre opcional y personas; cancelar no escribe datos. La mesa pendiente se presenta con explicación y «Sentar» para quien puede editar; la carta sigue consultable, con pedidos deshabilitados hasta sentarla.
-- **Lugares al sentar sin reserva (`WalkInPanel`, 29 dic 2026):** al abrir el panel se consulta `RoomAsync` y se ven sentados, reservados por llegar y libres del horario en curso. Si el grupo no cabe, lo dice y «Sentar» queda apagado; si el servidor lo rechaza, los lugares se vuelven a consultar.
+- **Lista de espera (`WaitingList`):** sale bajo el encabezado solo si alguien espera, con personas, minutos y los botones «Sentar» y «Se fue». Si no cabe, dice por qué.
+- **Lugares al sentar sin reserva (`WalkInPanel`, 29 dic 2026):** cuando no se puede sentar, el botón pasa a «Mandar a espera». al abrir el panel se consulta `RoomAsync` y se ven sentados, reservados por llegar y libres del horario en curso. Si el grupo no cabe, lo dice y «Sentar» queda apagado; si el servidor lo rechaza, los lugares se vuelven a consultar.
 
 ### `ServiceTableDirectory.razor`
 
@@ -136,6 +148,7 @@ Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permi
   - Ámbar (`--service-act`): por mandar a cocina.
   - Naranja (`--service-late`): en cocina. En la lista solo lo lleva la mesa que más espera (`ShiftPulse.LongestWait`); no hay un límite de minutos porque nadie lo ha definido.
   - Rojo (`--service-stop`): choque de alergia.
+  - Bordes de 1 px en gris azulado (`--service-line`); lo elegido, en verde suave (`--service-pick`). Nada de bordes gruesos ni oscuros.
   - Se definen en `Service.razor.css` y los heredan los paneles.
   - Los pasteles por zona que hubo antes el mismo día se descartaron: «no transmiten nada».
 - **Comanda en tres columnas:** «Mandar a cocina» y «Servir lo de cocina» están en su columna y no en el pie. Mandan toda la mesa aunque se mire una silla, y entonces el botón lo dice. Con menos de 480 px las columnas se apilan.

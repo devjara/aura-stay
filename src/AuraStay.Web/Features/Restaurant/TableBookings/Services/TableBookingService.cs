@@ -8,6 +8,7 @@ using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Restaurant.TableBookings.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Models;
 using Microsoft.EntityFrameworkCore;
 using BookingStatus = AuraStay.Web.Features.Hospitality.Bookings.Models.BookingStatus;
 using E = AuraStay.Web.Common.Persistence.Entities;
@@ -261,6 +262,11 @@ public sealed class TableBookingService(
         if (row is null)
             return "Esa reserva ya no está en la agenda.";
 
+        if (target == TableStatus.Seated && row.ReservationDate == Today
+            && (await MenuService.LoadVenuesAsync(db)).FirstOrDefault(v => v.Id == row.RestaurantId) is { } venue
+            && SeatingRoom.ClosedReason(venue, DateTime.Now) is { } closed)
+            return $"{closed} No se puede sentar.";
+
         row.Status = target;
         Audit(db, actor, $"Mesa de {row.GuestName} ({row.ReservationDate:dd/MM} {row.TimeSlot:HH\\:mm}) pasó a «{target.Label()}»");
 
@@ -279,7 +285,7 @@ public sealed class TableBookingService(
         var rows = await (
                 from r in db.RestaurantReservations.AsNoTracking()
                 join v in db.Restaurants.AsNoTracking() on r.RestaurantId equals v.Id
-                where r.ReservationDate == date
+                where r.ReservationDate == date && r.Status != TableStatus.Waiting
                 join b in db.Bookings.AsNoTracking() on r.BookingId equals b.Id into stays
                 from b in stays.DefaultIfEmpty()
                 join u in db.Units.AsNoTracking() on b.UnitId equals u.Id into units

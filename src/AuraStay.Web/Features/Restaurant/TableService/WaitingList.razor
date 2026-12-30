@@ -1,0 +1,31 @@
+<section class="waiting" aria-labelledby="waiting-title">
+    <h2 id="waiting-title"><i class="ti ti-hourglass" aria-hidden="true"></i>En espera <span>@Room.Queue.Count</span></h2>
+    <ul>
+        @foreach (var party in Room.Queue)
+        {
+            var refusal = Room.RefuseWaiting(party.People);
+            <li @key="party.Id">
+                <div>
+                    <strong>@party.Name</strong>
+                    <span>@T.Count(party.People, "persona", "personas") · espera hace @ShiftPulse.Minutes(UtcNow - party.SinceUtc)</span>
+                    @if (refusal is not null) { <span class="waiting-reason">@refusal</span> }
+                </div>
+                @if (CanEdit)
+                {
+                    <button type="button" class="btn btn-primary btn-sm" disabled="@(Busy || refusal is not null)" @onclick="() => OnSeat.InvokeAsync(party.Id)">Sentar<span class="visually-hidden"> a @party.Name</span></button>
+                    <button type="button" class="btn btn-light btn-sm" disabled="@Busy" @onclick="() => OnLeave.InvokeAsync(party.Id)">Se fue<span class="visually-hidden"> @party.Name</span></button>
+                }
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>Los lugares de ahora y quién espera.</summary>
+    [Parameter, EditorRequired] public SeatingRoom Room { get; set; } = default!;
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public DateTime UtcNow { get; set; } = DateTime.UtcNow;
+    [Parameter] public EventCallback<Guid> OnSeat { get; set; }
+    [Parameter] public EventCallback<Guid> OnLeave { get; set; }
+}

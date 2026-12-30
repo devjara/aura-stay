@@ -11902,11 +11902,13 @@ El apartado 206 está en `develop` desde el PR #61. El usuario pidió añadir De
 Pedido por el usuario, en `feature/table-booking-services` junto con el apartado 207.
 
 - **Corregido:** «Sentar sin reserva» no miraba el cupo. Ahora enseña sentados, reservados por llegar y libres del horario en curso, y no deja sentar un grupo que no cabe. El servidor lo comprueba otra vez.
-- Fuera de horario avisa y deja sentar, como antes.
+- **Fuera de horario o sin horario no se sienta a nadie**, hospedado o no. Vale también para reservas y desde Mesas.
+- **Lista de espera** (nueva): si no hay lugar, todavía no abre o hay alguien antes, el grupo pasa a espera. No existía en la base ni en pantallas; es un estado más de la mesa, sin migración.
+- Bordes finos y en tonos suaves; lo elegido, en verde.
 - **Colores:** los tonos pastel por zona no gustaron («no transmiten nada»). Se hizo una maqueta con tres propuestas y se eligió la B, «El color avisa» (`docs/design/service-colors`): color fuerte solo donde hay que actuar: ámbar por mandar, naranja en cocina, rojo en alergia.
 - La comanda va en tres columnas, con «Mandar a cocina» dentro de la suya. En la lista, la mesa que más espera a la cocina sale en naranja con sus minutos.
 - El fondo principal es el homologado del sistema y no se cambia por pantalla: se probó en gris y el usuario pidió volver.
 - **Muchos platillos:** la comanda ya no alarga la página. Los repetidos suman en su renglón, los renglones son compactos y cada columna se desplaza por dentro, con «Mandar a cocina» y el total siempre a la vista. Quitar baja de uno en uno.
 - «Elige una mesa para atenderla» tiene su ilustración (`table-service.svg`), también pedida en el apartado 200.
 
-**Comprobado:** la suite completa, 2906 pruebas correctas. En el navegador, los colores en claro, oscuro y ancho de teléfono, con platillos de ejemplo pintados solo en la página, y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.
+**Comprobado:** la suite completa, 2908 pruebas correctas. En el navegador, los colores en claro, oscuro y ancho de teléfono, con platillos de ejemplo pintados solo en la página, y el panel fuera de horario. El panel con cupo se vio con cifras de ejemplo, porque a esa hora ningún restaurante recibía mesas.

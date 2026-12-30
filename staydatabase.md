@@ -902,7 +902,7 @@ escriben solo la subida y la baja del PDF, nunca la ficha del restaurante.
 | `GuestEmail` | `string(150)?` | NULL | Correo |
 | `GuestPhone` | `string(40)?` | NULL | Teléfono |
 | `DietaryNotes` | `string(500)?` | NULL | Alergias / sin gluten / vegano |
-| `Status` | `string(20)` | NOT NULL | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
+| `Status` | `string(20)` | NOT NULL | `pending`, `confirmed`, `seated`, `cancelled`, `no_show`, `waiting` |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de registro |
 
 ### `restaurant.TableOrderLines` *(La comanda por silla; migración `RestaurantTableOrders`)* — 11 de diciembre de 2026
@@ -1258,7 +1258,7 @@ Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma
 | `EventType` | `PrivateEventInquiries.EventType`, `EventTypeRules.EventType` | `wedding`, `honeymoon`, `private_dinner`, `corporate`, `quinceanera`, `birthday`, `gathering`, `other` |
 | `InquiryStatus` | `PrivateEventInquiries.Status` | `new`, `in_review`, `confirmed`, `discarded` |
 | `EventGuestKind` | `InquiryGuests.Kind` | `adult`, `minor` |
-| `TableStatus` | `RestaurantReservations.Status` | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
+| `TableStatus` | `RestaurantReservations.Status` | `pending`, `confirmed`, `seated`, `cancelled`, `no_show`, `waiting` |
 | `DietTag` | `DishDietTags.Tag` | `gluten_free`, `vegan`, `vegetarian`, `lactose_free`, `contains_nuts`, `shellfish` |
 | `NotifyChannel` | `Notifications.Channel`, `NotificationTemplates.Channel` | `email`, `whatsapp`, `in_app` |
 | `NotifyStatus` | `Notifications.Status` | `pending`, `sent`, `failed` |

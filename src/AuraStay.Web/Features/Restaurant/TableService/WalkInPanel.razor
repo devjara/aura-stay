@@ -1,8 +1,8 @@
-<form class="walkin" aria-label="Sentar sin reserva" @onsubmit="SeatAsync" @onsubmit:preventDefault>
+<form class="walkin" aria-label="Sentar sin reserva" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
     <div class="walkin-fields">
         <div>
-            <label class="form-label" for="walkin-name">Nombre <span>Opcional</span></label>
-            <input id="walkin-name" class="form-control" maxlength="150" autocomplete="off" placeholder="A quién se atiende" disabled="@Busy" @bind="_name" />
+            <label class="form-label" for="walkin-name">Nombre <span>@(Waits ? "Para avisarle" : "Opcional")</span></label>
+            <input id="walkin-name" class="form-control" maxlength="150" autocomplete="off" placeholder="A quién se atiende" disabled="@Busy" @bind="_name" @bind:event="oninput" />
         </div>
         <div>
             <label class="form-label" for="walkin-people">Personas</label>
@@ -20,8 +20,8 @@
         }
         else if (!room.IsOpen)
         {
-            <strong>Fuera de horario</strong>
-            <span>@(room.Opens is { } opens ? $"{room.Venue} abre a las {opens:HH\\:mm}." : $"{room.Venue} ya no recibe mesas hoy.") Puedes sentar la mesa, pero no descuenta lugares.</span>
+            <strong>Ahora no se puede sentar</strong>
+            <span>@room.RefuseWaiting(_people) @(room.CanWait(_people) ? "Puedes apuntar al grupo en la lista de espera." : "")</span>
         }
         else
         {
@@ -32,13 +32,14 @@
                 <li data-part="seated">Sentados <b>@room.Seated</b></li>
                 <li data-part="expected">Reservados por llegar <b>@room.Expected</b></li>
                 <li data-part="free">Libres <b>@room.Free</b></li>
+                @if (room.Queue.Count > 0) { <li data-part="waiting">Grupos en espera <b>@room.Queue.Count</b></li> }
             </ul>
         }
     </div>
     <div class="walkin-actions">
-        <p id="walkin-problem" role="status">@Problem</p>
+        <p id="walkin-problem" role="status" data-soft="@(Waits && !NeedsName ? "true" : null)">@((Problem == Refusal && Room is { IsOpen: false } ? "" : Problem) ?? (Waits ? $"{Refusal} {(NeedsName ? "Escribe el nombre para apuntarlo en espera." : "Pasa a la lista de espera.")}" : null))</p>
         <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCancel">Cancelar</button>
-        <button type="submit" class="btn btn-primary" disabled="@(Busy || Room is null || Problem is not null)"><i class="ti ti-armchair me-2" aria-hidden="true"></i>Sentar</button>
+        <button type="submit" class="btn btn-primary" disabled="@(!CanSubmit)"><i class="@(Waits ? "ti ti-hourglass" : "ti ti-armchair") me-2" aria-hidden="true"></i>@(Waits ? "Mandar a espera" : "Sentar")</button>
     </div>
 </form>
 
@@ -56,6 +57,10 @@
     [Parameter]
     public EventCallback<(int People, string? Name)> OnSeat { get; set; }
 
+    /// <summary>Todavía no se puede sentar: el grupo pasa a la lista de espera.</summary>
+    [Parameter]
+    public EventCallback<(int People, string? Name)> OnWait { get; set; }
+
     [Parameter]
     public EventCallback OnCancel { get; set; }
 
@@ -64,7 +69,16 @@
 
     private string? Problem => _people is < 1 or > MaxPeople
         ? $"Indica cuántas personas llegan, entre 1 y {MaxPeople}."
-        : Room?.Refuse(_people);
+        : Refusal is { } refusal && !Waits ? refusal
+        : null;
+
+    private string? Refusal => Room?.Refuse(_people);
+
+    private bool Waits => Refusal is not null && Room!.CanWait(_people);
+
+    private bool NeedsName => Waits && string.IsNullOrWhiteSpace(_name);
+
+    private bool CanSubmit => !Busy && Room is not null && Problem is null && !NeedsName;
 
     private string Level => Room is not { } room ? "loading"
         : !room.IsOpen ? "closed"
@@ -73,5 +87,7 @@
 
     private int Share(int people) => Room is { Max: > 0 } room ? Math.Min(100, people * 100 / room.Max) : 0;
 
-    private Task SeatAsync() => Busy || Room is null || Problem is not null ? Task.CompletedTask : OnSeat.InvokeAsync((_people, _name));
+    private Task SubmitAsync() => !CanSubmit ? Task.CompletedTask
+        : Waits ? OnWait.InvokeAsync((_people, _name))
+        : OnSeat.InvokeAsync((_people, _name));
 }

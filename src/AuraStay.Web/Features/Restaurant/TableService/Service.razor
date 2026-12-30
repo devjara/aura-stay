@@ -23,7 +23,11 @@
     {
         @if (_walkIn && _access.Edit)
         {
-            <WalkInPanel Room="_room" Busy="_busy" OnSeat="WalkInAsync" OnCancel="() => _walkIn = false" />
+            <WalkInPanel Room="_room" Busy="_busy" OnSeat="WalkInAsync" OnWait="WaitAsync" OnCancel="() => _walkIn = false" />
+        }
+        @if (_room is { Queue.Count: > 0 } waiting)
+        {
+            <WaitingList Room="waiting" CanEdit="_access.Edit" Busy="_busy" UtcNow="Desk.UtcNow" OnSeat="SeatWaitingAsync" OnLeave="LeaveAsync" />
         }
         <KpiGrid Label="Pulso del turno">
             @foreach (var figure in ShiftPulse.From(VisibleTables, Desk.UtcNow))
@@ -35,7 +39,7 @@
         <div class="service-layout @(VisibleTables.Count == 0 ? "is-alone" : null)">@if (VisibleTables.Count > 0) { <div class="service-directory-column"><ServiceTableDirectory @key="@($"{_venue}:{_turn}")" Tables="VisibleTables" Selected="_view?.ReservationId" UtcNow="Desk.UtcNow" Busy="_busy" OnSelect="SelectAsync" /></div> }<div class="service-main">
         @if (_view is { } view)
         {
-            <ServiceWorkspace View="view" Menu="_menu" CanEdit="_access.Edit" Busy="_busy" Seat="_seat" FlagsSeat="_flagsSeat" ConfirmLine="_confirm" UtcNow="Desk.UtcNow" SeatChanged="PickSeat" OnSeatTable="() => RunAsync(() => Desk.SeatAsync(view.ReservationId))" OnToggleFlags="ToggleFlags" OnToggleFlag="change => ToggleFlagAsync(change.Seat, change.Flag)" OnAdd="AddAsync" OnRemove="id => RunAsync(() => Desk.RemoveLineAsync(id))" OnServe="request => ServeAsync(request.Line, request.Confirmed)" OnSendKitchen="() => RunAsync(() => Desk.SendToKitchenAsync(view.ReservationId))" OnServeKitchen="() => RunAsync(() => Desk.ServeKitchenAsync(view.ReservationId))" />
+            <ServiceWorkspace View="view" Closed="@_room?.Closed" Menu="_menu" CanEdit="_access.Edit" Busy="_busy" Seat="_seat" FlagsSeat="_flagsSeat" ConfirmLine="_confirm" UtcNow="Desk.UtcNow" SeatChanged="PickSeat" OnSeatTable="() => RunAsync(() => Desk.SeatAsync(view.ReservationId))" OnToggleFlags="ToggleFlags" OnToggleFlag="change => ToggleFlagAsync(change.Seat, change.Flag)" OnAdd="AddAsync" OnRemove="id => RunAsync(() => Desk.RemoveLineAsync(id))" OnServe="request => ServeAsync(request.Line, request.Confirmed)" OnSendKitchen="() => RunAsync(() => Desk.SendToKitchenAsync(view.ReservationId))" OnServeKitchen="() => RunAsync(() => Desk.ServeKitchenAsync(view.ReservationId))" />
         }
         else
         {
@@ -164,6 +168,7 @@
     {
         _tables = await Desk.TablesAsync(_venue, Desk.Today);
         _menu = await Desk.MenuAsync(_venue);
+        await LoadRoomAsync();
     }
 
     private async Task PickVenueAsync(ChangeEventArgs e)
@@ -178,7 +183,6 @@
         {
             await LoadVenueAsync();
             _turn = CurrentTurn();
-            await LoadRoomAsync();
         });
         Nav.NavigateTo($"/restaurant/service?restaurante={id}", replace: true);
     }
@@ -198,12 +202,27 @@
         return _walkIn ? GuardAsync(LoadRoomAsync) : Task.CompletedTask;
     }
 
-    /// <summary>Los lugares de ahora, solo con el panel abierto.</summary>
-    private async Task LoadRoomAsync()
+    /// <summary>Los lugares de ahora y quién espera.</summary>
+    private async Task LoadRoomAsync() => _room = await Desk.RoomAsync(_venue);
+
+    private Task WaitAsync((int People, string? Name) party) => GuardAsync(async () =>
     {
-        _room = null;
-        if (_walkIn) _room = await Desk.RoomAsync(_venue);
+        await Desk.WaitAsync(_venue, party.People, party.Name);
+        _walkIn = false;
+        await LoadRoomAsync();
+    });
+
+    private async Task SeatWaitingAsync(Guid id)
+    {
+        await RunAsync(() => Desk.SeatAsync(id));
+        if (_view?.ReservationId == id) _turn = _view.Time;
     }
+
+    private Task LeaveAsync(Guid id) => GuardAsync(async () =>
+    {
+        await Desk.LeaveAsync(id);
+        await LoadRoomAsync();
+    });
 
     private async Task WalkInAsync((int People, string? Name) party)
     {
@@ -257,6 +276,7 @@
         {
             _view = await action();
             _tables = await Desk.TablesAsync(_venue, Desk.Today);
+            await LoadRoomAsync();
         });
     }
 

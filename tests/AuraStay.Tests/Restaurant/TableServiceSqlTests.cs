@@ -45,6 +45,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         };
 
         db.Restaurants.Add(restaurant);
+        db.RestaurantSchedules.AddRange(Enum.GetValues<DayOfWeek>().Select(day => new E.RestaurantSchedule { Id = Guid.CreateVersion7(), RestaurantId = restaurant.Id, DayOfWeek = (byte)day, CategoryId = MealTags.Dinner.Id, OpenTime = new(19, 0), CloseTime = new(23, 0) }));
         await db.SaveChangesAsync();
         _restaurants.Add(restaurant.Id);
         _restaurant = restaurant.Id;
@@ -193,7 +194,6 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         var orders = new TableOrderStore(new Factory(database), clock, NullLogger<TableOrderStore>.Instance);
         await using (var db = database.CreateContext())
         {
-            db.Add(new E.RestaurantSchedule { Id = Guid.CreateVersion7(), RestaurantId = _restaurant, DayOfWeek = (byte)DayOfWeek.Thursday, CategoryId = MealTags.Dinner.Id, OpenTime = new(19, 0), CloseTime = new(23, 0) });
             db.Add(Reserved(new(21, 0), 30));
             db.Add(Reserved(new(20, 0), 25));
             db.Add(Reserved(new(20, 0), 9, TableStatus.Cancelled));
@@ -214,6 +214,43 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
             Id = Guid.CreateVersion7(), RestaurantId = _restaurant, ReservationDate = new(2027, 3, 4), TimeSlot = time,
             PartySize = people, GuestName = "Prueba", Status = status, CreatedAtUtc = clock.GetUtcNow().UtcDateTime
         };
+    }
+
+    /// <summary>
+    /// Fuera de horario no se sienta a nadie. Con lugar pero con gente esperando,
+    /// quien llega pasa a la lista; de ahí se sienta o se va, sin contar como mesa mientras espera.
+    /// </summary>
+    [Fact]
+    public async Task Arrivals_wait_their_turn_and_nobody_sits_outside_the_schedule()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 3, 4, 17, 0, 0, TimeSpan.Zero));
+        var orders = new TableOrderStore(new Factory(database), clock, NullLogger<TableOrderStore>.Instance);
+        var day = new DateOnly(2027, 3, 4);
+
+        var closed = await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WalkInAsync(Property, _restaurant, 2, "Soto"));
+        Assert.EndsWith("abre a las 19:00.", closed.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WaitAsync(Property, _restaurant, 2, " "));
+        await orders.WaitAsync(Property, _restaurant, 2, "Soto");
+        var soto = Assert.Single((await orders.RoomAsync(Property, _restaurant)).Queue);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orders.SeatAsync(Property, soto.Id));
+
+        clock.Advance(TimeSpan.FromHours(3));
+        Assert.Empty(await orders.TablesAsync(Property, _restaurant, day));
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WalkInAsync(Property, _restaurant, 2, "Prado"));
+        Assert.Equal("Hay 1 grupo esperando antes.", refusal.Message);
+        await orders.WaitAsync(Property, _restaurant, 3, "Prado");
+
+        var seated = await orders.SeatAsync(Property, soto.Id);
+        Assert.Equal((TableStatus.Seated, new TimeOnly(20, 0)), (seated.Status, seated.Time));
+        var prado = Assert.Single((await orders.RoomAsync(Property, _restaurant)).Queue);
+        await orders.LeaveAsync(Property, prado.Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orders.LeaveAsync(Property, soto.Id));
+
+        Assert.Equal("Soto", Assert.Single(await orders.TablesAsync(Property, _restaurant, day)).GuestName);
+        await orders.WalkInAsync(Property, _restaurant, 2, null);
+
+        clock.Advance(TimeSpan.FromHours(3.5));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orders.WaitAsync(Property, _restaurant, 2, "Tarde"));
     }
 
     /// <summary>
@@ -417,7 +454,19 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal(0m, (await Tips.DayAsync(Property, day)).Remaining);
     }
 
-    private TableOrderStore Orders => new(new Factory(database), TimeProvider.System, NullLogger<TableOrderStore>.Instance);
+    /// <summary>Hoy a las 20:10, para que las pruebas no dependan de la hora en que corren.</summary>
+    private static readonly FakeTimeProvider Evening = EveningClock();
+
+    private static FakeTimeProvider EveningClock()
+    {
+        var zone = TimeProvider.System.LocalTimeZone;
+        var evening = DateTime.SpecifyKind(DateTime.Today.AddHours(20).AddMinutes(10), DateTimeKind.Unspecified);
+        var clock = new FakeTimeProvider(new DateTimeOffset(evening, zone.GetUtcOffset(evening)).ToUniversalTime());
+        clock.SetLocalTimeZone(zone);
+        return clock;
+    }
+
+    private TableOrderStore Orders => new(new Factory(database), Evening, NullLogger<TableOrderStore>.Instance);
 
     private TableCheckStore Checks => new(new Factory(database), TimeProvider.System, NullLogger<TableCheckStore>.Instance);
 

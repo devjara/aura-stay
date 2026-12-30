@@ -327,7 +327,7 @@ public sealed record StayOption(
 /// <summary>Cómo se enseña cada estado de una mesa.</summary>
 public static class TableStatusText
 {
-    public static readonly TableStatus[] All = Enum.GetValues<TableStatus>();
+    public static readonly TableStatus[] All = [.. Enum.GetValues<TableStatus>().Where(s => s != TableStatus.Waiting)];
 
     public static string Label(this TableStatus status) => status switch
     {

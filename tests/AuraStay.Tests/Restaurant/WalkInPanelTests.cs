@@ -38,16 +38,36 @@ public sealed class WalkInPanelTests
         Assert.Equal("Quedan 10 lugares y son 11.", room.Refuse(11));
     }
 
-    /// <summary>Fuera de horario no hay cupo que respetar, y se dice cuándo abre.</summary>
+    /// <summary>Fuera de horario no se sienta a nadie, y se dice por qué. Solo se espera si hoy todavía abre.</summary>
     [Fact]
-    public void Outside_the_schedule_there_is_no_limit()
+    public void Outside_the_schedule_nobody_is_seated()
     {
         var room = SeatingRoom.At(Restaurant, Tuesday.Date.AddHours(16), []);
 
         Assert.False(room.IsOpen);
         Assert.Equal(new TimeOnly(18, 30), room.Opens);
-        Assert.Null(room.Refuse(30));
-        Assert.Null(SeatingRoom.At(Restaurant, Tuesday.Date.AddHours(23), []).Opens);
+        Assert.Equal("Brasa abre a las 18:30.", room.Refuse(2));
+        Assert.True(room.CanWait(2));
+        Assert.False(room.CanWait(21));
+
+        var late = SeatingRoom.At(Restaurant, Tuesday.Date.AddHours(23), []);
+        Assert.Equal("Brasa ya cerró por hoy.", late.Refuse(2));
+        Assert.False(late.CanWait(2));
+
+        var dayOff = SeatingRoom.At(Restaurant, Tuesday.AddDays(1), []);
+        Assert.Equal("Brasa no tiene horario hoy.", dayOff.Refuse(2));
+        Assert.False(dayOff.CanWait(2));
+    }
+
+    /// <summary>Quien llega no se salta a los que esperan; el que esperaba sí se sienta si cabe.</summary>
+    [Fact]
+    public void A_queue_goes_before_new_arrivals()
+    {
+        var room = new SeatingRoom("Brasa", new(19, 30), 20, 4, 6) { Queue = [new(Guid.NewGuid(), "Soto", 4, Tuesday)] };
+
+        Assert.Equal("Hay 1 grupo esperando antes.", room.Refuse(2));
+        Assert.Null(room.RefuseWaiting(4));
+        Assert.True(room.CanWait(2));
     }
 
     [Fact]
@@ -60,6 +80,12 @@ public sealed class WalkInPanelTests
 
         html = await RenderAsync(new("Brasa", new(19, 30), 20, 19, 0));
         Assert.Contains("Queda 1 lugar y son 2.", html);
+        Assert.Contains("Mandar a espera", html);
+        Assert.True(IsSeatDisabled(html));
+
+        html = await RenderAsync(new("Brasa", null, 20, 0, 0, Closed: "Brasa ya cerró por hoy."));
+        Assert.Contains("Ahora no se puede sentar", html);
+        Assert.DoesNotContain("Mandar a espera", html);
         Assert.True(IsSeatDisabled(html));
 
         Assert.True(IsSeatDisabled(await RenderAsync(null)));

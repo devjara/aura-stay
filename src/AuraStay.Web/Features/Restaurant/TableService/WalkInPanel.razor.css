@@ -20,9 +20,11 @@
 .walkin-room li::before { width: .625rem; height: .625rem; border: 1px solid transparent; border-radius: 50%; content: ""; }
 .walkin-room li[data-part=seated]::before { background: #48a69b; }
 .walkin-room li[data-part=expected]::before { background: #74b8e4; }
+.walkin-room li[data-part=waiting]::before { background: var(--service-act); }
 .walkin-room li[data-part=free]::before { border-color: var(--text-muted); background: var(--custom-white); }
 .walkin-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .625rem; }
 .walkin-actions > p { flex: 1 1 14rem; margin: 0; color: rgb(var(--danger-rgb)); font-size: .8125rem; }
+.walkin-actions > p[data-soft] { color: var(--default-text-color); }
 @media (max-width: 991.98px) {
     .walkin { grid-template-columns: minmax(0, 1fr); padding: 1rem; }
 }

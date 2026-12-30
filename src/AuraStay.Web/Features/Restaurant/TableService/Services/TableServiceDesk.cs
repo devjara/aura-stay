@@ -95,6 +95,18 @@ public sealed class TableServiceDesk(
         return await orders.WalkInAsync(PropertyId, restaurantId, partySize, guestName, ct);
     }
 
+    public async Task WaitAsync(Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        await orders.WaitAsync(PropertyId, restaurantId, partySize, guestName, ct);
+    }
+
+    public async Task LeaveAsync(Guid reservationId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        await orders.LeaveAsync(PropertyId, reservationId, ct);
+    }
+
     public async Task<TableView> SetFlagsAsync(Guid reservationId, int seat, IReadOnlyCollection<DietFlag> flags, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
