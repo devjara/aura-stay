@@ -7,7 +7,7 @@
 
     <header class="event-card__head">
         <div>
-            <span class="event-card__kind"><i class="@EventTypeText.Icon(Row.EventType) me-1" aria-hidden="true"></i>@EventTypeText.Label(Row.EventType) · @StatusText.Label(Row.Status).ToLower(InquiryRow.Culture)</span>
+            <span class="event-card__kind"><i class="@EventTypeText.Icon(Row.EventType) me-1" aria-hidden="true"></i>@Row.TypeLabel · @StatusText.Label(Row.Status).ToLower(InquiryRow.Culture)</span>
             <h2 id="event-card-title">@Row.Title</h2>
             <span class="event-card__muted">@Row.LongDateLabel · @Row.GuestsLabel · @Row.NightsLabel</span>
         </div>

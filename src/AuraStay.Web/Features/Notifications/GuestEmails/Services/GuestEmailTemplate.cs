@@ -72,6 +72,8 @@ public static class GuestEmailTemplate
             html.Append("<p style=\"margin:0 0 22px;font-size:17px;line-height:1.6;\">").Append(E(memory)).Append("</p>");
             text.AppendLine(memory).AppendLine();
         }
+        else if (kind == GuestEmailKinds.Event)
+            AppendEvent(html, text, t, stay.Event ?? throw new ArgumentException("Falta el evento del correo.", nameof(stay)), scene);
         else
             AppendStay(html, text, t, stay, scene, cancelled);
 
@@ -144,6 +146,22 @@ public static class GuestEmailTemplate
             rows.Add((t.Guests, t.Occupancy(stay.Adults, stay.Children)));
         rows.Add((t.Booking, stay.Code));
         AppendRows(html, text, rows);
+    }
+
+    private static void AppendEvent(StringBuilder html, StringBuilder text, GuestEmailTexts t, GuestEmailEvent item, GuestEmailScene scene)
+    {
+        html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 22px;\"><tr>");
+        AppendDayNumber(html, item.Date, scene, false, "left");
+        html.Append("</tr><tr><td style=\"font-size:14px;line-height:1.5;color:").Append(Muted).Append(";\"><strong style=\"font-size:15px;font-weight:600;color:").Append(Ink).Append(";\">").Append(E(item.Date.ToString("MMMM yyyy", t.Format))).Append("</strong><br>").Append(E(item.Date.ToString("dddd", t.Format))).Append("</td></tr></table>");
+        text.AppendLine(item.Date.ToString("D", t.Format));
+
+        List<(string, string)> rows = [(t.EventKind, t.EventName(item)), (t.EventPeople, item.People.ToString("N0", t.Format))];
+        if (!string.IsNullOrWhiteSpace(item.Coordinator))
+            rows.Add((t.EventCoordinator, item.Coordinator));
+        AppendRows(html, text, rows);
+
+        html.Append("<p style=\"margin:0 0 20px;font-size:15px;line-height:1.6;\">").Append(E(t.EventNotHeld)).Append("</p>");
+        text.AppendLine(t.EventNotHeld).AppendLine();
     }
 
     private static void AppendDayLabel(StringBuilder html, string label, string side) =>
@@ -223,6 +241,7 @@ public static class GuestEmailTemplate
         GuestEmailKinds.Arrival => t.Upcoming,
         GuestEmailKinds.Cancelled => t.Cancelled,
         GuestEmailKinds.Thanks => t.Thanks,
+        GuestEmailKinds.Event => t.Event,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No es un correo al huésped.")
     };
 
@@ -234,6 +253,7 @@ public static class GuestEmailTemplate
         GuestEmailKinds.Arrival => new("arrival.png", "#fde0c9", "#5a2c2a", "#9a4a3a"),
         GuestEmailKinds.Cancelled => new("cancelled.png", "#e3e3ee", "#3a3d57", "#575c7e"),
         GuestEmailKinds.Thanks => new("thanks.png", "#fff0bd", "#54390f", "#8a5a12"),
+        GuestEmailKinds.Event => new("event.png", "#f6dbe6", "#56243f", "#9b3f68"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No es un correo al huésped.")
     };
 

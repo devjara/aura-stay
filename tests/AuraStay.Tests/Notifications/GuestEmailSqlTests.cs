@@ -194,6 +194,38 @@ public sealed class GuestEmailSqlTests(SqlTestDatabase database) : IAsyncLifetim
         Assert.Equal(GuestEmailKinds.Thanks, Assert.Single(await MailsAsync(id)).Kind);
     }
 
+    /// <summary>El acuse de un evento nace apagado y, encendido, sale una vez por solicitud nueva.</summary>
+    [Fact]
+    public async Task An_event_request_is_acknowledged_once_when_enabled()
+    {
+        var id = Guid.CreateVersion7();
+        await using var db = database.CreateContext();
+        db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
+        {
+            Id = id, PropertyId = SeedIds.Property, EventType = PrivateEventType.Other, CustomTypeName = "Bautizo", Title = "Bautizo de Leo", DesiredDate = Today.AddDays(40),
+            EstimatedGuests = 30, ClientName = "Marta Salas", ClientEmail = "marta@guest-mail.test", Status = InquiryStatus.New, CreatedAtUtc = Now.AddMinutes(-1)
+        });
+        await db.SaveChangesAsync();
+
+        try
+        {
+            await Sender().RunAsync(SeedIds.Property);
+            Assert.Empty(await MailsAsync(id));
+
+            await db.GuestEmailRules.Where(r => r.Kind == GuestEmailKinds.Event).ExecuteUpdateAsync(s => s.SetProperty(r => r.IsEnabled, true));
+            await Task.WhenAll(Sender().RunAsync(SeedIds.Property), Sender().RunAsync(SeedIds.Property));
+            await Sender().RunAsync(SeedIds.Property);
+
+            var mail = Assert.Single(await MailsAsync(id));
+            Assert.Equal((GuestEmailKinds.Event, "marta@guest-mail.test"), (mail.Kind, mail.ToAddress));
+            Assert.Contains("Bautizo", mail.TextBody);
+        }
+        finally
+        {
+            await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == id).ExecuteDeleteAsync();
+        }
+    }
+
     /// <summary>El mensaje propio se guarda por idioma, viaja en el correo de ese idioma y se borra al vaciarlo.</summary>
     [Fact]
     public async Task Own_messages_are_saved_per_language()

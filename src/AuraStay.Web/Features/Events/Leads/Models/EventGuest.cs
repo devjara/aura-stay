@@ -14,6 +14,26 @@ public sealed record EventGuest(
 {
     public static CultureInfo Culture { get; } = new("es-MX");
 
+    /// <summary>Adultos que vienen con esta persona, sin contarla.</summary>
+    public int ExtraAdults { get; init; }
+
+    /// <summary>Menores que vienen con esta persona.</summary>
+    public int ExtraMinors { get; init; }
+
+    public int People => 1 + ExtraAdults + ExtraMinors;
+
+    /// <summary>«viene con 1 adulto y 2 menores», o vacío si viene sola.</summary>
+    public string CompanyLabel
+    {
+        get
+        {
+            var adults = ExtraAdults switch { 0 => "", 1 => "1 adulto", var n => $"{n} adultos" };
+            var minors = ExtraMinors switch { 0 => "", 1 => "1 menor", var n => $"{n} menores" };
+            var both = adults.Length > 0 && minors.Length > 0 ? $"{adults} y {minors}" : adults + minors;
+            return both.Length == 0 ? "" : $"viene con {both}";
+        }
+    }
+
     /// <summary>«FC» para «Fernanda Caballero»; una sola letra si no hay apellido.</summary>
     public string Initials
     {
@@ -89,17 +109,18 @@ public sealed record GuestRoster(
 {
     public static GuestRoster Empty { get; } = new([], 0);
 
-    public int Captured => Guests.Count;
+    /// <summary>Personas en la lista, con la compañía de cada quien.</summary>
+    public int Captured => Guests.Sum(g => g.People);
 
     /// <summary>Los menores, que son el dato por el que se abre esta ficha.</summary>
-    public int Minors => Guests.Count(g => g.Kind == EventGuestKind.Minor);
+    public int Minors => Guests.Sum(g => g.ExtraMinors + (g.Kind == EventGuestKind.Minor ? 1 : 0));
 
-    public int Adults => Guests.Count(g => g.Kind == EventGuestKind.Adult);
+    public int Adults => Captured - Minors;
 
     /// <summary>Cuántos hay de cada clase, con cero incluido.</summary>
     public IReadOnlyList<(EventGuestKind Kind, int Count)> ByKind =>
     [
-        .. GuestKindText.All.Select(kind => (kind, Guests.Count(g => g.Kind == kind)))
+        .. GuestKindText.All.Select(kind => (kind, kind == EventGuestKind.Minor ? Minors : Adults))
     ];
 
     /// <summary>

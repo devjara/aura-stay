@@ -127,6 +127,10 @@ public class PrivateEventInquiry
     public Guid Id { get; set; }
     public Guid PropertyId { get; set; }
     public PrivateEventType EventType { get; set; }
+
+    /// <summary>Qué evento es, cuando el tipo es «Otro evento».</summary>
+    public string? CustomTypeName { get; set; }
+
     public string Title { get; set; } = "";
     public DateOnly DesiredDate { get; set; }
     public int EstimatedGuests { get; set; }
@@ -143,6 +147,10 @@ public class PrivateEventInquiry
 
     public InquiryStatus Status { get; set; }
     public Guid? AssignedToUserId { get; set; }
+
+    /// <summary>Cuándo se asignó a quien la lleva. Vacío si nació asignada.</summary>
+    public DateTime? AssignedAtUtc { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     /// <summary>Noches de hospedaje del grupo. Cero = nadie se queda a dormir.</summary>
@@ -212,6 +220,12 @@ public class InquiryGuest
     /// solo, es lo que el coordinador cuenta para menús y asientos.
     /// </summary>
     public EventGuestKind Kind { get; set; } = EventGuestKind.Adult;
+
+    /// <summary>Adultos que vienen con esta persona, sin contarla.</summary>
+    public int ExtraAdults { get; set; }
+
+    /// <summary>Menores que vienen con esta persona.</summary>
+    public int ExtraMinors { get; set; }
 
     /// <summary>
     /// Lo que hay que tener en cuenta de esa persona: alergias, movilidad,

@@ -5,7 +5,7 @@ namespace AuraStay.Web.Features.Notifications.GuestEmails.Models;
 /// <summary>Uno de los correos que recibe el huésped, como sale en la lista de la pantalla.</summary>
 public sealed record GuestEmailDefinition(string Kind, string Name, string When, string Icon, string Tone, bool OnByDefault);
 
-/// <summary>Los cinco correos al huésped. La clave se guarda en la base.</summary>
+/// <summary>Los seis correos al huésped. La clave se guarda en la base.</summary>
 public static class GuestEmailKinds
 {
     public const string Confirmed = "guest.confirmed";
@@ -13,6 +13,9 @@ public static class GuestEmailKinds
     public const string Arrival = "guest.arrival";
     public const string Cancelled = "guest.cancelled";
     public const string Thanks = "guest.thanks";
+
+    /// <summary>El acuse de una solicitud de evento.</summary>
+    public const string Event = "guest.event";
 
     /// <summary>La prueba que una persona del equipo se manda a sí misma.</summary>
     public const string Test = "guest.test";
@@ -23,9 +26,13 @@ public static class GuestEmailKinds
         new(Payment, "Pago recibido", "Al registrar un pago", "ri-bank-card-line", "is-blue", true),
         new(Arrival, "Tu llegada", "Antes de la llegada", "ri-home-heart-line", "is-peach", true),
         new(Cancelled, "Reserva cancelada", "Al cancelar la reserva", "ri-calendar-close-line", "is-gray", true),
-        new(Thanks, "Gracias por tu visita", "Al día siguiente de la salida", "ri-heart-line", "is-pink", false)
+        new(Thanks, "Gracias por tu visita", "Al día siguiente de la salida", "ri-heart-line", "is-pink", false),
+        new(Event, "Solicitud de evento", "Al registrar la solicitud de un evento", "ri-cake-2-line", "is-peach", false)
     ];
 }
+
+/// <summary>Los datos del evento que usa su acuse. <see cref="CustomType"/> es lo que se escribió en «Otro evento».</summary>
+public sealed record GuestEmailEvent(PrivateEventType Type, string? CustomType, DateOnly Date, int People, string? Coordinator);
 
 /// <summary>Los datos de la estancia que usa un correo.</summary>
 public sealed record GuestEmailStay(
@@ -47,6 +54,9 @@ public sealed record GuestEmailStay(
 
     /// <summary>Cuántos días faltan. Solo en el correo de llegada.</summary>
     public int DaysLeft { get; init; }
+
+    /// <summary>El evento que se pidió. Solo en su acuse.</summary>
+    public GuestEmailEvent? Event { get; init; }
 
     public int Nights => Math.Max(1, CheckOut.DayNumber - CheckIn.DayNumber);
 }

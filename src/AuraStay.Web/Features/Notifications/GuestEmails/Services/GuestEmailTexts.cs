@@ -1,4 +1,6 @@
 using System.Globalization;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Features.Notifications.GuestEmails.Models;
 
 namespace AuraStay.Web.Features.Notifications.GuestEmails.Services;
 
@@ -43,6 +45,16 @@ public sealed record GuestEmailTexts
     public required GuestEmailCopy Upcoming { get; init; }
     public required GuestEmailCopy Cancelled { get; init; }
     public required GuestEmailCopy Thanks { get; init; }
+    public required GuestEmailCopy Event { get; init; }
+    public required string EventKind { get; init; }
+    public required string EventPeople { get; init; }
+    public required string EventCoordinator { get; init; }
+    public required string EventNotHeld { get; init; }
+    public required IReadOnlyDictionary<PrivateEventType, string> EventTypes { get; init; }
+
+    /// <summary>El tipo de evento en este idioma, o lo que se escribió a mano.</summary>
+    public string EventName(GuestEmailEvent item) =>
+        item.Type == PrivateEventType.Other && !string.IsNullOrWhiteSpace(item.CustomType) ? item.CustomType : EventTypes[item.Type];
 
     public CultureInfo Format => CultureInfo.GetCultureInfo(Culture);
 
@@ -109,7 +121,23 @@ public sealed record GuestEmailTexts
         Payment = new((_, c) => $"Recibimos tu pago · {c}", Greet("Gracias por tu pago"), _ => "Ya lo registramos en tu reserva."),
         Upcoming = new((p, _) => $"Tu estancia en {p} empieza pronto", Greet("Ya casi llegas"), _ => "Tu estancia empieza pronto y te esperamos."),
         Cancelled = new((p, _) => $"Tu reserva en {p} fue cancelada", Greet("Cancelamos tu reserva"), c => $"La reserva {c} ya no está activa."),
-        Thanks = new((p, _) => $"Gracias por tu estancia en {p}", Greet("Gracias por visitarnos"), _ => "Fue un gusto recibirte.")
+        Thanks = new((p, _) => $"Gracias por tu estancia en {p}", Greet("Gracias por visitarnos"), _ => "Fue un gusto recibirte."),
+        Event = new((p, _) => $"Recibimos tu solicitud de evento · {p}", Greet("Gracias por escribirnos"), _ => "Ya tenemos los datos de tu evento y te vamos a contactar para verlo contigo."),
+        EventKind = "Evento",
+        EventPeople = "Personas",
+        EventCoordinator = "Te atiende",
+        EventNotHeld = "Esta fecha todavía no está apartada. La apartamos cuando confirmemos el evento contigo.",
+        EventTypes = new Dictionary<PrivateEventType, string>
+        {
+            [PrivateEventType.Wedding] = "Boda",
+            [PrivateEventType.Honeymoon] = "Luna de miel",
+            [PrivateEventType.PrivateDinner] = "Cena privada",
+            [PrivateEventType.Corporate] = "Evento corporativo",
+            [PrivateEventType.Quinceanera] = "XV años",
+            [PrivateEventType.Birthday] = "Cumpleaños",
+            [PrivateEventType.Gathering] = "Reunión de amigos",
+            [PrivateEventType.Other] = "Evento"
+        }
     };
 
     public static readonly GuestEmailTexts English = new()
@@ -148,7 +176,23 @@ public sealed record GuestEmailTexts
         Payment = new((_, c) => $"We received your payment · {c}", Greet("Thank you for your payment"), _ => "It has been added to your booking."),
         Upcoming = new((p, _) => $"Your stay at {p} starts soon", Greet("See you soon"), _ => "Your stay starts soon and we are ready to welcome you."),
         Cancelled = new((p, _) => $"Your booking at {p} has been cancelled", Greet("Your booking is cancelled"), c => $"Booking {c} is no longer active."),
-        Thanks = new((p, _) => $"Thank you for staying at {p}", Greet("Thank you for visiting us"), _ => "It was a pleasure to have you.")
+        Thanks = new((p, _) => $"Thank you for staying at {p}", Greet("Thank you for visiting us"), _ => "It was a pleasure to have you."),
+        Event = new((p, _) => $"We received your event request · {p}", Greet("Thank you for getting in touch"), _ => "We have the details of your event and will contact you to go over them."),
+        EventKind = "Event",
+        EventPeople = "People",
+        EventCoordinator = "Your contact",
+        EventNotHeld = "This date is not held yet. We will hold it once we confirm the event with you.",
+        EventTypes = new Dictionary<PrivateEventType, string>
+        {
+            [PrivateEventType.Wedding] = "Wedding",
+            [PrivateEventType.Honeymoon] = "Honeymoon",
+            [PrivateEventType.PrivateDinner] = "Private dinner",
+            [PrivateEventType.Corporate] = "Corporate event",
+            [PrivateEventType.Quinceanera] = "Quinceañera",
+            [PrivateEventType.Birthday] = "Birthday",
+            [PrivateEventType.Gathering] = "Gathering of friends",
+            [PrivateEventType.Other] = "Event"
+        }
     };
 
     public static readonly GuestEmailTexts French = new()
@@ -187,7 +231,23 @@ public sealed record GuestEmailTexts
         Payment = new((_, c) => $"Nous avons bien reçu votre paiement · {c}", Greet("Merci pour votre paiement"), _ => "Il a été ajouté à votre réservation."),
         Upcoming = new((p, _) => $"Votre séjour commence bientôt · {p}", Greet("À très bientôt"), _ => "Votre séjour commence bientôt et nous sommes prêts à vous accueillir."),
         Cancelled = new((p, _) => $"Votre réservation a été annulée · {p}", Greet("Votre réservation est annulée"), c => $"La réservation {c} n’est plus active."),
-        Thanks = new((p, _) => $"Merci pour votre séjour · {p}", Greet("Merci de votre visite"), _ => "Ce fut un plaisir de vous accueillir.")
+        Thanks = new((p, _) => $"Merci pour votre séjour · {p}", Greet("Merci de votre visite"), _ => "Ce fut un plaisir de vous accueillir."),
+        Event = new((p, _) => $"Nous avons reçu votre demande d’événement · {p}", Greet("Merci de nous avoir écrit"), _ => "Nous avons les détails de votre événement et vous contacterons pour en parler."),
+        EventKind = "Événement",
+        EventPeople = "Personnes",
+        EventCoordinator = "Votre contact",
+        EventNotHeld = "Cette date n’est pas encore réservée. Elle le sera lorsque nous aurons confirmé l’événement avec vous.",
+        EventTypes = new Dictionary<PrivateEventType, string>
+        {
+            [PrivateEventType.Wedding] = "Mariage",
+            [PrivateEventType.Honeymoon] = "Lune de miel",
+            [PrivateEventType.PrivateDinner] = "Dîner privé",
+            [PrivateEventType.Corporate] = "Événement d’entreprise",
+            [PrivateEventType.Quinceanera] = "Quinceañera",
+            [PrivateEventType.Birthday] = "Anniversaire",
+            [PrivateEventType.Gathering] = "Réunion entre amis",
+            [PrivateEventType.Other] = "Événement"
+        }
     };
 
     public static readonly GuestEmailTexts German = new()
@@ -226,6 +286,22 @@ public sealed record GuestEmailTexts
         Payment = new((_, c) => $"Wir haben Ihre Zahlung erhalten · {c}", Greet("Vielen Dank für Ihre Zahlung"), _ => "Sie wurde Ihrer Buchung gutgeschrieben."),
         Upcoming = new((p, _) => $"Ihr Aufenthalt beginnt bald · {p}", Greet("Bis bald"), _ => "Ihr Aufenthalt beginnt bald und wir sind bereit, Sie zu empfangen."),
         Cancelled = new((p, _) => $"Ihre Buchung wurde storniert · {p}", Greet("Ihre Buchung ist storniert"), c => $"Die Buchung {c} ist nicht mehr aktiv."),
-        Thanks = new((p, _) => $"Vielen Dank für Ihren Aufenthalt · {p}", Greet("Danke für Ihren Besuch"), _ => "Es war uns eine Freude, Sie zu Gast zu haben.")
+        Thanks = new((p, _) => $"Vielen Dank für Ihren Aufenthalt · {p}", Greet("Danke für Ihren Besuch"), _ => "Es war uns eine Freude, Sie zu Gast zu haben."),
+        Event = new((p, _) => $"Wir haben Ihre Veranstaltungsanfrage erhalten · {p}", Greet("Danke für Ihre Nachricht"), _ => "Wir haben die Angaben zu Ihrer Veranstaltung und melden uns bei Ihnen, um sie zu besprechen."),
+        EventKind = "Veranstaltung",
+        EventPeople = "Personen",
+        EventCoordinator = "Ihre Ansprechperson",
+        EventNotHeld = "Dieser Termin ist noch nicht reserviert. Wir reservieren ihn, sobald wir die Veranstaltung mit Ihnen bestätigt haben.",
+        EventTypes = new Dictionary<PrivateEventType, string>
+        {
+            [PrivateEventType.Wedding] = "Hochzeit",
+            [PrivateEventType.Honeymoon] = "Flitterwochen",
+            [PrivateEventType.PrivateDinner] = "Privates Abendessen",
+            [PrivateEventType.Corporate] = "Firmenveranstaltung",
+            [PrivateEventType.Quinceanera] = "Quinceañera",
+            [PrivateEventType.Birthday] = "Geburtstag",
+            [PrivateEventType.Gathering] = "Treffen mit Freunden",
+            [PrivateEventType.Other] = "Veranstaltung"
+        }
     };
 }

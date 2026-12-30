@@ -47,7 +47,9 @@ public sealed class ReminderPublisher(IDbContextFactory<AppDbContext> dbFactory,
             .OrderBy(i => i.DesiredDate)
             .Select(i => new
             {
-                i.Id, i.Title, i.EventType, i.DesiredDate, i.EstimatedGuests, i.Nights, i.ClientName, i.Status, i.CreatedAtUtc, i.TaxRatePercent,
+                i.Id, i.Title, i.EventType, i.CustomTypeName, i.AssignedToUserId,
+                Coordinator = db.Users.IgnoreQueryFilters().Where(u => u.Id == i.AssignedToUserId).Select(u => new EventCoordinator(u.FullName, u.Email)).FirstOrDefault(),
+                Listed = i.Guests.Sum(g => 1 + g.ExtraAdults + g.ExtraMinors), i.DesiredDate, i.EstimatedGuests, i.Nights, i.ClientName, i.Status, i.CreatedAtUtc, i.TaxRatePercent,
                 Net = i.VenueFee + i.Units.Sum(u => u.StayAmount),
                 Pending = i.Tasks.Where(t => !t.IsDone).OrderBy(t => t.SortOrder).Select(t => t.Name).ToList()
             })
@@ -71,7 +73,7 @@ public sealed class ReminderPublisher(IDbContextFactory<AppDbContext> dbFactory,
         foreach (var row in rows)
         {
             var name = row.Title.Length <= 120 ? row.Title : row.Title[..120];
-            var type = EventTypeText.Label(row.EventType);
+            var type = EventTypeText.Describe(row.EventType, row.CustomTypeName);
             var who = $"{row.ClientName} · {row.EstimatedGuests} personas, {row.DesiredDate:dd/MM/yyyy}.";
 
             if (row.Status == InquiryStatus.New)
@@ -82,9 +84,9 @@ public sealed class ReminderPublisher(IDbContextFactory<AppDbContext> dbFactory,
                 if (await emitter.EmitAsync(propertyId, PrivateEvent, sources[row.Id], $"Solicitud sin responder: {name}", $"Lleva {hours} horas. {who}", null, row.Id,
                     new
                     {
-                        property = property.Name, currency, totalUnits, stage = "waiting", title = row.Title, type, clientName = row.ClientName,
+                        property = property.Name, currency, totalUnits, stage = "waiting", title = row.Title, type, clientName = row.ClientName, coordinator = row.Coordinator,
                         eventDate = row.DesiredDate, guests = row.EstimatedGuests, nights = row.Nights, freeUnits = free, hoursWaiting = hours
-                    }, now, ct))
+                    }, now, ct, row.AssignedToUserId))
                     sent++;
 
                 continue;
@@ -96,14 +98,15 @@ public sealed class ReminderPublisher(IDbContextFactory<AppDbContext> dbFactory,
             var balance = Math.Max(0m, row.Net + InquiryRow.TaxesOn(row.Net, row.TaxRatePercent) - paid);
             var days = row.DesiredDate.DayNumber - today.DayNumber;
             var money = balance > 0m ? $"Faltan {balance:N2} {currency} por cobrar." : "Está pagado.";
+            var list = row.Listed < row.EstimatedGuests ? $" Lista de invitados: {row.Listed} de {row.EstimatedGuests}." : "";
 
-            if (await emitter.EmitAsync(propertyId, PrivateEvent, sources[row.Id], $"{(days == 1 ? "Mañana" : $"En {days} días")}: {name}", $"{who} {money}", null, row.Id,
+            if (await emitter.EmitAsync(propertyId, PrivateEvent, sources[row.Id], $"{(days == 1 ? "Mañana" : $"En {days} días")}: {name}", $"{who} {money}{list}", null, row.Id,
                 new
                 {
-                    property = property.Name, currency, totalUnits, stage = "upcoming", title = row.Title, type, clientName = row.ClientName,
+                    property = property.Name, currency, totalUnits, stage = "upcoming", title = row.Title, type, clientName = row.ClientName, coordinator = row.Coordinator, guestsListed = row.Listed,
                     eventDate = row.DesiredDate, guests = row.EstimatedGuests, nights = row.Nights, freeUnits = Array.Empty<EventFreeUnit>(),
                     daysLeft = days, balance, pending = row.Pending
-                }, now, ct))
+                }, now, ct, row.AssignedToUserId))
                 sent++;
         }
 

@@ -108,10 +108,10 @@
                     <span class="ge-message-count">@(_draft.MessageOf(_kind, _language).Length) / @GuestEmailDraft.MessageMax</span>
                     <span id="ge-message-state" class="ge-help">@MessageState</span>
                 </div>
-                <div class="ge-brand-note"><i class="ri-palette-line" aria-hidden="true"></i><p><strong>Con la marca de tu alojamiento</strong>El logo viene de Apariencia. Si ahí tienes una portada propia, reemplaza la escena en la confirmación, la llegada y el agradecimiento.</p></div>
+                <div class="ge-brand-note"><i class="ri-palette-line" aria-hidden="true"></i><p><strong>Con la marca de tu alojamiento</strong>El logo viene de Apariencia. Si ahí tienes una portada propia, reemplaza la escena en la confirmación, la llegada, el agradecimiento y la solicitud de evento.</p></div>
                 <div class="ge-field">
                     <span class="ge-label">Idioma del huésped</span>
-                    <span class="ge-help">Se elige al hacer la reserva. Si no se elige, el correo sale en @PropertyLanguages.LabelFor(_studio.Property.Language).ToLowerInvariant(), el idioma de tu alojamiento.</span>
+                    <span class="ge-help">@(_kind == GuestEmailKinds.Event ? "Una solicitud de evento no lleva idioma: el correo sale" : "Se elige al hacer la reserva. Si no se elige, el correo sale") en @PropertyLanguages.LabelFor(_studio.Property.Language).ToLowerInvariant(), el idioma de tu alojamiento.</span>
                 </div>
                 @if (!_studio.Property.CanReply)
                 {

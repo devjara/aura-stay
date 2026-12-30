@@ -165,6 +165,8 @@ public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<
 
         b.Property(x => x.EventType).HasConversion(EnumMaps.PrivateEventType).HasMaxLength(30).IsRequired();
         b.Property(x => x.Status).HasConversion(EnumMaps.InquiryStatus).HasMaxLength(20).IsRequired();
+        b.Property(x => x.CustomTypeName).HasMaxLength(60);
+        b.Property(x => x.AssignedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.Title).HasMaxLength(180).IsRequired();
         b.Property(x => x.ClientName).HasMaxLength(150).IsRequired();
         b.Property(x => x.ClientEmail).HasMaxLength(150).IsRequired();
@@ -275,13 +277,16 @@ public sealed class InquiryGuestConfiguration : IEntityTypeConfiguration<Inquiry
 {
     public void Configure(EntityTypeBuilder<InquiryGuest> b)
     {
-        b.ToTable("InquiryGuests", "events");
+        b.ToTable("InquiryGuests", "events", t =>
+            t.HasCheckConstraint("CK_InquiryGuests_Company", "[ExtraAdults] BETWEEN 0 AND 20 AND [ExtraMinors] BETWEEN 0 AND 20 AND ([Kind] = 'adult' OR [ExtraAdults] + [ExtraMinors] = 0)"));
 
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
 
         b.Property(x => x.Name).HasMaxLength(150).IsRequired();
         b.Property(x => x.Kind).HasConversion(EnumMaps.EventGuestKind).HasMaxLength(20).IsRequired();
+        b.Property(x => x.ExtraAdults).HasDefaultValue(0);
+        b.Property(x => x.ExtraMinors).HasDefaultValue(0);
         b.Property(x => x.Notes).HasMaxLength(200);
 
         b.HasIndex(x => new { x.InquiryId, x.SortOrder });

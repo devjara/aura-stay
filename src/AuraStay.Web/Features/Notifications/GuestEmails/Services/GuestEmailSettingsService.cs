@@ -181,6 +181,9 @@ public sealed class GuestEmailSettingsService(
         return new GuestEmailStay(new BookingCodeFormat(house.BookingCodeLetters, house.BookingCodeWithYear).Code(today.Year, 12),
             "Ana", unit ?? "Tu alojamiento", checkIn, checkIn.AddDays(3), house.CheckInTime, house.CheckOutTime, 2, 0,
             house.DefaultCurrency.Trim(), 6000m, 3000m)
-        { Payment = 3000m, DaysLeft = days };
+        {
+            Payment = 3000m, DaysLeft = days,
+            Event = new(PrivateEventType.Wedding, null, today.AddDays(90), 80, user.FullName)
+        };
     }
 }

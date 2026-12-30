@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Hospitality.Properties.Models;
 using AuraStay.Web.Features.Notifications.GuestEmails.Models;
 using AuraStay.Web.Features.Notifications.GuestEmails.Services;
@@ -13,7 +14,7 @@ public sealed class GuestEmailTemplateTests
 
     private static readonly GuestEmailStay Stay = new("AUR-2027-0012", "Ana Torres", "Cabaña Marea", new(2027, 1, 14), new(2027, 1, 17),
         new(15, 0), new(12, 0), 2, 1, "MXN", 6000m, 3000m)
-    { Payment = 1500m, DaysLeft = 3 };
+    { Payment = 1500m, DaysLeft = 3, Event = new(PrivateEventType.Wedding, null, new(2027, 6, 12), 80, "Valeria Sosa") };
 
     public static TheoryData<string, string> Every()
     {
@@ -24,7 +25,7 @@ public sealed class GuestEmailTemplateTests
         return data;
     }
 
-    /// <summary>Los cinco correos salen en los cuatro idiomas, con su versión en texto.</summary>
+    /// <summary>Los seis correos salen en los cuatro idiomas, con su versión en texto.</summary>
     [Theory]
     [MemberData(nameof(Every))]
     public void Every_email_exists_in_every_language(string kind, string language)
@@ -38,6 +39,25 @@ public sealed class GuestEmailTemplateTests
 
         if (language != "es")
             Assert.NotEqual(Build(kind, "es").Subject, mail.Subject);
+    }
+
+    /// <summary>El acuse de un evento dice qué se pidió y que la fecha todavía no está apartada; todos los tipos tienen nombre en cada idioma.</summary>
+    [Fact]
+    public void The_event_email_repeats_the_request_without_promising_the_date()
+    {
+        var text = Build(GuestEmailKinds.Event, "es").Text;
+        Assert.Contains("12 de junio de 2027", text);
+        Assert.Contains("Evento: Boda", text);
+        Assert.Contains("Te atiende: Valeria Sosa", text);
+        Assert.Contains("todavía no está apartada", text);
+
+        var custom = GuestEmailTemplate.Build(GuestEmailKinds.Event, "en", Property,
+            Stay with { Event = new(PrivateEventType.Other, "<b>Bautizo</b>", new(2027, 6, 12), 20, null) }, new());
+        Assert.Contains("&lt;b&gt;Bautizo", custom.Html);
+        Assert.DoesNotContain("Your contact", custom.Text);
+
+        foreach (var (language, _) in PropertyLanguages.All)
+            Assert.All(Enum.GetValues<PrivateEventType>(), type => Assert.NotEmpty(GuestEmailTexts.For(language).EventTypes[type]));
     }
 
     /// <summary>Un idioma que no está cae en español.</summary>

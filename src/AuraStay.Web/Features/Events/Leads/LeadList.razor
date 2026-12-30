@@ -16,7 +16,7 @@
                     <span class="lead-list__date"><strong>@row.DesiredDate.Day</strong><span>@row.DesiredDate.ToString("MMM", InquiryRow.Culture).TrimEnd('.')</span></span>
                     <span class="lead-list__text">
                         <strong>@row.Title</strong>
-                        <span>@EventTypeText.Label(row.EventType) · @row.GuestsLabel@(row.Total > 0m ? $" · {Money.Format(row.Total)}" : "")</span>
+                        <span>@row.TypeLabel · @row.GuestsLabel@(row.Total > 0m ? $" · {Money.Format(row.Total)}" : "")</span>
                         <span class="lead-list__alert @AlertClass(row)">@row.AlertLabel(NowUtc)</span>
                     </span>
                 </button>

@@ -80,6 +80,24 @@ public sealed class StaffAlertMailer(IDbContextFactory<AppDbContext> dbFactory, 
         return StaffEmailRules.Pick(withGrants, StaffEmailRules.ModuleOf(eventKey));
     }
 
+    /// <summary>La persona a la que va un aviso dirigido, si sigue activa y su perfil ve el tema; si no, <c>null</c> y el aviso es de todos.</summary>
+    public async Task<StaffRecipient?> TargetAsync(Guid propertyId, string eventKey, Guid? userId, CancellationToken ct = default)
+    {
+        if (userId is not { } id)
+            return null;
+
+        StaffRecipient? person;
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+        {
+            person = await db.Users.IgnoreQueryFilters().AsNoTracking()
+                .Where(u => u.Id == id && u.PropertyId == propertyId && u.IsActive)
+                .Select(u => new StaffRecipient(u.Id, u.FullName, u.Email ?? ""))
+                .FirstOrDefaultAsync(ct);
+        }
+
+        return person is not null && (await grants.ForUserAsync(id)).Allows(StaffEmailRules.ModuleOf(eventKey), AccessLevel.View) ? person : null;
+    }
+
     /// <summary>Solo quien prueba el evento desde Notificaciones, si tiene correo: una prueba no se le manda a todo el equipo.</summary>
     public async Task<IReadOnlyList<StaffRecipient>> TesterAsync(Guid propertyId, Guid? userId, CancellationToken ct = default)
     {

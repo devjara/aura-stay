@@ -22,6 +22,11 @@ public sealed record InquiryRow(
     string? AssignedToName,
     DateTime CreatedAtUtc)
 {
+    /// <summary>Qué evento es, cuando el tipo es «Otro evento».</summary>
+    public string? CustomTypeName { get; init; }
+
+    public string TypeLabel => EventTypeText.Describe(EventType, CustomTypeName);
+
     public int Nights { get; init; } = 1;
     public decimal VenueFee { get; init; }
     public decimal Lodging { get; init; }
@@ -185,6 +190,10 @@ public static class EventTypeText
         _ => "Corporativo / Grupo"
     };
 
+    /// <summary>El nombre que ve la gente: el escrito a mano si el tipo es «Otro evento».</summary>
+    public static string Describe(PrivateEventType type, string? custom) =>
+        type == PrivateEventType.Other && !string.IsNullOrWhiteSpace(custom) ? custom : Label(type);
+
     /// <summary>El color de cada tipo, con los nombres de la hoja de estilos de la pantalla.</summary>
     public static string Tone(PrivateEventType type) => type switch
     {
@@ -290,6 +299,9 @@ public static class StatusFilterText
     };
 }
 
+/// <summary>Quien lleva el evento, como viaja en los avisos a n8n.</summary>
+public sealed record EventCoordinator(string Name, string? Email);
+
 /// <summary>Quién puede llevar una solicitud.</summary>
 public sealed record Coordinator(Guid Id, string Name);
 
@@ -356,6 +368,7 @@ public sealed record LeadFilter
         var needle = Search.Trim();
 
         return row.Title.Contains(needle, StringComparison.OrdinalIgnoreCase)
+            || row.TypeLabel.Contains(needle, StringComparison.OrdinalIgnoreCase)
             || row.ClientName.Contains(needle, StringComparison.OrdinalIgnoreCase)
             || row.ClientEmail.Contains(needle, StringComparison.OrdinalIgnoreCase)
             || (row.ClientPhone?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false);
@@ -427,14 +440,15 @@ public sealed record InquiryDraft(
     Guid? AssignedToUserId,
     int Nights,
     decimal VenueFee,
-    decimal TaxRatePercent = 0m);
+    decimal TaxRatePercent = 0m,
+    string? CustomTypeName = null);
 
 /// <summary>
-/// La boda que ya tiene tomada una fecha.
+/// El evento confirmado que ya tiene apartada una fecha.
 /// </summary>
 public sealed record WeddingClash(Guid Id, string Title, DateOnly Date)
 {
     public string Message =>
-        $"Ya existe una boda confirmada para el {Date.ToString("d MMM yyyy", InquiryRow.Culture).Replace(".", "")} "
-        + $"({Title}). Solo se permite una boda confirmada por día.";
+        $"El {Date.ToString("d MMM yyyy", InquiryRow.Culture).Replace(".", "")} "
+        + $"ya está apartado para «{Title}». Elige otra fecha o no apartes el día.";
 }

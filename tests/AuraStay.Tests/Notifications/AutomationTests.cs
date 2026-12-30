@@ -83,7 +83,7 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             Url = "https://n8n.example/webhook",
             ProtectedSecret = _protection.CreateProtector(NotificationCenterService.SecretPurpose).Protect("secreto-de-prueba-largo"),
             CreatedAtUtc = DateTime.UtcNow,
-            Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received", "events.private_inquiry_created", "events.confirmed",
+            Subscriptions = [.. new[] { "booking.created", "booking.confirmed", "booking.cancelled", "payment.received", "events.private_inquiry_created", "events.confirmed", "events.assigned",
                     DailyEventPublisher.Summary, DailyEventPublisher.EmptyNights, DailyEventPublisher.StrongDates,
                     ReminderPublisher.PrivateEvent, ReminderPublisher.StorageExpiring, "ops.luggage_updated", "ops.unit_ready" }
                 .Select(e => new E.WebhookSubscription { WebhookEndpointId = _endpoint, EventType = e })]
@@ -174,6 +174,68 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             await using var db = database.CreateContext();
             await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == id).ExecuteDeleteAsync();
         }
+    }
+
+    /// <summary>Asignar avisa solo a quien le toca; reasignar avisa a la otra persona, y quien no ve Eventos no deja el aviso sin dueño.</summary>
+    [Fact]
+    public async Task An_assigned_event_tells_its_coordinator()
+    {
+        await PassAsync();
+        _time.Advance(TimeSpan.FromMinutes(5));
+        var id = Guid.CreateVersion7();
+        _bookings.Add(id);
+        await using var db = database.CreateContext();
+        db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
+        {
+            Id = id, PropertyId = SeedIds.Property, EventType = PrivateEventType.Other, CustomTypeName = "Bautizo", Title = "Bautizo de Leo", DesiredDate = Today.AddDays(40),
+            EstimatedGuests = 30, ClientName = "Marta", ClientEmail = "marta@automation.test", Status = InquiryStatus.New, CreatedAtUtc = Now
+        });
+        await db.SaveChangesAsync();
+
+        try
+        {
+            await PassAsync();
+            _time.Advance(TimeSpan.FromMinutes(5));
+            await AssignAsync(id, SeedIds.Management);
+            await Task.WhenAll(PassAsync(), PassAsync());
+            await PassAsync();
+
+            Assert.Equal(["events.assigned", "events.private_inquiry_created"], _n8n.Events.Order());
+            var body = Assert.Single(_n8n.Bodies, b => b.Contains("\"events.assigned\""));
+            Assert.Contains("\"type\": \"Bautizo\"", body);
+            Assert.Contains("\"coordinator\"", body);
+            Assert.DoesNotContain("@automation.test", body);
+
+            var alerts = await db.Notifications.IgnoreQueryFilters().AsNoTracking().Where(n => n.RelatedEntityId == id && n.Channel == NotifyChannel.InApp).ToListAsync();
+            Assert.Equal(SeedIds.Management, Assert.Single(alerts, n => n.EventType == "events.assigned").TargetUserId);
+            Assert.Null(Assert.Single(alerts, n => n.EventType == "events.private_inquiry_created").TargetUserId);
+            Assert.Single(await db.Notifications.IgnoreQueryFilters().Where(n => n.RelatedEntityId == id && n.Channel == NotifyChannel.Email && n.EventType == "events.assigned").ToListAsync());
+
+            var mine = await BellAsync(SeedIds.Management);
+            var other = await BellAsync(SeedIds.Reception);
+            Assert.Contains(mine, a => a.EventKey == "events.assigned");
+            Assert.DoesNotContain(other, a => a.EventKey == "events.assigned");
+            Assert.Contains(other, a => a.EventKey == "events.private_inquiry_created");
+
+            _time.Advance(TimeSpan.FromMinutes(5));
+            await AssignAsync(id, SeedIds.SystemUser);
+            await PassAsync();
+            Assert.Equal(2, _n8n.Events.Count(e => e == "events.assigned"));
+            Assert.Single(await db.Notifications.IgnoreQueryFilters().AsNoTracking()
+                .Where(n => n.RelatedEntityId == id && n.Channel == NotifyChannel.InApp && n.EventType == "events.assigned" && n.TargetUserId == null).ToListAsync());
+        }
+        finally
+        {
+            await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == id).ExecuteDeleteAsync();
+        }
+
+        Task AssignAsync(Guid inquiry, Guid person) => db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == inquiry)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.AssignedToUserId, person).SetProperty(i => i.AssignedAtUtc, Now));
+
+        async Task<IReadOnlyList<AuraStay.Web.Features.Notifications.Center.Models.AlertCard>> BellAsync(Guid person) =>
+            (await new NotificationCenterService(new Factory(database), new FixedProperty(), _protection,
+                new WebhookSender(new Clients(_n8n), NullLogger<WebhookSender>.Instance), TestGuard.Allow, NullLogger<NotificationCenterService>.Instance,
+                StaffMailFixture.Mailer(database), StaffMailFixture.Session(person)).GetBellAsync(50, ["events.assigned", "events.private_inquiry_created"])).Alerts;
     }
 
     /// <summary>Lo que se registró con fecha futura espera a su hora.</summary>
@@ -455,7 +517,8 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
                 EstimatedGuests = 60, ClientName = "Marta", ClientEmail = "marta@automation.test", ClientPhone = "5550001122", Status = InquiryStatus.New,
                 VenueFee = 1000m, TaxRatePercent = 16m, CreatedAtUtc = Now.AddHours(-23),
                 Tasks = [new E.InquiryTask { Id = Guid.CreateVersion7(), Name = "Menú definitivo", SortOrder = 1 },
-                    new E.InquiryTask { Id = Guid.CreateVersion7(), Name = "Lista de invitados", IsDone = true, SortOrder = 2 }]
+                    new E.InquiryTask { Id = Guid.CreateVersion7(), Name = "Lista de invitados", IsDone = true, SortOrder = 2 }],
+                Guests = [new E.InquiryGuest { Id = Guid.CreateVersion7(), Name = "Ana", ExtraAdults = 1, ExtraMinors = 2, SortOrder = 1 }]
             });
             await db.SaveChangesAsync();
         }
@@ -497,6 +560,7 @@ public sealed class AutomationSqlTests(SqlTestDatabase database) : IAsyncLifetim
             var upcoming = near.RootElement.GetProperty("data");
             Assert.Equal("upcoming", upcoming.GetProperty("stage").GetString());
             Assert.Equal(7, upcoming.GetProperty("daysLeft").GetInt32());
+            Assert.Equal(4, upcoming.GetProperty("guestsListed").GetInt32());
             Assert.Equal(1160m, upcoming.GetProperty("balance").GetDecimal());
             Assert.Equal("Menú definitivo", Assert.Single(upcoming.GetProperty("pending").EnumerateArray()).GetString());
             Assert.All(bodies, b => Assert.DoesNotContain("@automation.test", b));

@@ -62,6 +62,7 @@ public sealed class LeadService
                 u == null ? null : u.FullName,
                 i.CreatedAtUtc)
             {
+                CustomTypeName = i.CustomTypeName,
                 Nights = i.Nights,
                 VenueFee = i.VenueFee,
                 TaxRatePercent = i.TaxRatePercent,
@@ -88,7 +89,7 @@ public sealed class LeadService
     }
 
     /// <summary>
-    /// La boda confirmada que ya ocupa esa fecha, si la hay.
+    /// El evento confirmado que ya aparta esa fecha, si lo hay.
     /// </summary>
     public async Task<WeddingClash?> WeddingClashAsync(
         DateOnly date,
@@ -116,7 +117,7 @@ public sealed class LeadService
     {
         await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        if (Validate(draft) is { } invalid)
+        if (LeadRules.Problem(draft) is { } invalid)
             return invalid;
 
         var title = draft.Title.Trim();
@@ -124,6 +125,7 @@ public sealed class LeadService
         var email = draft.ClientEmail.Trim();
         var phone = Clean(draft.ClientPhone);
         var notes = Clean(draft.Notes);
+        var customType = draft.EventType == PrivateEventType.Other ? Clean(draft.CustomTypeName) : null;
 
         if (draft.Id is { } id)
         {
@@ -131,6 +133,9 @@ public sealed class LeadService
 
             if (entity is null)
                 return "Esa solicitud ya no existe.";
+
+            if (entity.DesiredDate != draft.DesiredDate && draft.DesiredDate < Today)
+                return LeadRules.PastDateMessage;
 
             if (draft.BlocksWeddingDate && entity.Status == InquiryStatus.Confirmed
                 && await WeddingClashAsync(db, draft.DesiredDate, id, ct) is { } clash)
@@ -149,6 +154,7 @@ public sealed class LeadService
             entity.TaxRatePercent = draft.TaxRatePercent;
             entity.Title = title;
             entity.EventType = draft.EventType;
+            entity.CustomTypeName = customType;
             entity.DesiredDate = draft.DesiredDate;
             entity.EstimatedGuests = draft.EstimatedGuests;
             entity.ClientName = clientName;
@@ -156,16 +162,20 @@ public sealed class LeadService
             entity.ClientPhone = phone;
             entity.Notes = notes;
             entity.BlocksWeddingDate = draft.BlocksWeddingDate;
-            entity.AssignedToUserId = draft.AssignedToUserId;
+            Assign(entity, draft.AssignedToUserId);
         }
         else
         {
+            if (draft.DesiredDate < Today)
+                return LeadRules.PastDateMessage;
+
             db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
             {
                 Id = Guid.NewGuid(),
                 PropertyId = await PropertyIdAsync(db, ct),
                 Title = title,
                 EventType = draft.EventType,
+                CustomTypeName = customType,
                 DesiredDate = draft.DesiredDate,
                 EstimatedGuests = draft.EstimatedGuests,
                 ClientName = clientName,
@@ -218,11 +228,21 @@ public sealed class LeadService
         if (entity is null)
             return "Esa solicitud ya no existe.";
 
-        entity.AssignedToUserId = coordinatorId;
+        Assign(entity, coordinatorId);
 
         await db.SaveChangesAsync(ct);
 
         return null;
+    }
+
+    /// <summary>Cambia quién la lleva y apunta la hora, que es lo que dispara su aviso.</summary>
+    private static void Assign(E.PrivateEventInquiry entity, Guid? coordinatorId)
+    {
+        if (entity.AssignedToUserId == coordinatorId)
+            return;
+
+        entity.AssignedToUserId = coordinatorId;
+        entity.AssignedAtUtc = coordinatorId is null ? null : DateTime.UtcNow;
     }
 
     /// <summary>
@@ -251,73 +271,72 @@ public sealed class LeadService
     }
 
     /// <summary>
-    /// Añade un invitado al final de la lista.
+    /// Añade invitados al final de la lista, todos o ninguno.
     /// </summary>
-    public async Task<string?> AddGuestAsync(
-        Guid inquiryId,
-        string name,
-        EventGuestKind kind,
-        string? notes,
-        CancellationToken ct = default)
+    public async Task<string?> AddGuestsAsync(Guid inquiryId, IReadOnlyList<GuestDraft> guests, CancellationToken ct = default)
     {
         await _guard.RequireAsync(ModuleAccess.Events);
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        if (Validate(name, notes) is { } problem)
+
+        if (guests.Count == 0)
+            return "No hay nombres que agregar.";
+
+        if (guests.Count > GuestList.MaxLines)
+            return $"Agrega hasta {GuestList.MaxLines} invitados a la vez.";
+
+        if (guests.Select(g => g.Problem).FirstOrDefault(p => p is not null) is { } problem)
             return problem;
 
-        var exists = await db.PrivateEventInquiries.AnyAsync(i => i.Id == inquiryId, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
-        if (!exists)
+        if (!await db.PrivateEventInquiries.AnyAsync(i => i.Id == inquiryId, ct))
             return "Esa solicitud ya no existe.";
 
-        var nextOrder = await db.InquiryGuests
+        var order = await db.InquiryGuests
             .Where(g => g.InquiryId == inquiryId)
             .Select(g => (int?)g.SortOrder)
             .MaxAsync(ct) ?? 0;
 
-        db.InquiryGuests.Add(new E.InquiryGuest
+        foreach (var guest in guests)
         {
-            Id = Guid.NewGuid(),
-            InquiryId = inquiryId,
-            Name = name.Trim(),
-            Kind = kind,
-            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
-            SortOrder = nextOrder + 1
-        });
+            var row = new E.InquiryGuest { Id = Guid.CreateVersion7(), InquiryId = inquiryId, SortOrder = ++order };
+            Write(row, guest);
+            db.InquiryGuests.Add(row);
+        }
 
         await db.SaveChangesAsync(ct);
 
-        _log.LogInformation(
-            "Invitado añadido a la solicitud {Solicitud}: {Clase}.", inquiryId, kind);
+        _log.LogInformation("{Cuantos} invitados añadidos a la solicitud {Solicitud}.", guests.Count, inquiryId);
 
         return null;
     }
 
     /// <summary>Guarda cambios en un invitado ya capturado.</summary>
-    public async Task<string?> UpdateGuestAsync(
-        Guid guestId,
-        string name,
-        EventGuestKind kind,
-        string? notes,
-        CancellationToken ct = default)
+    public async Task<string?> UpdateGuestAsync(Guid guestId, GuestDraft guest, CancellationToken ct = default)
     {
         await _guard.RequireAsync(ModuleAccess.Events);
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        if (Validate(name, notes) is { } problem)
+
+        if (guest.Problem is { } problem)
             return problem;
 
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
 
         if (row is null)
             return "Ese invitado ya no está en la lista.";
 
-        row.Name = name.Trim();
-        row.Kind = kind;
-        row.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-
+        Write(row, guest);
         await db.SaveChangesAsync(ct);
 
         return null;
+    }
+
+    private static void Write(E.InquiryGuest row, GuestDraft guest)
+    {
+        row.Name = guest.Name.Trim();
+        row.Kind = guest.Kind;
+        row.Notes = Clean(guest.Notes);
+        row.ExtraAdults = guest.ExtraAdults;
+        row.ExtraMinors = guest.ExtraMinors;
     }
 
     /// <summary>
@@ -338,28 +357,17 @@ public sealed class LeadService
         return null;
     }
 
-    /// <summary>Lo que impide guardar un invitado, o <c>null</c> si todo va bien.</summary>
-    private static string? Validate(string name, string? notes)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            return "El nombre del invitado es obligatorio.";
-
-        if (name.Trim().Length > 150)
-            return "El nombre no puede pasar de 150 caracteres.";
-
-        if (notes is { Length: > 0 } && notes.Trim().Length > 200)
-            return "La nota no puede pasar de 200 caracteres.";
-
-        return null;
-    }
-
     private static EventGuest ToModel(E.InquiryGuest row) => new(
         row.Id,
         row.InquiryId,
         row.Name,
         row.Kind,
         row.Notes,
-        row.SortOrder);
+        row.SortOrder)
+    {
+        ExtraAdults = row.ExtraAdults,
+        ExtraMinors = row.ExtraMinors
+    };
 
     /// <summary>
     /// Guarda y traduce el choque contra el índice único.
@@ -376,44 +384,13 @@ public sealed class LeadService
             when (ex.InnerException is Microsoft.Data.SqlClient.SqlException sql
                 && sql.Number == UniqueIndexViolation)
         {
-            _log.LogWarning(ex, "Choque de bodas el {Fecha} al guardar.", date);
+            _log.LogWarning(ex, "Choque de eventos el {Fecha} al guardar.", date);
 
             var winner = await WeddingClashAsync(date, ct: ct);
 
             return winner?.Message
-                ?? "Otra boda acaba de confirmarse para esa fecha. Solo se permite una por día.";
+                ?? "Otro evento acaba de apartar esa fecha.";
         }
-    }
-
-    private static string? Validate(InquiryDraft draft)
-    {
-        if (string.IsNullOrWhiteSpace(draft.Title))
-            return "La solicitud necesita un título.";
-
-        if (string.IsNullOrWhiteSpace(draft.ClientName))
-            return "Falta el nombre del cliente.";
-
-        if (string.IsNullOrWhiteSpace(draft.ClientEmail))
-            return "Falta el correo del cliente.";
-
-        var at = draft.ClientEmail.Trim().IndexOf('@');
-
-        if (at < 1 || at == draft.ClientEmail.Trim().Length - 1)
-            return "El correo del cliente no parece una dirección válida.";
-
-        if (draft.EstimatedGuests < 1)
-            return "Los invitados estimados tienen que ser al menos 1.";
-
-        if (draft.Nights is < 0 or > 30)
-            return "Las noches van de 0 a 30.";
-
-        if (draft.VenueFee is < 0m or > 9_999_999m || decimal.Round(draft.VenueFee, 2) != draft.VenueFee)
-            return "La renta del lugar no es un importe válido.";
-
-        if (draft.TaxRatePercent is < 0m or > 100m || decimal.Round(draft.TaxRatePercent, 2) != draft.TaxRatePercent)
-            return "Los impuestos van de 0 a 100 %, con hasta dos decimales.";
-
-        return null;
     }
 
     private static string? Clean(string? value) =>
@@ -429,7 +406,7 @@ public sealed class LeadService
         text.Append("Hola ").Append(FirstName(row.ClientName)).AppendLine(", ¡gracias por escribirnos!");
         text.AppendLine();
         text.Append("Recibimos tu solicitud de ")
-            .Append(EventTypeText.Label(row.EventType).ToLower(InquiryRow.Culture))
+            .Append(row.TypeLabel.ToLower(InquiryRow.Culture))
             .Append(" para el ").Append(row.DateLabel)
             .Append(", con ").Append(row.EstimatedGuests)
             .AppendLine(row.EstimatedGuests == 1 ? " persona." : " personas.");
