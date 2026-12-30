@@ -34,6 +34,10 @@ public class TableOrderLine
 
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? SentAtUtc { get; set; }
+
+    /// <summary>Cuándo dijo cocina que ya está. Sigue en cocina hasta que se sirve.</summary>
+    public DateTime? ReadyAtUtc { get; set; }
+
     public DateTime? ServedAtUtc { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
 

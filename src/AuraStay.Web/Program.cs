@@ -277,6 +277,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<WebhookRetrier>();
             builder.Services.AddScoped<NotificationCenterService>();
             builder.Services.AddScoped<StaffAlertMailer>();
+            builder.Services.AddSingleton<AuraStay.Web.Common.Live.LiveFeed>();
             builder.Services.AddScoped<AuraStay.Web.Features.Notifications.Center.Services.IStaffAlerts, AuraStay.Web.Features.Notifications.Center.Services.StaffAlerts>();
 
             builder.Services.AddScoped<HardwareService>();

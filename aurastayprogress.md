@@ -11946,3 +11946,17 @@ Del paquete del apartado 200, en `feature/event-requests`, desde `develop` tras 
 **Comprobado:** la suite completa, 2811 pruebas correctas. En el navegador, la ventana de solicitud sin guardar, una lista de 8 personas guardada en una solicitud de prueba que se borró, y la vista previa del correo. No se probaron un envío real ni la llegada a n8n.
 
 **Pendiente:** marcar `events.assigned` en el webhook «Avisos», repartirlo en n8n y encender el correo cuando Resend esté activo.
+
+## 211. Avisos entre cocina y meseros · Claude · 29 de diciembre de 2026
+
+Del paquete del apartado 200, en `feature/kitchen-service-alerts`, desde `develop` tras el PR #64.
+
+- **Permiso nuevo «Cocina»:** antes Cocina y Meseros tenían el mismo y no se podían distinguir. Lo recibe el perfil «Cocina»; a los demás se lo da el dueño.
+- **Comanda nueva:** le suena solo a Cocina, con platillos, notas y alergias.
+- **Listo:** cocina lo marca en la columna «En cocina» de Servicio, uno por uno o toda la mesa, y se avisa solo al mesero que lo pidió. «Servir lo listo» se lleva solo eso.
+- **Al instante:** la campana y Servicio se ponen al día sin esperar el minuto. «Abrir» lleva a la mesa aunque Servicio ya esté abierto.
+- Migración `KitchenAlerts`: una columna y el permiso, aplicada en la base de desarrollo.
+
+**Comprobado:** 2818 pruebas correctas. En el navegador, con dos pestañas y una mesa de prueba que se borró: el aviso, abrir la mesa, marcar listo, modo oscuro y la comanda en angosto. También la ventana de solicitud de eventos en oscuro. No se probó con dos personas distintas en sesión, ni las ventanas de eventos en teléfono.
+
+**Pendiente:** decidir si Cocina quiere su propia pestaña con todas las comandas juntas; iría con maqueta antes.

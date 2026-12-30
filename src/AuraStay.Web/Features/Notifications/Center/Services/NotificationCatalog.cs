@@ -1,5 +1,6 @@
 using AuraStay.Web.Features.Automation;
 using AuraStay.Web.Features.Notifications.Center.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Services;
 
 namespace AuraStay.Web.Features.Notifications.Center.Services;
 
@@ -18,7 +19,7 @@ public sealed record EventDefinition(
     string SampleJson);
 
 /// <summary>
-/// Los veintitrés eventos que puede emitir AuraStay.
+/// Los veinticinco eventos que puede emitir AuraStay.
 /// </summary>
 public static class NotificationCatalog
 {
@@ -37,6 +38,8 @@ public static class NotificationCatalog
         Define("events.confirmed", "Evento privado confirmado", "Eventos & Restaurante", "Eventos", "/events/agenda", "EVT-0064", true, false, true, new { title = "Boda de Ana y Diego", type = "Boda", clientName = "Ana y Diego", eventDate = "2026-12-14", guests = 65, total = 35000, coordinator = new { name = "Valeria Sosa", email = "valeria@ejemplo.com" } }, AlertPriority.Informational),
         Define(ReminderPublisher.PrivateEvent, "Evento privado por atender", "Eventos & Restaurante", "Eventos", "/events/leads", "Evento", true, false, true, new { property = "Aura Cabañas", currency = "MXN", totalUnits = 6, stage = "upcoming", title = "Boda de Ana y Diego", type = "Boda", clientName = "Ana y Diego", eventDate = "2026-12-11", guests = 60, guestsListed = 40, coordinator = new { name = "Valeria Sosa", email = "valeria@ejemplo.com" }, nights = 2, freeUnits = Array.Empty<object>(), daysLeft = 7, balance = 12000, pending = new[] { "Menú definitivo" } }),
         Define("restaurant.reservation_created", "Nueva reserva de mesa", "Eventos & Restaurante", "Restaurante", "/restaurant/table-bookings", "REST-0128", true, false, true, new { reservationCode = "REST-0128", guestName = "Valeria Ríos", partySize = 4, time = "20:30" }),
+        Define(TableAlerts.OrderSent, "Comanda nueva en cocina", "Eventos & Restaurante", "Cocina", "/restaurant/service", "Mesa", true, false, false, new { restaurant = "Brasa & Mar", guestName = "Valeria Ríos", time = "20:30", hasAllergies = true, items = new[] { new { name = "Rib eye", quantity = 2, seat = 1, notes = "término medio" } } }),
+        Define(TableAlerts.OrderReady, "Platillo listo para servir", "Eventos & Restaurante", "Restaurante", "/restaurant/service", "Mesa", true, false, false, new { restaurant = "Brasa & Mar", guestName = "Valeria Ríos", time = "20:30", hasAllergies = false, items = new[] { new { name = "Rib eye", quantity = 2, seat = 1, notes = "término medio" } } }),
         Define("ops.luggage_updated", "Equipaje registrado / entregado", "Equipaje & Resguardo", "Equipaje", "/luggage/storage", "EQ-0042", true, false, true, new { ticketCode = "EQ-0042", guestName = "Diego Herrera", pieces = 2, status = "delivered" }),
         Define("ops.lost_item_found", "Objeto perdido hallado", "Equipaje & Resguardo", "Equipaje", "/luggage/lost-property", "OP-0112", true, true, true, new { itemCode = "OP-0112", description = "Cargador USB-C Apple", location = "Suite Aura", storage = "Estante B · Bolsa 12" }),
         Define("ops.storage_expiring", "Resguardo próximo a vencer", "Equipaje & Resguardo", "Equipaje", "/luggage/lost-property", "OP-0113", true, false, true, new { itemCode = "OP-0113", description = "Lentes de sol", location = "Beach Club", storage = "Estante B · Bolsa 12", highValue = false, deadline = "2026-12-07", daysRemaining = 3 }),

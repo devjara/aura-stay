@@ -16,9 +16,14 @@ public sealed record TableLineView(
     IReadOnlyList<DietFlag> Clashes,
     DateTime CreatedAtUtc,
     DateTime? SentAtUtc,
-    DateTime? ServedAtUtc)
+    DateTime? ServedAtUtc,
+    DateTime? ReadyAtUtc = null,
+    Guid? TakenBy = null)
 {
     public decimal LineTotal => UnitPrice * Quantity;
+
+    /// <summary>Cocina ya lo terminó y espera a que se lo lleven.</summary>
+    public bool IsReady => State == TableLineState.InKitchen && ReadyAtUtc is not null;
 
     public bool HasClash => Clashes.Count > 0;
 }
@@ -60,6 +65,19 @@ public sealed record TableView(
     public decimal Paid => Checks.Where(c => c.IsClosed).Sum(c => c.Subtotal);
 
     public decimal Due => Total - Paid;
+
+    /// <summary>Lo de cocina que se puede servir de golpe: lo que ya está listo o, si cocina no ha marcado nada, todo. Lo que choca con una alergia va uno por uno.</summary>
+    public IReadOnlyList<TableLineView> Servable
+    {
+        get
+        {
+            var kitchen = Lines.Where(l => l.State == TableLineState.InKitchen && !l.HasClash).ToList();
+            return kitchen.Exists(l => l.IsReady) ? [.. kitchen.Where(l => l.IsReady)] : kitchen;
+        }
+    }
+
+    /// <summary>Los platillos que acaba de mover la operación que devolvió esta vista: los mandados o los marcados listos.</summary>
+    public IReadOnlyList<TableLineView> Moved { get; init; } = [];
 
     /// <summary>Sin nada pendiente: todas las líneas vivas están en una cuenta cerrada.</summary>
     public bool IsSettled => Lines.Any(l => l.State != TableLineState.Cancelled)
@@ -140,7 +158,8 @@ public sealed record TableSummary(
     int Served = 0,
     int Clashes = 0,
     DateTime? OldestSentUtc = null,
-    string? Unit = null)
+    string? Unit = null,
+    int Ready = 0)
 {
     /// <summary>Ya pagó todo y la mesa quedó libre.</summary>
     public bool IsReleased => Status == TableStatus.Released || (Status == TableStatus.Seated && Settled);
@@ -149,7 +168,7 @@ public sealed record TableSummary(
     public bool IsSeated => Status == TableStatus.Seated && !Settled;
 
     /// <summary>Ya comió todo lo pedido: hay platillos y ninguno espera.</summary>
-    public bool AllServed => !IsReleased && Served > 0 && Pending == 0 && InKitchen == 0;
+    public bool AllServed => !IsReleased && Served > 0 && Pending == 0 && InKitchen == 0 && Ready == 0;
 }
 
 /// <summary>Una cifra del pulso del turno, con su explicación corta.</summary>
@@ -166,6 +185,7 @@ public static class ShiftPulse
         var seated = tables.Where(t => t.IsSeated).ToList();
         var pending = tables.Where(t => t.Pending > 0).ToList();
         var kitchen = tables.Sum(t => t.InKitchen);
+        var ready = tables.Sum(t => t.Ready);
         var oldest = LongestWait(tables);
         var clashes = tables.Where(t => t.Clashes > 0).ToList();
 
@@ -177,7 +197,7 @@ public static class ShiftPulse
                 1 => $"En {pending[0].GuestName}",
                 _ => $"En {TableServiceText.Count(pending.Count, "mesa", "mesas")}"
             }),
-            new("kitchen", kitchen, "En cocina", oldest is { OldestSentUtc: { } sent } ? $"{oldest.GuestName} espera hace {Minutes(utcNow - sent)}" : "Cocina libre"),
+            new("kitchen", kitchen, "En cocina", ready > 0 ? TableServiceText.Count(ready, "listo para servir", "listos para servir") : oldest is { OldestSentUtc: { } sent } ? $"{oldest.GuestName} espera hace {Minutes(utcNow - sent)}" : "Cocina libre"),
             new("clash", clashes.Sum(t => t.Clashes), "Alerta de alergia", clashes.Count switch
             {
                 0 => "Sin choques por servir",

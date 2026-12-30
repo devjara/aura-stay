@@ -88,13 +88,17 @@
                             <ul class="service-order-lines" tabindex="@(lines.Count > 0 ? "0" : null)" aria-label="@title">
                                 @foreach (var line in lines)
                                 {
-                                    <li class="service-line" data-clash="@(line.HasClash ? "true" : "false")" @key="line.Id">
+                                    <li class="service-line" data-clash="@(line.HasClash ? "true" : "false")" data-ready="@(line.IsReady ? "true" : null)" @key="line.Id">
                                         <div class="service-line-main">
                                             <span class="service-seat-tag">S@(line.Seat)</span>
                                             <div><strong>@(line.Quantity > 1 ? $"{line.Quantity} × " : "")@line.Name</strong><span><b>@T.Money(line.LineTotal)</b>@(Note(line) is { } note ? $" · {note}" : "")</span></div>
                                             @if (Editing && line.State == TableLineState.Pending)
                                             {
                                                 <button type="button" class="btn btn-outline-danger service-remove" disabled="@Busy" aria-label="@($"Quitar {(line.Quantity > 1 ? "uno de " : "")}{line.Name}")" @onclick="() => OnRemove.InvokeAsync(line.Id)"><i class="@(line.Quantity > 1 ? "ti ti-minus" : "ti ti-x")" aria-hidden="true"></i></button>
+                                            }
+                                            else if (CanCook && !View.IsReleased && line.State == TableLineState.InKitchen && !line.IsReady)
+                                            {
+                                                <button type="button" class="btn btn-outline-primary btn-sm" disabled="@Busy" @onclick="() => OnReady.InvokeAsync(line.Id)">Listo<span class="visually-hidden"> @line.Name</span></button>
                                             }
                                             else if (Editing && line.State == TableLineState.InKitchen && ConfirmLine == line.Id)
                                             {
@@ -113,7 +117,8 @@
                                 }
                             </ul>
                             @if (state == TableLineState.Pending && Editing && PendingCount > 0) { <button type="button" class="btn service-send" disabled="@Busy" @onclick="OnSendKitchen">Mandar a cocina (@PendingCount)@(_tab > 0 ? " · toda la mesa" : "")</button> }
-                            @if (state == TableLineState.InKitchen && Editing && View.Lines.Any(l => l.State == TableLineState.InKitchen && !l.HasClash)) { <button type="button" class="btn btn-outline-primary" disabled="@Busy" @onclick="OnServeKitchen">Servir lo de cocina@(_tab > 0 ? " · toda la mesa" : "")</button> }
+                            @if (state == TableLineState.InKitchen && CanCook && !View.IsReleased && View.Lines.Count(l => l.State == TableLineState.InKitchen && !l.IsReady) > 1) { <button type="button" class="btn btn-outline-primary" disabled="@Busy" @onclick="() => OnReady.InvokeAsync(null)">Todo listo@(_tab > 0 ? " · toda la mesa" : "")</button> }
+                            @if (state == TableLineState.InKitchen && Editing && View.Servable.Count > 0) { <button type="button" class="btn btn-outline-primary" disabled="@Busy" @onclick="OnServeKitchen">@(View.Servable[0].IsReady ? $"Servir lo listo ({View.Servable.Sum(l => l.Quantity)})" : "Servir lo de cocina")@(_tab > 0 ? " · toda la mesa" : "")</button> }
                         </section>
                     }
                 </div>
@@ -163,6 +168,8 @@
     [Parameter] public SeatingNotice? Closed { get; set; }
     [Parameter] public IReadOnlyList<DishOption> Menu { get; set; } = [];
     [Parameter] public bool CanEdit { get; set; }
+    /// <summary>Si puede marcar lo que sale de cocina.</summary>
+    [Parameter] public bool CanCook { get; set; }
     [Parameter] public bool Busy { get; set; }
     [Parameter] public int Seat { get; set; } = 1;
     [Parameter] public int? FlagsSeat { get; set; }
@@ -176,6 +183,8 @@
     [Parameter] public EventCallback<Guid> OnRemove { get; set; }
     [Parameter] public EventCallback<(TableLineView Line, bool Confirmed)> OnServe { get; set; }
     [Parameter] public EventCallback OnSendKitchen { get; set; }
+    /// <summary>El platillo que ya está, o nulo para todos los de la mesa.</summary>
+    [Parameter] public EventCallback<Guid?> OnReady { get; set; }
     [Parameter] public EventCallback OnServeKitchen { get; set; }
 
     private static readonly (TableLineState State, string Title, string Empty)[] Groups =
@@ -206,7 +215,7 @@
     /// <summary>Lo último que se pidió va arriba, para verlo entrar sin buscarlo.</summary>
     private List<TableLineView> InState(TableLineState state) => state == TableLineState.Pending
         ? [.. Visible.Where(l => l.State == state).OrderByDescending(l => l.CreatedAtUtc)]
-        : [.. Visible.Where(l => l.State == state)];
+        : [.. Visible.Where(l => l.State == state).OrderByDescending(l => l.IsReady)];
 
     private int CurrentSeat => Math.Clamp(Seat, 1, Math.Max(1, View.PartySize));
     private string StatusLabel => View.IsReleased ? "Liberada" : Seated ? "Sentada" : View.Status == TableStatus.Confirmed ? "Confirmada" : "Por confirmar";
@@ -231,10 +240,11 @@
         _ => true
     };
 
-    /// <summary>La nota del mesero y, si ya salió a cocina, cuánto lleva esperando.</summary>
+    /// <summary>La nota del mesero y, si está en cocina, cuánto lleva esperando o desde cuándo está listo.</summary>
     private string? Note(TableLineView line)
     {
-        var waiting = line.State == TableLineState.InKitchen && line.SentAtUtc is { } sent
+        var waiting = line.IsReady ? $"Listo hace {Math.Max(0, (int)(UtcNow - line.ReadyAtUtc!.Value).TotalMinutes)} min"
+            : line.State == TableLineState.InKitchen && line.SentAtUtc is { } sent
             ? $"Mandado hace {Math.Max(0, (int)(UtcNow - sent).TotalMinutes)} min"
             : null;
         var parts = new[] { line.Notes, waiting }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();

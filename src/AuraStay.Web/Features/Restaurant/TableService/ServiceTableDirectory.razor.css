@@ -29,6 +29,7 @@
 .service-chip[data-tone="neutral"] { background: var(--service-calm); color: var(--text-muted); }
 .service-chip[data-tone="info"] { background: var(--service-head); }
 .service-chip[data-tone="success"] { padding-inline: 0; background: transparent; color: var(--text-muted); }
+.service-chip[data-tone="ready"] { background: #2f8f63; color: #fff; }
 .service-chip[data-tone="danger"] { background: var(--service-stop); color: #fff; }
 .service-directory-count:empty { display: none; }
 .service-directory-hint { margin: 0; padding: .75rem; border: 1px dashed var(--default-border); border-radius: .625rem; color: var(--text-muted); font-size: .8125rem; line-height: 1.5; }

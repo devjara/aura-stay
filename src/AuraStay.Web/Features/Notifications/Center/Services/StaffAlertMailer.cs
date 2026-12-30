@@ -3,6 +3,7 @@ using AuraStay.Web.Common.Email;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Admin.Roles.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace AuraStay.Web.Features.Notifications.Center.Services;
@@ -27,6 +28,7 @@ public static class StaffEmailRules
         _ when eventKey.StartsWith("payment.", StringComparison.Ordinal) => ModuleAccess.Payments,
         _ when eventKey.StartsWith("ical.", StringComparison.Ordinal) => ModuleAccess.Ical,
         _ when eventKey.StartsWith("events.", StringComparison.Ordinal) => ModuleAccess.Events,
+        TableAlerts.OrderSent => ModuleAccess.Kitchen,
         _ when eventKey.StartsWith("restaurant.", StringComparison.Ordinal) => ModuleAccess.Restaurant,
         "ops.unit_ready" or "ops.housekeeping_requested" => ModuleAccess.Units,
         "ops.supply_low" => ModuleAccess.Supplies,

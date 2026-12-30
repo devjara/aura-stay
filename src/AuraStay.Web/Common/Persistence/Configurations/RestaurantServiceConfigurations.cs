@@ -14,6 +14,7 @@ public sealed class TableOrderLineConfiguration : IEntityTypeConfiguration<Table
             t.HasCheckConstraint("CK_TableOrderLines_Seat", "[Seat] >= 1");
             t.HasCheckConstraint("CK_TableOrderLines_Price", "[UnitPrice] >= 0");
             t.HasCheckConstraint("CK_TableOrderLines_Quantity", "[Quantity] BETWEEN 1 AND 20");
+            t.HasCheckConstraint("CK_TableOrderLines_Ready", "[ReadyAtUtc] IS NULL OR [SentAtUtc] IS NOT NULL");
         });
 
         b.HasKey(x => x.Id);
@@ -25,6 +26,7 @@ public sealed class TableOrderLineConfiguration : IEntityTypeConfiguration<Table
         b.Property(x => x.Notes).HasMaxLength(200);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
         b.Property(x => x.SentAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.ReadyAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.ServedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.CancelledAtUtc).HasColumnType("datetime2(3)");
 

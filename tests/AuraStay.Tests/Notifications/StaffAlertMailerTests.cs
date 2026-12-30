@@ -35,6 +35,8 @@ public sealed class StaffEmailRulesTests
     [InlineData("ical.sync_error", ModuleAccess.Ical)]
     [InlineData("events.private_inquiry_created", ModuleAccess.Events)]
     [InlineData("restaurant.reservation_created", ModuleAccess.Restaurant)]
+    [InlineData("restaurant.order_sent", ModuleAccess.Kitchen)]
+    [InlineData("restaurant.order_ready", ModuleAccess.Restaurant)]
     [InlineData("ops.lost_item_found", ModuleAccess.LostProperty)]
     [InlineData("ops.unit_ready", ModuleAccess.Units)]
     [InlineData("local.events", ModuleAccess.Pricing)]

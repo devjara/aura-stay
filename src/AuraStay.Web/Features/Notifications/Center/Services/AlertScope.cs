@@ -1,4 +1,5 @@
 using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Restaurant.TableService.Services;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
 using AuraStay.Web.Features.Services.GuestCare.Services;
 
@@ -27,6 +28,10 @@ public static class AlertScope
 
         return [.. events];
     }
+
+    /// <summary>Lo que no suena en la campana de quien ve el centro completo: las comandas, si no trabaja con Cocina.</summary>
+    public static string[] SkippedFor(UserGrants grants) =>
+        grants.Allows(ModuleAccess.Kitchen, AccessLevel.View) ? [] : [TableAlerts.OrderSent];
 
     /// <summary>Si la campana se pone al día con lo que hace el huésped.</summary>
     public static bool HearsGuests(IReadOnlyCollection<string>? events) =>

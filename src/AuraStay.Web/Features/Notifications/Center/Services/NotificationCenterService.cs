@@ -3,6 +3,7 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Notifications.Center.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Services;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
 using AuraStay.Web.Features.Services.GuestCare.Services;
 using Microsoft.AspNetCore.DataProtection;
@@ -72,12 +73,12 @@ public sealed class NotificationCenterService(
     /// Los últimos avisos del panel y cuántos quedan sin leer.
     /// </summary>
     public async Task<(IReadOnlyList<AlertCard> Alerts, int Unread)> GetBellAsync(
-        int take = 8, IReadOnlyCollection<string>? events = null, CancellationToken ct = default)
+        int take = 8, IReadOnlyCollection<string>? events = null, CancellationToken ct = default, IReadOnlyCollection<string>? without = null)
     {
         await using var bell = await BellContextAsync(ct);
 
         var reader = await ReaderAsync(bell, ct);
-        var scoped = InApp(bell, events, reader.Id);
+        var scoped = InApp(bell, events, reader.Id, without);
         var alerts = await CardsAsync(bell, scoped.OrderByDescending(n => n.CreatedAtUtc).Take(take), reader, ct);
         var unread = await Unread(scoped, reader).CountAsync(ct);
 
@@ -178,12 +179,12 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Deja leídos para la persona de la sesión los avisos que ve.
     /// </summary>
-    public async Task MarkAllReadAsync(IReadOnlyCollection<string>? events = null, CancellationToken ct = default)
+    public async Task MarkAllReadAsync(IReadOnlyCollection<string>? events = null, CancellationToken ct = default, IReadOnlyCollection<string>? without = null)
     {
         await using var bell = await BellContextAsync(ct);
 
         var reader = await ReaderAsync(bell, ct);
-        var pending = await Unread(InApp(bell, events, reader.Id), reader).ToListAsync(ct);
+        var pending = await Unread(InApp(bell, events, reader.Id, without), reader).ToListAsync(ct);
         var now = DateTime.UtcNow;
 
         foreach (var row in pending)
@@ -207,10 +208,14 @@ public sealed class NotificationCenterService(
         return new Reader(id, since ?? DateTime.MinValue);
     }
 
-    /// <summary>Los avisos del panel. Acotados, los dirigidos a otra persona no salen. Sin acotar, el pedido de Housekeeping no sale: es el mismo que ya cuenta Atención al huésped.</summary>
-    private static IQueryable<E.Notification> InApp(AppDbContext db, IReadOnlyCollection<string>? events, Guid readerId)
+    /// <summary>Los avisos del panel. Acotados, los dirigidos a otra persona no salen. Sin acotar, el pedido de Housekeeping no sale: es el mismo que ya cuenta Atención al huésped. Con <paramref name="without"/>, tampoco salen esos ni el platillo listo de otra persona.</summary>
+    private static IQueryable<E.Notification> InApp(AppDbContext db, IReadOnlyCollection<string>? events, Guid readerId, IReadOnlyCollection<string>? without = null)
     {
         var rows = db.Notifications.Where(n => n.Channel == NotifyChannel.InApp);
+
+        if (events is null && without is not null)
+            rows = rows.Where(n => !without.Contains(n.EventType) && (n.EventType != TableAlerts.OrderReady || n.TargetUserId == null || n.TargetUserId == readerId));
+
         return events is null ? rows.Where(n => n.EventType != HousekeepingOrders.Event) : rows.Where(n => events.Contains(n.EventType) && (n.TargetUserId == null || n.TargetUserId == readerId));
     }
 
@@ -608,7 +613,8 @@ public sealed class NotificationCenterService(
             Code = row.ReferenceCode ?? "",
             RelatedId = row.RelatedEntityId,
 
-            Destination = GuestCareAlerts.Destination(row.EventType, e?.Destination ?? "/", row.RelatedEntityId,
+            Destination = TableAlerts.Events.Contains(row.EventType) ? TableAlerts.Destination(row.EventType, e!.Destination, row.RelatedEntityId)
+                : GuestCareAlerts.Destination(row.EventType, e?.Destination ?? "/", row.RelatedEntityId,
                 row.ReferenceCode is { } code && orders.TryGetValue(code, out var orderId) ? orderId : null),
             EventKey = row.EventType,
 

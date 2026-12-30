@@ -34,6 +34,9 @@ public static class ModuleAccess
     public const string Cms = "cms";
     public const string Events = "events";
     public const string Restaurant = "restaurant";
+    /// <summary>Recibir las comandas y marcar lo que está listo. Tomarlas y servirlas es de Restaurante.</summary>
+    public const string Kitchen = "kitchen";
+
     public const string Luggage = "luggage";
     public const string LostProperty = "lost-property";
     public const string Notifications = "notifications";
@@ -45,7 +48,7 @@ public static class ModuleAccess
     public const string Categories = "categories";
 
     public static readonly IReadOnlyList<string> Keys =
-        [Bookings, Pricing, Properties, Units, Cleaning, Supplies, Payments, Ical, Reports, Cms, Events, Restaurant, Luggage, LostProperty, Notifications, Devices, Users, Appearance];
+        [Bookings, Pricing, Properties, Units, Cleaning, Supplies, Payments, Ical, Reports, Cms, Events, Restaurant, Kitchen, Luggage, LostProperty, Notifications, Devices, Users, Appearance];
 
     public const string Prefix = "module:";
 

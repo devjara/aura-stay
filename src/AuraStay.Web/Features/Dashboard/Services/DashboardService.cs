@@ -245,7 +245,7 @@ public sealed class DashboardService(
     private async Task<DashboardAlerts> AlertsAsync(CancellationToken ct)
     {
         var (latest, unread) = await services.GetRequiredService<NotificationCenterService>()
-            .GetBellAsync(LatestAlerts, ct: ct);
+            .GetBellAsync(LatestAlerts, ct: ct, without: AuraStay.Web.Features.Restaurant.TableService.Services.TableAlerts.Events);
 
         return new DashboardAlerts(unread, latest);
     }

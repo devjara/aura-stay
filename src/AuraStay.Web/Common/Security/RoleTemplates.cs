@@ -66,7 +66,7 @@ public static class RoleTemplates
             []),
         new(Kitchen, "Ve las comandas del restaurante y la carta.", "warning",
             [],
-            [ModuleAccess.Restaurant],
+            [ModuleAccess.Restaurant, ModuleAccess.Kitchen],
             []),
         new(Events, "Seguimiento de solicitudes, agenda y eventos", "purple",
             [ModuleAccess.Reports],

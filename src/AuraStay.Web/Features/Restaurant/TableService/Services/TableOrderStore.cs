@@ -64,7 +64,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         var ids = tables.Select(t => t.Id).ToList();
         var lines = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
             .Where(l => l.PropertyId == propertyId && ids.Contains(l.RestaurantReservationId) && l.State != TableLineState.Cancelled)
-            .Select(l => new { l.RestaurantReservationId, l.Seat, l.DishId, l.State, l.Quantity, l.SentAtUtc, Closed = l.Check != null && l.Check.ClosedAtUtc != null })
+            .Select(l => new { l.RestaurantReservationId, l.Seat, l.DishId, l.State, l.Quantity, l.SentAtUtc, l.ReadyAtUtc, Closed = l.Check != null && l.Check.ClosedAtUtc != null })
             .ToListAsync(ct);
 
         var flags = (await db.ReservationDietFlags.AsNoTracking().Where(f => ids.Contains(f.RestaurantReservationId)).ToListAsync(ct))
@@ -88,12 +88,13 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
                     && DietClash.Find(DietClash.ForSeat(seats, l.Seat), tags.TryGetValue(dish, out var dishTags) ? dishTags : []).Count > 0);
                 return new TableSummary(t.Id, t.GuestName, t.PartySize, t.TimeSlot, t.Status, t.InHouse,
                     own.Where(l => l.State == TableLineState.Pending).Sum(l => l.Quantity),
-                    own.Where(l => l.State == TableLineState.InKitchen).Sum(l => l.Quantity),
+                    own.Where(l => l.State == TableLineState.InKitchen && l.ReadyAtUtc == null).Sum(l => l.Quantity),
                     own.Count > 0 && own.All(l => l.Closed),
                     own.Where(l => l.State == TableLineState.Served).Sum(l => l.Quantity),
                     clashes,
-                    own.Where(l => l.State == TableLineState.InKitchen).Min(l => l.SentAtUtc),
-                    t.Unit);
+                    own.Where(l => l.State == TableLineState.InKitchen && l.ReadyAtUtc == null).Min(l => l.SentAtUtc),
+                    t.Unit,
+                    own.Where(l => l.State == TableLineState.InKitchen && l.ReadyAtUtc != null).Sum(l => l.Quantity));
             })
         ];
     }
@@ -443,17 +444,46 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
     public async Task<TableView> SendToKitchenAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Table(reservationId), ct);
         await TableAsync(db, propertyId, reservationId, ct);
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        var sent = await db.TableOrderLines.IgnoreQueryFilters()
+        var pending = await db.TableOrderLines.IgnoreQueryFilters()
             .Where(l => l.RestaurantReservationId == reservationId && l.PropertyId == propertyId && l.State == TableLineState.Pending)
-            .ExecuteUpdateAsync(s => s.SetProperty(l => l.State, TableLineState.InKitchen).SetProperty(l => l.SentAtUtc, now), ct);
+            .Select(l => l.Id).ToListAsync(ct);
 
-        if (sent == 0)
+        if (pending.Count == 0)
             throw new InvalidOperationException("No hay nada por mandar a cocina.");
 
-        return (await ReadAsync(db, propertyId, reservationId, ct))!;
+        var now = clock.GetUtcNow().UtcDateTime;
+        await db.TableOrderLines.IgnoreQueryFilters().Where(l => pending.Contains(l.Id) && l.State == TableLineState.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.State, TableLineState.InKitchen).SetProperty(l => l.SentAtUtc, now), ct);
+
+        var view = (await ReadAsync(db, propertyId, reservationId, ct))!;
+        await tx.CommitAsync(ct);
+        return view with { Moved = [.. view.Lines.Where(l => pending.Contains(l.Id) && l.State == TableLineState.InKitchen)] };
+    }
+
+    /// <summary>Cocina dice que un platillo ya está, o todos los de la mesa si no dice cuál.</summary>
+    public async Task<TableView> ReadyAsync(Guid propertyId, Guid reservationId, Guid? lineId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Table(reservationId), ct);
+
+        var cooking = await db.TableOrderLines.IgnoreQueryFilters()
+            .Where(l => l.RestaurantReservationId == reservationId && l.PropertyId == propertyId && l.State == TableLineState.InKitchen
+                && l.ReadyAtUtc == null && (lineId == null || l.Id == lineId))
+            .Select(l => l.Id).ToListAsync(ct);
+
+        if (cooking.Count == 0)
+            throw new InvalidOperationException("Eso ya estaba listo o ya se sirvió.");
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        await db.TableOrderLines.IgnoreQueryFilters().Where(l => cooking.Contains(l.Id) && l.State == TableLineState.InKitchen)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.ReadyAtUtc, now), ct);
+
+        var view = (await ReadAsync(db, propertyId, reservationId, ct))!;
+        await tx.CommitAsync(ct);
+        return view with { Moved = [.. view.Lines.Where(l => cooking.Contains(l.Id) && l.IsReady)] };
     }
 
     /// <summary>
@@ -481,14 +511,14 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         return (await ReadAsync(db, propertyId, line.RestaurantReservationId, ct))!;
     }
 
-    /// <summary>Sirve todo lo de cocina menos lo que choca con una alergia, que va uno por uno.</summary>
+    /// <summary>Sirve de golpe lo de <see cref="TableView.Servable"/>.</summary>
     public async Task<TableView> ServeKitchenAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var view = await ReadAsync(db, propertyId, reservationId, ct)
             ?? throw new InvalidOperationException("Esa mesa no existe.");
 
-        var ready = view.Lines.Where(l => l.State == TableLineState.InKitchen && !l.HasClash).Select(l => l.Id).ToList();
+        var ready = view.Servable.Select(l => l.Id).ToList();
 
         if (ready.Count == 0)
             throw new InvalidOperationException("No hay nada en cocina que se pueda servir de golpe.");
@@ -555,7 +585,7 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         var views = lines.Select(l => new TableLineView(
             l.Id, l.Seat, l.DishId, l.Name, l.UnitPrice, l.Quantity, l.State, l.Notes, l.TableCheckId,
             l.State == TableLineState.Cancelled ? [] : DietClash.Find(DietClash.ForSeat(flags, l.Seat), TagsOf(l.DishId)),
-            l.CreatedAtUtc, l.SentAtUtc, l.ServedAtUtc)).ToList();
+            l.CreatedAtUtc, l.SentAtUtc, l.ServedAtUtc, l.ReadyAtUtc, l.CreatedByUserId)).ToList();
 
         var checks = await db.TableChecks.IgnoreQueryFilters().AsNoTracking()
             .Where(c => c.RestaurantReservationId == reservationId && c.PropertyId == propertyId)

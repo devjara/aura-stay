@@ -2,6 +2,7 @@ using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Supplies.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
+using AuraStay.Web.Features.Restaurant.TableService.Services;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Features.Services.GuestCare.Services;
@@ -50,6 +51,22 @@ public sealed class AlertScopeTests
 
         Assert.Contains(GuestCareAlerts.ServiceEvent, events);
         Assert.DoesNotContain(HousekeepingOrders.Event, events);
+    }
+
+    /// <summary>
+    /// La comanda es de Cocina: Meseros recibe lo que ya está, y a Recepción no le suena aunque vea el centro completo.
+    /// </summary>
+    [Fact]
+    public void Orders_ring_in_the_kitchen_only()
+    {
+        Assert.Contains(TableAlerts.OrderSent, AlertScope.EventsFor(GrantsOf(RoleTemplates.Kitchen))!);
+
+        var waiters = AlertScope.EventsFor(GrantsOf(RoleTemplates.Waiters))!;
+        Assert.DoesNotContain(TableAlerts.OrderSent, waiters);
+        Assert.Contains(TableAlerts.OrderReady, waiters);
+
+        Assert.Equal([TableAlerts.OrderSent], AlertScope.SkippedFor(GrantsOf(RoleTemplates.Reception)));
+        Assert.Empty(AlertScope.SkippedFor(UserGrants.Everything));
     }
 
     /// <summary>
