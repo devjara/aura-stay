@@ -11929,4 +11929,4 @@ En `feature/seated-tables-capacity`, desde `develop` tras el PR #62.
 - La misma regla vale en «Sentar sin reserva», en el aforo y la agenda de Mesas y al reservar para la hora en curso. Las horas que faltan no cambian.
 - Mesas lo explica: «5 siguen de otra hora».
 
-**Comprobado:** la suite completa, 2787 pruebas correctas. Falta verlo en el navegador: el módulo Restaurante estaba marcado como «no se usa» desde las 19:49.
+**Comprobado:** la suite completa, 2787 pruebas correctas. En el navegador, con las mesas de hoy: a las 20:18 Brasa & Mar decía 5 sentados y 43 de 48 libres en Servicio y en Mesas, y las 20:30 y 21:30 seguían en 48.
