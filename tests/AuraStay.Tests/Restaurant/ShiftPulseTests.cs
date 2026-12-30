@@ -26,8 +26,17 @@ public sealed class ShiftPulseTests
 
         Assert.Equal((2, "7 comensales en sala"), (pulse["seated"].Value, pulse["seated"].Hint));
         Assert.Equal((3, "En 2 mesas"), (pulse["pending"].Value, pulse["pending"].Hint));
-        Assert.Equal((5, "El más antiguo hace 14 min"), (pulse["kitchen"].Value, pulse["kitchen"].Hint));
+        Assert.Equal((5, "Familia Lozano espera hace 14 min"), (pulse["kitchen"].Value, pulse["kitchen"].Hint));
         Assert.Equal((1, "Camila Gallardo"), (pulse["clash"].Value, pulse["clash"].Hint));
+    }
+
+    /// <summary>Con una sola mesa pendiente se dice cuál, para ir directo a ella.</summary>
+    [Fact]
+    public void A_single_pending_table_is_named()
+    {
+        TableSummary[] tables = [new(Guid.NewGuid(), "Camila Gallardo", 2, new(20, 0), TableStatus.Seated, false, 2, 0, false)];
+
+        Assert.Equal("En Camila Gallardo", ShiftPulse.From(tables, Now).Single(f => f.Key == "pending").Hint);
     }
 
     /// <summary>Un turno tranquilo lo dice con palabras, no con ceros sin explicar.</summary>

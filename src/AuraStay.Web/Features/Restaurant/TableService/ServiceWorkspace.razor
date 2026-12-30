@@ -11,6 +11,7 @@
                     <h2 id="service-guest-name">@View.GuestName</h2>
                     <span class="service-guest-meta">@T.Count(View.PartySize, "persona", "personas") · @Origin</span>
                 </div>
+                <img class="service-guest-art" src="/assets/images/restaurant/table-round.webp" alt="" width="80" height="80" />
                 <div class="service-guest-actions">
                     <span class="service-chip" data-tone="@(Seated ? "success" : "info")">@StatusLabel</span>
                     @if (Seated && CanEdit)
@@ -74,8 +75,8 @@
                     @foreach (var (state, title, empty) in Groups)
                     {
                         var lines = Visible.Where(l => l.State == state).ToList();
-                        <section class="service-group" data-state="@state" aria-label="@title">
-                            <h3><span class="service-dot" data-state="@state" aria-hidden="true"></span>@title <span>@lines.Count</span></h3>
+                        <section class="service-group @(state == TableLineState.Pending && PendingCount > 0 ? "is-due" : null)" data-state="@state" aria-label="@title">
+                            <h3><i class="@StateIcon(state)" aria-hidden="true"></i><span>@title</span> <span>@lines.Count</span></h3>
                             @if (lines.Count == 0) { <p class="service-group-empty">@empty</p> }
                             <ul class="service-order-lines">
                                 @foreach (var line in lines)
@@ -105,6 +106,8 @@
                                     </li>
                                 }
                             </ul>
+                            @if (state == TableLineState.Pending && CanEdit && PendingCount > 0) { <button type="button" class="btn service-send" disabled="@Busy" @onclick="OnSendKitchen">Mandar a cocina (@PendingCount)@(_tab > 0 ? " · toda la mesa" : "")</button> }
+                            @if (state == TableLineState.InKitchen && CanEdit && View.Lines.Any(l => l.State == TableLineState.InKitchen && !l.HasClash)) { <button type="button" class="btn btn-outline-primary" disabled="@Busy" @onclick="OnServeKitchen">Servir lo de cocina@(_tab > 0 ? " · toda la mesa" : "")</button> }
                         </section>
                     }
                 </div>
@@ -112,8 +115,6 @@
             @if (Seated)
             {
                 <footer class="service-order-footer"><div><span>Total de la mesa · @T.Count(LiveLines.Count, "platillo", "platillos")</span><strong>@T.Money(View.Total)</strong></div><div>
-                    @if (CanEdit && View.Lines.Any(l => l.State == TableLineState.Pending)) { <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="OnSendKitchen">Mandar a cocina (@View.Lines.Count(l => l.State == TableLineState.Pending))</button> }
-                    @if (CanEdit && View.Lines.Any(l => l.State == TableLineState.InKitchen && !l.HasClash)) { <button type="button" class="btn btn-outline-primary" disabled="@Busy" @onclick="OnServeKitchen">Servir lo de cocina</button> }
                     <a class="btn btn-outline-primary" href="@($"/restaurant/checks/{View.ReservationId}")">Ir a la cuenta</a>
                 </div></footer>
             }
@@ -176,6 +177,13 @@
         (TableLineState.Served, "Servido", "Todavía no se ha servido nada.")
     ];
 
+    private static string StateIcon(TableLineState state) => state switch
+    {
+        TableLineState.Pending => "ti ti-clipboard-list",
+        TableLineState.InKitchen => "ti ti-flame",
+        _ => "ti ti-check"
+    };
+
     private static readonly (string Key, string Label)[] DietFilters = [("all", "Toda la carta"), ("no-shellfish", "Sin mariscos"), ("gluten-free", "Sin gluten"), ("vegetarian", "Vegetariano")];
 
     private string? _search;
@@ -185,6 +193,7 @@
     private int _tab;
     private Guid? _reservation;
     private bool Seated => View.Status == TableStatus.Seated;
+    private int PendingCount => View.Lines.Count(l => l.State == TableLineState.Pending);
     private int CurrentSeat => Math.Clamp(Seat, 1, Math.Max(1, View.PartySize));
     private string StatusLabel => Seated ? "Sentada" : View.Status == TableStatus.Confirmed ? "Confirmada" : "Por confirmar";
     private string Origin => View.BookingId is null ? "Externa" : View.Unit is { } unit ? $"Hospedada · {unit}" : "Hospedada";

@@ -38,6 +38,7 @@
 @code {
     [Parameter] public IReadOnlyList<TableSummary> Tables { get; set; } = [];
     [Parameter] public Guid? Selected { get; set; }
+    [Parameter] public DateTime UtcNow { get; set; } = DateTime.UtcNow;
     [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback<Guid> OnSelect { get; set; }
     private string? _search;
@@ -50,12 +51,12 @@
     private static string Origin(TableSummary table) => !table.InHouse ? "Externa" : table.Unit is { } unit ? $"Hospedada · {unit}" : "Hospedada";
 
     /// <summary>Lo pendiente de cada mesa, para no tener que abrirla: por mandar, en cocina, alergia o todo servido.</summary>
-    private static IReadOnlyList<(string Tone, string Text)> Chips(TableSummary table)
+    private IReadOnlyList<(string Tone, string Text)> Chips(TableSummary table)
     {
         var chips = new List<(string, string)>();
         if (table.Clashes > 0) chips.Add(("danger", T.Count(table.Clashes, "choque de alergia", "choques de alergia")));
         if (table.Pending > 0) chips.Add(("warning", $"{table.Pending} por mandar"));
-        if (table.InKitchen > 0) chips.Add(("info", $"{table.InKitchen} en cocina"));
+        if (table.InKitchen > 0) chips.Add((table.Id == ShiftPulse.LongestWait(Tables)?.Id ? "late" : "info", table.OldestSentUtc is { } sent ? $"{ShiftPulse.Minutes(UtcNow - sent)} en cocina" : $"{table.InKitchen} en cocina"));
         if (table.AllServed) chips.Add(("success", "Todo servido"));
         return chips;
     }

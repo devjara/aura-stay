@@ -12,7 +12,7 @@
     <header class="service-heading"><div><span>Restaurante · Servicio</span><h1>Servicio</h1></div>@if (_venues.Count > 0) { <div class="service-venue-turn"><label class="service-venue-select"><span class="visually-hidden">Restaurante</span><select class="form-select" value="@_venue" disabled="@_busy" @onchange="PickVenueAsync">@foreach (var venue in _venues) { <option value="@venue.Id">@venue.Name</option> }</select></label>
                 <div role="group" aria-label="Turno" class="service-turns"><button type="button" class="service-turn" disabled="@_busy" aria-pressed="@(_turn is null ? "true" : "false")" @onclick="() => PickTurn(null)">Todo el día</button>@foreach (var turn in Turns) { <button type="button" class="service-turn" disabled="@_busy" aria-label="@($"Turno de las {T.Time(turn)}")" aria-pressed="@(_turn == turn ? "true" : "false")" @onclick="() => PickTurn(turn)" @key="turn">@T.Time(turn)</button> }</div>
             </div> }<div class="service-heading-actions">
-        @if (_access.Edit && _venues.Count > 0) { <button type="button" class="btn btn-primary" disabled="@_busy" aria-expanded="@(_walkIn ? "true" : "false")" @onclick="ToggleWalkInAsync"><i class="ti ti-armchair me-2" aria-hidden="true"></i>Sentar sin reserva</button> }
+        @if (_access.Edit && _venues.Count > 0) { <button type="button" class="btn btn-primary service-walkin" disabled="@_busy" aria-expanded="@(_walkIn ? "true" : "false")" @onclick="ToggleWalkInAsync"><i class="ti ti-armchair me-2" aria-hidden="true"></i>Sentar sin reserva</button> }
         <a class="btn service-tips" href="/restaurant/tips"><i class="ti ti-coins me-2" aria-hidden="true"></i>Propinas</a>
     </div></header>
     @if (_error is { } error) { <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert"><span>@error</span><button type="button" class="btn-close" aria-label="Cerrar el aviso" @onclick="() => _error = null"></button></div> }
@@ -32,7 +32,7 @@
             }
         </KpiGrid>
         <div class="service-mobile-table-select"><label for="service-table-mobile">Mesa del turno</label><select id="service-table-mobile" class="form-select" value="@(_view?.ReservationId.ToString() ?? "")" disabled="@_busy" @onchange="PickTableAsync"><option value="">Elige una mesa</option>@foreach (var table in VisibleTables) { <option value="@table.Id">@table.GuestName · @T.Count(table.PartySize, "persona", "personas") · @TableOrigin(table)</option> }</select></div>
-        <div class="service-layout @(VisibleTables.Count == 0 ? "is-alone" : null)">@if (VisibleTables.Count > 0) { <div class="service-directory-column"><ServiceTableDirectory @key="@($"{_venue}:{_turn}")" Tables="VisibleTables" Selected="_view?.ReservationId" Busy="_busy" OnSelect="SelectAsync" /></div> }<div class="service-main">
+        <div class="service-layout @(VisibleTables.Count == 0 ? "is-alone" : null)">@if (VisibleTables.Count > 0) { <div class="service-directory-column"><ServiceTableDirectory @key="@($"{_venue}:{_turn}")" Tables="VisibleTables" Selected="_view?.ReservationId" UtcNow="Desk.UtcNow" Busy="_busy" OnSelect="SelectAsync" /></div> }<div class="service-main">
         @if (_view is { } view)
         {
             <ServiceWorkspace View="view" Menu="_menu" CanEdit="_access.Edit" Busy="_busy" Seat="_seat" FlagsSeat="_flagsSeat" ConfirmLine="_confirm" UtcNow="Desk.UtcNow" SeatChanged="PickSeat" OnSeatTable="() => RunAsync(() => Desk.SeatAsync(view.ReservationId))" OnToggleFlags="ToggleFlags" OnToggleFlag="change => ToggleFlagAsync(change.Seat, change.Flag)" OnAdd="AddAsync" OnRemove="id => RunAsync(() => Desk.RemoveLineAsync(id))" OnServe="request => ServeAsync(request.Line, request.Confirmed)" OnSendKitchen="() => RunAsync(() => Desk.SendToKitchenAsync(view.ReservationId))" OnServeKitchen="() => RunAsync(() => Desk.ServeKitchenAsync(view.ReservationId))" />
@@ -287,12 +287,12 @@
         _ => "ti ti-alert-triangle"
     };
 
-    private static KpiTone PulseTone(PulseFigure figure) => figure.Key switch
+    private static KpiTone PulseTone(PulseFigure figure) => figure.Value == 0 ? KpiTone.Neutral : figure.Key switch
     {
         "seated" => KpiTone.Primary,
         "pending" => KpiTone.Warning,
-        "kitchen" => KpiTone.Info,
-        _ => figure.Value == 0 ? KpiTone.Success : KpiTone.Danger
+        "kitchen" => KpiTone.Orange,
+        _ => KpiTone.Danger
     };
 
     private static string TableOrigin(TableSummary table) =>
