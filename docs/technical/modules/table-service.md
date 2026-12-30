@@ -195,6 +195,15 @@ Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permi
 
 ## Pruebas
 
+### `ServiceHistory` y `TableHistoryStore` · 29 de diciembre de 2026
+
+Servicio tiene dos pestañas: «En servicio» e «Historial» (`?vista=historial`). No es una pantalla nueva.
+
+- **Lo pagado sale de «En servicio».** `Service.LoadTablesAsync` quita las mesas liberadas, y los turnos salen de las que quedan: un horario sin nadie por atender desaparece solo. Si no queda ninguna, se dice y se ofrece el historial. Un enlace a una mesa ya pagada abre el historial.
+- **Historial:** mesas con todo pagado, por día de servicio, con cliente, origen, forma de pago, quién cobró, propina y lo devuelto. Filtra por externos u hospedados, periodo y búsqueda por nombre, teléfono o cuenta.
+- **Quién viene** (`Arrival`): al sentar sin reserva se elige externo u hospedado. Al externo se le pide nombre, y teléfono si lo da, porque la mesa es su único registro. El hospedado se elige entre las estancias en casa y la mesa queda ligada a su reserva: antes toda mesa sin reserva quedaba como externa y no se podía cargar al folio.
+- **`RenameAsync`** corrige nombre y teléfono de un externo, también en mesas ya pagadas. Los de un hospedado salen de su reserva.
+
 ### `Checks` · presentación del 29 de diciembre de 2026
 
 Sustituye a la del 16 de diciembre. Maqueta aprobada: https://claude.ai/artifact/D3Ni11KtL2TJBEyPXE7eZn

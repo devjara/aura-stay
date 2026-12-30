@@ -19,7 +19,7 @@
         {
             <li @key="table.Id"><button type="button" class="service-reservation-card" aria-pressed="@(Selected == table.Id ? "true" : "false")" disabled="@Busy" @onclick="() => OnSelect.InvokeAsync(table.Id)">
                 <span class="service-card-top"><strong>@table.GuestName</strong><span>@T.Time(table.Time)</span></span>
-                <span class="service-card-meta"><span class="service-dot" data-status="@(table.IsReleased ? TableStatus.Released : table.Status)" aria-hidden="true"></span>@(table.IsReleased ? "Liberada" : Label(table.Status)) · @T.Count(table.PartySize, "persona", "personas") · @Origin(table)</span>
+                <span class="service-card-meta"><span class="service-dot" data-status="@table.Status" aria-hidden="true"></span>@Label(table.Status) · @T.Count(table.PartySize, "persona", "personas") · @Origin(table)</span>
                 @if (Chips(table) is { Count: > 0 } chips)
                 {
                     <span class="service-card-chips">@foreach (var (tone, text) in chips) { <span class="service-chip" data-tone="@tone">@text</span> }</span>
@@ -44,9 +44,9 @@
     private string? _search;
     private string _filter = "all";
     private int _page = 1;
-    private static readonly (string Key, string Label)[] Filters = [("all", "Todas"), ("seated", "Sentadas"), ("arriving", "Por llegar"), ("released", "Liberadas")];
-    private PageSlice<TableSummary> Slice => PageSlice<TableSummary>.Of(Tables.Where(table => Matches(table, _filter) && (string.IsNullOrWhiteSpace(_search) || System.Globalization.CultureInfo.GetCultureInfo("es-MX").CompareInfo.IndexOf($"{table.GuestName} {table.Unit}", _search.Trim(), System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0)).OrderBy(table => table.IsReleased).ToList(), _page, 8);
-    private static bool Matches(TableSummary table, string filter) => filter switch { "seated" => table.IsSeated, "released" => table.IsReleased, "arriving" => table.Status is TableStatus.Pending or TableStatus.Confirmed, _ => true };
+    private static readonly (string Key, string Label)[] Filters = [("all", "Todas"), ("seated", "Sentadas"), ("arriving", "Por llegar")];
+    private PageSlice<TableSummary> Slice => PageSlice<TableSummary>.Of(Tables.Where(table => Matches(table, _filter) && (string.IsNullOrWhiteSpace(_search) || System.Globalization.CultureInfo.GetCultureInfo("es-MX").CompareInfo.IndexOf($"{table.GuestName} {table.Unit}", _search.Trim(), System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0)).ToList(), _page, 8);
+    private static bool Matches(TableSummary table, string filter) => filter switch { "seated" => table.IsSeated, "arriving" => table.Status is TableStatus.Pending or TableStatus.Confirmed, _ => true };
     private static string Label(TableStatus status) => status switch { TableStatus.Seated => "Sentada", TableStatus.Confirmed => "Confirmada", TableStatus.NoShow => "No llegó", TableStatus.Cancelled => "Cancelada", _ => "Por confirmar" };
     private static string Origin(TableSummary table) => !table.InHouse ? "Externa" : table.Unit is { } unit ? $"Hospedada · {unit}" : "Hospedada";
 
@@ -54,7 +54,6 @@
     private IReadOnlyList<(string Tone, string Text)> Chips(TableSummary table)
     {
         var chips = new List<(string, string)>();
-        if (table.IsReleased) return [("neutral", "Pagada")];
         if (table.Clashes > 0) chips.Add(("danger", T.Count(table.Clashes, "choque de alergia", "choques de alergia")));
         if (table.Pending > 0) chips.Add(("warning", $"{table.Pending} por mandar"));
         if (table.InKitchen > 0) chips.Add((table.Id == ShiftPulse.LongestWait(Tables)?.Id ? "late" : "info", table.OldestSentUtc is { } sent ? $"{ShiftPulse.Minutes(UtcNow - sent)} en cocina" : $"{table.InKitchen} en cocina"));

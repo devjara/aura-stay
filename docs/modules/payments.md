@@ -27,6 +27,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 1 | Registrar un pago a una reserva | El movimiento y el saldo quedan consistentes con método, importe y folio. |
 | 2 | Reembolsar o consultar un cargo de servicio | Se conserva el vínculo y motivo; se exige el nivel de permiso correspondiente. |
 | 3 | Abrir turno y registrar salida de efectivo | La caja calcula el efectivo esperado con movimientos persistidos. |
+| 6 | Devolver el cobro de una mesa | Pide motivo y dos PIN; sale de la caja abierta y el historial de Servicio enseña lo devuelto. La propina no se devuelve. |
 | 5 | Filtrar por «Restaurante · externos» | Salen los cobros a quien no se hospeda, con su cuenta, su restaurante y lo que consumió. |
 | 4 | Guardar corte X o Z e imprimir | El corte conserva sus cifras y conteo; X mantiene abierto el turno, Z lo cierra. |
 

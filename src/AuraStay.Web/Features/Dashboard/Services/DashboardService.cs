@@ -379,8 +379,8 @@ public sealed class DashboardService(
 
         static decimal Signed(PaymentType type, decimal amount) => type == PaymentType.Refund ? -amount : amount;
 
-        var settledToday = rows.Where(r => r.PaidAtUtc >= midnight && r.Status == PaymentStatus.Succeeded).ToList();
-        var settledYesterday = rows.Where(r => r.PaidAtUtc < midnight && r.Status == PaymentStatus.Succeeded);
+        var settledToday = rows.Where(r => r.PaidAtUtc >= midnight && (r.Status is PaymentStatus.Succeeded or PaymentStatus.Refunded)).ToList();
+        var settledYesterday = rows.Where(r => r.PaidAtUtc < midnight && (r.Status is PaymentStatus.Succeeded or PaymentStatus.Refunded));
 
         var byMethod = settledToday
             .GroupBy(r => r.Provider)
@@ -403,7 +403,7 @@ public sealed class DashboardService(
 
         var weekStart = StartUtc(day.AddDays(1 - TrendDays));
         var week = (await db.Payments.AsNoTracking().Where(p => p.PropertyId == propertyId && p.PaymentType != PaymentType.Tip)
-                .Where(p => p.Status == PaymentStatus.Succeeded && p.PaidAtUtc >= weekStart && p.PaidAtUtc < to)
+                .Where(p => (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.Refunded) && p.PaidAtUtc >= weekStart && p.PaidAtUtc < to)
                 .Select(p => new { p.PaymentType, p.Amount, p.PaidAtUtc })
                 .ToListAsync(ct))
             .GroupBy(p => LocalDay(p.PaidAtUtc))

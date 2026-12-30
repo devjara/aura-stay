@@ -155,7 +155,7 @@ public readonly record struct PaymentKpis(
     /// </summary>
     public static PaymentKpis From(IReadOnlyList<PaymentMovement> shown, decimal outstanding)
     {
-        var settled = shown.Where(m => m.IsSettled).ToList();
+        var settled = shown.Where(m => m.MovedMoney).ToList();
 
         var charges = settled.Where(m => !m.IsRefund && !m.IsTip).ToList();
         var refunds = settled.Where(m => m.IsRefund).ToList();

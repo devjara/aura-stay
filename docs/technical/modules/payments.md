@@ -884,7 +884,12 @@ Una cancelada no se cobra, y una que ya salió cerró su folio: si debe algo es 
 
 - La propina sale como movimiento y suma en la tira por método, igual que en el corte. En «Ingresos cobrados» va aparte, porque es del personal; es la misma regla que en reportes y panel.
 - Lo cargado al folio de un hospedado no sale como cobro de mesa: todavía no es dinero. Sale cuando paga su reserva.
-- Desde aquí solo se devuelven cobros de una reserva. Los de eventos, desde Solicitudes. **Los de mesa todavía no se pueden devolver.**
+- Desde aquí se devuelven los cobros de reservas y de mesas. Los de eventos, desde Solicitudes.
+- **Un cobro devuelto entero cuenta como cobrado y lo resta su reembolso** (`PaymentMovement.MovedMoney`). Antes Pagos, Reportes y el panel dejaban fuera el cobro y además restaban el reembolso: lo descontaban dos veces. El corte de caja ya lo hacía bien.
+
+#### `PaymentService.RefundTableAsync()`
+
+Las mismas reglas que una reserva: motivo, dos PIN, caja abierta si es efectivo y nunca más de lo que queda. Toma el candado de la mesa (`DbLocks.Table`) para no cruzarse con un cobro y lo deja en la auditoría de Restaurante. No toca la cuenta ni reabre la mesa. **La propina no se devuelve:** es del personal y puede estar ya repartida.
 - Una unidad o un restaurante dados de baja ya no esconden sus cobros.
 
 

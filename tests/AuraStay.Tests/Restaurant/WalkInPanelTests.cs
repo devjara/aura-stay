@@ -76,7 +76,8 @@ public sealed class WalkInPanelTests
         var html = await RenderAsync(new("Brasa", new(19, 30), 20, 4, 6));
         Assert.Contains("Quedan 10 de 20 lugares", html);
         Assert.Matches("Reservados por llegar <b[^>]*>6</b>", html);
-        Assert.False(IsSeatDisabled(html));
+        Assert.Contains("Escribe el nombre: queda en el historial.", html);
+        Assert.True(IsSeatDisabled(html));
 
         html = await RenderAsync(new("Brasa", new(19, 30), 20, 19, 0));
         Assert.Contains("Queda 1 lugar y son 2.", html);

@@ -1,0 +1,203 @@
+@using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Common.Ui.Dialogs
+@using AuraStay.Web.Common.Ui.Kpis
+@using AuraStay.Web.Features.Hospitality.Payments.Models
+@inject TableServiceDesk Desk
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject ILogger<ServiceHistory> Log
+
+<section id="service-history-panel" class="visits" role="tabpanel" aria-labelledby="service-history-tab">
+    <div class="visits-filters">
+        <SearchField MaxChars="60" Placeholder="Nombre, teléfono o cuenta" AriaLabel="Buscar por nombre, teléfono o folio de la cuenta" Value="@_search" ValueChanged="Search" />
+        <select class="form-select" aria-label="A quién se atendió" value="@_origin" @onchange="PickOrigin">
+            <option value="@HistoryOrigin.All">Externos y hospedados</option>
+            <option value="@HistoryOrigin.External">Solo externos</option>
+            <option value="@HistoryOrigin.InHouse">Solo hospedados</option>
+        </select>
+        <select class="form-select" aria-label="Periodo del historial" value="@_period" @onchange="PickPeriodAsync">
+            @foreach (var period in Enum.GetValues<PaymentPeriod>()) { <option value="@period">@period.Label()</option> }
+        </select>
+    </div>
+    @if (_failure is not null) { <LoadError What="el historial" Failure="_failure" OnRetry="LoadAsync" /> }
+    else if (_loading) { <Skeleton Shape="SkeletonShape.Table" Label="Cargando el historial…" Title="Historial" Columns="@Columns" /> }
+    else
+    {
+        <KpiGrid Label="Resumen del historial">
+            <KpiCard Label="Mesas atendidas" Icon="ti ti-armchair" Tone="KpiTone.Neutral" Value="@Shown.Count.ToString("N0")" Period="@_period.Label()" Caption="@T.Count(Shown.Sum(r => r.People), "comensal", "comensales")" />
+            <KpiCard Label="Externos" Icon="ti ti-walk" Tone="KpiTone.Neutral" Value="@Shown.Count(r => !r.InHouse).ToString("N0")" Period="@_period.Label()" Caption="@($"{T.Money(Shown.Where(r => !r.InHouse).Sum(r => r.Total - r.Refunded))} de consumo")" />
+            <KpiCard Label="Consumo" Icon="ti ti-receipt" Tone="KpiTone.Neutral" Value="@T.Money(Shown.Sum(r => r.Total - r.Refunded))" Period="@_period.Label()" Caption="@(Shown.Sum(r => r.Refunded) is > 0 and var back ? $"Ya sin {T.Money(back)} devueltos" : "Sin devoluciones")" />
+            <KpiCard Label="Propinas" Icon="ti ti-coins" Tone="KpiTone.Neutral" Value="@T.Money(Shown.Sum(r => r.Tip))" Period="@_period.Label()" Caption="Aparte del consumo" />
+        </KpiGrid>
+        @if (Shown.Count == 0)
+        {
+            <div class="visits-empty">
+                @if (_rows.Count == 0) { <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.TableBookings" Title="Todavía no hay mesas pagadas" Text="@($"Cuando una mesa de {VenueName} paga todo, pasa aquí con su cuenta.")" /> }
+                else { <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna mesa coincide" OnAction="Clear" /> }
+            </div>
+        }
+        else
+        {
+            <div class="card custom-card mb-0">
+                <div class="card-header justify-content-between"><div class="card-title">Mesas pagadas</div><span class="text-muted fs-12">@Slice.RangeLabel</span></div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table text-nowrap table-hover mb-0">
+                            <thead><tr>@foreach (var column in Columns) { <th scope="col" class="@(column == "Consumo" || column == "Acciones" ? "text-end" : null)">@column</th> }</tr></thead>
+                            <tbody>
+                                @foreach (var row in Slice.Items)
+                                {
+                                    <tr @key="row.Id">
+                                        <td><span class="d-block fw-semibold fs-12">@row.Day.ToString("dd MMM yyyy", Mx)</span><span class="d-block text-muted fs-11">@T.Time(row.Time) · @string.Join(", ", row.Codes)</span></td>
+                                        <td><span class="d-block fw-semibold">@row.GuestName</span><span class="d-block text-muted fs-11">@(row.Phone ?? T.Count(row.People, "persona", "personas"))</span></td>
+                                        <td><span class="visits-origin" data-origin="@(row.InHouse ? "house" : "external")">@row.Origin</span></td>
+                                        <td><span class="d-block">@row.BillingLabel</span><span class="d-block text-muted fs-11">@(row.ClosedBy is { } by ? $"Cobró {by}" : "")</span></td>
+                                        <td class="text-end"><span class="d-block fw-semibold">@T.Money(row.Total)</span><span class="d-block text-muted fs-11">@(row.Refunded > 0 ? $"Devuelto {T.Money(row.Refunded)}" : row.Tip > 0 ? $"Propina {T.Money(row.Tip)}" : "Sin propina")</span></td>
+                                        <td class="text-end"><RowActions MenuLabel="@($"Acciones de la mesa de {row.GuestName}")" Actions="@ActionsFor(row)" /></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <TablePager TItem="TableHistoryRow" Slice="Slice" Label="Páginas del historial" PageChanged="@(page => _page = page)" />
+                </div>
+            </div>
+        }
+    }
+</section>
+
+@if (_editing is { } editing)
+{
+    <AppDialog Id="history-guest" Title="Datos del comensal" OnClose="CloseEdit">
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <div class="modal-body visits-form">
+                <div>
+                    <label class="form-label" for="history-name">Nombre</label>
+                    <TextField id="history-name" class="form-control" MaxChars="150" UpdateOnInput="true" @bind-Value="_name" />
+                </div>
+                <div>
+                    <label class="form-label" for="history-phone">Teléfono <span class="text-muted fw-normal">Opcional</span></label>
+                    <PhoneField id="history-phone" class="form-control" @bind-Value="_phone" />
+                </div>
+                <p class="text-muted fs-12 mb-0">Cuenta @string.Join(", ", editing.Codes). También cambia en Pagos.</p>
+                @if (_editError is { } problem) { <p class="text-danger fs-12 mb-0" role="alert">@problem</p> }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseEdit">Cancelar</button>
+                <button type="submit" class="btn btn-primary" disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">Guardar</button>
+            </div>
+        </form>
+    </AppDialog>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid Venue { get; set; }
+    [Parameter] public string VenueName { get; set; } = "";
+    [Parameter] public bool CanEdit { get; set; }
+
+    private const int PageSize = 10;
+    private static readonly System.Globalization.CultureInfo Mx = System.Globalization.CultureInfo.GetCultureInfo("es-MX");
+    private static readonly string[] Columns = ["Día / Cuenta", "Cliente", "Origen", "Cómo pagó", "Consumo", "Acciones"];
+
+    private readonly LatestLoad _loads = new();
+    private IReadOnlyList<TableHistoryRow> _rows = [];
+    private PaymentPeriod _period = PaymentPeriod.ThisMonth;
+    private HistoryOrigin _origin;
+    private string? _search;
+    private int _page = 1;
+    private bool _loading = true;
+    private LoadFailure? _failure;
+    private Guid _loaded;
+
+    private TableHistoryRow? _editing;
+    private string? _name, _phone, _editError;
+    private bool _saving;
+
+    private IReadOnlyList<TableHistoryRow> Shown => [.. _rows.Where(r => r.Matches(_origin) && Finds(r))];
+
+    private PageSlice<TableHistoryRow> Slice => PageSlice<TableHistoryRow>.Of(Shown, _page, PageSize);
+
+    private bool Finds(TableHistoryRow row) => string.IsNullOrWhiteSpace(_search)
+        || Mx.CompareInfo.IndexOf($"{row.GuestName} {row.Phone} {row.Unit} {string.Join(' ', row.Codes)}", _search.Trim(),
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == Venue) return;
+        _loaded = Venue;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _failure = null;
+        var today = Desk.Today;
+        await _loads.RunAsync(async ticket =>
+        {
+            try
+            {
+                var rows = await Desk.HistoryAsync(Venue, _period.From(today), _period.To(today));
+                if (!ticket.IsCurrent) return;
+                _rows = rows;
+                _page = 1;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && ticket.IsCurrent)
+            {
+                _failure = Log.ReportLoad(ex, "el historial");
+            }
+
+            if (ticket.IsCurrent) _loading = false;
+        });
+    }
+
+    private void Search(string? value) { _search = value; _page = 1; }
+
+    private void PickOrigin(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<HistoryOrigin>(e.Value?.ToString(), out var origin)) { _origin = origin; _page = 1; }
+    }
+
+    private Task PickPeriodAsync(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<PaymentPeriod>(e.Value?.ToString(), out var period)) return Task.CompletedTask;
+        _period = period;
+        return LoadAsync();
+    }
+
+    private void Clear() { _search = null; _origin = HistoryOrigin.All; _page = 1; }
+
+    private IReadOnlyList<AuraStay.Web.Common.Ui.Actions.RowAction?> ActionsFor(TableHistoryRow row) =>
+    [
+        new("Ver la cuenta", "ti ti-receipt", AuraStay.Web.Common.Ui.Actions.ActionTone.View, () => Task.CompletedTask, AriaLabel: $"Ver la cuenta de {row.GuestName}", Href: $"/restaurant/checks/{row.Id}"),
+        CanEdit && !row.InHouse ? new("Corregir nombre", "ti ti-pencil", AuraStay.Web.Common.Ui.Actions.ActionTone.Edit, () => Edit(row), AriaLabel: $"Corregir los datos de {row.GuestName}") : null
+    ];
+
+    private Task Edit(TableHistoryRow row)
+    {
+        _editing = row;
+        _name = row.GuestName;
+        _phone = row.Phone;
+        _editError = null;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private void CloseEdit() { if (!_saving) _editing = null; }
+
+    private async Task SaveAsync()
+    {
+        if (_editing is not { } row || _saving) return;
+        _saving = true;
+        _editError = null;
+        try
+        {
+            await Desk.RenameAsync(row.Id, _name, _phone);
+            _editing = null;
+            Toasts.Success("Datos del comensal guardados.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _editError = Log.ReportAction(ex); }
+        finally { _saving = false; }
+
+        if (_editing is null) await LoadAsync();
+    }
+}

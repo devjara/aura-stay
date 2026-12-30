@@ -16,6 +16,7 @@ public sealed class TableServiceDesk(
     TableOrderStore orders,
     TableCheckStore checks,
     TipPayoutStore tips,
+    TableHistoryStore history,
     CashShiftStore cash,
     ITenantContext tenant,
     SessionUser session,
@@ -89,16 +90,34 @@ public sealed class TableServiceDesk(
         return await orders.RoomAsync(PropertyId, restaurantId, ct);
     }
 
-    public async Task<TableView> WalkInAsync(Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    public async Task<TableView> WalkInAsync(Guid restaurantId, Arrival arrival, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
-        return await orders.WalkInAsync(PropertyId, restaurantId, partySize, guestName, ct);
+        return await orders.WalkInAsync(PropertyId, restaurantId, arrival, ct);
     }
 
-    public async Task WaitAsync(Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    public async Task WaitAsync(Guid restaurantId, Arrival arrival, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Edit, NoEditMessage);
-        await orders.WaitAsync(PropertyId, restaurantId, partySize, guestName, ct);
+        await orders.WaitAsync(PropertyId, restaurantId, arrival, ct);
+    }
+
+    public async Task<IReadOnlyList<InHouseGuest>> InHouseAsync(CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.InHouseAsync(PropertyId, ct);
+    }
+
+    public async Task<IReadOnlyList<TableHistoryRow>> HistoryAsync(Guid restaurantId, DateOnly? from, DateOnly? to, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await history.ListAsync(PropertyId, restaurantId, from, to, ct);
+    }
+
+    public async Task RenameAsync(Guid reservationId, string? name, string? phone, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        await history.RenameAsync(PropertyId, reservationId, name, phone, ct);
     }
 
     public async Task LeaveAsync(Guid reservationId, CancellationToken ct = default)

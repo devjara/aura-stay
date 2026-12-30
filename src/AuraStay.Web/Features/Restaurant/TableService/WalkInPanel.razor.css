@@ -1,7 +1,11 @@
 .walkin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 1.25rem; padding: 1.25rem; border: 1px solid var(--default-border); border-radius: .875rem; background: var(--custom-white); }
 .walkin-closed { border: 1px solid var(--default-border); border-radius: .875rem; background: var(--custom-white); }
 .walkin-closed-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .625rem; }
-.walkin-fields { display: grid; grid-template-columns: minmax(0, 1fr) 11rem; align-content: start; gap: 1rem; }
+.walkin-fields { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 11rem; align-content: start; gap: 1rem; }
+.walkin-kind { grid-column: 1 / -1; justify-self: start; display: flex; gap: .25rem; padding: .25rem; border-radius: .625rem; background: color-mix(in srgb, var(--default-border) 55%, var(--custom-white)); }
+.walkin-kind > button { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: 0 1rem; border: 0; border-radius: .5rem; background: transparent; color: var(--default-text-color); font-size: .875rem; }
+.walkin-kind > button[aria-pressed=true] { background: var(--custom-white); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 30, 45, .12); }
+.walkin-stay { grid-column: 1 / 3; }
 .walkin .form-label { font-size: .875rem; font-weight: 600; }
 .walkin .form-label > span { color: var(--text-muted); font-size: .75rem; font-weight: 400; }
 .walkin-people { display: flex; gap: .375rem; }
@@ -32,5 +36,8 @@
 }
 @media (max-width: 575.98px) {
     .walkin-fields { grid-template-columns: minmax(0, 1fr); }
+    .walkin-stay { grid-column: 1; }
+    .walkin-kind { justify-self: stretch; }
+    .walkin-kind > button { flex: 1; justify-content: center; }
     .walkin-actions > .btn { flex: 1 1 auto; }
 }

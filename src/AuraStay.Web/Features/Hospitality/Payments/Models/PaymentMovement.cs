@@ -95,9 +95,14 @@ public sealed record PaymentMovement
     public bool IsSettled => Status == PaymentStatus.Succeeded;
 
     /// <summary>
-    /// Solo se reembolsa un cobro liquidado que no sea ya un reembolso, y desde aquí solo los de una reserva.
+    /// El dinero se movió. Un cobro devuelto entero sí entró: lo resta su reembolso, igual que en el corte de caja.
     /// </summary>
-    public bool CanRefund => IsSettled && !IsRefund && Source == PaymentSource.Stay;
+    public bool MovedMoney => Status is PaymentStatus.Succeeded or PaymentStatus.Refunded;
+
+    /// <summary>
+    /// Solo se reembolsa un cobro liquidado que no sea ya un reembolso, de una reserva o de una mesa. Los de eventos se devuelven en Solicitudes, y la propina es del personal.
+    /// </summary>
+    public bool CanRefund => IsSettled && !IsRefund && !IsTip && Source != PaymentSource.Event;
 
     public string AmountLabel => (IsRefund ? "-" : "") + Money.FormatExact(Amount);
 
@@ -111,12 +116,13 @@ public sealed record PaymentMovement
         $"{BookingCode} {GuestName} {UnitName} {Reference} {ProviderEventId}";
 }
 
-/// <summary>El cobro que se va a devolver y de quién es: una reserva o un evento privado.</summary>
+/// <summary>El cobro que se va a devolver y de quién es: una reserva, una mesa o un evento privado.</summary>
 public sealed record RefundTarget(Guid PaymentId, decimal Amount, string Currency, PaymentProvider Provider, string OwnerKind, string Owner,
     string OwnerPhrase)
 {
     public static RefundTarget Of(PaymentMovement m) =>
-        new(m.Id, m.Amount, m.Currency, m.Provider, "Reserva", $"{m.BookingCode} · {m.GuestName}", "la reserva");
+        new(m.Id, m.Amount, m.Currency, m.Provider, m.Source.OwnerLabel(), $"{m.BookingCode} · {m.GuestName}",
+            m.IsRestaurant ? "la cuenta de la mesa" : "la reserva");
 }
 
 /// <summary>Una reserva con saldo, para el selector del alta de cobro.</summary>

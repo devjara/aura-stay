@@ -74,6 +74,7 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
 {
     public const string NoRegisterMessage = "Tu perfil permite ver los pagos, pero no registrar cobros.";
     public const string NoRefundMessage = "Tu perfil permite ver los pagos, pero no pedir reembolsos.";
+    public const string TipRefundMessage = "La propina es del personal y no se devuelve desde aquí.";
     public const string FutureDateMessage = "Un cobro no se registra con fecha futura.";
     public const string BeforeBookingMessage = "Un cobro no puede ser anterior al día en que se hizo la reserva.";
 
@@ -483,11 +484,75 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
         }
     }
 
+    /// <summary>
+    /// Devuelve dinero del cobro de una mesa, con las mismas reglas que el de una reserva. La propina no: es del personal y puede estar ya repartida.
+    /// </summary>
+    public async Task<PaymentResult> RefundTableAsync(RefundDraft draft, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (tenant.PropertyId is not { } propertyId)
+            return PaymentResult.Fail("No hay propiedad activa en la sesión.");
+
+        if (await DeniedAsync(refund: true) is { } denied)
+            return PaymentResult.Fail(denied);
+
+        var reason = draft.Reason?.Trim() ?? "";
+
+        if (reason.Length == 0)
+            return PaymentResult.Fail("Escribe el motivo del reembolso.");
+
+        var check = await (
+            from p in db.Payments.AsNoTracking()
+            join c in db.TableChecks.AsNoTracking() on p.TableCheckId equals c.Id
+            where p.Id == draft.PaymentId
+            select new { c.Code, c.RestaurantReservationId, p.PaymentType }).FirstOrDefaultAsync(ct);
+
+        if (check is null)
+            return PaymentResult.Fail("Ese cobro no es de una mesa de esta propiedad.");
+
+        if (check.PaymentType == PaymentType.Tip)
+            return PaymentResult.Fail(TipRefundMessage);
+
+        await using var tx = await DbLocks.BeginAsync(db, DbLocks.Table(check.RestaurantReservationId), ct);
+        var original = await db.Payments.FirstAsync(p => p.Id == draft.PaymentId, ct);
+        var amount = Math.Round(draft.Amount, 2);
+
+        if (await RepeatedAsync(db, draft.Command, null, original.Id, amount, ct) is { } repeated)
+            return repeated;
+
+        if (await AddRefundAsync(db, propertyId, original, draft, reason, ct) is { } refused)
+            return PaymentResult.Fail(refused);
+
+        db.AuditEntries.Add(new E.AuditEntry
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = propertyId,
+            ActorUserId = session.Id!.Value,
+            ActorName = session.FullName ?? "Usuario",
+            ActorRole = "",
+            Module = ModuleAccess.Restaurant,
+            Action = $"Devolvió {Bookings.Models.Money.FormatExact(amount)} de la cuenta {check.Code}",
+            AtUtc = DateTime.UtcNow
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || SqlConflicts.IsDuplicate(ex))
+        {
+            return PaymentResult.Fail("La cuenta de esta mesa o tu caja cambió hace un instante. Revísala y vuelve a intentarlo.");
+        }
+
+        return await ProjectAsync(draft.Command, ct);
+    }
+
     /// <summary>Si quien está en sesión puede devolver dinero.</summary>
     public async Task<bool> CanRefundAsync() => await DeniedAsync(refund: true) is null;
 
     /// <summary>
-    /// Comprueba el reembolso y lo deja listo para guardar, sea de una reserva o de un evento. Trae el motivo si no se puede.
+    /// Comprueba el reembolso y lo deja listo para guardar, sea de una reserva, de una mesa o de un evento. Trae el motivo si no se puede.
     /// </summary>
     private async Task<string?> AddRefundAsync(AppDbContext db, Guid propertyId, E.Payment original, RefundDraft draft, string reason,
         CancellationToken ct)
@@ -525,6 +590,7 @@ public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, IT
             PropertyId = propertyId,
             BookingId = original.BookingId,
             InquiryId = original.InquiryId,
+            TableCheckId = original.TableCheckId,
 
             Provider = original.Provider,
 

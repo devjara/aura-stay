@@ -269,6 +269,55 @@ public sealed class PaymentIdempotencySqlTests(SqlTestDatabase database) : IAsyn
         Assert.Equal((0m, 600m), (plan.Payments.Single(p => p.Id == full).Refundable, plan.Payments.Single(p => p.Id == part).Refundable));
     }
 
+    /// <summary>
+    /// El cobro de una mesa se devuelve una sola vez aunque se pida a la vez, nunca más de lo cobrado, y la propina no se devuelve.
+    /// </summary>
+    [Fact]
+    public async Task Table_money_goes_back_once_and_never_the_tip()
+    {
+        var (table, check, paid, tip) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        await using var db = database.CreateContext();
+        var restaurant = new E.Restaurant { Id = Guid.CreateVersion7(), PropertyId = SeedIds.Property, Name = "Devoluciones", CuisineType = "Mexicana", MaxCapacityPerSlot = 10 };
+        db.Restaurants.Add(restaurant);
+        db.RestaurantReservations.Add(new E.RestaurantReservation { Id = table, RestaurantId = restaurant.Id, ReservationDate = DateOnly.FromDateTime(DateTime.Today), TimeSlot = new(20, 0), PartySize = 2, GuestName = "Laura Soto", Status = TableStatus.Released, CreatedAtUtc = DateTime.UtcNow });
+        db.TableChecks.Add(new E.TableCheck { Id = check, PropertyId = SeedIds.Property, RestaurantReservationId = table, Code = $"CHK-{table.ToString()[^6..]}", Label = "Mesa completa", Total = 900m, TipCard = 90m, Billing = TableCheckBilling.Pos, CreatedAtUtc = DateTime.UtcNow, ClosedAtUtc = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        db.Payments.AddRange(Charge(paid, 900m, PaymentType.Full), Charge(tip, 90m, PaymentType.Tip));
+        await db.SaveChangesAsync();
+
+        try
+        {
+            var payments = Payments();
+            Assert.Equal(PaymentService.TipRefundMessage, (await payments.RefundTableAsync(Refund(tip, 90m))).Error);
+            Assert.False((await payments.RefundTableAsync(Refund(paid, 100m) with { ApproverPin = "0000" })).Ok);
+
+            var together = Refund(paid, 300m);
+            await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Payments().RefundTableAsync(together)));
+            Assert.Contains("600", (await payments.RefundTableAsync(Refund(paid, 700m))).Error);
+
+            var rest = await payments.RefundTableAsync(Refund(paid, 600m));
+            Assert.True(rest.Ok, rest.Error);
+            Assert.Equal((PaymentSource.RestaurantExternal, "Laura Soto"), (rest.Movement!.Source, rest.Movement.GuestName));
+            var rows = (await payments.AllAsync()).Where(m => m.TableId == table).ToList();
+            Assert.Equal(4, rows.Count);
+            Assert.Equal(0m, PaymentKpis.From(rows, 0m).NetCollected);
+        }
+        finally
+        {
+            await db.Payments.IgnoreQueryFilters().Where(p => p.TableCheckId == check && p.RefundsPaymentId != null).ExecuteDeleteAsync();
+            await db.Payments.IgnoreQueryFilters().Where(p => p.TableCheckId == check).ExecuteDeleteAsync();
+            await db.TableChecks.IgnoreQueryFilters().Where(c => c.Id == check).ExecuteDeleteAsync();
+            await db.RestaurantReservations.Where(r => r.Id == table).ExecuteDeleteAsync();
+            await db.Restaurants.IgnoreQueryFilters().Where(r => r.Id == restaurant.Id).ExecuteDeleteAsync();
+        }
+
+        E.Payment Charge(Guid id, decimal amount, PaymentType type) => new()
+        {
+            Id = id, PropertyId = SeedIds.Property, TableCheckId = check, Provider = PaymentProvider.PosTerminal, PaymentType = type,
+            Amount = amount, Currency = "MXN", Status = PaymentStatus.Succeeded, RecordedByUserId = _cashier, PaidAtUtc = DateTime.UtcNow
+        };
+    }
+
     private E.Payment Deposit(Guid id, decimal amount) => new()
     {
         Id = id, PropertyId = SeedIds.Property, InquiryId = _event, Provider = PaymentProvider.Transfer, PaymentType = PaymentType.Deposit,

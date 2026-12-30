@@ -213,7 +213,7 @@ public sealed class ReportingService(IDbContextFactory<AppDbContext> dbFactory)
         var toUtc = LocalMidnightToUtc(range.To.AddDays(1));
 
         return await db.Payments
-            .Where(p => p.Status == PaymentStatus.Succeeded
+            .Where(p => (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.Refunded)
                      && p.PaymentType != PaymentType.Tip
                      && p.PaidAtUtc >= fromUtc
                      && p.PaidAtUtc < toUtc)

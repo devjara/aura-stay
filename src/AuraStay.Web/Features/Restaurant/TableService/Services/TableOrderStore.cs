@@ -3,6 +3,7 @@ using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
+using AuraStay.Web.Features.Restaurant.TableBookings.Services;
 using AuraStay.Web.Features.Restaurant.TableService.Models;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
@@ -183,8 +184,10 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
     /// Sienta a quien llega sin reserva, si está abierto, hay lugar y nadie espera antes: se le crea su reserva de mesa, ya
     /// sentada, para el turno de ahora.
     /// </summary>
-    public async Task<TableView> WalkInAsync(Guid propertyId, Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    public async Task<TableView> WalkInAsync(Guid propertyId, Guid restaurantId, Arrival arrival, CancellationToken ct = default)
     {
+        var partySize = arrival.People;
+
         if (partySize is < 1 or > 40)
             throw new InvalidOperationException("Indica cuántas personas llegan, entre 1 y 40.");
 
@@ -195,6 +198,8 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         if ((await RoomAsync(db, propertyId, restaurantId, now.DateTime, ct)).Refuse(partySize) is { } refusal)
             throw new InvalidOperationException(refusal);
 
+        var guest = await GuestAsync(db, propertyId, arrival, ct);
+
         var table = new E.RestaurantReservation
         {
             Id = Guid.CreateVersion7(),
@@ -202,7 +207,9 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             ReservationDate = DateOnly.FromDateTime(now.DateTime),
             TimeSlot = new TimeOnly(now.Hour, now.Minute),
             PartySize = partySize,
-            GuestName = InputSanitizer.Text(guestName, 150) is { Length: > 0 } name ? name : "Sin reserva",
+            GuestName = guest.Name,
+            GuestPhone = guest.Phone,
+            BookingId = arrival.BookingId,
             Status = TableStatus.Seated,
             CreatedAtUtc = now.UtcDateTime
         };
@@ -216,13 +223,12 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
     }
 
     /// <summary>Apunta en la lista de espera a quien llega y todavía no se puede sentar.</summary>
-    public async Task WaitAsync(Guid propertyId, Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    public async Task WaitAsync(Guid propertyId, Guid restaurantId, Arrival arrival, CancellationToken ct = default)
     {
+        var partySize = arrival.People;
+
         if (partySize is < 1 or > 40)
             throw new InvalidOperationException("Indica cuántas personas llegan, entre 1 y 40.");
-
-        if (InputSanitizer.Text(guestName, 150) is not { Length: > 0 } name)
-            throw new InvalidOperationException("Escribe a nombre de quién espera la mesa.");
 
         var now = clock.GetLocalNow();
         await using var db = await factory.CreateDbContextAsync(ct);
@@ -232,6 +238,8 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         if (!room.CanWait(partySize))
             throw new InvalidOperationException(partySize > room.Max ? $"En {room.Venue} caben {room.Max} personas por horario." : room.Refuse(partySize)!);
 
+        var guest = await GuestAsync(db, propertyId, arrival, ct);
+
         db.RestaurantReservations.Add(new E.RestaurantReservation
         {
             Id = Guid.CreateVersion7(),
@@ -239,13 +247,53 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
             ReservationDate = DateOnly.FromDateTime(now.DateTime),
             TimeSlot = new TimeOnly(now.Hour, now.Minute),
             PartySize = partySize,
-            GuestName = name,
+            GuestName = guest.Name,
+            GuestPhone = guest.Phone,
+            BookingId = arrival.BookingId,
             Status = TableStatus.Waiting,
             CreatedAtUtc = now.UtcDateTime
         });
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+    }
+
+    /// <summary>Las estancias en casa, por cabaña: solo a ellas se les puede cargar el consumo.</summary>
+    public async Task<IReadOnlyList<InHouseGuest>> InHouseAsync(Guid propertyId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var stays = await db.Bookings.IgnoreQueryFilters().AsNoTracking()
+            .Where(b => b.PropertyId == propertyId && b.Status == BookingStatus.CheckedIn)
+            .OrderBy(b => b.Unit!.Name)
+            .Select(b => new { b.Id, b.BookingCode, Unit = b.Unit!.Name, First = b.Guest!.FirstName, Last = b.Guest.LastName })
+            .ToListAsync(ct);
+
+        return [.. stays.Select(s => new InHouseGuest(s.Id, $"{s.First} {s.Last}".Trim() is { Length: > 0 } name ? name : s.BookingCode, s.Unit, s.BookingCode))];
+    }
+
+    /// <summary>
+    /// A nombre de quién queda la mesa. De fuera, el nombre es obligatorio porque es su único historial; de una estancia, sale de su reserva.
+    /// </summary>
+    private static async Task<(string Name, string? Phone)> GuestAsync(AppDbContext db, Guid propertyId, Arrival arrival, CancellationToken ct)
+    {
+        if (arrival.BookingId is { } stay)
+        {
+            var guest = await db.Bookings.IgnoreQueryFilters().AsNoTracking()
+                .Where(b => b.Id == stay && b.PropertyId == propertyId && b.Status == BookingStatus.CheckedIn)
+                .Select(b => new { b.BookingCode, First = b.Guest!.FirstName, Last = b.Guest.LastName, Phone = b.Guest.PhoneNational })
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException("Esa estancia ya no está en casa. Elige otra o siéntalo como externo.");
+
+            return ($"{guest.First} {guest.Last}".Trim() is { Length: > 0 } holder ? holder : guest.BookingCode, guest.Phone);
+        }
+
+        if (InputSanitizer.Text(arrival.Name, 150) is not { Length: > 0 } name)
+            throw new InvalidOperationException(TableHistoryStore.NameMessage);
+
+        if (TableBookingRules.ValidatePhone(arrival.Phone) is { } wrong)
+            throw new InvalidOperationException(wrong);
+
+        return (name, TableHistoryStore.Phone(arrival.Phone));
     }
 
     /// <summary>Saca de la lista de espera a quien ya no quiso esperar.</summary>
