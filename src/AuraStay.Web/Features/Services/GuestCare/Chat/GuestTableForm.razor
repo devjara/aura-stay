@@ -1,0 +1,132 @@
+@using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Common.Ui.Empty
+
+<section class="table-form" aria-labelledby="table-form-title">
+    <div class="table-scroll">
+        <button type="button" class="table-back" disabled="@_busy" @onclick="OnBack">Volver</button>
+        <div class="table-top"><div><h1 id="table-form-title">@Venue.Name</h1><p>@(Editing is null ? "Reserva tu mesa" : "Cambia tu mesa")</p></div><img src="/assets/images/restaurant/table-round.webp" alt="" /></div>
+
+        <section class="table-people" aria-label="Personas">
+            <div><h2>¿Cuántos son?</h2><small>Hasta @PortalTableRules.MaxPeople personas</small></div>
+            <div class="table-stepper"><button type="button" aria-label="Una persona menos" disabled="@(_busy || _people <= 1)" @onclick="() => SetPeopleAsync(_people - 1)">−</button><span aria-live="polite">@_people</span><button type="button" aria-label="Una persona más" disabled="@(_busy || _people >= PortalTableRules.MaxPeople)" @onclick="() => SetPeopleAsync(_people + 1)">+</button></div>
+            @if (_people == PortalTableRules.MaxPeople) { <button type="button" class="table-more" disabled="@_busy" @onclick="OnLargeGroup">¿Son más de @PortalTableRules.MaxPeople? Pregunta a recepción</button> }
+        </section>
+
+        <section aria-label="Día">
+            <h2>¿Qué día?</h2>
+            <div class="table-days">@foreach (var day in Days) { <button type="button" @key="day.Date" aria-pressed="@(day.Date == _date ? "true" : "false")" disabled="@_busy" @onclick="() => SetDateAsync(day.Date)"><strong>@day.Name</strong><span>@day.Caption</span></button> }</div>
+        </section>
+
+        <section aria-label="Hora" aria-busy="@(_loading ? "true" : "false")">
+            <h2>¿A qué hora?</h2>
+            @if (_failed)
+            {
+                <div class="table-note" role="alert"><p>No pudimos ver las horas disponibles.</p><button type="button" @onclick="LoadAsync">Intentar de nuevo</button></div>
+            }
+            else if (_meals is null)
+            {
+                <div class="table-times" role="status"><span class="visually-hidden">Buscando horas…</span>@for (var i = 0; i < 8; i++) { <span class="table-ghost" aria-hidden="true"></span> }</div>
+            }
+            else if (_meals.Count == 0)
+            {
+                <p class="table-note" role="status">No hay lugar para @PortalTableRules.People(_people) este día. Prueba otro día o escribe a recepción.</p>
+            }
+            else
+            {
+                @foreach (var meal in _meals)
+                {
+                    <div class="table-meal" @key="meal.Name" role="group" aria-label="@meal.Name"><h3>@meal.Name</h3><div class="table-times">@foreach (var option in meal.Times) { <button type="button" @key="option.Time" class="@(option.IsScarce ? "is-scarce" : null)" aria-pressed="@(option.Time == _time ? "true" : "false")" disabled="@_busy" @onclick="() => { _time = option.Time; _error = null; }">@option.Time.ToString("HH:mm")<small>@option.Note</small></button> }</div></div>
+                }
+            }
+        </section>
+
+        <div><label for="table-notes">Alergias o algo especial <span>opcional</span></label><textarea id="table-notes" rows="2" maxlength="@PortalTableRules.MaxNotes" placeholder="Por ejemplo, alergia a mariscos" disabled="@_busy" @bind="_notes"></textarea></div>
+    </div>
+    <div class="table-submit">
+        @if (_error is not null) { <div class="table-error" role="alert">@_error</div> }
+        <button type="button" disabled="@(_busy || _time is null)" @onclick="SaveAsync">@if (_busy) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }@(_time is { } time ? $"{(Editing is null ? "Reservar" : "Guardar")}: {PortalTableRules.When(_date, time, Today).ToLowerInvariant()}, {PortalTableRules.People(_people)}" : "Elige una hora")</button>
+    </div>
+</section>
+
+@code {
+    [Inject] private PortalTableService Tables { get; set; } = default!;
+    [Inject] private ILogger<GuestTableForm> Log { get; set; } = default!;
+
+    [Parameter, EditorRequired] public PortalSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public PortalVenue Venue { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<PortalDay> Days { get; set; } = [];
+    [Parameter] public PortalTable? Editing { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+    [Parameter] public EventCallback OnLargeGroup { get; set; }
+
+    private readonly LatestLoad _load = new();
+    private readonly Guid _newId = Guid.CreateVersion7();
+    private IReadOnlyList<PortalMeal>? _meals;
+    private int _people = 2;
+    private DateOnly _date;
+    private TimeOnly? _time;
+    private string? _notes, _error;
+    private bool _busy, _loading, _failed;
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+
+    protected override Task OnInitializedAsync()
+    {
+        _date = Editing?.Date ?? (Days.Count > 0 ? Days[0].Date : Today);
+        if (Editing is { } table) (_people, _time, _notes) = (Math.Clamp(table.People, 1, PortalTableRules.MaxPeople), table.Time, table.Notes);
+        return LoadAsync();
+    }
+
+    private Task SetPeopleAsync(int people)
+    {
+        _people = Math.Clamp(people, 1, PortalTableRules.MaxPeople);
+        return LoadAsync();
+    }
+
+    private Task SetDateAsync(DateOnly date)
+    {
+        if (date != _date) (_date, _time, _meals) = (date, null, null);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true; _failed = false; _error = null;
+        try
+        {
+            await _load.RunAsync(() => Tables.MealsAsync(Session, Venue.Id, _date, _people, Editing?.Id), meals =>
+            {
+                _meals = meals; _loading = false;
+                if (!meals.Any(m => m.Times.Any(t => t.Time == _time))) _time = null;
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "El portal no pudo leer las horas disponibles.");
+            _meals = null; _time = null; _loading = false; _failed = true;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || _time is not { } time) return;
+        _busy = true; _error = null;
+        try
+        {
+            await Tables.SaveAsync(Session, new(Editing?.Id ?? _newId, Venue.Id, _date, time, _people, _notes));
+            await OnSaved.InvokeAsync();
+        }
+        catch (InvalidOperationException ex) when (ex.IsExplained())
+        {
+            await LoadAsync();
+            _error = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "El portal no pudo confirmar una mesa.");
+            _error = "No pudimos confirmar tu mesa. Inténtalo de nuevo: no se reservará dos veces.";
+        }
+        finally { _busy = false; }
+    }
+}

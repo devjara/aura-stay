@@ -57,6 +57,18 @@ public sealed class GuestPortalHomeViewTests
         Assert.Contains("Hoy no abre", html);
     }
 
+    /// <summary>Sin horarios no hay hora que ofrecer: queda solo la carta.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Booking_a_table_is_offered_only_where_there_are_hours(bool takesTables)
+    {
+        var html = await RenderAsync(BrandDefaults.Settings, new PortalVenue(Guid.NewGuid(), "Brasa", "Hoy no abre", takesTables));
+
+        Assert.Equal(takesTables, html.Contains("Reservar mesa"));
+        Assert.Contains("Ver carta", html);
+    }
+
     private static async Task<string> RenderAsync(BrandStudioSettings settings, params PortalVenue[] venues)
     {
         await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();

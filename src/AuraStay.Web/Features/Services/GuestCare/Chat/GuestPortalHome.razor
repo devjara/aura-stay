@@ -1,3 +1,4 @@
+@using AuraStay.Web.Common.Domain
 @using AuraStay.Web.Features.Restaurant.Menus.Services
 
 <section class="home" aria-label="Inicio">
@@ -8,6 +9,13 @@
         <img class="home-cabin" src="@Unit.CabinImage" alt="" />
     </header>
     <div class="home-body">
+        @foreach (var table in Tables)
+        {
+            <section class="home-table" @key="table.Id" aria-label="@($"Tu mesa en {table.VenueName}")">
+                <div class="home-table-top"><div><strong>Tu mesa en @table.VenueName</strong><h2>@table.When(Today)</h2><span>@table.PeopleLabel</span></div><img src="/assets/images/restaurant/table-round.webp" alt="" /></div>
+                <div class="home-table-actions"><span class="home-badge @(table.Status == TableStatus.Pending ? "is-pending" : null)">@table.StatusLabel</span>@if (table.IsOpen(DateTime.Now)) { <button type="button" @onclick="() => OnTable.InvokeAsync(table)">Cambiar o cancelar</button> }</div>
+            </section>
+        }
         @if (Stay is { } stay)
         {
             <section class="home-card" aria-label="Tu estancia">
@@ -58,7 +66,7 @@
         }
         @foreach (var venue in Venues)
         {
-            <section class="home-card home-row" @key="venue.Id" aria-label="@venue.Name"><div><h2>@venue.Name</h2><small>@venue.Hours</small></div><a href="/@MenuQr.PathFor(venue.Id)" target="_blank" rel="noopener">Ver carta</a></section>
+            <section class="home-card @(venue.TakesTables ? "home-venue" : "home-row")" @key="venue.Id" aria-label="@venue.Name"><div><h2>@venue.Name</h2><small>@venue.Hours</small></div>@if (venue.TakesTables) { <button type="button" aria-label="@($"Reservar mesa en {venue.Name}")" @onclick="() => OnBook.InvokeAsync(venue)">Reservar mesa</button> }<a href="/@MenuQr.PathFor(venue.Id)" target="_blank" rel="noopener">Ver carta</a></section>
         }
         @if (Brand.Settings.Phones.Count > 0)
         {
@@ -69,6 +77,7 @@
 
 @code {
     private const int MaxSegments = 10;
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
 
     [Parameter, EditorRequired] public AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot Brand { get; set; } = default!;
     [Parameter, EditorRequired] public PortalUnit Unit { get; set; } = default!;
@@ -77,6 +86,9 @@
     [Parameter] public IReadOnlyList<CareOrderRow> Orders { get; set; } = [];
     [Parameter] public IReadOnlyList<CategoryTag> Categories { get; set; } = [];
     [Parameter] public IReadOnlyList<PortalVenue> Venues { get; set; } = [];
+    [Parameter] public IReadOnlyList<PortalTable> Tables { get; set; } = [];
+    [Parameter] public EventCallback<PortalVenue> OnBook { get; set; }
+    [Parameter] public EventCallback<PortalTable> OnTable { get; set; }
     [Parameter] public bool Copied { get; set; }
     [Parameter] public EventCallback OnSignOut { get; set; }
     [Parameter] public EventCallback OnCopyKey { get; set; }

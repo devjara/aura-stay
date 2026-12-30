@@ -96,6 +96,7 @@ La prioridad sale del evento y no se guarda por alerta: un error de iCal siempre
 
 - **La campana sale para quien tenga al menos un evento que ver.** Antes hacía falta permiso de Notificaciones o de Reservas. El evento se asigna a un permiso con `StaffEmailRules.ModuleOf`, el mismo reparto que el correo.
 - **`ops.housekeeping_requested`** (permiso de Unidades) sale cuando un pedido lleva algo cuya área es Limpieza o Housekeeping, lo haga el huésped o recepción. Lleva unidad, cantidades y hora; ni la reserva, ni el nombre, ni las notas del huésped. Quien ve Reservas no lo recibe: ya tiene el de Atención al huésped.
+- **`restaurant.reservation_changed`** (permiso de Restaurante, 30 de diciembre de 2026) sale cuando un huésped cambia o cancela su mesa desde el portal. `change` vale `changed` o `cancelled`. Por defecto va solo a la campana: ni correo ni webhook.
 - **`ops.supply_low`** (permiso de Insumos) sale solo cuando la existencia cruza el mínimo o llega a cero, en movimientos, edición y conteos.
 - **`ops.lost_item_found`** ya estaba en el catálogo y nada lo disparaba. Ahora sale al registrar un objeto. Sus canales por defecto incluyen correo y webhook: se apagan en Notificaciones.
 - **`StaffAlerts`** no repite un aviso igual mientras nadie lo haya leído, y un fallo se registra sin tumbar la operación.

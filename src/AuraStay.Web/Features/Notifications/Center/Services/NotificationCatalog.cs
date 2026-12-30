@@ -20,7 +20,7 @@ public sealed record EventDefinition(
     string SampleJson);
 
 /// <summary>
-/// Los veintiséis eventos que puede emitir AuraStay.
+/// Los veintisiete eventos que puede emitir AuraStay.
 /// </summary>
 public static class NotificationCatalog
 {
@@ -39,6 +39,7 @@ public static class NotificationCatalog
         Define("events.confirmed", "Evento privado confirmado", "Eventos & Restaurante", "Eventos", "/events/agenda", "EVT-0064", true, false, true, new { title = "Boda de Ana y Diego", type = "Boda", clientName = "Ana y Diego", eventDate = "2026-12-14", guests = 65, total = 35000, coordinator = new { name = "Valeria Sosa", email = "valeria@ejemplo.com" } }, AlertPriority.Informational),
         Define(ReminderPublisher.PrivateEvent, "Evento privado por atender", "Eventos & Restaurante", "Eventos", "/events/leads", "Evento", true, false, true, new { property = "Aura Cabañas", currency = "MXN", totalUnits = 6, stage = "upcoming", title = "Boda de Ana y Diego", type = "Boda", clientName = "Ana y Diego", eventDate = "2026-12-11", guests = 60, guestsListed = 40, coordinator = new { name = "Valeria Sosa", email = "valeria@ejemplo.com" }, nights = 2, freeUnits = Array.Empty<object>(), daysLeft = 7, balance = 12000, pending = new[] { "Menú definitivo" } }),
         Define("restaurant.reservation_created", "Nueva reserva de mesa", "Eventos & Restaurante", "Restaurante", "/restaurant/table-bookings", "REST-0128", true, false, true, new { reservationCode = "REST-0128", guestName = "Valeria Ríos", partySize = 4, time = "20:30" }),
+        Define(AuraStay.Web.Features.Services.GuestCare.Chat.PortalTableService.ChangedEvent, "Cambio en una reserva de mesa", "Eventos & Restaurante", "Restaurante", "/restaurant/table-bookings", "Mesa", true, false, false, new { change = "changed", guestName = "Valeria Ríos", partySize = 4, date = "2026-12-04", time = "20:30", restaurant = "Brasa & Mar" }),
         Define(TableAlerts.OrderSent, "Comanda nueva en cocina", "Eventos & Restaurante", "Cocina", "/restaurant/service", "Mesa", true, false, false, new { restaurant = "Brasa & Mar", guestName = "Valeria Ríos", time = "20:30", hasAllergies = true, items = new[] { new { name = "Rib eye", quantity = 2, seat = 1, notes = "término medio" } } }),
         Define(TableAlerts.OrderReady, "Platillo listo para servir", "Eventos & Restaurante", "Restaurante", "/restaurant/service", "Mesa", true, false, false, new { restaurant = "Brasa & Mar", guestName = "Valeria Ríos", time = "20:30", hasAllergies = false, items = new[] { new { name = "Rib eye", quantity = 2, seat = 1, notes = "término medio" } } }),
         Define("ops.luggage_updated", "Equipaje registrado / entregado", "Equipaje & Resguardo", "Equipaje", "/luggage/storage", "EQ-0042", true, false, true, new { ticketCode = "EQ-0042", guestName = "Diego Herrera", pieces = 2, status = "delivered" }),

@@ -45,9 +45,13 @@ else if (_session is null)
 }
 else
 {
-    @if (_tab == PortalTab.Home)
+    @if (_tableVenue is { } tableVenue && _stay is { } tableStay)
     {
-        <GuestPortalHome Brand="_brand" Unit="_unit!" Guest="@_session.GuestName" Stay="@(_stay is null ? null : PortalStay.Of(_stay, Today))" Orders="PortalOrders.ForHome(_orders, Today)" Categories="Categories" Venues="_venues" Copied="_copied" OnSignOut="SignOutAsync" OnCopyKey="CopyWifiKeyAsync" OnPhones="OpenPhones" OnPick="OpenOrder" />
+        <GuestTableForm @key="_tableForm" Session="_session" Venue="tableVenue" Days="PortalTableRules.Days(tableStay.Arrival, tableStay.Departure, Today)" Editing="_tableEditing" OnBack="CloseTableForm" OnSaved="TableSavedAsync" OnLargeGroup="AskLargeGroupAsync" />
+    }
+    else if (_tab == PortalTab.Home)
+    {
+        <GuestPortalHome Brand="_brand" Unit="_unit!" Guest="@_session.GuestName" Stay="@(_stay is null ? null : PortalStay.Of(_stay, Today))" Orders="PortalOrders.ForHome(_orders, Today)" Categories="Categories" Venues="_venues" Tables="_tables" OnBook="BookTable" OnTable="ManageTable" Copied="_copied" OnSignOut="SignOutAsync" OnCopyKey="CopyWifiKeyAsync" OnPhones="OpenPhones" OnPick="OpenOrder" />
     }
     else if (_tab == PortalTab.Order)
     {
@@ -101,6 +105,7 @@ else
             </footer>
         </section>
     }
+    @if (_tableVenue is null) {
     <div class="guest-bottom">
         @if (_tab == PortalTab.Order && ItemCount > 0) { <button type="button" class="guest-primary guest-cart" @onclick="OpenOrderSheet"><span>Ver pedido (@ItemCount)</span><strong>@Price(CartTotal)</strong></button> }
         <nav aria-label="Portal del huésped">
@@ -109,14 +114,25 @@ else
             <button type="button" aria-current="@(_tab == PortalTab.Chat ? "page" : null)" @onclick="OpenChatAsync"><i class="ri-chat-1-line" aria-hidden="true"></i>Recepción @if (_unread) { <span class="guest-count is-dot"><span class="visually-hidden">Hay mensajes nuevos</span></span> }</button>
         </nav>
     </div>
+    }
 }
-@if (_phonesOpen || _orderOpen)
+@if (_phonesOpen || _orderOpen || _tableOpen is not null)
 {
     <dialog id="guest-sheet" class="guest-sheet" aria-labelledby="guest-sheet-title">
-    <header><h2 id="guest-sheet-title">@(_phonesOpen ? "Teléfonos útiles" : "Tu pedido")</h2><button type="button" class="guest-close" @onclick="CloseSheet">Cerrar</button></header>
+    <header><h2 id="guest-sheet-title">@(_phonesOpen ? "Teléfonos útiles" : _tableOpen is not null ? "Tu mesa" : "Tu pedido")</h2><button type="button" class="guest-close" @onclick="CloseSheet">Cerrar</button></header>
     @if (_phonesOpen)
     {
         <ul class="guest-phones">@foreach (var line in Phones) { <li @key="line"><div><strong>@line.Area</strong><span>@line.Number</span></div>@if (PortalPhones.Dial(line.Number) is { } dial) { <a href="@dial" aria-label="@($"Llamar a {line.Area}")">Llamar</a> }</li> }</ul>
+    }
+    else if (_tableOpen is { } table)
+    {
+        <div class="guest-table">
+            <p>@table.VenueName<br />@table.When(Today), @table.PeopleLabel</p>
+            @if (_tableError is not null) { <div class="guest-alert" role="alert">@_tableError</div> }
+            @if (table.People > PortalTableRules.MaxPeople) { <p>Para cambiar una mesa de más de @PortalTableRules.MaxPeople personas, escribe a recepción.</p> }
+            else if (_venues.Any(v => v.Id == table.VenueId && v.TakesTables)) { <button type="button" class="guest-primary" disabled="@_busy" @onclick="() => ChangeTable(table)">Cambiar día, hora o personas</button> }
+            <button type="button" class="guest-primary is-danger" disabled="@_busy" @onclick="() => CancelTableAsync(table)">Cancelar la mesa</button>
+        </div>
     }
     else
     {

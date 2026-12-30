@@ -143,6 +143,7 @@ public partial class GuestPortal
     /// <summary>Abre la conversación. Quien llama ya tiene el turno de <see cref="_dbGate"/>.</summary>
     private async Task OpenAsync(PortalSession session)
     {
+        CloseTableForm();
         _session = session; _tab = PortalTab.Home; _unread = _copied = false;
         _subscription?.Dispose();
         _subscription = Portal.Subscribe(session, change => InvokeAsync(async () =>
@@ -152,7 +153,7 @@ public partial class GuestPortal
             await ReloadAsync(); StateHasChanged();
         }));
         _catalog = await Orders.GetCatalogAsync(session.PropertyId);
-        _venues = [.. (await Menus.VenuesAsync(session.PropertyId, _lifetime.Token)).Select(v => new PortalVenue(v.Id, v.Name, VenueHours.Today(v, Today.DayOfWeek)))];
+        _venues = [.. (await Menus.VenuesAsync(session.PropertyId, _lifetime.Token)).Select(v => new PortalVenue(v.Id, v.Name, VenueHours.Today(v, Today.DayOfWeek), PortalTableRules.TakesTables(v)))];
         if (Categories.All(c => c.Id != _category)) PickCategory(Categories.FirstOrDefault()?.Id ?? Guid.Empty);
         await ReloadCoreAsync();
     }
@@ -173,10 +174,11 @@ public partial class GuestPortal
             var thread = await Portal.GetThreadAsync(current, tab == PortalTab.Chat, _lifetime.Token);
             var messages = thread.Messages;
             var orders = await Orders.GetPortalAsync(current);
+            var tables = await Tables.GetAsync(current, _lifetime.Token);
             if (_session != current) return;
             var changed = _messages.LastOrDefault()?.Id != messages.LastOrDefault()?.Id || _orders.Count != orders.Count ||
                 _orders.Zip(orders).Any(pair => pair.First.Id != pair.Second.Id || pair.First.State != pair.Second.State);
-            _stay = stay; _messages = messages; _orders = orders;
+            _stay = stay; _messages = messages; _orders = orders; _tables = tables;
             if (_tab == tab) _unread = thread.HasUnread;
             _scrollPending |= changed;
             _expiry?.Cancel(); _expiry?.Dispose();
@@ -258,9 +260,9 @@ public partial class GuestPortal
         if (quantity == 0) _cart.Remove(key); else _cart[key] = quantity;
         _orderCommand = null;
     }
-    private void OpenPhones() { _phonesOpen = true; _orderOpen = false; _sheetPending = true; }
-    private void OpenOrderSheet() { _orderOpen = true; _phonesOpen = false; _orderError = null; _sheetPending = true; }
-    [JSInvokable] public void CloseSheet() { _phonesOpen = _orderOpen = false; StateHasChanged(); }
+    private void OpenPhones() { _phonesOpen = true; _orderOpen = false; _tableOpen = null; _sheetPending = true; }
+    private void OpenOrderSheet() { _orderOpen = true; _phonesOpen = false; _tableOpen = null; _orderError = null; _sheetPending = true; }
+    [JSInvokable] public void CloseSheet() { _phonesOpen = _orderOpen = false; _tableOpen = null; StateHasChanged(); }
     [JSInvokable] public async Task ConnectionRestoredAsync() { if (!_disposed && _session is not null && !_busy) { await ReloadAsync(); StateHasChanged(); } }
     private async Task SubmitOrderAsync()
     {
@@ -300,7 +302,8 @@ public partial class GuestPortal
     private async Task CloseAsync(string? reason)
     {
         _subscription?.Dispose(); _subscription = null; _expiry?.Cancel();
-        _session = null; _stay = null; _messages = []; _orders = []; _catalog = []; _venues = [];
+        _session = null; _stay = null; _messages = []; _orders = []; _catalog = []; _venues = []; _tables = [];
+        CloseTableForm();
         _cart.Clear(); _quickIds.Clear(); _text = _pin = ""; _pendingId = _orderCommand = null;
         _phonesOpen = _orderOpen = _unread = false; _notice = reason; _error = null;
         if (_unit is not null) { await Storage.DeleteAsync(StorageKey); _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token); }

@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 30 de diciembre de 2026 · apartado 215, portal del huésped.
-**Base integrada:** `develop` hasta el PR #68, desplegado en DEV como `0.2.0-dev.278`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/guest-portal-home`, apartado 215, sin subir. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2922 pruebas correctas en local (30 de diciembre), con el apartado 215.
-**Dónde empezar:** «Sigue» del apartado 215 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 30 de diciembre de 2026 · apartado 216, reservar mesa desde el portal.
+**Base integrada:** `develop` hasta el PR #69, desplegado en DEV como `0.2.0-dev.281`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
+**Trabajo en curso:** `feature/guest-table-booking`, apartado 216, con el PR a `develop` abierto. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2947 pruebas correctas en local (30 de diciembre), con el apartado 216.
+**Dónde empezar:** «Sigue» del apartado 216 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -12017,7 +12017,7 @@ En `feature/illustrated-tables`, desde `develop` tras el PR #66. El usuario apro
 
 ## 215. Portal del huésped · Claude · 30 de diciembre de 2026
 
-En `feature/guest-portal-home`, desde `develop` tras el PR #68. El usuario aprobó la maqueta (`docs/design/guest-portal/`) con un cambio: el fondo de la conversación con dibujos, al estilo de WhatsApp.
+Integrado en `develop` con el [PR #69](https://github.com/devjara/aura-stay/pull/69). El usuario aprobó la maqueta (`docs/design/guest-portal/`) con un cambio: el fondo de la conversación con dibujos, al estilo de WhatsApp.
 
 - **Inicio, nuevo:** cuándo sale, en qué noche va, cómo va su pedido, el Wi-Fi con «Copiar clave», qué puede pedir, la carta de cada restaurante con su horario de hoy y los teléfonos. Antes el portal abría en el chat.
 - **Pedir:** categorías con su color e icono, y el total siempre a la vista. Al enviar se vuelve a Inicio, donde sale el estado.
@@ -12029,6 +12029,20 @@ En `feature/guest-portal-home`, desde `develop` tras el PR #68. El usuario aprob
 
 **Sin probar:** un teléfono real y su teclado; la tarjeta de Wi-Fi y la foto propia en el navegador, solo en pruebas; un pedido que avanza mientras el huésped mira Inicio.
 
-**Preguntado y sin respuesta:** si el huésped podrá reservar mesa desde el portal.
+**Reservar mesa desde el portal:** el usuario dijo que sí; está en el apartado 216.
+
+## 216. Reservar mesa desde el portal · Claude · 30 de diciembre de 2026
+
+En `feature/guest-table-booking`, desde `develop` tras el PR #69. Maqueta aprobada con un cambio: enseñar solo las horas con lugar. El usuario decidió que la mesa quede confirmada al momento, con 8 personas como máximo; si son más, se pregunta a recepción.
+
+- **Inicio:** «Reservar mesa» junto a «Ver carta», y la mesa reservada arriba con «Cambiar o cancelar».
+- **Reservar:** personas, día de la estancia, hora con lugar y alergias. El cupo es el mismo de Reservas de mesa.
+- **El equipo se entera** de la reserva nueva y también si el huésped la cambia o la cancela. Este último es un aviso nuevo, solo en la campana.
+- Una estancia no puede tener dos mesas con menos de 2 horas de diferencia.
+- Sin migraciones. Detalle en `docs/technical/modules/guest-care.md`.
+
+**Comprobado:** la suite completa, 2947 pruebas correctas. En el navegador, con una estancia de prueba que se borró: ver las horas, un grupo de 8, el choque con otra mesa, preguntar a recepción, cambiar y cancelar; también a 320 px de ancho.
+
+**Sin probar:** crear una mesa nueva pulsando el botón en el navegador, porque mandaría un aviso real a n8n; crear sí está cubierto por las pruebas contra SQL. Tampoco un teléfono real.
 
 **Sigue:** iCal.

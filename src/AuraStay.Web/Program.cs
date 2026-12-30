@@ -352,6 +352,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<IChatMessageStore, SqlChatMessageStore>();
             builder.Services.AddScoped<GuestCareChatService>();
             builder.Services.AddScoped<GuestPortalService>();
+            builder.Services.AddScoped<PortalTableService>();
 
             builder.Services.AddScoped<GuestCareAlertService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Services.GuestCare.Services.GuestOrderStore>();
