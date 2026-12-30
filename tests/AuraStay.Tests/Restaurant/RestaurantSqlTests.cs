@@ -441,7 +441,11 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.Equal("Aguachile", dish.Name);
         Assert.Equal([DietTag.Shellfish], dish.Tags);
 
+        Assert.Contains(await reader.VenuesAsync(SeedIds.Property), v => v.Id == venue.Id);
+        Assert.DoesNotContain(await reader.VenuesAsync(Guid.NewGuid()), v => v.Id == venue.Id);
+
         Assert.Null(await menu.ToggleVenueAsync(venue.Id, false));
+        Assert.DoesNotContain(await reader.VenuesAsync(SeedIds.Property), v => v.Id == venue.Id);
         Assert.Null(await reader.ReadAsync(venue.Id));
         Assert.Null(await reader.ReadAsync(Guid.NewGuid()));
     }

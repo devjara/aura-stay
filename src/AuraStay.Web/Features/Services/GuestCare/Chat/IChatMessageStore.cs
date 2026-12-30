@@ -24,6 +24,9 @@ public interface IChatMessageStore
     /// <summary>Marca como leído hasta ahora, por el lado que lee.</summary>
     Task MarkReadAsync(Guid propertyId, Guid bookingId, ChatAuthor reader, DateTime atUtc, CancellationToken ct = default);
 
+    /// <summary>Hasta cuándo leyó el huésped su conversación.</summary>
+    Task<DateTime?> GuestReadAtAsync(Guid propertyId, Guid bookingId, CancellationToken ct = default);
+
     /// <summary>Cuántos mensajes mandó el huésped desde un instante: el límite contra abuso.</summary>
     Task<int> CountGuestMessagesSinceAsync(Guid propertyId, Guid bookingId, DateTime sinceUtc, CancellationToken ct = default);
 

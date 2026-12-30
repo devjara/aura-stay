@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 30 de diciembre de 2026 · apartado 214, mesas ilustradas y juntas, e historial de propinas.
-**Base integrada:** `develop` hasta el PR #66, desplegado en DEV como `0.2.0-dev.271`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
-**Trabajo en curso:** PR #68, apartado 214. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2897 pruebas correctas en local (30 de diciembre), con el apartado 214.
-**Dónde empezar:** «Sigue» del apartado 214 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 30 de diciembre de 2026 · apartado 215, portal del huésped.
+**Base integrada:** `develop` hasta el PR #68, desplegado en DEV como `0.2.0-dev.278`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
+**Trabajo en curso:** `feature/guest-portal-home`, apartado 215, sin subir. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 2922 pruebas correctas en local (30 de diciembre), con el apartado 215.
+**Dónde empezar:** «Sigue» del apartado 215 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -12011,6 +12011,24 @@ En `feature/illustrated-tables`, desde `develop` tras el PR #66. El usuario apro
 
 **Límites conocidos:** una mesa juntada no se puede separar. Un turno tiene las mismas horas en todos sus días y no puede cerrar después de medianoche.
 
-**Entrega:** PR #68 a `develop`, con este apartado. Al escribir esto seguía abierto, a la espera de las comprobaciones de GitHub.
+**Entrega:** PR #68, integrado en `develop` el 30 de diciembre y desplegado en DEV como `0.2.0-dev.278`.
 
 **Sigue:** la maqueta del portal del huésped; al final, iCal.
+
+## 215. Portal del huésped · Claude · 30 de diciembre de 2026
+
+En `feature/guest-portal-home`, desde `develop` tras el PR #68. El usuario aprobó la maqueta (`docs/design/guest-portal/`) con un cambio: el fondo de la conversación con dibujos, al estilo de WhatsApp.
+
+- **Inicio, nuevo:** cuándo sale, en qué noche va, cómo va su pedido, el Wi-Fi con «Copiar clave», qué puede pedir, la carta de cada restaurante con su horario de hoy y los teléfonos. Antes el portal abría en el chat.
+- **Pedir:** categorías con su color e icono, y el total siempre a la vista. Al enviar se vuelve a Inicio, donde sale el estado.
+- **Recepción:** letra de 16 px en los mensajes. Un punto avisa de lo que no se ha leído, también después de recargar.
+- **Entrada:** la cabaña de esa unidad, la misma que ve recepción. Si el negocio subió su foto en Apariencia, va la foto. La vista previa de Apariencia ya lo enseña así.
+- Sin migraciones. El nombre, el PIN, los pedidos y los mensajes funcionan igual que antes.
+
+**Comprobado:** la suite completa, 2922 pruebas correctas. En el navegador, con una estancia de prueba que se borró: entrar con el PIN, pedir, ver el estado en Inicio, escribir a recepción, los teléfonos y salir; también a 320 px de ancho.
+
+**Sin probar:** un teléfono real y su teclado; la tarjeta de Wi-Fi y la foto propia en el navegador, solo en pruebas; un pedido que avanza mientras el huésped mira Inicio.
+
+**Preguntado y sin respuesta:** si el huésped podrá reservar mesa desde el portal.
+
+**Sigue:** iCal.

@@ -2,6 +2,8 @@ using AuraStay.Web.Features.Configuration.Appearance.Models;
 using AuraStay.Web.Features.Configuration.Appearance.Services;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Common.Ui.Empty;
+using AuraStay.Web.Features.Restaurant.Menus.Models;
+using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Services.GuestCare.Services;
 using AuraStay.Web.Common.Domain;
 using Microsoft.AspNetCore.Components;
@@ -14,10 +16,11 @@ public partial class GuestPortal
 {
     [Inject] private AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache BrandCache { get; set; } = default!;
     private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
-    private string BrandStyle => _brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --guest-teal: rgb({rgb}); --guest-header: {BrandRules.ReadableShade(_brand.Color!)}; --guest-header-text: #fff;" : "";
+    private string BrandStyle => _brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --guest-accent: {BrandRules.ReadableShade(_brand.Color!)};" : "";
     private IReadOnlyList<PortalPhone> Phones => _brand.Settings.Phones;
     [Inject] private GuestPortalService Portal { get; set; } = default!;
     [Inject] private GuestOrderService Orders { get; set; } = default!;
+    [Inject] private PublicMenuReader Menus { get; set; } = default!;
     [Inject] private ProtectedLocalStorage Storage { get; set; } = default!;
     [Inject] private ILogger<GuestPortal> Log { get; set; } = default!;
     [Inject] private IHttpContextAccessor HttpContextAccessor { get; set; } = default!;
@@ -32,6 +35,7 @@ public partial class GuestPortal
     private IReadOnlyList<StoredMessage> _messages = [];
     private IReadOnlyList<CareCatalogItem> _catalog = [];
     private IReadOnlyList<CareOrderRow> _orders = [];
+    private IReadOnlyList<PortalVenue> _venues = [];
     private readonly Dictionary<string, int> _cart = [];
     private readonly Dictionary<string, Guid> _quickIds = [];
     private readonly CancellationTokenSource _lifetime = new();
@@ -44,9 +48,9 @@ public partial class GuestPortal
     private IJSObjectReference? _module;
     private DotNetObjectReference<GuestPortal>? _reference;
     private Task? _watchTask;
-    private bool _ready, _active, _busy, _scrollPending, _focusPending, _sheetPending, _unread, _disposed;
+    private bool _ready, _active, _busy, _scrollPending, _focusPending, _sheetPending, _unread, _copied, _disposed;
     private bool _phonesOpen, _orderOpen, _scheduled;
-    private int _tab;
+    private PortalTab _tab;
     private string _pin = "", _text = "", _notes = "";
     private Guid _category;
     private Guid? _subcategory;
@@ -58,11 +62,8 @@ public partial class GuestPortal
     private IReadOnlyList<CategoryTag> Categories => [.. _catalog.Select(x => x.Category).DistinctBy(x => x.Id)];
     private IReadOnlyList<CategoryTag> Subcategories => [.. _catalog.Select(x => x.Category).Where(x => x.Id == _category && x.SubcategoryId is not null).DistinctBy(x => x.SubcategoryId)];
     private int ItemCount => _cart.Values.Sum();
-    private string DeliveryTiming
-    {
-        get => _scheduled ? "scheduled" : "asap";
-        set => _scheduled = value == "scheduled";
-    }
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+    private bool HasOwnPhoto => _brand.Settings.LoginCover == BrandDefaults.CustomCover && _brand.CustomCoverUrl is not null;
     private int Quantity(string key) => _cart.GetValueOrDefault(key);
     private IEnumerable<CareCatalogItem> CartItems => _catalog.Where(x => Quantity(x.Key) > 0);
     private decimal CartTotal => CartItems.Sum(x => x.Price * Quantity(x.Key));
@@ -72,7 +73,8 @@ public partial class GuestPortal
     private IEnumerable<ThreadEntry> Timeline => _messages.Where(x => !x.IsInternal).Select(x => new ThreadEntry(new DateTimeOffset(DateTime.SpecifyKind(x.SentAtUtc, DateTimeKind.Utc)), x, null))
         .Concat(_orders.Where(x => x.Channel == CareChannel.Portal).Select(x => new ThreadEntry(x.CreatedAt, null, x))).OrderBy(x => x.At);
     private static DateTime LocalTime(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
-    private static string Money(decimal value) => value.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-MX"));
+    private static string Price(decimal value) => value == 0 ? "Sin costo" : Money(value);
+    private static string Money(decimal value) => value.ToString(value == decimal.Truncate(value) ? "C0" : "C2", System.Globalization.CultureInfo.GetCultureInfo("es-MX"));
 
     protected override async Task OnInitializedAsync()
     {
@@ -114,7 +116,7 @@ public partial class GuestPortal
             if (_module is not null)
             {
                 if (_sheetPending) { _sheetPending = false; await _module.InvokeVoidAsync("openSheet"); }
-                if (_scrollPending && _tab == 0) { _scrollPending = false; await _module.InvokeVoidAsync("scrollThread"); }
+                if (_scrollPending && _tab == PortalTab.Chat) { _scrollPending = false; await _module.InvokeVoidAsync("scrollThread"); }
                 if (_focusPending && _session is not null) { _focusPending = false; await _module.InvokeVoidAsync("focusComposer"); }
             }
         }
@@ -141,16 +143,16 @@ public partial class GuestPortal
     /// <summary>Abre la conversación. Quien llama ya tiene el turno de <see cref="_dbGate"/>.</summary>
     private async Task OpenAsync(PortalSession session)
     {
-        _session = session; _tab = 0; _unread = false;
+        _session = session; _tab = PortalTab.Home; _unread = _copied = false;
         _subscription?.Dispose();
         _subscription = Portal.Subscribe(session, change => InvokeAsync(async () =>
         {
             if (_disposed || _session is null) return;
-            if (_tab == 1 && change.Author == Common.Domain.ChatAuthor.Staff) _unread = true;
             if (_busy && change.MessageId != Guid.Empty) return;
             await ReloadAsync(); StateHasChanged();
         }));
         _catalog = await Orders.GetCatalogAsync(session.PropertyId);
+        _venues = [.. (await Menus.VenuesAsync(session.PropertyId, _lifetime.Token)).Select(v => new PortalVenue(v.Id, v.Name, VenueHours.Today(v, Today.DayOfWeek)))];
         if (Categories.All(c => c.Id != _category)) PickCategory(Categories.FirstOrDefault()?.Id ?? Guid.Empty);
         await ReloadCoreAsync();
     }
@@ -167,12 +169,15 @@ public partial class GuestPortal
         {
             if (_session is not { } current) return;
             var stay = await Portal.GetStayAsync(current, _lifetime.Token);
-            var messages = await Portal.GetMessagesAsync(current, _lifetime.Token);
+            var tab = _tab;
+            var thread = await Portal.GetThreadAsync(current, tab == PortalTab.Chat, _lifetime.Token);
+            var messages = thread.Messages;
             var orders = await Orders.GetPortalAsync(current);
             if (_session != current) return;
             var changed = _messages.LastOrDefault()?.Id != messages.LastOrDefault()?.Id || _orders.Count != orders.Count ||
                 _orders.Zip(orders).Any(pair => pair.First.Id != pair.Second.Id || pair.First.State != pair.Second.State);
             _stay = stay; _messages = messages; _orders = orders;
+            if (_tab == tab) _unread = thread.HasUnread;
             _scrollPending |= changed;
             _expiry?.Cancel(); _expiry?.Dispose();
             _expiry = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -235,7 +240,17 @@ public partial class GuestPortal
         { Log.LogWarning(ex, "El portal no pudo enviar un mensaje."); _error = "No se pudo enviar. Revisa tu conexión e inténtalo de nuevo."; return false; }
         finally { _dbGate.Release(); _busy = false; }
     }
-    private void OpenChat() { _tab = 0; _unread = false; _scrollPending = true; }
+    private async Task OpenChatAsync()
+    {
+        _tab = PortalTab.Chat; _unread = false; _scrollPending = true;
+        await ReloadAsync();
+    }
+    private void OpenOrder(Guid category) { PickCategory(category); _tab = PortalTab.Order; }
+    private async Task CopyWifiKeyAsync()
+    {
+        if (_module is null) return;
+        _copied = await _module.InvokeAsync<bool>("copyText", _brand.Settings.WifiPassword);
+    }
     private void ChangeQuantity(string key, int delta)
     {
         if (_busy) return;
@@ -261,7 +276,7 @@ public partial class GuestPortal
                 scheduled = _scheduledDate.Date.Add(time.ToTimeSpan());
             }
             await Orders.SubmitAsync(current, _orderCommand.Value, new() { StayId = current.BookingId, Quantities = new(_cart), Scheduled = _scheduled, ScheduledAt = scheduled, Notes = _notes });
-            _cart.Clear(); _notes = ""; _orderCommand = null; _scheduled = false; CloseSheet(); OpenChat();
+            _cart.Clear(); _notes = ""; _orderCommand = null; _scheduled = false; CloseSheet(); _tab = PortalTab.Home;
             await ReloadCoreAsync();
         }
         catch (InvalidOperationException ex) when (ex.IsExplained())
@@ -285,7 +300,7 @@ public partial class GuestPortal
     private async Task CloseAsync(string? reason)
     {
         _subscription?.Dispose(); _subscription = null; _expiry?.Cancel();
-        _session = null; _stay = null; _messages = []; _orders = []; _catalog = [];
+        _session = null; _stay = null; _messages = []; _orders = []; _catalog = []; _venues = [];
         _cart.Clear(); _quickIds.Clear(); _text = _pin = ""; _pendingId = _orderCommand = null;
         _phonesOpen = _orderOpen = _unread = false; _notice = reason; _error = null;
         if (_unit is not null) { await Storage.DeleteAsync(StorageKey); _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token); }

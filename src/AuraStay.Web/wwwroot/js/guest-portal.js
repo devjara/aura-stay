@@ -18,7 +18,12 @@ export function mount(dotnet) {
     reconnect?.addEventListener('components-reconnect-state-changed', onState);
     observer = new MutationObserver(refresh);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-    onViewport = () => { if (shell()) shell().style.setProperty('--guest-height', `${window.visualViewport?.height ?? window.innerHeight}px`); };
+    onViewport = () => {
+        if (!shell()) return;
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        shell().style.setProperty('--guest-height', `${height}px`);
+        shell().classList.toggle('has-keyboard', height < window.screen.height * .6 && document.activeElement?.id === 'guest-message');
+    };
     window.visualViewport?.addEventListener('resize', onViewport);
     window.addEventListener('resize', onViewport);
     onViewport(); refresh();
@@ -26,6 +31,18 @@ export function mount(dotnet) {
 export function scrollThread() {
     const thread = document.getElementById('guest-message-list');
     if (thread) thread.scrollTop = thread.scrollHeight;
+}
+export async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch {
+        const field = document.createElement('textarea');
+        field.value = text;
+        document.body.append(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        return copied;
+    }
 }
 export function focusComposer() { document.getElementById('guest-message')?.focus({ preventScroll: true }); }
 export function openSheet() {

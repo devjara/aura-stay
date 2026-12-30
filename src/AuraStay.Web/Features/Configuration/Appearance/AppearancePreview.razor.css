@@ -28,9 +28,10 @@
 .pv-photo strong { font-size: .9375rem; }
 .pv-photo span { margin-top: .3125rem; font-size: .8125rem; }
 .pv-phone { display: flex; flex-direction: column; width: 13.5rem; height: 100%; border: .4375rem solid #22324a; border-radius: 1.875rem; font-size: .75rem; }
-.pv-phone .pv-bar { min-height: 0; padding: .75rem .8125rem .625rem; }
-.pv-phone .pv-bar img { width: 1.5rem; height: 1.5rem; padding: .125rem; border-radius: .375rem; background: #fff; }
-.pv-bar.is-brand { border: 0; color: #fff; }
+.pv-cover.is-cabin { object-fit: contain; background: rgba(var(--pv-rgb), .14); }
+.pv-hello-guest { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; padding: .75rem .8125rem; background: rgba(var(--pv-rgb), .14); }
+.pv-hello-guest img { max-width: 6rem; height: 1.25rem; object-fit: contain; }
+.pv-hello-guest strong { font-size: 1.0625rem; }
 .pv-cover { flex: 0 0 6.5rem; width: 100%; height: 6.5rem; object-fit: cover; }
 .pv-gate { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .6875rem; padding: .875rem .9375rem; text-align: center; overflow: hidden; }
 .pv-gate img { max-width: 7.5rem; height: 1.75rem; object-fit: contain; }

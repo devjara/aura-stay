@@ -365,6 +365,19 @@ El límite de errores del portal, el equivalente de `SectionErrorBoundary` del p
 
 ### [`Features/Services/GuestCare/Chat/GuestPortal.razor.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Chat/GuestPortal.razor.cs)
 
+**Diseño del 30 de diciembre de 2026** (`docs/design/guest-portal/`). Tres vistas, `PortalTab`: Inicio, Pedir y Recepción. Se entra por Inicio, y ahí se vuelve al enviar un pedido, para ver su estado.
+
+- **Entrada:** la cabaña ilustrada de la unidad. Si el negocio subió su propia foto (`LoginCover = custom`), va la foto. Las tres portadas de AuraStay ya no salen aquí.
+- **Color:** `--guest-accent` es el del negocio, oscurecido con `ReadableShade` para que el blanco se lea. Los tonos claros salen de él con `color-mix`.
+- **Tonos de categoría:** el portal los fija en claro. Los globales cambian con el tema oscuro del panel, y el portal no tiene tema oscuro.
+- **Fondo del chat:** el mismo dibujo que la conversación de recepción (`hospitality-chat-pattern.svg`).
+- **`has-keyboard`** (`guest-portal.js`): con el teclado abierto se esconde la barra de abajo para dejar sitio a la conversación.
+- **Copiar la clave del Wi-Fi:** sin HTTPS el navegador no da portapapeles; se usa la copia clásica. La clave también se puede seleccionar.
+
+#### `GuestPortal._unread`
+
+Al entrar por Inicio, la conversación ya no está a la vista. `GetThreadAsync` solo la marca leída con Recepción abierta; en las otras vistas compara con `GuestReadAtUtc` y enciende el punto. Así el aviso sobrevive a recargar la página.
+
 #### `GuestPortal._dbGate` · 15 de diciembre de 2026
 
 **El bug.** El portal tiene tres fuentes que tocan la base en el mismo circuito:
@@ -396,14 +409,20 @@ Se conserva tras un fallo: el backend reconoce el mismo mensaje en el reintento.
 
 Los teléfonos útiles y los mensajes rápidos los pone cada negocio en Apariencia. Sin teléfonos no hay botón ni directorio. El Wi-Fi se pinta solo dentro de la vista con sesión, después del PIN.
 
-#### `GuestPortal.DeliveryTiming`
+### [`Features/Services/GuestCare/Chat/PortalHome.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Chat/PortalHome.cs)
 
+Lo que dice Inicio, sin base ni pantalla, para poder probarlo.
 
-El selector nativo usa texto; el pedido conserva su indicador booleano.
+- **`PortalStay`:** el día de salida dice «Sales hoy» y las noches que fueron. Con más de 10 noches la barra es continua. Una estancia de día no enseña noches.
+- **`PortalOrders.ForHome`:** los pedidos en curso y el último terminado hoy. Solo los del portal, como la conversación. Un pedido anulado después de entregarse no sale: es un ajuste de cobro.
+- **`PortalCategoryIcon`:** las categorías no guardan icono, así que se deduce del principio de las palabras del nombre. Si no reconoce ninguna, una mano con un corazón.
+- **Tarjetas:** Wi-Fi, categorías, restaurantes y teléfonos salen solo si el negocio los tiene.
 
 ### [`Features/Services/GuestCare/Chat/GuestPortalService.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Chat/GuestPortalService.cs)
 
 **`ResolveAsync` ordena antes de `Take(2)`** (16 de diciembre de 2026). El `Take(2)` sirve para detectar un enlace ambiguo, dos unidades con la misma dirección, y el orden no cambia el resultado. Solo quita el aviso `10102` de EF.
+
+**`PortalUnit.CabinImage`** sale de `CabinArt` con las unidades activas de la propiedad, las mismas que usa el panel: huésped y recepción ven la misma cabaña.
 
 #### `PortalSession`
 
@@ -1071,6 +1090,14 @@ Un pedido borrado a mano no debe hacer que el siguiente repita folio: en la base
 En `Assert.Equal("SRV-0005", ServiceOrderRules.NextCode(["SRV-0004", "SRV-raro"]));`:
 
 Un folio que no se puede leer no arrastra la cuenta al vacío.
+
+#### `PortalHomeTests` y `GuestPortalHomeViewTests`
+
+Las fechas, pedidos e iconos de Inicio, y que no queden tarjetas vacías.
+
+#### `GuestPortalPinSqlTests.A_reception_message_stays_unread_until_the_chat_is_opened()`
+
+Lee dos veces desde Inicio a propósito: la recarga de cada 15 segundos no debe apagar el aviso.
 
 ## Responsables · 29 de diciembre de 2026
 

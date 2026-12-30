@@ -13,6 +13,20 @@ public sealed record PublicMenuView(Venue Venue, IReadOnlyList<Dish> Dishes, Gui
 /// </summary>
 public sealed class PublicMenuReader(IDbContextFactory<AppDbContext> factory)
 {
+    /// <summary>Los restaurantes activos de una propiedad, con sus turnos.</summary>
+    public async Task<IReadOnlyList<Venue>> VenuesAsync(Guid propertyId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+
+        var venues = await db.Restaurants.IgnoreQueryFilters().AsNoTracking()
+            .Include(r => r.Schedules).ThenInclude(s => s.Category)
+            .Where(r => r.PropertyId == propertyId && r.IsActive && !r.IsDeleted)
+            .OrderBy(r => r.Name)
+            .ToListAsync(ct);
+
+        return [.. venues.Select(v => MenuService.ToModel(v, hasHistory: false))];
+    }
+
     /// <summary>La carta del restaurante, o <c>null</c> si no está abierto al público.</summary>
     public async Task<PublicMenuView?> ReadAsync(Guid venueId, CancellationToken ct = default)
     {

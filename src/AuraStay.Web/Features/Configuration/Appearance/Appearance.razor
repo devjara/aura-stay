@@ -71,7 +71,7 @@
                         }
                         <label><InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp" aria-label="Subir mi foto" disabled="@Locked" OnChange="args => PickAsync(LogoVariant.Cover, args.File)" />Subir la mía</label>
                     </div>
-                    <span class="ap-help">También sale en el portal del huésped.</span>
+                    <span class="ap-help">Si subes la tuya, también sale en la entrada del portal del huésped.</span>
                 </div>
                 <div class="ap-field"><label for="ap-title">Frase principal</label><textarea id="ap-title" class="form-control" rows="2" maxlength="@BrandDefaults.TitleMax" @bind="_draft.Title" @bind:event="oninput"></textarea></div>
                 <div class="ap-field"><label for="ap-subtitle">Frase secundaria</label><input id="ap-subtitle" class="form-control" maxlength="@BrandDefaults.SubtitleMax" autocomplete="off" @bind="_draft.Subtitle" @bind:event="oninput" /></div>
