@@ -1,0 +1,196 @@
+@using AuraStay.Web.Common.Ui
+@inject ActivitySignupService Signups
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject ILogger<ActivityParticipants> Log
+
+@if (_failure is not null)
+{
+    <LoadError What="los participantes" Failure="_failure" OnRetry="LoadAsync" />
+}
+else if (_roster is not { } roster)
+{
+    <Skeleton Shape="SkeletonShape.List" Label="Cargando los participantes…" />
+}
+else
+{
+    <div class="activity-people">
+        <section class="activity-people-add" aria-labelledby="ap-add-heading">
+            <div class="activity-people-count">
+                <h3 id="ap-add-heading">Apuntar a una reserva</h3>
+                <span class="badge @(roster.Left == 0 ? "bg-warning-transparent" : "bg-success-transparent")">@CountLabel(roster)</span>
+            </div>
+            @if (roster.Started)
+            {
+                <p class="activity-people-help">La actividad ya empezó: la lista queda como registro.</p>
+            }
+            else
+            {
+                <div class="activity-people-form">
+                    <div>
+                        <label class="form-label" for="ap-stay">Reserva</label>
+                        <select id="ap-stay" class="form-select" disabled="@(_busy || !roster.Ready.Any())" value="@(_stay?.ToString() ?? "")" @onchange="OnStayChanged">
+                            <option value="">@(roster.Ready.Any() ? "Elige una reserva" : "Nadie más puede apuntarse")</option>
+                            @foreach (var option in roster.Ready)
+                            {
+                                <option value="@option.Stay.BookingId" @key="option.Stay.BookingId">@option.Stay.Label</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="ap-people">Personas</label>
+                        <select id="ap-people" class="form-select" disabled="@(_busy || Picked is null)" @bind="_people">
+                            @for (var count = 1; count <= (Picked?.Free ?? 1); count++)
+                            {
+                                <option value="@count" @key="count">@count</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-primary" disabled="@(_busy || Problem(roster) is not null)" @onclick="AddAsync">
+                        <i class="ti ti-user-plus me-1" aria-hidden="true"></i>Apuntar
+                    </button>
+                </div>
+                @if (Picked is not null && Problem(roster) is { } problem)
+                {
+                    <FieldProblem Problem="@problem" />
+                }
+                else
+                {
+                    <p class="activity-people-help">Pueden ir quienes ya están hospedados o dieron un anticipo, dentro de las fechas de su estancia.</p>
+                }
+                @if (roster.Candidates.Where(c => c.Problem is not null).ToList() is { Count: > 0 } waiting)
+                {
+                    <details class="activity-people-waiting">
+                        <summary>@(waiting.Count == 1 ? "1 reserva de esa fecha todavía no puede ir" : $"{waiting.Count} reservas de esa fecha todavía no pueden ir")</summary>
+                        <ul>
+                            @foreach (var item in waiting)
+                            {
+                                <li @key="item.Stay.BookingId"><span>@item.Stay.Label</span><strong>@item.Problem</strong></li>
+                            }
+                        </ul>
+                    </details>
+                }
+            }
+        </section>
+
+        @if (roster.Rows.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Events" Title="Aún no hay participantes" Text="@(roster.Started ? "Nadie se apuntó a esta actividad." : "Elige una reserva para apuntar a sus huéspedes.")" />
+        }
+        else
+        {
+            <ul class="activity-people-list" aria-label="Participantes">
+                @foreach (var row in roster.Rows)
+                {
+                    <li @key="row.Stay.BookingId" data-problem="@(row.Problem is null ? null : "true")">
+                        <div class="activity-people-who">
+                            <strong>@row.Stay.Guest</strong>
+                            <span>@row.Stay.Unit · @row.Stay.BookingCode</span>
+                            @if (row.Problem is { } reason) { <span class="activity-people-reason"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Ya no cumple. @reason</span> }
+                        </div>
+                        <div class="activity-people-actions">
+                            @if (!roster.Started && row.Problem is null)
+                            {
+                                <button type="button" class="btn btn-light btn-sm" disabled="@(_busy || row.People <= 1)" aria-label="@($"Quitar una persona de {row.Stay.Guest}")" @onclick="() => ChangeAsync(row, -1)"><i class="ti ti-minus" aria-hidden="true"></i></button>
+                                <span class="activity-people-number">@SignupRules.Count(row.People)</span>
+                                <button type="button" class="btn btn-light btn-sm" disabled="@(_busy || row.People >= row.MaxPeople || roster.Left == 0)" aria-label="@($"Agregar una persona de {row.Stay.Guest}")" @onclick="() => ChangeAsync(row, 1)"><i class="ti ti-plus" aria-hidden="true"></i></button>
+                            }
+                            else
+                            {
+                                <span class="activity-people-number">@SignupRules.Count(row.People)</span>
+                            }
+                            <button type="button" class="btn btn-light btn-sm" disabled="@_busy" aria-label="@($"Quitar a {row.Stay.Guest} de la actividad")" @onclick="() => RemoveAsync(row)"><i class="ti ti-trash" aria-hidden="true"></i></button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ActivityId { get; set; }
+
+    /// <summary>Cambió quién va; lleva cuántas personas son ahora.</summary>
+    [Parameter] public EventCallback<int> OnChanged { get; set; }
+
+    private ActivityRoster? _roster;
+    private LoadFailure? _failure;
+    private Guid? _stay;
+    private int _people = 1;
+    private bool _busy;
+
+    private SignupCandidate? Picked => _roster?.Ready.FirstOrDefault(c => c.Stay.BookingId == _stay);
+
+    private string? Problem(ActivityRoster roster) => Picked is not { } picked
+        ? "Elige una reserva."
+        : SignupRules.PeopleProblem(_people, picked.Stay, picked.Stay.People - picked.Free, roster.Left);
+
+    private static string CountLabel(ActivityRoster roster) => roster.Capacity is { } capacity
+        ? roster.Left == 0 ? $"Completa · {capacity} lugares" : $"{roster.Taken} de {capacity} lugares"
+        : $"Acceso libre · {SignupRules.Count(roster.Taken)}";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _roster = await Signups.RosterAsync(ActivityId);
+            _failure = _roster is null ? new LoadFailure(null, "Esa actividad ya no existe.") : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _failure = Log.ReportLoad(ex, "los participantes");
+        }
+
+        if (Picked is null)
+            _stay = null;
+    }
+
+    /// <summary>Al elegir una reserva se propone a todos los que están libres y caben.</summary>
+    private void OnStayChanged(ChangeEventArgs e)
+    {
+        _stay = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        _people = Picked is { } picked ? Math.Max(1, Math.Min(picked.Free, _roster?.Left ?? picked.Free)) : 1;
+    }
+
+    private Task AddAsync() => Picked is { } picked
+        ? RunAsync(() => Signups.SetAsync(ActivityId, picked.Stay.BookingId, _people), $"{picked.Stay.Guest}: {SignupRules.Count(_people)} en la actividad.")
+        : Task.CompletedTask;
+
+    private Task ChangeAsync(SignupRow row, int by) =>
+        RunAsync(() => Signups.SetAsync(ActivityId, row.Stay.BookingId, row.People + by), null);
+
+    private Task RemoveAsync(SignupRow row) => RunAsync(async () =>
+    {
+        await Signups.RemoveAsync(ActivityId, row.Stay.BookingId);
+        return null;
+    }, $"{row.Stay.Guest} ya no va a la actividad.");
+
+    private async Task RunAsync(Func<Task<string?>> action, string? done)
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        try
+        {
+            if (await action() is { } problem)
+                Toasts.Error(problem);
+            else if (done is not null)
+                Toasts.Success(done);
+        }
+        catch (InvalidOperationException ex) when (ex.IsExplained())
+        {
+            Toasts.Error(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(Log.ReportAction(ex, "No se pudo guardar el cambio. Inténtalo de nuevo."));
+        }
+
+        await LoadAsync();
+        _busy = false;
+        await OnChanged.InvokeAsync(_roster?.Taken ?? 0);
+    }
+}

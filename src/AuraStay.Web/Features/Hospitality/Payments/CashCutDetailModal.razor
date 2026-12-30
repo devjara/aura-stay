@@ -21,8 +21,8 @@
                 @if (Error is not null) { <p class="alert alert-danger fs-12" role="alert">@Error</p> }
                 <form @onsubmit="ExplainAsync" @onsubmit:preventDefault>
                     <label class="form-label" for="cash-explanation">Motivo de la diferencia</label>
-                    <textarea id="cash-explanation" class="form-control mb-3" required maxlength="@CashCutRules.MaxNotes" disabled="@Busy" @bind="_explanation"></textarea>
-                    <button type="submit" class="btn btn-primary" disabled="@Busy">@(Busy ? "Guardando…" : "Guardar explicación")</button>
+                    <div class="mb-3"><textarea id="cash-explanation" class="@_fields.Css("explanation", ExplanationProblem, _explanation.Length > 0)" @onblur="@(() => _fields.Touch("explanation"))" aria-required="true" maxlength="@CashCutRules.MaxNotes" disabled="@Busy" @bind="_explanation" @bind:event="oninput"></textarea><FieldProblem State="_fields" Field="explanation" Problem="@ExplanationProblem" /></div>
+                    <button type="submit" class="btn btn-primary" disabled="@(Busy || ExplanationProblem is not null)">@(Busy ? "Guardando…" : "Guardar explicación")</button>
                 </form>
             </details>
         }
@@ -67,14 +67,17 @@
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback<string> OnExplain { get; set; }
     private string _explanation = "";
+    private readonly FieldState _fields = new();
+    private string? ExplanationProblem => FieldRules.Text(_explanation, "Escribe el motivo.", CashCutRules.MaxNotes);
     private Guid? _cutId;
     protected override void OnParametersSet()
     {
         if (_cutId == Cut.Id) return;
         _cutId = Cut.Id;
         _explanation = "";
+        _fields.Clear();
         _section = 0;
     }
-    private Task ExplainAsync() => Busy ? Task.CompletedTask : OnExplain.InvokeAsync(_explanation);
+    private Task ExplainAsync() => Busy || ExplanationProblem is not null ? Task.CompletedTask : OnExplain.InvokeAsync(_explanation);
     private int _section;
 }

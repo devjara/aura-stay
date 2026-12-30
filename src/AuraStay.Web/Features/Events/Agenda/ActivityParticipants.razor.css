@@ -1,0 +1,23 @@
+.activity-people { display: grid; gap: 1rem; }
+.activity-people-add { padding: 1.125rem; border: 1px solid var(--default-border); border-radius: .75rem; }
+.activity-people-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; }
+.activity-people-count h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.activity-people-form { display: grid; grid-template-columns: minmax(0, 1fr) 7rem auto; align-items: end; gap: .75rem; }
+.activity-people-help { margin: .75rem 0 0; color: var(--text-muted); line-height: 1.55; }
+.activity-people-waiting { margin-top: .75rem; }
+.activity-people-waiting summary { cursor: pointer; color: var(--text-muted); }
+.activity-people-waiting ul { display: grid; gap: .375rem; max-height: 180px; margin: .75rem 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.activity-people-waiting li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
+.activity-people-waiting strong { font-weight: 500; color: var(--text-muted); }
+.activity-people-list { display: grid; gap: .5rem; max-height: 340px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.activity-people-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 1rem; border: 1px solid var(--default-border); border-radius: .75rem; }
+.activity-people-list li[data-problem] { border-color: rgba(var(--warning-rgb), .5); background: rgba(var(--warning-rgb), .08); }
+.activity-people-who { display: grid; min-width: 0; }
+.activity-people-who strong { font-weight: 600; overflow-wrap: anywhere; }
+.activity-people-who > span { color: var(--text-muted); font-size: 13px; }
+.activity-people-who .activity-people-reason { display: flex; align-items: center; gap: .375rem; color: var(--default-text-color); }
+.activity-people-actions { display: flex; align-items: center; gap: .5rem; }
+.activity-people-number { min-width: 5.5rem; text-align: center; font-size: 13px; }
+@media (max-width: 575.98px) {
+    .activity-people-form { grid-template-columns: minmax(0, 1fr); }
+}

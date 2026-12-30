@@ -8,7 +8,8 @@ public enum CategoryCatalog
     Services,
     Supplies,
     LostItems,
-    MealServices
+    MealServices,
+    ServiceAreas
 }
 
 /// <summary>El color suave con que se pinta una categoría en todas las pantallas.</summary>

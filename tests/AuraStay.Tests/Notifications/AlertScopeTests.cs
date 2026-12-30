@@ -20,7 +20,7 @@ public sealed class AlertScopeTests
             .Grants.ToDictionary(g => g.Module, g => (g.CanView, g.CanEdit, g.CanCritical)));
 
     /// <summary>
-    /// Housekeeping oye sus pedidos, los insumos y los hallazgos, y nada del chat ni de los pagos.
+    /// Housekeeping oye sus pedidos, los insumos y los hallazgos, y nada del chat ni de los pagos. De Atención al huésped, solo lo que se le asigna a la persona.
     /// </summary>
     [Fact]
     public void Housekeeping_only_hears_its_own_screens()
@@ -31,7 +31,8 @@ public sealed class AlertScopeTests
         Assert.Contains(HousekeepingOrders.Event, events);
         Assert.Contains(SupplyAlertService.Event, events);
         Assert.Contains("ops.lost_item_found", events);
-        Assert.DoesNotContain(events, e => e.StartsWith("guestcare.") || e.StartsWith("payment.") || e.StartsWith("booking."));
+        Assert.Equal([GuestCareAlerts.AssignedEvent], events.Where(e => e.StartsWith("guestcare.")));
+        Assert.DoesNotContain(events, e => e.StartsWith("payment.") || e.StartsWith("booking."));
         Assert.Null(AlertScope.AllLink(events));
     }
 
@@ -111,6 +112,7 @@ public sealed class AlertScopeTests
         Assert.Equal("Pedido · Cabaña Marea", alert?.Title);
         Assert.Equal("2× Toallas.", alert?.Message);
         Assert.Null(HousekeepingOrders.AlertFor(Order(dinner), "Cabaña Marea"));
+        Assert.Null(HousekeepingOrders.AlertFor(Order(towels with { AssignedToUserId = Guid.NewGuid() }), "Cabaña Marea"));
     }
 
     private static CareOrderRow Order(params CareOrderLine[] lines) =>

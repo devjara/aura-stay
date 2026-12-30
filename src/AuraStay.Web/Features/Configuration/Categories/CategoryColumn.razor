@@ -16,7 +16,7 @@
                 <label for="@Id("new")">Nueva categoría</label>
                 <div>
                     <input id="@Id("new")" class="form-control" maxlength="@CategoryRules.MaxName" autocomplete="off" placeholder="@Info.Example" aria-describedby="@Id("note")" aria-invalid="@Pressed(_addError is not null)" value="@_newName" @oninput="TypeName" />
-                    <button type="submit" class="btn btn-primary">Agregar</button>
+                    <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_newName)">Agregar</button>
                 </div>
                 <span id="@Id("note")" role="status" data-problem="@Pressed(_addError is not null)">@(_addError ?? _added ?? Info.Hint)</span>
             </form>
@@ -63,7 +63,8 @@
                             <fieldset disabled="@_busy">
                                 <div class="cat-field cat-field--name">
                                     <label for="@Id("name")">Nombre</label>
-                                    <input id="@Id("name")" class="form-control" maxlength="@CategoryRules.MaxName" autocomplete="off" value="@draft.Name" @ref="_nameInput" @oninput="e => Change(draft with { Name = e.Value?.ToString() ?? string.Empty })" />
+                                    <input id="@Id("name")" class="@(string.IsNullOrWhiteSpace(draft.Name) ? "form-control is-invalid" : "form-control is-valid")" maxlength="@CategoryRules.MaxName" autocomplete="off" value="@draft.Name" @ref="_nameInput" @oninput="e => Change(draft with { Name = e.Value?.ToString() ?? string.Empty })" />
+                                    <FieldProblem Problem="@(string.IsNullOrWhiteSpace(draft.Name) ? "Escribe el nombre." : null)" />
                                 </div>
                                 <div class="cat-field" role="group" aria-labelledby="@Id("tones")">
                                     <span id="@Id("tones")" class="cat-label">Color</span>
@@ -145,7 +146,7 @@
                             else
                             {
                                 <div class="cat-actions">
-                                    <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "Guardando…" : "Guardar")</button>
+                                    <button type="submit" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(draft.Name))">@(_busy ? "Guardando…" : "Guardar")</button>
                                     <button type="button" class="btn btn-light" disabled="@_busy" @onclick="CloseDraft">Cancelar</button>
                                     <button type="button" class="cat-remove" disabled="@_busy" @onclick="AskRemove">Quitar</button>
                                 </div>

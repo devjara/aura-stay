@@ -35,6 +35,15 @@ public sealed class GuestCareAlertService(
     public Task HousekeepingRequestedAsync(Guid propertyId, string unit, CareOrderRow order, CancellationToken ct = default) =>
         HousekeepingOrders.AlertFor(order, unit) is { } alert ? staff.RaiseAsync(propertyId, alert, ct) : Task.CompletedTask;
 
+    /// <summary>
+    /// Avisa a cada responsable de lo que le toca de un pedido.
+    /// </summary>
+    public async Task AssignedAsync(Guid propertyId, string unit, CareOrderRow order, Guid? assignedBy, CancellationToken ct = default)
+    {
+        foreach (var alert in CareAssignment.AlertsFor(order, unit, assignedBy))
+            await staff.RaiseAsync(propertyId, alert, ct);
+    }
+
     private async Task<bool> PublishAsync(Guid propertyId, Guid bookingId, string eventKey, string? orderCode, bool skipIfUnread, CancellationToken ct)
     {
         try

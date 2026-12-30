@@ -19,7 +19,7 @@
                     <label class="form-label" for="rival-search">Qué buscas</label>
                     <div class="d-flex gap-2">
                         <input id="rival-search" form="rival-search-form" type="search" class="form-control" maxlength="80" placeholder="Cabañas, hotel o un nombre" @bind="_search" @bind:event="oninput" />
-                        <button type="submit" form="rival-search-form" class="btn btn-light flex-shrink-0" disabled="@(_busy || IsFull)">@(_busy ? "Buscando…" : "Buscar")</button>
+                        <button type="submit" form="rival-search-form" class="btn btn-light flex-shrink-0" disabled="@(_busy || IsFull || string.IsNullOrWhiteSpace(_area))">@(_busy ? "Buscando…" : "Buscar")</button>
                     </div>
                     <p class="text-muted fs-12 mt-1 mb-0" role="status">@(IsFull ? $"Ya tienes {OpportunityService.MaxCompetitors}. Quita uno para buscar otro." : _note)</p>
                 </div>
@@ -51,11 +51,11 @@
                 <div class="row g-2 align-items-end" @key="row">
                     <div class="col">
                         <label class="form-label fs-12" for="@($"rival-{number}")">Alojamiento @number@(row.Token is null ? "" : " · se actualiza solo")</label>
-                        <input id="@($"rival-{number}")" type="text" class="form-control" maxlength="80" readonly="@(row.Token is not null)" @bind="row.Name" />
+                        <input id="@($"rival-{number}")" type="text" class="@(row.IsBlank ? "form-control" : row.HasName ? "form-control is-valid" : "form-control is-invalid")" maxlength="80" readonly="@(row.Token is not null)" @bind="row.Name" @bind:event="oninput" />
                     </div>
                     <div class="col-4">
                         <label class="form-label fs-12" for="@($"rival-price-{number}")">Por noche</label>
-                        <CurrencyInput id="@($"rival-price-{number}")" class="form-control" @bind-Value="row.Price" />
+                        <CurrencyInput id="@($"rival-price-{number}")" class="@(row.IsBlank ? "form-control" : row.HasPrice ? "form-control is-valid" : "form-control is-invalid")" @bind-Value="row.Price" InputValueChanged="value => row.Typed = value ?? 0m" />
                     </div>
                     <div class="col-auto">
                         <button type="button" class="btn btn-light btn-icon" aria-label="@($"Quitar el alojamiento {number}")" @onclick="() => _rows.Remove(row)"><i class="ti ti-x" aria-hidden="true"></i></button>
@@ -68,8 +68,9 @@
             }
         </div>
         <div class="modal-footer">
+            <FormNote Problem="@Missing" />
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-            <button type="submit" class="btn btn-primary" disabled="@(_saving || _busy)">@(_saving ? "Guardando…" : "Guardar competidores")</button>
+            <button type="submit" class="btn btn-primary" disabled="@(_saving || _busy || Missing is not null)">@(_saving ? "Guardando…" : "Guardar competidores")</button>
         </div>
     </EditForm>
 </AppDialog>
@@ -88,13 +89,14 @@
     private string? _note;
     private bool _busy;
     private bool _saving;
+    private string? Missing => _rows.Any(r => !r.IsBlank && (!r.HasName || !r.HasPrice)) ? "Cada competidor lleva nombre y precio." : null;
     private string? _error;
 
     private bool IsFull => _rows.Count(r => !r.IsBlank) >= OpportunityService.MaxCompetitors;
 
     protected override async Task OnInitializedAsync()
     {
-        _rows = [.. Competitors.Select(c => new Row { Name = c.Name, Price = c.Price, Token = c.SourceToken })];
+        _rows = [.. Competitors.Select(c => new Row { Name = c.Name, Price = c.Price, Typed = c.Price, Token = c.SourceToken })];
 
         while (!Market.IsEnabled && _rows.Count < MarketView.Needed)
             _rows.Add(new Row());
@@ -130,7 +132,7 @@
         _busy = true;
         var (price, error) = await Market.PriceAsync(match.Token);
         _rows.RemoveAll(r => r.IsBlank);
-        _rows.Add(new Row { Name = match.Name.Length > 80 ? match.Name[..80] : match.Name, Token = match.Token, Price = price ?? 0m });
+        _rows.Add(new Row { Name = match.Name.Length > 80 ? match.Name[..80] : match.Name, Token = match.Token, Price = price ?? 0m, Typed = price ?? 0m });
         _matches = [];
         _search = "";
         _note = error ?? (price is null ? $"{match.Name} no publica precio para los próximos fines de semana. Escríbelo por ahora." : $"{match.Name} agregado.");
@@ -153,6 +155,10 @@
         public string? Name { get; set; }
         public decimal Price { get; set; }
         public string? Token { get; init; }
-        public bool IsBlank => string.IsNullOrWhiteSpace(Name) && Price == 0m;
+        /// <summary>El precio mientras se escribe.</summary>
+        public decimal Typed { get; set; }
+        public bool HasName => !string.IsNullOrWhiteSpace(Name);
+        public bool HasPrice => Typed > 0m;
+        public bool IsBlank => !HasName && !HasPrice;
     }
 }

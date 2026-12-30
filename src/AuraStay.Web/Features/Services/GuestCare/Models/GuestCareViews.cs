@@ -32,7 +32,8 @@ public sealed record CareCatalogItem(string Key, string Name, decimal Price, Cat
 {
     public bool IsFood => Category.Id == CareFood.Category.Id;
 }
-public sealed record CareOrderLine(string CatalogKey, string Name, decimal UnitPrice, int Quantity, CategoryLabel Category, string Area)
+public sealed record CareOrderLine(string CatalogKey, string Name, decimal UnitPrice, int Quantity, CategoryLabel Category, string Area,
+    Guid? AssignedToUserId = null)
 {
     public decimal Total => UnitPrice * Quantity;
 }
@@ -49,7 +50,14 @@ public sealed record CareOrderRow(Guid Id, string Code, Guid StayId, DateTimeOff
     public bool Active => State is CareState.Received or CareState.InProgress;
     public string Summary => string.Join(" · ", Lines.Select(x => $"{x.Quantity}× {x.Name}"));
     public string Areas => string.Join(" · ", Lines.Select(x => x.Area).Distinct());
+
+    /// <summary>Quién se hace cargo en cada área del pedido.</summary>
+    public IReadOnlyList<(string Area, Guid? UserId)> Responsibles =>
+        [.. Lines.GroupBy(x => x.Area).Select(g => (g.Key, g.Select(x => x.AssignedToUserId).FirstOrDefault(id => id is not null)))];
 }
+
+/// <summary>Alguien del equipo que puede hacerse cargo de un pedido.</summary>
+public sealed record CareStaff(Guid Id, string Name, bool Active);
 public sealed record CareChargeRow(Guid OrderId, Guid StayId, decimal Amount, DateTimeOffset At, string Reference);
 
 /// <summary>
@@ -72,9 +80,12 @@ public sealed record CareSendRequest(string Text, bool Internal);
 public sealed record CareOrderDraft
 {
     public Guid StayId { get; set; }
-    public CareChannel Channel { get; set; } = CareChannel.Phone;
     public CareBilling Billing { get; set; } = CareBilling.Room;
     public Dictionary<string, int> Quantities { get; set; } = [];
+
+    /// <summary>El responsable elegido para cada área.</summary>
+    public Dictionary<string, Guid> Responsibles { get; set; } = [];
+
     public string Notes { get; set; } = "";
     public bool Scheduled { get; set; }
     public DateTime? ScheduledAt { get; set; }

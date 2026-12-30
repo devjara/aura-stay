@@ -32,6 +32,33 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database) : IAsyncLi
     ];
 
     /// <summary>
+    /// Cada área lleva su responsable; se puede cambiar mientras el pedido siga abierto, y solo a alguien activo de la casa.
+    /// </summary>
+    [Fact]
+    public async Task Each_area_has_its_own_responsible_while_the_order_is_open()
+    {
+        var stay = await TestStays.CheckedInAsync(database);
+        var draft = new CareOrderDraft
+        {
+            StayId = stay.Id, Quantities = new() { ["food:1"] = 1, ["assist:1"] = 2 }, Responsibles = new() { ["Cocina"] = SeedIds.Management }
+        };
+        var order = await Store().CreateAsync(Property, stay, Guid.NewGuid(), Catalog, draft, ServiceOrderChannel.Phone, SeedIds.Reception);
+
+        Assert.Equal([("Cocina", (Guid?)SeedIds.Management), ("Limpieza", null)], order.Responsibles.OrderBy(r => r.Area));
+
+        var (assigned, changed) = await Store().AssignAsync(Property, order.Id, "Limpieza", SeedIds.Reception);
+        Assert.True(changed);
+        Assert.Contains(("Limpieza", (Guid?)SeedIds.Reception), assigned.Responsibles);
+        Assert.False((await Store().AssignAsync(Property, order.Id, "Limpieza", SeedIds.Reception)).Changed);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Store().AssignAsync(Property, order.Id, "Limpieza", Guid.NewGuid()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Store().AssignAsync(Property, order.Id, "Spa", SeedIds.Reception));
+
+        await DeliverAsync(stay, order.Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Store().AssignAsync(Property, order.Id, "Limpieza", null));
+    }
+
+    /// <summary>
     /// Entregar un pedido cargado al cuarto sube el folio en la misma operación.
     /// </summary>
     [Fact]
@@ -357,7 +384,7 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database) : IAsyncLi
         CareBilling billing = CareBilling.Room, Guid? command = null, Action? onPlaced = null,
         IChatBroadcaster? broadcaster = null, IInterceptor[]? interceptors = null)
     {
-        var draft = new CareOrderDraft { StayId = stay.Id, Channel = CareChannel.Phone, Billing = billing };
+        var draft = new CareOrderDraft { StayId = stay.Id, Billing = billing };
         if (breakfasts > 0) draft.Quantities["food:1"] = breakfasts;
         if (towels > 0) draft.Quantities["assist:1"] = towels;
 

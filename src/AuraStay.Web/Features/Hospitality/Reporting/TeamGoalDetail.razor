@@ -40,9 +40,10 @@
                             @if (goal.Unit == "Sí/No")
                             { <select id="@($"actual-{goal.Id}")" class="form-select form-select-sm" @bind="_actual[goal.Id]"><option value="0">No</option><option value="1">Sí</option></select> }
                             else
-                            { <input id="@($"actual-{goal.Id}")" type="number" class="form-control form-control-sm staff-goal-actual" min="0" max="@(goal.Unit == "%" ? 100 : 100000000)" step="any" @bind="_actual[goal.Id]" /> }
+                            { <input id="@($"actual-{goal.Id}")" type="number" class="@($"form-control form-control-sm staff-goal-actual {(ActualProblem(goal) is null ? "is-valid" : "is-invalid")}")" min="0" max="@(goal.Unit == "%" ? 100 : 100000000)" step="any" @bind="_actual[goal.Id]" @bind:event="oninput" />
+                              <FieldProblem Problem="@ActualProblem(goal)" /> }
                         </div>
-                        <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => Update(goal, false)"><i class="ti ti-check me-1" aria-hidden="true"></i>Actualizar</button>
+                        <button type="button" class="btn btn-sm btn-primary" disabled="@(_busy || ActualProblem(goal) is not null)" @onclick="() => Update(goal, false)"><i class="ti ti-check me-1" aria-hidden="true"></i>Actualizar</button>
                         @if (goal.Rule == GoalRule.Minimum)
                         {
                             <button type="button" class="btn btn-sm btn-success-light" disabled="@_busy" @onclick="() => Update(goal, true)"><i aria-hidden="true" class="ri-check-line me-1"></i>Marcar cumplida</button>
@@ -85,6 +86,7 @@
     private string _notes = "";
     private TeamArea _area;
     private bool _busy, _notesFailed;
+    private string? ActualProblem(StaffGoal goal) => FieldRules.Number(_actual.GetValueOrDefault(goal.Id), 0m, goal.Unit == "%" ? 100m : 100_000_000m, "Escribe el avance.");
     private string? _error, _message;
     private bool CanManage => State.Access.CanManageMember(Member.Id);
     private TeamMember CurrentMember => State.Member(Member.Id) ?? Member;

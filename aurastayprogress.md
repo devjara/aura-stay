@@ -11960,3 +11960,35 @@ Del paquete del apartado 200, en `feature/kitchen-service-alerts`, desde `develo
 **Comprobado:** 2818 pruebas correctas. En el navegador, con dos pestañas y una mesa de prueba que se borró: el aviso, abrir la mesa, marcar listo, modo oscuro y la comanda en angosto. También la ventana de solicitud de eventos en oscuro. No se probó con dos personas distintas en sesión, ni las ventanas de eventos en teléfono.
 
 **Pendiente:** decidir si Cocina quiere su propia pestaña con todas las comandas juntas; iría con maqueta antes.
+
+## 212. Áreas, responsables y participantes · Claude · 29 de diciembre de 2026
+
+Del paquete del apartado 200, en `feature/guest-requests-agenda`, desde `develop` tras el PR #65.
+
+- **Huéspedes:** queda un solo botón, «Registrar pedido»; «Cargar servicio» hacía lo mismo. Lo pedido por teléfono ya no entra al chat, y cada área del pedido puede llevar su responsable, que recibe un aviso.
+- **Servicios:** el área se elige de una lista, administrada en Categorías. La validación es la misma en la pantalla y en el servidor.
+- **Agenda:** pestaña «Participantes». Solo van hospedados o reservas con anticipo, dentro de sus fechas y horas, y sin pasar del cupo.
+- **Formularios:** `FieldState` y `FieldProblem` son la base compartida para los colores y el botón apagado. Usan esa base Servicios y Agenda; Registrar pedido solo apaga el botón y dice qué falta.
+- Migración `GuestRequestsAndActivitySignups`, aplicada en la base de desarrollo.
+
+**Comprobado:** la suite completa, 2847 pruebas correctas. En el navegador: participantes con una actividad de prueba que se borró, el formulario de servicios, registrar pedido sin guardarlo y el detalle de un pedido sin cambiarlo. No se probó asignar un responsable real desde la pantalla ni la llegada del aviso a otra persona.
+
+**Pendiente:** homologar unos 40 formularios más (hecho en el apartado 213). Después, con maqueta: mesas ilustradas y portal del huésped. Al final, iCal.
+
+## 213. Formularios homologados · Claude · 30 de diciembre de 2026
+
+Última parte sin maqueta del paquete del apartado 200, en la misma rama `feature/guest-requests-agenda`.
+
+- **Colores:** rojo al salir de un campo que falta o está mal, verde cuando está bien. Aplicado en 48 archivos de Hospedaje, Pagos y caja, Restaurante, Equipaje, Objetos perdidos, Eventos, Usuarios y roles, Dispositivos, Sitio web, Categorías, Apariencia, Avisos y Huéspedes.
+- **Botón:** apagado mientras falte algo, y se vuelve a apagar si se borra. El pie dice lo primero que falta.
+- **Reglas:** la pantalla pregunta a las mismas reglas que usa el servidor al guardar; no depende del navegador.
+- **Corregido de paso:** una excepción de acceso dejaba elegir hoy como vencimiento y el servidor la rechazaba; ahora empieza mañana. Una salida de caja ya no se puede enviar sin concepto o sin los PIN.
+- Quedan fuera iniciar sesión y crear contraseña, para no estorbar a los gestores de contraseñas.
+- **Piezas nuevas:** `FieldRules`, `FormNote`, `FieldColors` y `SubmitGate`, explicadas en `docs/technical/common/ui.md`, con 19 pruebas propias.
+- **Corregido al revisarlo:** la cantidad de un insumo que solo admite enteros salía en verde con decimales, y salir de un campo vacío no lo marcaba en cupones, unidades y servicios.
+
+**Comprobado:** la suite completa, 2866 pruebas correctas. En el navegador, sin guardar nada, unas veinticinco ventanas; una en oscuro y en ancho de teléfono. No se abrieron en el navegador el pago y el reembolso con datos, el cobro de eventos, los límites de precio, el detalle de un hallazgo ni el editor de secciones.
+
+**Entrega:** PR #66 a `develop`, con este apartado y el 212. Al escribir esto seguía abierto, a la espera de las comprobaciones de GitHub.
+
+**Sigue el 31 de diciembre:** rama nueva desde `develop`, con el PR ya integrado. Primero las maquetas de mesas ilustradas con sillas y del portal del huésped; al final, iCal.

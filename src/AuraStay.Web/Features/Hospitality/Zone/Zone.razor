@@ -223,8 +223,8 @@ else
                     <option value="@network">@ZoneText.Label(network)</option>
                 }
             </select>
-            <input type="text" class="form-control" aria-label="Cuenta o hashtag" maxlength="81" placeholder="@("@cuenta o #zacatlan")" autocapitalize="none" autocomplete="off" @bind="_follow" />
-            <button type="submit" class="btn btn-light" disabled="@_busy">Seguir</button>
+            <input type="text" class="form-control" aria-label="Cuenta o hashtag" maxlength="81" placeholder="@("@cuenta o #zacatlan")" autocapitalize="none" autocomplete="off" @bind="_follow" @bind:event="oninput" />
+            <button type="submit" class="btn btn-light" disabled="@(_busy || string.IsNullOrWhiteSpace(_follow))">Seguir</button>
         </form>
     </section>
 

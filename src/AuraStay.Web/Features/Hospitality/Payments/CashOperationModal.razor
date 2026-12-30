@@ -8,21 +8,22 @@
                 @if (IsOutflow)
                 {
                     <label for="cash-operation-concept" class="form-label">Concepto</label>
-                    <input id="cash-operation-concept" class="form-control mb-3" required maxlength="200" @bind="_concept" />
+                    <div class="mb-3"><input id="cash-operation-concept" class="@_fields.Css("concept", ConceptProblem, _concept.Length > 0)" @onblur="@(() => _fields.Touch("concept"))" aria-required="true" maxlength="200" @bind="_concept" @bind:event="oninput" /><FieldProblem State="_fields" Field="concept" Problem="@ConceptProblem" /></div>
                 }
                 <label for="cash-operation-amount" class="form-label">@(IsOutflow ? "Importe de la salida" : "Fondo de apertura")</label>
-                <div class="input-group"><span class="input-group-text">$</span><input id="cash-operation-amount" type="number" class="form-control" min="@(IsOutflow ? "0.01" : "0")" max="@(IsOutflow ? "1000000000" : "1000000")" step="0.01" required @bind="_amount" @bind:event="oninput" /><span class="input-group-text">MXN</span></div>
+                <div class="input-group"><span class="input-group-text">$</span><input id="cash-operation-amount" type="number" class="@_fields.Css("amount", AmountProblem, _amount is not null)" @onblur="@(() => _fields.Touch("amount"))" min="@(IsOutflow ? "0.01" : "0")" max="@(IsOutflow ? "1000000000" : "1000000")" step="0.01" aria-required="true" @bind="_amount" @bind:event="oninput" /><span class="input-group-text">MXN</span></div><FieldProblem State="_fields" Field="amount" Problem="@AmountProblem" />
                 </section>
                 @if (NeedsApproval)
                 {
-                    <CashApprovalFields @ref="_approval" Id="outflow" Approvers="Approvers" Busy="Busy" Reason="@($"Esta salida supera el tope del hotel de {CashDisplay.Money(OutflowLimit)}.")" />
+                    <CashApprovalFields @ref="_approval" OnChanged="StateHasChanged" Id="outflow" Approvers="Approvers" Busy="Busy" Reason="@($"Esta salida supera el tope del hotel de {CashDisplay.Money(OutflowLimit)}.")" />
                 }
             </fieldset>
         </form>
     </ChildContent>
     <Footer>
+        <FormNote Problem="@Missing" />
         <button type="button" class="btn btn-light" disabled="@Busy" @onclick="CloseAsync"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button>
-        <button type="submit" form="cash-operation-form" class="btn btn-primary" disabled="@(Busy || NeedsApproval && Approvers.Count == 0)">@if (Busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } else { <i class="ri-check-line me-1" aria-hidden="true"></i> }@(Busy ? "Guardando…" : IsOutflow ? "Registrar salida" : "Abrir turno")</button>
+        <button type="submit" form="cash-operation-form" class="btn btn-primary" disabled="@(Busy || Missing is not null)">@if (Busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } else { <i class="ri-check-line me-1" aria-hidden="true"></i> }@(Busy ? "Guardando…" : IsOutflow ? "Registrar salida" : "Abrir turno")</button>
     </Footer>
 </CashDialog>
 @code {
@@ -36,7 +37,11 @@
     [Parameter] public EventCallback<(decimal Amount, string Concept, CashApproval? Approval)> OnSubmit { get; set; }
     private CashApprovalFields? _approval;
     private bool NeedsApproval => IsOutflow && _amount > OutflowLimit;
-    private decimal _amount;
+    private readonly FieldState _fields = new();
+    private decimal? _amount;
+    private string? ConceptProblem => IsOutflow ? FieldRules.Text(_concept, "Escribe el concepto.", 200) : null;
+    private string? AmountProblem => FieldRules.Number(_amount, IsOutflow ? 0.01m : 0m, IsOutflow ? 1_000_000_000m : 1_000_000m, "Escribe el importe.");
+    private string? Missing => ConceptProblem ?? AmountProblem ?? (NeedsApproval ? _approval is { } approval ? approval.Missing : "Falta la autorización." : null);
     private string _concept = "";
     protected override void OnInitialized() => _amount = SuggestedAmount;
     private async Task CloseAsync()
@@ -47,9 +52,9 @@
     }
     private async Task SubmitAsync()
     {
-        if (Busy || NeedsApproval && Approvers.Count == 0) return;
+        if (Busy || Missing is not null || _amount is not { } amount) return;
         var approval = NeedsApproval ? _approval?.Capture() : null;
-        try { await OnSubmit.InvokeAsync((_amount, _concept, approval)); }
+        try { await OnSubmit.InvokeAsync((amount, _concept, approval)); }
         finally { _approval?.ClearPins(); }
     }
 }

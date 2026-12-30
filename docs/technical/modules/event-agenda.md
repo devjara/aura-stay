@@ -15,10 +15,13 @@ Alta y edición de una actividad de la agenda.
 Mismo patrón de overlay que el resto de la app: clases de Bootstrap
 movidas desde C# y OverlayAnimator secuenciando las fases.
 
-La fecha usa el Flatpickr del tema, como el resto del panel. Las horas van
-con el selector del navegador, igual que en Reservaciones y en Propiedad:
-es un reloj, no un calendario, y cambiarlo aquí dejaría esta vista
-distinta de las otras tres.
+La fecha usa `AppDatePicker` y las horas `AppTimePicker`, los compartidos. Al
+editar hay dos pestañas: «Datos» y «Participantes». En la segunda cada cambio
+se guarda al momento, así que el pie solo cierra.
+
+Cada campo se marca en rojo al salir de él y en verde cuando está bien
+(`FieldState`). «Guardar» se apaga mientras falte algo y el pie dice qué. Son las
+mismas reglas (`AgendaRules`) que revisa el servidor.
 
 En `<input id="ac-location" type="text" class="form-control"`:
 
@@ -39,11 +42,6 @@ En `_days.Remove(_date.DayOfWeek);`:
 El día propio no se marca como repetición: ya va incluido. Si la
 fecha cambia a un día que estaba marcado, se desmarca para no
 contarlo dos veces en «Crear N actividades».
-
-En `_ = InvokeAsync(StateHasChanged);`:
-
-OnChange es un Action, no un EventCallback: hay que volver al
-contexto del circuito a mano para redibujar.
 
 En `private void OnTitleInput(ChangeEventArgs e) => _title = Text(e);`:
 
@@ -347,3 +345,13 @@ En `Row(Friday.AddDays(-1), capacity: null)`:
 pasada y sin cupo
 
 #### `AgendaTests.A_row_without_an_end_time_shows_only_when_it_starts()`
+
+## Participantes · 29 de diciembre de 2026
+
+- `Models/SignupModels.cs`: `SignupRules` (hospedado o anticipo, fechas, horas y personas) y `AgendaRules` (la ficha). Son funciones puras: la pantalla y el servidor preguntan a las mismas.
+- `Services/ActivitySignupService.cs`: `SetAsync` toma `DbLocks.Agenda` y vuelve a leer dentro de la transacción, para que dos personas del equipo no repartan el mismo último lugar. Guardar la actividad toma el mismo candado.
+- `SignupQueries.ChangeProblemAsync`: lo que impide cambiar fecha, hora o cupo con gente apuntada.
+- Un anticipo es `Bookings.PaidAmount > 0`. No se pide un porcentaje: ninguna pantalla define uno para actividades.
+- Una actividad sin hora de fin solo choca con otra que incluya su hora de inicio; no se le inventa una duración.
+
+Pruebas en `tests/Events/SignupRulesTests.cs` y `ActivitySignupSqlTests.cs`.

@@ -39,14 +39,14 @@
                         {
                             <div class="col-md-12">
                                 <label class="form-label fs-12" for="luggage-stay">Reserva</label>
-                                <select class="form-select" id="luggage-stay"
+                                <select class="@_fields.Css("stay", StayProblem, _stayCode.Length > 0, "form-select")" @onblur="@(() => _fields.Touch("stay"))" id="luggage-stay"
                                         value="@_stayCode" @onchange="OnStayChanged">
                                     <option value="">Elige una reserva…</option>
                                     @foreach (var stay in Stays)
                                     {
                                         <option value="@stay.Code" @key="stay.Code">@stay.Label</option>
                                     }
-                                </select>
+                                </select><FieldProblem State="_fields" Field="stay" Problem="@StayProblem" />
                                 <span class="fs-11 text-muted">
                                     Rellena el huésped y la unidad por ti.
                                 </span>
@@ -55,13 +55,13 @@
 
                         <div class="col-md-6">
                             <label class="form-label fs-12" for="luggage-guest">Huésped</label>
-                            <TextField class="form-control" id="luggage-guest" MaxChars="80" IsPersonName="true"
+                            <TextField class="@_fields.Css("guest", GuestProblem, _guestName.Length > 0)" @onblur="@(() => _fields.Touch("guest"))" id="luggage-guest" MaxChars="80" UpdateOnInput="true" IsPersonName="true"
                                        Placeholder="Nombre y apellido"
                                        AriaLabel="Nombre del huésped"
                                        Disabled="@_linkToStay"
                                        Value="@_guestName"
                                        ValueChanged="v => _guestName = v ?? string.Empty"
-                                       ValueExpression="() => _guestName" />
+                                       ValueExpression="() => _guestName" /><FieldProblem State="_fields" Field="guest" Problem="@GuestProblem" />
                         </div>
 
                         <div class="col-md-6">
@@ -247,8 +247,9 @@
                         }
                     </span>
                     <div class="luggage-editor-actions">
+                        <FormNote Problem="@Missing" />
                         <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
-                        <button type="button" class="btn btn-primary" disabled="@(_saving || _pieces.Count == 0)" @onclick="SaveAsync">
+                        <button type="button" class="btn btn-primary" disabled="@(_saving || Missing is not null)" @onclick="SaveAsync">
                             @if (_saving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
@@ -292,6 +293,10 @@
     private bool _linkToStay = true;
     private string _stayCode = "";
     private string _guestName = "";
+    private readonly FieldState _fields = new();
+    private string? StayProblem => _linkToStay && Stays.All(s => s.Code != _stayCode) ? "Elige la reserva o apaga el vínculo." : null;
+    private string? GuestProblem => FieldRules.Text(_guestName, "Escribe el nombre del huésped.", 80);
+    private string? Missing => StayProblem ?? GuestProblem ?? (_pieces.Count == 0 ? "Agrega al menos una pieza." : null);
     private string _phone = "";
     private string _wristband = "";
     private Guid _rackId;
@@ -348,6 +353,7 @@
         _isFragile = false;
 
         _pieces.Clear();
+        _fields.Clear();
         _error = null;
         _pieceError = null;
         _saving = false;

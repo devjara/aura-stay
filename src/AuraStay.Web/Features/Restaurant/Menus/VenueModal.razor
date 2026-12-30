@@ -43,9 +43,9 @@
                                         <div class="venue-editor-fields">
                                             <div>
                                                 <label class="form-label" for="vn-name">Nombre del restaurante <span class="venue-editor-required">Obligatorio</span></label>
-                                                <TextField id="vn-name" class="form-control" MaxChars="120"
+                                                <TextField id="vn-name" UpdateOnInput="true" class="@_fields.Css("name", NameProblem, _name.Length > 0)" @onblur="@(() => _fields.Touch("name"))" MaxChars="120"
                                                            Placeholder="Ej. Brasa & Mar" AriaLabel="Nombre del restaurante" aria-required="true"
-                                                           Value="@_name" ValueChanged="OnNameChanged" ValueExpression="() => _name" />
+                                                           Value="@_name" ValueChanged="OnNameChanged" ValueExpression="() => _name" /><FieldProblem State="_fields" Field="name" Problem="@NameProblem" />
                                             </div>
                                             <div>
                                                 <label class="form-label" for="vn-cuisine">Tipo de cocina <span class="venue-editor-optional">Opcional</span></label>
@@ -297,6 +297,8 @@
 
     private OverlayAnimator _overlay = null!;
     private bool _busy;
+    private readonly FieldState _fields = new();
+    private string? NameProblem => FieldRules.Text(_name, "Escribe el nombre del restaurante.", 120);
     private string? _error;
     private VenueTab _tab = VenueTab.General;
 

@@ -71,6 +71,7 @@ else if (_mode == ViewMode.Table)
                  TotalRows="_all.Count"
                  Today="Store.Today"
                  OnEdit="OpenEdit"
+                 OnPeople="OpenPeople"
                  OnDuplicate="DuplicateAsync"
                  OnDelete="AskDelete"
                  OnTogglePublished="TogglePublishedAsync" />
@@ -88,6 +89,9 @@ else
 <ActivityModal IsOpen="_showModal"
                Editing="_editing"
                DefaultDate="_defaultDate"
+               Today="Store.Today"
+               StartOnPeople="_startOnPeople"
+               OnPeopleChanged="ReloadAsync"
                Locations="_locations"
                OnClose="CloseModal"
                OnSubmit="SubmitAsync" />
@@ -129,11 +133,12 @@ else
     private bool _showModal;
     private ActivityRow? _editing;
     private DateOnly _defaultDate;
+    private bool _startOnPeople;
     private ActivityRow? _pendingDelete;
 
     private string DeleteMessage =>
         _pendingDelete is { } row
-            ? $"Se quitará «{row.Title}» del {row.DateLabel} a las {row.TimeLabel}. No se puede deshacer."
+            ? $"Se quitará «{row.Title}» del {row.DateLabel} a las {row.TimeLabel}{(row.Taken > 0 ? $", con {SignupRules.Count(row.Taken)} dentro" : "")}. No se puede deshacer."
             : "";
 
     protected override async Task OnInitializedAsync()
@@ -198,9 +203,14 @@ else
         _showModal = true;
     }
 
-    private async Task OpenEdit(ActivityRow row)
+    private Task OpenEdit(ActivityRow row) => OpenAsync(row, people: false);
+
+    private Task OpenPeople(ActivityRow row) => OpenAsync(row, people: true);
+
+    private async Task OpenAsync(ActivityRow row, bool people)
     {
         if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
+        _startOnPeople = people;
         _editing = row;
         _defaultDate = row.Date;
         _showModal = true;

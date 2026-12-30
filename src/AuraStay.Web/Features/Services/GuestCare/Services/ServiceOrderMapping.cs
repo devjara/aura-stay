@@ -29,7 +29,8 @@ public static class ServiceOrderMapping
         order.RefundPaymentId);
 
     public static CareOrderLine ToLine(E.ServiceOrderLine line) =>
-        new(line.CatalogKey, line.Name, line.UnitPrice, line.Quantity, new CategoryLabel(line.Category, line.CategoryTone), line.Area);
+        new(line.CatalogKey, line.Name, line.UnitPrice, line.Quantity, new CategoryLabel(line.Category, line.CategoryTone), line.Area,
+            line.AssignedToUserId);
 
     public static CareState ToView(ServiceOrderState value) => value switch
     {

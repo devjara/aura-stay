@@ -51,7 +51,7 @@
                     </div>
                     <div class="ap-hex">
                         <input type="color" aria-label="Elegir otro color" value="@PreviewColor.ToLowerInvariant()" @oninput="e => _draft.Color = (e.Value?.ToString() ?? string.Empty).ToUpperInvariant()" />
-                        <input class="form-control" aria-label="Código del color" maxlength="7" autocomplete="off" aria-describedby="ap-color-note" @bind="_draft.Color" @bind:event="oninput" />
+                        <input class="@(_draft.ValidColor is null ? "form-control is-invalid" : "form-control is-valid")" aria-label="Código del color" maxlength="7" autocomplete="off" aria-describedby="ap-color-note" @bind="_draft.Color" @bind:event="oninput" />
                     </div>
                     <span id="ap-color-note" class="ap-help" role="status" data-warn="@(ColorReadable ? "false" : "true")">@ColorNote</span>
                     @if (_draft.ValidColor is not null && !ColorReadable) { <button type="button" class="btn btn-light" @onclick="() => _draft.Color = BrandRules.ReadableShade(PreviewColor)">Usar uno parecido más oscuro</button> }
@@ -105,7 +105,7 @@
                     {
                         <form class="ap-add" @onsubmit="AddQuickMessage" @onsubmit:preventDefault>
                             <input id="ap-quick" class="form-control" placeholder="Otro mensaje" maxlength="@BrandDefaults.QuickMessageMax" autocomplete="off" @bind="_newMessage" @bind:event="oninput" />
-                            <button type="submit" class="btn btn-light">Agregar</button>
+                            <button type="submit" class="btn btn-light" disabled="@string.IsNullOrWhiteSpace(_newMessage)">Agregar</button>
                         </form>
                     }
                 </div>

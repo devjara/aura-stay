@@ -40,16 +40,16 @@
     @if (_selected is { } review)
     {
         <div class="card custom-card border-danger-subtle cash-review-card"><div class="card-body"><h3 class="fs-15 fw-semibold mb-1">Revisar: @review.Holder.Name, @Signed(review.Difference ?? 0)</h3><p class="fs-12 mb-3">Debía entregar @CashDisplay.Money(review.Expected ?? 0) (con un fondo de @CashDisplay.Money(review.OpeningFloat)) y su sobre trae @CashDisplay.Money(review.Counted ?? 0). @(review.FlagsThisMonth > 1 ? $"Lleva {review.FlagsThisMonth} banderas rojas este mes." : "Es su primera bandera roja del mes.")</p>
-            <EditForm Model="this" OnSubmit="ReviewAsync"><fieldset disabled="@IsBusy" class="border-0 p-0 m-0"><label for="cash-review-note" class="form-label">Nota de gerencia *</label><textarea id="cash-review-note" class="form-control" rows="2" maxlength="300" required @bind="_note"></textarea>
+            <EditForm Model="this" OnSubmit="ReviewAsync"><fieldset disabled="@IsBusy" class="border-0 p-0 m-0"><label for="cash-review-note" class="form-label">Nota de gerencia *</label><textarea id="cash-review-note" class="@_fields.Css("note", NoteProblem, _note.Length > 0)" @onblur="@(() => _fields.Touch("note"))" rows="2" maxlength="300" aria-required="true" @bind="_note" @bind:event="oninput"></textarea><FieldProblem State="_fields" Field="note" Problem="@NoteProblem" />
                 @if (ReviewError is not null) { <div class="text-danger fs-12 mt-1" role="alert">@ReviewError</div> }
-                <div class="d-flex gap-2 mt-2 flex-wrap align-items-center"><button type="submit" class="btn btn-primary" disabled="@Busy">Cerrar la revisión</button><button type="button" class="btn btn-light" disabled="@IsBusy" @onclick="() => _selected = null">Cancelar</button><span class="fs-11 text-muted">La bandera se queda en su ficha con la nota, aunque se cierre la revisión.</span></div></fieldset></EditForm></div></div>
+                <div class="d-flex gap-2 mt-2 flex-wrap align-items-center"><button type="submit" class="btn btn-primary" disabled="@(Busy || NoteProblem is not null)">Cerrar la revisión</button><button type="button" class="btn btn-light" disabled="@IsBusy" @onclick="() => _selected = null">Cancelar</button><span class="fs-11 text-muted">La bandera se queda en su ficha con la nota, aunque se cierre la revisión.</span></div></fieldset></EditForm></div></div>
     }
 
     <div class="card custom-card cash-rules-card"><div class="card-header"><div><h3 class="card-title mb-1"><i class="ri-settings-3-line me-1" aria-hidden="true"></i>Reglas de caja del hotel</h3><p class="text-muted mb-0 fs-12">Define el fondo y los topes que utiliza el equipo.</p></div></div><div class="card-body"><EditForm Model="this" OnSubmit="SaveRulesAsync"><fieldset disabled="@IsBusy" class="border-0 p-0 m-0"><div class="row g-3">
-        <div class="col-md-4"><label for="cash-rule-limit" class="form-label fs-12">Tope de descuadre antes de bandera roja</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-limit" type="number" min="0" step="0.01" class="form-control" @bind="_limit" /></div><span class="cash-rule-help">Las diferencias que lo superen quedan marcadas para revisión.</span></div>
-        <div class="col-md-4"><label for="cash-rule-float" class="form-label fs-12">Fondo por defecto</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-float" type="number" min="0" step="0.01" class="form-control" @bind="_float" /></div><span class="cash-rule-help">Quien necesite otro lo lleva en su ficha.</span></div>
-        <div class="col-md-4"><label for="cash-rule-outflow" class="form-label fs-12">Salida de efectivo sin autorización, hasta</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-outflow" type="number" min="0" step="0.01" class="form-control" @bind="_outflow" /></div><span class="cash-rule-help">Por encima de este importe se requieren dos PIN.</span></div>
-    </div>@if (RulesError is not null) { <div class="text-danger fs-12 mt-2" role="alert">@RulesError</div> }<div class="mt-3"><button type="submit" class="btn btn-primary" disabled="@Busy">Guardar reglas</button></div></fieldset></EditForm></div></div>
+        <div class="col-md-4"><label for="cash-rule-limit" class="form-label fs-12">Tope de descuadre antes de bandera roja</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-limit" type="number" min="0" step="0.01" class="@_fields.Css("limit", LimitProblem, _limit is not null)" @onblur="@(() => _fields.Touch("limit"))" @bind="_limit" @bind:event="oninput" /></div><FieldProblem State="_fields" Field="limit" Problem="@LimitProblem" /><span class="cash-rule-help">Las diferencias que lo superen quedan marcadas para revisión.</span></div>
+        <div class="col-md-4"><label for="cash-rule-float" class="form-label fs-12">Fondo por defecto</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-float" type="number" min="0" step="0.01" class="@_fields.Css("float", FloatProblem, _float is not null)" @onblur="@(() => _fields.Touch("float"))" @bind="_float" @bind:event="oninput" /></div><FieldProblem State="_fields" Field="float" Problem="@FloatProblem" /><span class="cash-rule-help">Quien necesite otro lo lleva en su ficha.</span></div>
+        <div class="col-md-4"><label for="cash-rule-outflow" class="form-label fs-12">Salida de efectivo sin autorización, hasta</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-outflow" type="number" min="0" step="0.01" class="@_fields.Css("outflow", OutflowProblem, _outflow is not null)" @onblur="@(() => _fields.Touch("outflow"))" @bind="_outflow" @bind:event="oninput" /></div><FieldProblem State="_fields" Field="outflow" Problem="@OutflowProblem" /><span class="cash-rule-help">Por encima de este importe se requieren dos PIN.</span></div>
+    </div>@if (RulesError is not null) { <div class="text-danger fs-12 mt-2" role="alert">@RulesError</div> }<div class="mt-3"><button type="submit" class="btn btn-primary" disabled="@(Busy || RulesProblem is not null)">Guardar reglas</button></div></fieldset></EditForm></div></div>
 </section>
 @code {
     [Parameter, EditorRequired] public CashBoxDay Day { get; set; } = default!;
@@ -68,7 +68,13 @@
     private bool IsBusy => Busy || _changingDay;
     private CashBoxDayRow? _selected;
     private string _note = "";
-    private decimal _limit, _float, _outflow;
+    private readonly FieldState _fields = new();
+    private decimal? _limit, _float, _outflow;
+    private string? NoteProblem => FieldRules.Text(_note, "Escribe la nota de gerencia.", 300);
+    private string? LimitProblem => FieldRules.Number(_limit, 0m, 1_000_000m, "Escribe el tope.");
+    private string? FloatProblem => FieldRules.Number(_float, 0m, 1_000_000m, "Escribe el fondo.");
+    private string? OutflowProblem => FieldRules.Number(_outflow, 0m, 1_000_000m, "Escribe el tope de salida.");
+    private string? RulesProblem => LimitProblem ?? FloatProblem ?? OutflowProblem;
     private CashRules? _loadedRules;
 
     private IReadOnlyList<CashBoxDayRow> Open => Day.Boxes.Where(b => b.IsOpen).ToList();
@@ -92,9 +98,9 @@
         finally { _changingDay = false; }
     }
 
-    private void Select(CashBoxDayRow box) { _selected = box; _note = ""; }
-    private Task ReviewAsync() => _selected?.FinalCutId is { } cut ? OnReview.InvokeAsync((cut, _note)) : Task.CompletedTask;
-    private Task SaveRulesAsync() => OnSaveRules.InvokeAsync(new CashRules(_limit, _outflow, _float));
+    private void Select(CashBoxDayRow box) { _selected = box; _note = ""; _fields.Clear(); }
+    private Task ReviewAsync() => _selected?.FinalCutId is { } cut && NoteProblem is null ? OnReview.InvokeAsync((cut, _note)) : Task.CompletedTask;
+    private Task SaveRulesAsync() => RulesProblem is null && _limit is { } limit && _outflow is { } outflow && _float is { } opening ? OnSaveRules.InvokeAsync(new CashRules(limit, outflow, opening)) : Task.CompletedTask;
 
     private IReadOnlyList<KpiDetail> OpenDetails => [.. Open.Take(2).Select(b => new KpiDetail(b.Holder.Name, b.OpenedAt.ToString("dd/MM HH:mm"), KpiTone.Primary))];
     private KpiTone DifferenceTone => Day.Difference == 0 ? KpiTone.Success : Day.Difference < 0 ? KpiTone.Danger : KpiTone.Warning;

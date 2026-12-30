@@ -33,7 +33,7 @@
 
                         <div class="ic-feed-field">
                             <label class="form-label fs-12" for="ic-unit">Unidad</label>
-                            <select id="ic-unit" class="form-select" value="@_unitId"
+                            <select id="ic-unit" class="@_fields.Css("unit", UnitProblem, _unitId != Guid.Empty, "form-select")" @onblur="@(() => _fields.Touch("unit"))" value="@_unitId"
                                     @onchange="e => _unitId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : Guid.Empty">
                                 <option value="@Guid.Empty">Elige una unidad…</option>
                                 @foreach (var unit in Units)
@@ -42,7 +42,7 @@
                                         @unit.UnitName — @unit.CategoryName
                                     </option>
                                 }
-                            </select>
+                            </select><FieldProblem State="_fields" Field="unit" Problem="@UnitProblem" />
                         </div>
 
                         <div class="ic-feed-field">
@@ -65,7 +65,7 @@
                         <div class="ic-feed-field">
                             <label class="form-label fs-12" for="ic-url">Dirección del calendario (.ics)</label>
                             <div class="ic-feed-url-tools">
-                                <input id="ic-url" type="url" class="form-control font-monospace fs-12"
+                                <input id="ic-url" type="url" class="@_fields.Css("url", UrlProblem, _url.Length > 0, "form-control font-monospace fs-12")" @onblur="@(() => _fields.Touch("url"))"
                                        placeholder="https://admin.booking.com/…/calendar.ics"
                                        value="@_url" @oninput="OnUrlInput" />
                                 <button type="button" class="btn btn-light"
@@ -85,6 +85,7 @@
                                 </button>
                             </div>
 
+                            <FieldProblem State="_fields" Field="url" Problem="@UrlProblem" />
                             @if (_probe is { } probe)
                             {
                                 <span class="d-block fs-11 mt-1 @(probe.Ok ? "text-success" : "text-danger")">
@@ -127,6 +128,7 @@
                     </span>
 
                     <div class="ic-feed-actions">
+                        <FormNote Problem="@(UnitProblem ?? UrlProblem)" />
                         <button type="button" class="btn btn-light" disabled="@IsBusy" @onclick="RequestCloseAsync">
                             Cancelar
                         </button>
@@ -187,7 +189,10 @@
 
     private string Title => IsEditing ? "Editar calendario" : "Conectar calendario";
 
-    private bool CanSubmit => _unitId != Guid.Empty && _url.Trim().Length > 0;
+    private readonly FieldState _fields = new();
+    private string? UnitProblem => _unitId == Guid.Empty ? "Elige la unidad." : null;
+    private string? UrlProblem => FieldRules.Text(_url, "Pega el enlace del calendario.");
+    private bool CanSubmit => UnitProblem is null && UrlProblem is null;
 
     private Task RequestCloseAsync() => IsBusy ? Task.CompletedTask : OnClose.InvokeAsync();
 
@@ -215,6 +220,7 @@
     private void Reset()
     {
         _error = null;
+        _fields.Clear();
         _probe = null;
         _probing = false;
         _saving = false;

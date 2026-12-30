@@ -1071,3 +1071,11 @@ Un pedido borrado a mano no debe hacer que el siguiente repita folio: en la base
 En `Assert.Equal("SRV-0005", ServiceOrderRules.NextCode(["SRV-0004", "SRV-raro"]));`:
 
 Un folio que no se puede leer no arrastra la cuenta al vacío.
+
+## Responsables · 29 de diciembre de 2026
+
+- El responsable vive en cada línea (`ServiceOrderLines.AssignedToUserId`), pero se asigna por área: `CareOrderRow.Responsibles` agrupa las líneas.
+- `CareAssignment.AlertsFor` arma un aviso por persona, evento `guestcare.order_assigned`. El de Housekeeping se salta las líneas que ya tienen responsable, para no avisar dos veces.
+- El pedido registrado por el equipo siempre es `Phone`; `Portal` lo escribe solo el portal.
+
+Pruebas en `tests/Services/CareAssignmentTests.cs` y `GuestOrderStoreSqlTests.cs`.

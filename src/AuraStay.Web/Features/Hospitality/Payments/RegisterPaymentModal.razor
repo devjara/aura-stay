@@ -115,7 +115,7 @@
                                     <div class="input-group">
                                         <span class="input-group-text">$</span>
                                         <input id="pg-amount" type="text" inputmode="decimal" maxlength="12" autocomplete="off"
-                                               class="form-control @(AmountError is null ? "" : "is-invalid")"
+                                               class="form-control @(AmountError is not null ? "is-invalid" : _form.Amount is null ? "" : "is-valid")"
                                                aria-invalid="@(AmountError is null ? "false" : "true")" aria-describedby="pg-amount-error"
                                                value="@_amountText"
                                                @oninput="OnAmountInput" />
@@ -155,7 +155,7 @@
                             </div>
                             @if (NeedsApproval)
                             {
-                                <CashApprovalFields @ref="_approval" Id="payment" Approvers="Approvers" Busy="_saving" Reason="Este cobro tiene fecha de otro día y necesita autorización." />
+                                <CashApprovalFields @ref="_approval" OnChanged="StateHasChanged" Id="payment" Approvers="Approvers" Busy="_saving" Reason="Este cobro tiene fecha de otro día y necesita autorización." />
                             }
                             </fieldset></section></div>
                         }
@@ -163,7 +163,7 @@
 
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-                        <button type="submit" class="btn btn-primary" disabled="@(_saving || _selected is null || _form.Amount is null || AmountError is not null || NeedsApproval && Approvers.Count == 0)">
+                        <button type="submit" class="btn btn-primary" disabled="@(_saving || _selected is null || _form.Amount is null || AmountError is not null || NeedsApproval && _approval?.Missing is not null || NeedsApproval && Approvers.Count == 0)">
                             <i class="ti ti-device-floppy me-1"></i>
                             @(_saving ? "Guardando…" : "Registrar pago")
                         </button>

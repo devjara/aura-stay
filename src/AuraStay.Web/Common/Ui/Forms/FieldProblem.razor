@@ -1,0 +1,12 @@
+@if (Problem is not null && (State is null || State.Shows(Field, Problem)))
+{
+    <div class="invalid-feedback d-block" role="alert">@Problem</div>
+}
+
+@code {
+    /// <summary>El formulario al que pertenece. Sin él, el problema se enseña siempre.</summary>
+    [Parameter] public FieldState? State { get; set; }
+
+    [Parameter] public string Field { get; set; } = "";
+    [Parameter, EditorRequired] public string? Problem { get; set; }
+}

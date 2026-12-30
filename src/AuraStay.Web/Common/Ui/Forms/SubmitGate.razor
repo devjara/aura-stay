@@ -1,0 +1,48 @@
+@using System.ComponentModel.DataAnnotations
+@implements IDisposable
+
+<FormNote Problem="@_problem" />
+@ChildContent(_problem)
+
+@code {
+    private EditContext? _form;
+    private string? _problem;
+
+    [CascadingParameter] private EditContext? Form { get; set; }
+
+    /// <summary>El botón de guardar. Recibe lo primero que falta, o <c>null</c> si el formulario está completo.</summary>
+    [Parameter, EditorRequired] public RenderFragment<string?> ChildContent { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_form, Form))
+        {
+            Dispose();
+            _form = Form;
+            if (_form is not null)
+                _form.OnFieldChanged += OnFieldChanged;
+        }
+
+        Check();
+    }
+
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs e)
+    {
+        Check();
+        StateHasChanged();
+    }
+
+    private void Check()
+    {
+        var results = new List<ValidationResult>();
+        _problem = _form is null || Validator.TryValidateObject(_form.Model, new ValidationContext(_form.Model), results, validateAllProperties: true)
+            ? null
+            : results[0].ErrorMessage;
+    }
+
+    public void Dispose()
+    {
+        if (_form is not null)
+            _form.OnFieldChanged -= OnFieldChanged;
+    }
+}

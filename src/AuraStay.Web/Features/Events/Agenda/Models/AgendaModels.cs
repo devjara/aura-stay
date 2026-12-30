@@ -17,10 +17,18 @@ public sealed record ActivityRow(
     /// <summary>La cultura de la agenda. La misma que la del dinero: es la de la casa.</summary>
     public static CultureInfo Culture { get; } = new("es-MX");
 
+    /// <summary>Cuántas personas se apuntaron ya.</summary>
+    public int Taken { get; init; }
+
     public bool HasCapacity => Capacity is > 0;
 
+    public bool IsFull => Capacity is { } cap && Taken >= cap;
+
+    /// <summary>«8 de 20 lugares», «Acceso libre» o «Acceso libre · 4 personas».</summary>
     public string CapacityLabel =>
-        Capacity is { } cap ? $"Máx. {cap} personas" : "Acceso libre";
+        Capacity is { } cap ? $"{Taken} de {cap} lugares"
+        : Taken == 0 ? "Acceso libre"
+        : $"Acceso libre · {Taken} {(Taken == 1 ? "persona" : "personas")}";
 
     public string LocationLabel =>
         string.IsNullOrWhiteSpace(Location) ? "Sin ubicación" : Location;

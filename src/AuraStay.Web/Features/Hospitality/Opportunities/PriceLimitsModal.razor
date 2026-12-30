@@ -15,11 +15,13 @@
                     <div class="row g-2">
                         <div class="col-6">
                             <label class="form-label fs-12" for="@($"min-{row.Id:N}")">Mínimo</label>
-                            <CurrencyInput id="@($"min-{row.Id:N}")" class="form-control" @bind-Value="row.Min" />
+                            <CurrencyInput id="@($"min-{row.Id:N}")" class="@(MinProblem(row) is null ? "form-control is-valid" : "form-control is-invalid")" @bind-Value="row.Min" InputValueChanged="value => row.TypedMin = value" />
+                            <FieldProblem Problem="@MinProblem(row)" />
                         </div>
                         <div class="col-6">
                             <label class="form-label fs-12" for="@($"max-{row.Id:N}")">Máximo</label>
-                            <CurrencyInput id="@($"max-{row.Id:N}")" class="form-control" @bind-Value="row.Max" />
+                            <CurrencyInput id="@($"max-{row.Id:N}")" class="@(MaxProblem(row) is null ? "form-control is-valid" : "form-control is-invalid")" @bind-Value="row.Max" InputValueChanged="value => row.TypedMax = value" />
+                            <FieldProblem Problem="@MaxProblem(row)" />
                         </div>
                     </div>
                 </fieldset>
@@ -27,7 +29,7 @@
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar límites")</button>
+            <button type="submit" class="btn btn-primary" disabled="@(_saving || HasProblem)">@(_saving ? "Guardando…" : "Guardar límites")</button>
         </div>
     </EditForm>
 </AppDialog>
@@ -41,6 +43,15 @@
 
     private List<Row> _rows = [];
     private bool _saving;
+    private bool HasProblem => _rows.Any(r => MinProblem(r) is not null || MaxProblem(r) is not null);
+
+    /// <summary>Vacío o en cero significa sin límite.</summary>
+    private static string? MinProblem(Row row) => row.TypedMin is null ? "Escribe un importe válido."
+        : row.TypedMin > row.Base ? $"No puede pasar de {Money.Format(row.Base)}." : null;
+
+    private static string? MaxProblem(Row row) => row.TypedMax is null ? "Escribe un importe válido."
+        : row.TypedMax > 0m && row.TypedMax < row.Base ? $"No puede bajar de {Money.Format(row.Base)}." : null;
+
     private string? _error;
 
     protected override void OnInitialized() => _rows = [.. Units.Select(u => new Row
@@ -49,7 +60,9 @@
         Name = u.Name,
         Base = u.BasePrice,
         Min = u.MinPrice ?? Suggest(u.BasePrice, 0.75m),
-        Max = u.MaxPrice ?? Suggest(u.BasePrice, 1.40m)
+        Max = u.MaxPrice ?? Suggest(u.BasePrice, 1.40m),
+        TypedMin = u.MinPrice ?? Suggest(u.BasePrice, 0.75m),
+        TypedMax = u.MaxPrice ?? Suggest(u.BasePrice, 1.40m)
     })];
 
     private static decimal Suggest(decimal price, decimal share)
@@ -78,5 +91,7 @@
         public decimal Base { get; init; }
         public decimal Min { get; set; }
         public decimal Max { get; set; }
+        public decimal? TypedMin { get; set; }
+        public decimal? TypedMax { get; set; }
     }
 }

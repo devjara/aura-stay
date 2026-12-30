@@ -24,10 +24,10 @@
             {
                 <form class="my-activity__explain" @onsubmit="() => SendAsync(cut.Id)" @onsubmit:preventDefault>
                     <label class="form-label" for="my-cut-note">Motivo de la diferencia</label>
-                    <textarea id="my-cut-note" class="form-control" rows="2" required maxlength="@CashCutRules.MaxNotes" disabled="@Busy" @bind="_note"></textarea>
+                    <textarea id="my-cut-note" class="@_fields.Css("note", NoteProblem, _note.Length > 0)" @onblur="@(() => _fields.Touch("note"))" rows="2" aria-required="true" maxlength="@CashCutRules.MaxNotes" disabled="@Busy" @bind="_note" @bind:event="oninput"></textarea><FieldProblem State="_fields" Field="note" Problem="@NoteProblem" />
                     <small>Se guarda una sola vez.</small>
                     @if (ExplainError is not null) { <p class="mb-0 fw-semibold" role="alert">@ExplainError</p> }
-                    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary" disabled="@Busy">@(Busy ? "Guardando…" : "Guardar explicación")</button><button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _explaining = null">Cancelar</button></div>
+                    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary" disabled="@(Busy || NoteProblem is not null)">@(Busy ? "Guardando…" : "Guardar explicación")</button><button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _explaining = null">Cancelar</button></div>
                 </form>
             }
         </section>
@@ -148,6 +148,8 @@
 
     private Guid? _explaining;
     private string _note = "";
+    private readonly FieldState _fields = new();
+    private string? NoteProblem => FieldRules.Text(_note, "Escribe el motivo.", CashCutRules.MaxNotes);
     private bool _accessOpen;
 
     private StaffCard Card => Data.Card;

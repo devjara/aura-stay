@@ -12,7 +12,7 @@
     @foreach (var order in Slice.Items)
     {
         var stay = FindStay(order.StayId);
-        <tr data-order-id="@order.Id" @key="order.Id" class="@(order.Id == HighlightedOrderId ? "bg-primary-transparent" : "")"><td><button type="button" class="btn btn-sm btn-primary-light font-monospace" @onclick="() => OnDetail.InvokeAsync(order)"><i class="ri-file-list-line me-1" aria-hidden="true"></i>@order.Code</button><span class="d-block fs-11 text-muted mt-1">@order.CreatedAt.ToLocalTime().ToString("HH:mm") · @CareLabels.Relative(order.CreatedAt)</span>@if (order.ScheduledAt is { } scheduled) { <span class="badge bg-info-transparent mt-1">Programado @scheduled.ToLocalTime().ToString("dd/MM HH:mm")</span> }</td><td><strong>@stay?.Unit</strong><span class="d-block fs-12">@stay?.Guest</span><span class="fs-11 text-muted">@stay?.BookingCode</span></td><td class="care-order-description"><div class="d-flex gap-1 flex-wrap mb-1">@foreach (var category in order.Lines.Select(x => x.Category).Distinct()) { <CategoryChip Label="category" /> }</div><span class="fs-12">@order.Summary</span><span class="d-block fs-11 text-muted">@order.Areas</span></td><td><span class="badge bg-@(order.Channel == CareChannel.Portal ? "primary" : "info")-transparent"><i class="@(order.Channel == CareChannel.Portal ? "ri-chat-3-line" : "ri-phone-line") me-1" aria-hidden="true"></i>@CareLabels.Channel(order.Channel)</span></td><td><strong>@Money.Format(order.Total)</strong><div class="mt-1"><CareFinancialStatus Order="order" /></div></td><td><span class="badge rounded-pill bg-@CareLabels.StateColor(order.State)-transparent">@CareLabels.State(order.State)</span></td><td><RowActions MenuLabel="@($"Acciones de {order.Code}")" Actions="@Actions(order)" /></td></tr>
+        <tr data-order-id="@order.Id" @key="order.Id" class="@(order.Id == HighlightedOrderId ? "bg-primary-transparent" : "")"><td><button type="button" class="btn btn-sm btn-primary-light font-monospace" @onclick="() => OnDetail.InvokeAsync(order)"><i class="ri-file-list-line me-1" aria-hidden="true"></i>@order.Code</button><span class="d-block fs-11 text-muted mt-1">@order.CreatedAt.ToLocalTime().ToString("HH:mm") · @CareLabels.Relative(order.CreatedAt)</span>@if (order.ScheduledAt is { } scheduled) { <span class="badge bg-info-transparent mt-1">Programado @scheduled.ToLocalTime().ToString("dd/MM HH:mm")</span> }</td><td><strong>@stay?.Unit</strong><span class="d-block fs-12">@stay?.Guest</span><span class="fs-11 text-muted">@stay?.BookingCode</span></td><td class="care-order-description"><div class="d-flex gap-1 flex-wrap mb-1">@foreach (var category in order.Lines.Select(x => x.Category).Distinct()) { <CategoryChip Label="category" /> }</div><span class="fs-12">@order.Summary</span><span class="d-block fs-11 text-muted">@Responsibles(order)</span></td><td><span class="badge bg-@(order.Channel == CareChannel.Portal ? "primary" : "info")-transparent"><i class="@(order.Channel == CareChannel.Portal ? "ri-chat-3-line" : "ri-phone-line") me-1" aria-hidden="true"></i>@CareLabels.Channel(order.Channel)</span></td><td><strong>@Money.Format(order.Total)</strong><div class="mt-1"><CareFinancialStatus Order="order" /></div></td><td><span class="badge rounded-pill bg-@CareLabels.StateColor(order.State)-transparent">@CareLabels.State(order.State)</span></td><td><RowActions MenuLabel="@($"Acciones de {order.Code}")" Actions="@Actions(order)" /></td></tr>
     }
     </tbody></table></div>
     @if (Snapshot.Orders.Count == 0)
@@ -36,6 +36,7 @@ else
 @code {
     [Parameter, EditorRequired] public CareSnapshot Snapshot { get; set; } = default!;
     [Parameter] public IReadOnlyList<InHouseStay> Stays { get; set; } = [];
+    [Parameter] public IReadOnlyList<CareStaff> Staff { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
     [Parameter] public Guid? BusyOrderId { get; set; }
     [Parameter] public Guid? HighlightedOrderId { get; set; }
@@ -55,6 +56,11 @@ else
     [Parameter] public EventCallback<CareOrderRow> OnTicket { get; set; }
     [Parameter] public EventCallback<CareOrderRow> OnDetail { get; set; }
     private CareFilter _filter = new();
+
+    /// <summary>«Spa: Valeria Sosa · Limpieza: sin asignar».</summary>
+    private string Responsibles(CareOrderRow order) => string.Join(" · ", order.Responsibles.Select(x =>
+        $"{x.Area}: {(x.UserId is { } id ? Staff.FirstOrDefault(s => s.Id == id)?.Name ?? "asignado" : "sin asignar")}"));
+
     private IEnumerable<string> CategoryNames => Snapshot.Catalog.Select(x => x.Category.Name)
         .Concat(Snapshot.Orders.SelectMany(x => x.Lines).Select(x => x.Category.Name)).Prepend(CareFood.Category.Name).Distinct();
     private bool _board;

@@ -10,9 +10,8 @@
         <section class="email-settings-section" aria-labelledby="email-sender-heading"><h3 id="email-sender-heading">01 · Quién escribe</h3>
             <form @onsubmit="SaveSenderAsync" @onsubmit:preventDefault><fieldset disabled="@(!CanEdit || Busy)">
                 <label for="property-email-name">Nombre del remitente</label><input id="property-email-name" class="form-control" maxlength="100" @bind="_name" @bind:event="oninput" aria-describedby="property-email-name-help" /><p id="property-email-name-help" class="text-muted">Vacío usa el nombre del alojamiento.</p>
-                <label for="property-email-reply">Recibir respuestas en</label><input id="property-email-reply" class="form-control" type="email" maxlength="254" @bind="_reply" @bind:event="oninput" placeholder="reservas@tualojamiento.com" /><p class="text-muted">Los destinatarios responderán a esta dirección. Es opcional.</p>
-                <label for="property-email-local">Dirección con tu dominio · antes de la arroba</label><input id="property-email-local" class="form-control" maxlength="64" @bind="_local" @bind:event="oninput" aria-describedby="property-email-local-help" /><p id="property-email-local-help" class="text-muted">Por ejemplo, reservas. Se utiliza cuando tu dominio esté verificado.</p>
-                @if (!SenderValid) { <p class="text-danger" role="status">Revisa el correo de respuesta y la dirección antes de la arroba.</p> }
+                <label for="property-email-reply">Recibir respuestas en</label><input id="property-email-reply" class="@_fields.Css("reply", ReplyProblem, _reply.Length > 0)" @onblur="@(() => _fields.Touch("reply"))" type="email" maxlength="254" @bind="_reply" @bind:event="oninput" placeholder="reservas@tualojamiento.com" /><FieldProblem State="_fields" Field="reply" Problem="@ReplyProblem" /><p class="text-muted">Los destinatarios responderán a esta dirección. Es opcional.</p>
+                <label for="property-email-local">Dirección con tu dominio · antes de la arroba</label><input id="property-email-local" class="@_fields.Css("local", LocalProblem, _local.Length > 0)" @onblur="@(() => _fields.Touch("local"))" maxlength="64" @bind="_local" @bind:event="oninput" aria-describedby="property-email-local-help" /><FieldProblem State="_fields" Field="local" Problem="@LocalProblem" /><p id="property-email-local-help" class="text-muted">Por ejemplo, reservas. Se utiliza cuando tu dominio esté verificado.</p>
                 @if (CanEdit) { <button type="submit" class="btn btn-primary" disabled="@(!SenderValid || !SenderChanged)">Guardar remitente</button> }
             </fieldset></form>
         </section>
@@ -40,7 +39,7 @@
             }
             else
             {
-                <form @onsubmit="ConnectAsync" @onsubmit:preventDefault><fieldset disabled="@(!CanEdit || Busy || !View.SendsForReal)"><label for="property-email-domain">Dominio propio</label><input id="property-email-domain" class="form-control" maxlength="253" @bind="_domain" @bind:event="oninput" placeholder="tualojamiento.com" /><p class="text-muted">Escribe solo el dominio, sin una dirección de correo.</p>@if (CanEdit) { <button type="submit" class="btn btn-primary" disabled="@(!DomainValid)">Conectar dominio</button> }</fieldset></form>
+                <form @onsubmit="ConnectAsync" @onsubmit:preventDefault><fieldset disabled="@(!CanEdit || Busy || !View.SendsForReal)"><label for="property-email-domain">Dominio propio</label><input id="property-email-domain" class="@_fields.Css("domain", DomainProblem, _domain.Length > 0)" @onblur="@(() => _fields.Touch("domain"))" maxlength="253" @bind="_domain" @bind:event="oninput" placeholder="tualojamiento.com" /><FieldProblem State="_fields" Field="domain" Problem="@DomainProblem" /><p class="text-muted">Escribe solo el dominio, sin una dirección de correo.</p>@if (CanEdit) { <button type="submit" class="btn btn-primary" disabled="@(!DomainValid)">Conectar dominio</button> }</fieldset></form>
             }
         </section>
     </div>
@@ -56,7 +55,11 @@
     private PropertyEmailView? _loaded;
     private string _name = "", _reply = "", _local = "reservas", _domain = "";
     private bool _confirmRemoval;
-    private bool SenderValid => _name.Trim().Length <= 100 && (string.IsNullOrWhiteSpace(_reply) || new AuraStay.Web.Common.Validation.EmailAttribute().IsValid(_reply.Trim())) && EmailSenderRules.IsValidLocalPart(_local.Trim().ToLowerInvariant());
+    private readonly FieldState _fields = new();
+    private string? ReplyProblem => string.IsNullOrWhiteSpace(_reply) ? null : FieldRules.Email(_reply);
+    private string? LocalProblem => EmailSenderRules.IsValidLocalPart(_local.Trim().ToLowerInvariant()) ? null : "Usa letras, números, puntos o guiones, sin la arroba.";
+    private string? DomainProblem => DomainValid ? null : "Escribe un dominio como tualojamiento.com.";
+    private bool SenderValid => _name.Trim().Length <= 100 && ReplyProblem is null && LocalProblem is null;
     private bool SenderChanged => _name != (View.SenderName ?? "") || _reply != (View.ReplyTo ?? "") || _local != View.CustomLocalPart;
     private bool DomainValid => EmailSenderRules.NormalizeDomain(_domain, "") is not null;
     private string DomainLabel => View.DomainStatus switch { EmailDomainStatus.Verified => "Verificado", EmailDomainStatus.Failed => "Requiere atención", _ => "Pendiente de verificar" };

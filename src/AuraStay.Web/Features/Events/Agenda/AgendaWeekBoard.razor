@@ -38,7 +38,7 @@
                                     <span class="agenda-act-top"><span class="agenda-act-time">@row.TimeLabel</span><span class="agenda-dot" data-published="@(row.IsPublished ? "true" : "false")" aria-hidden="true"></span></span>
                                     <span class="agenda-act-title">@row.Title</span>
                                     <span class="agenda-act-place"><i class="ti ti-map-pin" aria-hidden="true"></i>@row.LocationLabel</span>
-                                    <span class="agenda-act-chip" data-capacity="@(row.HasCapacity ? "true" : "false")">@(row.HasCapacity ? $"{row.Capacity} plazas" : "Acceso libre")</span>
+                                    <span class="agenda-act-chip" data-capacity="@(row.HasCapacity ? "true" : "false")">@(row.IsFull ? $"Completa · {row.Capacity} lugares" : row.CapacityLabel)</span>
                                 </button>
                             }
                         }
@@ -86,5 +86,5 @@
         day.ToString("dddd d 'de' MMMM", ActivityRow.Culture);
 
     private static string AriaLabel(ActivityRow row) =>
-        $"{row.TimeLabel}, {row.Title}, {row.LocationLabel}, {(row.HasCapacity ? $"{row.Capacity} plazas" : "acceso libre")}, {(row.IsPublished ? "publicada" : "borrador")}. Abrir para editar.";
+        $"{row.TimeLabel}, {row.Title}, {row.LocationLabel}, {row.CapacityLabel}, {(row.IsPublished ? "publicada" : "borrador")}. Abrir para editar.";
 }

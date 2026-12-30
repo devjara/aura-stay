@@ -234,6 +234,7 @@ builder.Services.AddScoped<StaffGoalStore>();
 builder.Services.AddScoped<StaffGoalService>();
 builder.Services.AddTransient<TeamGoalsState>();
 builder.Services.AddScoped<AgendaService>();
+builder.Services.AddScoped<ActivitySignupService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<EventPlanService>();
 builder.Services.AddScoped<IcalSyncService>();

@@ -15,7 +15,7 @@
                     <section class="property-editor-section" aria-labelledby="lost-object-heading">
                         <div class="property-editor-section-heading"><i class="ri-briefcase-line" aria-hidden="true"></i><h3 id="lost-object-heading">Identifica el objeto</h3></div>
                         <div class="property-editor-fields">
-                            <div><label for="lost-description" class="form-label">Descripción corta <span>Obligatoria</span></label><input id="lost-description" class="form-control" maxlength="120" required placeholder="Ej. Lentes negros con estuche azul" @bind="Draft.Description" /></div>
+                            <div><label for="lost-description" class="form-label">Descripción corta <span>Obligatoria</span></label><input id="lost-description" class="@_fields.Css("description", DescriptionProblem, Draft.Description.Length > 0)" @onblur="@(() => _fields.Touch("description"))" maxlength="120" aria-required="true" placeholder="Ej. Lentes negros con estuche azul" @bind="Draft.Description" @bind:event="oninput" /><FieldProblem State="_fields" Field="description" Problem="@DescriptionProblem" /></div>
                             <div><CategoryFields Id="lost" Catalog="CategoryCatalog.LostItems" Options="Categories" CategoryId="Draft.Category.Id" SubcategoryId="Draft.Category.SubcategoryId" OnPick="PickCategory" /></div>
                             <div class="lost-photo-upload">
                                 <div class="property-editor-photo-heading">
@@ -37,7 +37,7 @@
                                 <div><label for="lost-place-type" class="form-label">Tipo de lugar</label><select id="lost-place-type" class="form-select" value="@(Draft.CommonArea ? "common" : "unit")" @onchange="ChangePlaceType"><option value="unit">Unidad de alojamiento</option><option value="common">Área común</option></select></div>
                                 <div><label for="lost-location" class="form-label">Lugar del hallazgo</label><select id="lost-location" class="form-select" @bind="Draft.Location" @bind:after="ClearStay">@foreach (var place in Draft.CommonArea ? PropertyOptions.Areas : Units) { <option>@place</option> }</select></div>
                             </div>
-                            <div><label for="lost-staff" class="form-label">Encontrado por <span>Obligatorio</span></label><input id="lost-staff" class="form-control" maxlength="80" required placeholder="Nombre de quien encontró el objeto" @bind="Draft.FoundBy" /></div>
+                            <div><label for="lost-staff" class="form-label">Encontrado por <span>Obligatorio</span></label><input id="lost-staff" class="@_fields.Css("staff", StaffProblem, Draft.FoundBy.Length > 0)" @onblur="@(() => _fields.Touch("staff"))" maxlength="80" aria-required="true" placeholder="Nombre de quien encontró el objeto" @bind="Draft.FoundBy" @bind:event="oninput" /><FieldProblem State="_fields" Field="staff" Problem="@StaffProblem" /></div>
                             <div class="property-editor-datetime">
                                 <div class="property-editor-date"><label for="lost-found-date-display" class="form-label">Fecha del hallazgo</label><AppDatePicker Id="lost-found-date" Label="Fecha del hallazgo" Value="@DateOnly.FromDateTime(Draft.FoundAt)" Max="@DateOnly.FromDateTime(DateTime.Now)" ValueChanged="SetFoundDate" /></div>
                                 <div><span class="form-label d-block" id="lost-time-label">Hora del hallazgo</span><div class="property-editor-time" role="group" aria-labelledby="lost-time-label">
@@ -54,7 +54,7 @@
                         <div class="form-check form-switch"><input id="lost-link" type="checkbox" class="form-check-input" @bind="_linkStay" @bind:after="ToggleStay" /><label for="lost-link" class="form-check-label">Vincular a reserva / huésped reciente</label></div>
                         @if (_linkStay)
                         {
-                            <div class="mt-3"><label for="lost-stay" class="form-label">Estancias recientes @(Draft.CommonArea ? "" : $"en {Draft.Location}")</label><select id="lost-stay" class="form-select" value="@Draft.StayCode" @onchange="SelectStay"><option value="">Selecciona una estancia</option>@foreach (var stay in Stays.Where(x => Draft.CommonArea || x.Unit == Draft.Location)) { <option value="@stay.Code">@stay.Guest · @stay.Code · @stay.Unit</option> }</select>@if (Draft.GuestName is not null) { <div class="property-editor-contact mt-3">@Draft.GuestName<br />@Draft.Email<br />@Draft.Phone</div> }</div>
+                            <div class="mt-3"><label for="lost-stay" class="form-label">Estancias recientes @(Draft.CommonArea ? "" : $"en {Draft.Location}")</label><select id="lost-stay" class="@_fields.Css("stay", StayProblem, Draft.StayCode is not null, "form-select")" @onblur="@(() => _fields.Touch("stay"))" value="@Draft.StayCode" @onchange="SelectStay"><option value="">Selecciona una estancia</option>@foreach (var stay in Stays.Where(x => Draft.CommonArea || x.Unit == Draft.Location)) { <option value="@stay.Code">@stay.Guest · @stay.Code · @stay.Unit</option> }</select><FieldProblem State="_fields" Field="stay" Problem="@StayProblem" />@if (Draft.GuestName is not null) { <div class="property-editor-contact mt-3">@Draft.GuestName<br />@Draft.Email<br />@Draft.Phone</div> }</div>
                         }
                     </section>
                 </div>
@@ -62,7 +62,7 @@
                     <section class="property-editor-section" aria-labelledby="lost-storage-heading">
                         <div class="property-editor-section-heading"><i class="ri-archive-line" aria-hidden="true"></i><h3 id="lost-storage-heading">Resguardo</h3></div>
                         <div class="property-editor-fields">
-                            <div><label for="lost-storage" class="form-label">Ubicación en almacén <span>Obligatoria</span></label><input id="lost-storage" class="form-control" required maxlength="120" readonly="Draft.HighValue" @bind="Draft.Storage" />@if (Draft.HighValue) { <p class="property-editor-help mt-2 mb-0">Por su alto valor, el objeto se guarda en caja fuerte.</p> }</div>
+                            <div><label for="lost-storage" class="form-label">Ubicación en almacén <span>Obligatoria</span></label><input id="lost-storage" class="@_fields.Css("storage", StorageProblem, Draft.Storage.Length > 0)" @onblur="@(() => _fields.Touch("storage"))" aria-required="true" maxlength="120" readonly="Draft.HighValue" @bind="Draft.Storage" @bind:event="oninput" /><FieldProblem State="_fields" Field="storage" Problem="@StorageProblem" />@if (Draft.HighValue) { <p class="property-editor-help mt-2 mb-0">Por su alto valor, el objeto se guarda en caja fuerte.</p> }</div>
                             <div><label for="lost-retention" class="form-label">Plazo de resguardo</label><select id="lost-retention" class="form-select" @bind="Draft.RetentionDays">@foreach (var days in LostPropertyRules.RetentionOptions) { <option value="@days">@days días</option> }</select></div>
                             <div class="property-editor-deadline" role="status"><span>Fecha límite de resguardo</span><strong>@Draft.Deadline.ToString("dd/MM/yyyy")</strong><span>@Draft.Deadline.ToString("HH:mm") h</span></div>
                             <p class="property-editor-help mb-0">El plazo se cuenta desde la fecha y hora del hallazgo.</p>
@@ -74,8 +74,8 @@
         </EditForm>
     </ChildContent>
     <Footer>
-        <span class="property-editor-footer-note">Registra el hallazgo antes de notificar al huésped.</span>
-        <div class="property-editor-actions"><button type="button" class="btn btn-light" disabled="@_saving" @onclick="OnClose">Cancelar</button><button type="submit" form="lost-editor-form" class="btn btn-primary" disabled="@(_saving || _uploading || FoundAtError is not null)">@if (_saving) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }Guardar objeto</button></div>
+        <span class="property-editor-footer-note" role="status">@(Missing ?? "Registra el hallazgo antes de notificar al huésped.")</span>
+        <div class="property-editor-actions"><button type="button" class="btn btn-light" disabled="@_saving" @onclick="OnClose">Cancelar</button><button type="submit" form="lost-editor-form" class="btn btn-primary" disabled="@(_saving || _uploading || Missing is not null)">@if (_saving) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }Guardar objeto</button></div>
     </Footer>
 </PropertyDialog>
 </div>
@@ -92,6 +92,12 @@
     [Parameter] public EventCallback<LostPropertyCard> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     private bool _linkStay;
+    private readonly FieldState _fields = new();
+    private string? DescriptionProblem => FieldRules.Text(Draft.Description, "Describe el objeto.", 120);
+    private string? StaffProblem => FieldRules.Text(Draft.FoundBy, "Escribe quién lo encontró.", 80);
+    private string? StorageProblem => FieldRules.Text(Draft.Storage, "Escribe dónde se guarda.", 120);
+    private string? StayProblem => _linkStay && Draft.StayCode is null ? "Elige una estancia o apaga el vínculo." : null;
+    private string? Missing => DescriptionProblem ?? StaffProblem ?? FoundAtError ?? StayProblem ?? StorageProblem ?? FieldRules.Explain(() => LostPropertyRules.Normalize(Draft, Units, DateTime.Now));
     private string? _error;
     private bool _saving;
     private bool _uploading;

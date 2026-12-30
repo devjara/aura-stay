@@ -208,13 +208,13 @@ public sealed class NotificationCenterService(
         return new Reader(id, since ?? DateTime.MinValue);
     }
 
-    /// <summary>Los avisos del panel. Acotados, los dirigidos a otra persona no salen. Sin acotar, el pedido de Housekeeping no sale: es el mismo que ya cuenta Atención al huésped. Con <paramref name="without"/>, tampoco salen esos ni el platillo listo de otra persona.</summary>
+    /// <summary>Los avisos del panel. Acotados, los dirigidos a otra persona no salen. Sin acotar, el pedido de Housekeeping no sale: es el mismo que ya cuenta Atención al huésped. Con <paramref name="without"/>, tampoco salen esos, ni el platillo listo o el pedido asignado de otra persona.</summary>
     private static IQueryable<E.Notification> InApp(AppDbContext db, IReadOnlyCollection<string>? events, Guid readerId, IReadOnlyCollection<string>? without = null)
     {
         var rows = db.Notifications.Where(n => n.Channel == NotifyChannel.InApp);
 
         if (events is null && without is not null)
-            rows = rows.Where(n => !without.Contains(n.EventType) && (n.EventType != TableAlerts.OrderReady || n.TargetUserId == null || n.TargetUserId == readerId));
+            rows = rows.Where(n => !without.Contains(n.EventType) && ((n.EventType != TableAlerts.OrderReady && n.EventType != GuestCareAlerts.AssignedEvent) || n.TargetUserId == null || n.TargetUserId == readerId));
 
         return events is null ? rows.Where(n => n.EventType != HousekeepingOrders.Event) : rows.Where(n => events.Contains(n.EventType) && (n.TargetUserId == null || n.TargetUserId == readerId));
     }
@@ -587,7 +587,7 @@ public sealed class NotificationCenterService(
         IReadOnlyList<E.Notification> rows, CancellationToken ct)
     {
         var codes = rows
-            .Where(r => r.EventType == GuestCareAlerts.ServiceEvent && !string.IsNullOrEmpty(r.ReferenceCode))
+            .Where(r => (r.EventType == GuestCareAlerts.ServiceEvent || r.EventType == GuestCareAlerts.AssignedEvent) && !string.IsNullOrEmpty(r.ReferenceCode))
             .Select(r => r.ReferenceCode!)
             .Distinct()
             .ToArray();

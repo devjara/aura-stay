@@ -18,6 +18,7 @@
 
                 <EditForm Model="_draft" OnValidSubmit="SubmitAsync" FormName="unit-editor" class="frontend-modal-form">
                     <DataAnnotationsValidator />
+                    <FieldColors />
 
                     <div class="un-tabs"><AppTabs TValue="UnitTab" Id="unit-tabs" Label="Datos de la unidad" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" Disabled="@(_saving || _addingAmenity)" /></div>
 
@@ -35,7 +36,7 @@
                             <div class="un-general-layout">
 <section class="un-section un-identity"><div class="un-section-heading"><span class="un-section-icon" aria-hidden="true"><i class="ti ti-home-edit"></i></span><div><h3>Ficha de la unidad</h3><p>Identifica el alojamiento y describe lo que ofrece.</p></div></div><div class="un-field-grid"><div class="un-field">
                                     <label class="form-label fs-12" for="un-name">Nombre de la unidad</label>
-                                    <TextField id="un-name" class="form-control" MaxChars="150"
+                                    <TextField id="un-name" UpdateOnInput="true" class="form-control" MaxChars="150"
                                                Placeholder="Cabaña Marea"
                                                AriaLabel="Nombre de la unidad"
                                                Value="@_draft.Name"
@@ -271,8 +272,9 @@
                         <button type="button" class="btn btn-light" disabled="@(_saving || _addingAmenity)" @onclick="OnClose">
                             Cancelar
                         </button>
-                        <button type="submit" class="btn btn-primary d-inline-flex align-items-center"
-                                disabled="@(_saving || _addingAmenity)">
+                        <SubmitGate Context="missing">
+<button type="submit" class="btn btn-primary d-inline-flex align-items-center"
+                                disabled="@(_saving || _addingAmenity || missing is not null)">
                             @if (_saving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -283,6 +285,7 @@
                             }
                             @(IsEditing ? "Guardar cambios" : "Crear unidad")
                         </button>
+</SubmitGate>
                     </div>
                 </EditForm>
             </div>

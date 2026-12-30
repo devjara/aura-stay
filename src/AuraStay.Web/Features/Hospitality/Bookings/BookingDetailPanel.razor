@@ -353,6 +353,7 @@
                     {
                         <EditForm Model="_paymentDraft" OnValidSubmit="SubmitPaymentAsync" FormName="register-payment">
                             <DataAnnotationsValidator />
+                    <FieldColors />
 
                             <div class="mb-2">
                                 <label class="form-label fs-12" for="payment-amount">Importe</label>
@@ -380,7 +381,9 @@
                             </div>
 
                             <div class="btn-list">
-                                <button type="submit" class="btn btn-sm btn-primary">Guardar pago</button>
+                                <SubmitGate Context="missing">
+<button type="submit" class="btn btn-sm btn-primary" disabled="@(missing is not null)">Guardar pago</button>
+</SubmitGate>
                                 <button type="button" class="btn btn-sm btn-light" @onclick="CancelPaymentForm">
                                     Cancelar
                                 </button>

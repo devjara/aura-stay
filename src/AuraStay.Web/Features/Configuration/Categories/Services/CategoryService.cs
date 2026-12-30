@@ -11,7 +11,7 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Configuration.Categories.Services;
 
 /// <summary>
-/// Las categorías y subcategorías de los seis catálogos (<c>core.Categories</c> y <c>core.Subcategories</c>).
+/// Las categorías y subcategorías de los siete catálogos (<c>core.Categories</c> y <c>core.Subcategories</c>).
 /// </summary>
 public sealed class CategoryService(
     IDbContextFactory<AppDbContext> dbFactory,
@@ -201,6 +201,7 @@ public sealed class CategoryService(
         CategoryCatalog.MealServices => (withDeleted ? db.Restaurants.IgnoreQueryFilters() : db.Restaurants)
             .SelectMany(r => r.Schedules).Select(s => new { s.RestaurantId, s.CategoryId }).Distinct().Select(s => s.CategoryId),
         CategoryCatalog.Services => db.ServiceCatalogItems.Select(x => x.CategoryId),
+        CategoryCatalog.ServiceAreas => db.ServiceCatalogItems.Where(x => x.AreaId != null).Select(x => x.AreaId!.Value),
         CategoryCatalog.Supplies => db.SupplyItems.Select(x => x.CategoryId),
         _ => db.LostItems.Select(x => x.CategoryId)
     };
@@ -239,6 +240,8 @@ public sealed class CategoryService(
         CategoryCatalog.MealServices => ReassignShiftsAsync(db, from, to.Id, ct),
         CategoryCatalog.Services => db.ServiceCatalogItems.Where(x => x.CategoryId == from)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.CategoryId, to.Id).SetProperty(x => x.SubcategoryId, to.SubcategoryId), ct),
+        CategoryCatalog.ServiceAreas => db.ServiceCatalogItems.Where(x => x.AreaId == from)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AreaId, to.Id).SetProperty(x => x.Area, to.Name), ct),
         CategoryCatalog.Supplies => db.SupplyItems.Where(x => x.CategoryId == from)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.CategoryId, to.Id).SetProperty(x => x.SubcategoryId, to.SubcategoryId), ct),
         _ => db.LostItems.Where(x => x.CategoryId == from)

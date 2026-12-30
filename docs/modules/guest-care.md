@@ -75,3 +75,11 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [Notas técnicas del código](../technical/modules/guest-care.md)
 
 [Volver al índice](README.md)
+
+## Registrar pedido y responsables · 29 de diciembre de 2026
+
+- **Un solo botón.** «Registrar pedido / llamada» y «Cargar servicio» hacían lo mismo. Queda «Registrar pedido», para lo que se pide por teléfono o en recepción.
+- **Lo pedido por teléfono no entra al chat** ni aparece en el portal como mensaje. En el chat quedan solo los pedidos que el huésped hizo desde su portal.
+- **Responsable por área:** al registrar, o después en el detalle, se elige quién se hace cargo de cada área. Puede quedar sin asignar.
+- A esa persona le llega un aviso con su parte, aunque su perfil no abra Atención al huésped. Quien se asigna a sí mismo no se avisa.
+- Entregado o cancelado, el responsable ya no cambia.

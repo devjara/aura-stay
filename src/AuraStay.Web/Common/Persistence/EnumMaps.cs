@@ -168,7 +168,8 @@ public static class EnumMaps
         (Domain.CategoryCatalog.Services, "services"),
         (Domain.CategoryCatalog.Supplies, "supplies"),
         (Domain.CategoryCatalog.LostItems, "lost_items"),
-        (Domain.CategoryCatalog.MealServices, "meal_services"));
+        (Domain.CategoryCatalog.MealServices, "meal_services"),
+        (Domain.CategoryCatalog.ServiceAreas, "service_areas"));
 
     public static readonly ValueConverter<CategoryTone, string> CategoryTone = For(
         (Domain.CategoryTone.Blue, "blue"),

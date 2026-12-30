@@ -1,0 +1,9 @@
+@if (Problem is not null)
+{
+    <span class="text-muted fs-12 me-auto text-start" role="status">@Problem</span>
+}
+
+@code {
+    /// <summary>Lo primero que falta para poder guardar.</summary>
+    [Parameter, EditorRequired] public string? Problem { get; set; }
+}

@@ -1,6 +1,7 @@
 using AuraStay.Web.Features.Automation;
 using AuraStay.Web.Features.Notifications.Center.Models;
 using AuraStay.Web.Features.Restaurant.TableService.Services;
+using AuraStay.Web.Features.Services.GuestCare.Chat;
 
 namespace AuraStay.Web.Features.Notifications.Center.Services;
 
@@ -19,7 +20,7 @@ public sealed record EventDefinition(
     string SampleJson);
 
 /// <summary>
-/// Los veinticinco eventos que puede emitir AuraStay.
+/// Los veintiséis eventos que puede emitir AuraStay.
 /// </summary>
 public static class NotificationCatalog
 {
@@ -46,6 +47,7 @@ public static class NotificationCatalog
 
         Define("guestcare.message_received", "Mensaje nuevo del huésped", "Atención al huésped", "Atención al huésped", "/services/guest-care", "AUR-2026-0010", true, false, false, new { bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" }),
         Define("guestcare.service_requested", "Servicio pedido desde el portal", "Atención al huésped", "Atención al huésped", "/services/guest-care", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" }),
+        Define(GuestCareAlerts.AssignedEvent, "Pedido asignado a su responsable", "Atención al huésped", "Atención al huésped", "/services/guest-care", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", unit = "Cabaña Marea", area = "Spa", items = "1× Masaje relajante" }),
         Define("ops.housekeeping_requested", "Pedido del huésped para Housekeeping", "Atención al huésped", "Housekeeping", "/hospitality/units", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", unit = "Cabaña Marea", items = "2× Toallas" }),
         Define("ops.supply_low", "Insumo agotado o en mínimo", "Operación & iCal", "Insumos", "/hospitality/supplies", "INS-004", true, false, false, new { sku = "INS-004", name = "Shampoo amenidad", stock = 0, minimum = 12, unit = "pzas" }),
 

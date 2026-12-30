@@ -145,7 +145,7 @@
                 </fieldset>
                 <h3 class="cms-create-step"><span>02</span>Identificación e idioma</h3>
                 <div class="cms-create-identity">
-                <div class="cms-field"><label for="cms-create-name">Nombre visible en panel</label><input id="cms-create-name" class="form-control" maxlength="80" required @bind="_newName" @bind:event="oninput" placeholder="Ej. Portada de bienvenida" aria-describedby="cms-create-name-help" /><small id="cms-create-name-help">Este nombre solo lo verá tu equipo.</small></div>
+                <div class="cms-field"><label for="cms-create-name">Nombre visible en panel</label><input id="cms-create-name" class="@_fields.Css("name", NewNameProblem, _newName.Length > 0)" @onblur="@(() => _fields.Touch("name"))" maxlength="80" aria-required="true" @bind="_newName" @bind:event="oninput" placeholder="Ej. Portada de bienvenida" aria-describedby="cms-create-name-help" /><FieldProblem State="_fields" Field="name" Problem="@NewNameProblem" /><small id="cms-create-name-help">Este nombre solo lo verá tu equipo.</small></div>
                 <div class="cms-field"><label for="cms-create-language">Idioma inicial</label><select id="cms-create-language" class="form-select" @bind="_newLanguage"><option value="es">Español (ES)</option><option value="en">Inglés (EN)</option></select></div>
                 </div>
                 <div class="form-check cms-create-publish"><input type="checkbox" class="form-check-input" id="cms-create-publish" @bind="_newPublish" aria-describedby="cms-create-publish-help" /><label for="cms-create-publish" class="form-check-label">Publicar al completar y guardar el contenido</label><small id="cms-create-publish-help">Si lo dejas desmarcado, se guardará como borrador.</small></div>
@@ -164,7 +164,7 @@
                 <p class="cms-create-protection"><i class="ri-shield-check-line" aria-hidden="true"></i>La estructura de Áurea está protegida.</p>
             </aside>
             </div>
-            <div class="modal-footer cms-create-footer"><p>Siguiente: completa textos e imágenes.</p><div><button type="button" class="btn btn-light border" @onclick="CloseCreate">Cancelar</button><button type="submit" class="btn btn-primary">Crear y editar contenido<i class="ri-arrow-right-line" aria-hidden="true"></i></button></div></div>
+            <div class="modal-footer cms-create-footer"><p role="status">@(NewNameProblem ?? "Siguiente: completa textos e imágenes.")</p><div><button type="button" class="btn btn-light border" @onclick="CloseCreate">Cancelar</button><button type="submit" class="btn btn-primary" disabled="@(NewNameProblem is not null)">Crear y editar contenido<i class="ri-arrow-right-line" aria-hidden="true"></i></button></div></div>
         </form>
     </div></div></div>
 }
@@ -190,6 +190,8 @@
     private bool _newPublish;
     private bool _moreCreateKinds;
     private string? _createError;
+    private readonly FieldState _fields = new();
+    private string? NewNameProblem => FieldRules.Text(_newName, "Escribe el nombre de la sección.", 80);
     private IJSObjectReference? _module;
     private string? _syncedDialog;
     private string ActiveLanguage => _filter.Language == "missing" ? "es" : _filter.Language;
@@ -245,7 +247,7 @@
     private void OpenDelete(SectionBlock block) { if (_canEdit && !block.IsProtected) { _deleting = block; } }
     private void CloseDelete() => _deleting = null;
     private async Task ConfirmDelete() { if (!_canEdit || _deleting is null) return; var result = await Store.DeleteAsync(_deleting.Id); CloseDelete(); await Reload(); ShowToast(result); }
-    private void OpenCreate() { if (!_canEdit) return; _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = _all.Count == 0 ? "hero" : "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _moreCreateKinds = false; _createError = null; _creating = true; }
+    private void OpenCreate() { if (!_canEdit) return; _fields.Clear(); _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = _all.Count == 0 ? "hero" : "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _moreCreateKinds = false; _createError = null; _creating = true; }
     private void OpenFirstSection() { OpenCreate(); _newPage = "home"; _newKind = "hero"; }
     private void SelectCreateKind(string kind) { _newKind = kind; _moreCreateKinds = false; }
     private string CreatePreviewHelp => _newKind switch
