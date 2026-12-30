@@ -32,18 +32,18 @@
                 }
                 else
                 {
-                    <div class="row g-3 mb-3"><div class="col-md-8"><label class="form-label" for="goal-title">Nombre de la meta</label><input id="goal-title" class="form-control" required maxlength="120" @bind="Draft.Title" /></div><div class="col-md-4"><label class="form-label" for="goal-unit">Unidad</label><select id="goal-unit" class="form-select" @bind="Draft.Unit" @bind:after="UnitChanged"><option value="%">Porcentaje (%)</option><option value="$">Monto ($)</option><option value="#">Cantidad (#)</option><option value="min">Minutos (min)</option><option value="Sí/No">Sí / No</option></select></div></div>
+                    <div class="row g-3 mb-3"><div class="col-md-8"><label class="form-label" for="goal-title">Nombre de la meta</label><input id="goal-title" class="@_fields.Css("title", TitleProblem, Draft.Title.Length > 0)" @onblur="@(() => _fields.Touch("title"))" aria-required="true" maxlength="120" @bind="Draft.Title" @bind:event="oninput" /><FieldProblem State="_fields" Field="title" Problem="@TitleProblem" /></div><div class="col-md-4"><label class="form-label" for="goal-unit">Unidad</label><select id="goal-unit" class="form-select" @bind="Draft.Unit" @bind:after="UnitChanged"><option value="%">Porcentaje (%)</option><option value="$">Monto ($)</option><option value="#">Cantidad (#)</option><option value="min">Minutos (min)</option><option value="Sí/No">Sí / No</option></select></div></div>
                 }
                 <div class="row g-3">
                     <div class="col-md-6"><label class="form-label" for="goal-rule">Condición</label><select id="goal-rule" class="form-select" @bind="Draft.Rule" disabled="@(Draft.Unit == "Sí/No")"><option value="Minimum">Al menos ≥</option><option value="Maximum">Máximo ≤</option></select></div>
-                    <div class="col-md-6"><label class="form-label" for="goal-target">Valor meta (@Draft.Unit)</label><input id="goal-target" class="form-control" type="number" required min="0" max="@(Draft.Unit is "%" or "Sí/No" ? (Draft.Unit == "%" ? 100 : 1) : 100000000)" step="any" @bind="Draft.Target" readonly="@(Draft.Unit == "Sí/No")" /></div>
+                    <div class="col-md-6"><label class="form-label" for="goal-target">Valor meta (@Draft.Unit)</label><input id="goal-target" class="@_fields.Css("target", TargetProblem, true)" @onblur="@(() => _fields.Touch("target"))" type="number" aria-required="true" min="0" max="@(Draft.Unit is "%" or "Sí/No" ? (Draft.Unit == "%" ? 100 : 1) : 100000000)" step="any" @bind="Draft.Target" readonly="@(Draft.Unit == "Sí/No")" /><FieldProblem State="_fields" Field="target" Problem="@TargetProblem" /></div>
                     <div class="col-md-6"><label class="form-label" for="goal-priority">Peso / Prioridad</label><select id="goal-priority" class="form-select" @bind="Draft.Priority"><option value="Normal">Normal (×1)</option><option value="High">Alta (×2)</option></select></div>
                     <div class="col-md-6"><label class="form-label" for="goal-duration">Vigencia</label><select id="goal-duration" class="form-select" @bind="_duration"><option value="1">Este mes</option><option value="3">Trimestral</option></select></div>
                 </div>
                 <p class="text-muted fs-12 mt-3 mb-0">Inicio: @(IsNew ? Month.ToString("MMMM yyyy", TeamGoalRules.Culture) : Draft.Start.ToString("MMMM yyyy", TeamGoalRules.Culture)). La vigencia trimestral comprende tres meses desde el inicio. Las metas nuevas comienzan en 0 y el avance se registra en el expediente.</p>
             }
         </div>
-        <div class="modal-footer"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-primary" disabled="@_busy"><i aria-hidden="true" class="ri-check-line me-1"></i>@(_recipient == Guid.Empty ? "Aplicar plantilla" : "Guardar meta")</button></div>
+        <div class="modal-footer"><FormNote Problem="@Missing" /><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-primary" disabled="@(_busy || Missing is not null)"><i aria-hidden="true" class="ri-check-line me-1"></i>@(_recipient == Guid.Empty ? "Aplicar plantilla" : "Guardar meta")</button></div>
     </form>
 </AppDialog>
 
@@ -59,6 +59,10 @@
     private int _duration;
     private TeamArea _template;
     private bool _busy;
+    private readonly FieldState _fields = new();
+    private string? TitleProblem => FieldRules.Text(Draft.Title, "Escribe el nombre de la meta.", 120);
+    private string? TargetProblem => FieldRules.Number(Draft.Target, Draft.Rule == GoalRule.Minimum ? 0.01m : 0m, Draft.Unit == "%" ? 100m : 100_000_000m, "Escribe el valor meta.");
+    private string? Missing => _recipient == Guid.Empty ? null : TitleProblem ?? TargetProblem;
     private string? _error;
     private string _monthLabel => Month.ToString("MMMM yyyy", TeamGoalRules.Culture);
 
@@ -100,7 +104,7 @@
 
     private async Task Save()
     {
-        if (_busy) return;
+        if (_busy || Missing is not null) return;
         _error = null;
         _busy = true;
         try

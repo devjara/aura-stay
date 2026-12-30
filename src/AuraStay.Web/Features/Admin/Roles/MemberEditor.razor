@@ -11,16 +11,16 @@
                     <section class="access-editor-section" aria-labelledby="member-contact-heading">
                         <div class="access-editor-section-heading"><i class="ri-user-line" aria-hidden="true"></i><h3 id="member-contact-heading">Datos de la persona</h3></div>
                         <div class="access-editor-fields">
-                            <div><label for="member-name" class="form-label">Nombre completo <span>Obligatorio</span></label><input id="member-name" class="form-control" required maxlength="100" placeholder="Nombre y apellidos" @bind="Draft.Name" /></div>
-                            <div><label for="member-email" class="form-label">Correo electrónico <span>Obligatorio</span></label><input id="member-email" type="email" class="form-control" required maxlength="254" placeholder="nombre@ejemplo.com" @bind="Draft.Email" /></div>
-                            <div><label for="member-phone" class="form-label">Teléfono / WhatsApp <span>Opcional</span></label><input id="member-phone" type="tel" class="form-control" placeholder="+52 998 555 0100" maxlength="30" @bind="Draft.Phone" /><p class="access-editor-help mt-2 mb-0">Para recibir alertas operativas, si aplica.</p></div>
+                            <div><label for="member-name" class="form-label">Nombre completo <span>Obligatorio</span></label><input id="member-name" class="@_fields.Css("name", NameProblem, Draft.Name.Length > 0)" @onblur="@(() => _fields.Touch("name"))" aria-required="true" maxlength="100" placeholder="Nombre y apellidos" @bind="Draft.Name" @bind:event="oninput" /><FieldProblem State="_fields" Field="name" Problem="@NameProblem" /></div>
+                            <div><label for="member-email" class="form-label">Correo electrónico <span>Obligatorio</span></label><input id="member-email" type="email" class="@_fields.Css("email", EmailProblem, Draft.Email.Length > 0)" @onblur="@(() => _fields.Touch("email"))" aria-required="true" maxlength="254" placeholder="nombre@ejemplo.com" @bind="Draft.Email" @bind:event="oninput" /><FieldProblem State="_fields" Field="email" Problem="@EmailProblem" /></div>
+                            <div><label for="member-phone" class="form-label">Teléfono / WhatsApp <span>Opcional</span></label><input id="member-phone" type="tel" class="@_fields.Css("phone", PhoneProblem, Draft.Phone.Length > 0)" @onblur="@(() => _fields.Touch("phone"))" placeholder="+52 998 555 0100" maxlength="30" @bind="Draft.Phone" @bind:event="oninput" /><FieldProblem State="_fields" Field="phone" Problem="@PhoneProblem" /><p class="access-editor-help mt-2 mb-0">Para recibir alertas operativas, si aplica.</p></div>
                         </div>
                     </section>
                     <section class="access-editor-section" aria-labelledby="member-pin-heading">
                         <div class="access-editor-section-heading"><i class="ri-key-2-line" aria-hidden="true"></i><h3 id="member-pin-heading">PIN de mostrador</h3><span class="access-editor-optional">Opcional</span></div>
                         <label for="member-pin" class="form-label">PIN de 4 dígitos</label>
-                        <div class="input-group"><input id="member-pin" type="@(_showPin ? "text" : "password")" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="form-control font-monospace" autocomplete="new-password" @bind="Draft.Pin" /><button type="button" class="btn btn-light btn-icon access-editor-pin-toggle" aria-label="@(_showPin ? "Ocultar PIN" : "Mostrar PIN")" @onclick="() => _showPin = !_showPin"><i aria-hidden="true" class="@(_showPin ? "ri-eye-off-line" : "ri-eye-line")"></i></button></div>
-                        <div class="access-editor-pin-help"><button type="button" class="btn btn-light" @onclick="GeneratePin">Generar PIN</button><p class="access-editor-help mb-0">@(Draft.HasPin ? "Tiene PIN guardado. Escribe uno nuevo solo para cambiarlo." : "Se guarda cifrado. Aún no hay pantalla de acceso por PIN.")</p></div>
+                        <div class="input-group"><input id="member-pin" type="@(_showPin ? "text" : "password")" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="@_fields.Css("pin", PinProblem, Draft.Pin.Length > 0, "form-control font-monospace")" @onblur="@(() => _fields.Touch("pin"))" autocomplete="new-password" @bind="Draft.Pin" @bind:event="oninput" /><button type="button" class="btn btn-light btn-icon access-editor-pin-toggle" aria-label="@(_showPin ? "Ocultar PIN" : "Mostrar PIN")" @onclick="() => _showPin = !_showPin"><i aria-hidden="true" class="@(_showPin ? "ri-eye-off-line" : "ri-eye-line")"></i></button></div>
+                        <FieldProblem State="_fields" Field="pin" Problem="@PinProblem" /><div class="access-editor-pin-help"><button type="button" class="btn btn-light" @onclick="GeneratePin">Generar PIN</button><p class="access-editor-help mb-0">@(Draft.HasPin ? "Tiene PIN guardado. Escribe uno nuevo solo para cambiarlo." : "Se guarda cifrado. Aún no hay pantalla de acceso por PIN.")</p></div>
                     </section>
                     @if (IsNew)
                     {
@@ -55,7 +55,7 @@
             </div>
         </EditForm>
     </ChildContent>
-    <Footer><span class="access-editor-footer-note">Revisa el correo y el rol antes de guardar.</span><div class="access-editor-actions"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" form="member-editor-form" class="btn btn-primary">@(IsNew ? "Crear cuenta" : "Guardar usuario")</button></div></Footer>
+    <Footer><span class="access-editor-footer-note" role="status">@(Missing ?? "Revisa el correo y el rol antes de guardar.")</span><div class="access-editor-actions"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" form="member-editor-form" class="btn btn-primary" disabled="@(Missing is not null)">@(IsNew ? "Crear cuenta" : "Guardar usuario")</button></div></Footer>
 </AccessDialog>
 
 @code {
@@ -66,6 +66,12 @@
     [Parameter] public EventCallback OnClose { get; set; }
     private bool _sendInvitation = true;
     private bool _showPin;
+    private readonly FieldState _fields = new();
+    private string? NameProblem => FieldRules.Text(Draft.Name, "Escribe el nombre completo.", 100);
+    private string? EmailProblem => FieldRules.Email(Draft.Email);
+    private string? PhoneProblem => NameProblem is null && EmailProblem is null && Draft.Phone.Trim().Length > 0 ? FieldRules.Explain(() => StaffAccessRules.NormalizeMember(Draft with { Pin = "" })) : null;
+    private string? PinProblem => Draft.Pin.Length is > 0 and < 4 || Draft.Pin.Any(c => !char.IsAsciiDigit(c)) ? "El PIN lleva 4 dígitos." : null;
+    private string? Missing => NameProblem ?? EmailProblem ?? PhoneProblem ?? PinProblem ?? (SelectedRole is null ? "Elige el rol." : null) ?? FieldRules.Explain(() => StaffAccessRules.NormalizeMember(Draft));
     private string? _error;
     private RoleProfileCard? SelectedRole => Roles.FirstOrDefault(x => x.Id == Draft.RoleId);
     private void GeneratePin() { Draft.Pin = StaffAccessRules.GeneratePin(); _showPin = true; }

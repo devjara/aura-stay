@@ -23,6 +23,7 @@
 
                 <EditForm Model="_draft" OnValidSubmit="SubmitAsync" FormName="quick-block" class="frontend-modal-form">
                     <DataAnnotationsValidator />
+                    <FieldColors />
 
                     <div class="modal-body" inert="@(_saving ? string.Empty : null)" aria-busy="@(_saving ? "true" : "false")">
                         <div class="qb-layout">
@@ -236,14 +237,16 @@
                         <button type="button" class="btn btn-light" disabled="@_saving" @onclick="OnClose">
                             Cancelar
                         </button>
-                        <button type="submit" class="btn btn-primary"
-                                disabled="@(_saving || _loadingCalendar || !_calendarLoaded || _conflicts.Count > 0 || CalendarConflicts.Count > 0 || _draft.Nights <= 0 || _draft.EffectiveUnits.Count == 0)">
+                        <SubmitGate Context="missing">
+<button type="submit" class="btn btn-primary"
+                                disabled="@(_saving || _loadingCalendar || !_calendarLoaded || _conflicts.Count > 0 || CalendarConflicts.Count > 0 || _draft.Nights <= 0 || _draft.EffectiveUnits.Count == 0 || missing is not null)">
                             @if (_saving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
                             }
                             @SubmitLabel
                         </button>
+</SubmitGate>
                     </div>
                 </EditForm>
             </div>

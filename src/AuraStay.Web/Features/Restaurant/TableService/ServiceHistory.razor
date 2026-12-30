@@ -72,7 +72,7 @@
             <div class="modal-body visits-form">
                 <div>
                     <label class="form-label" for="history-name">Nombre</label>
-                    <TextField id="history-name" class="form-control" MaxChars="150" UpdateOnInput="true" @bind-Value="_name" />
+                    <TextField id="history-name" class="@_fields.Css("name", NameProblem, _name?.Length > 0)" @onblur="@(() => _fields.Touch("name"))" MaxChars="150" UpdateOnInput="true" @bind-Value="_name" /><FieldProblem State="_fields" Field="name" Problem="@NameProblem" />
                 </div>
                 <div>
                     <label class="form-label" for="history-phone">Teléfono <span class="text-muted fw-normal">Opcional</span></label>
@@ -83,7 +83,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseEdit">Cancelar</button>
-                <button type="submit" class="btn btn-primary" disabled="@(_saving || string.IsNullOrWhiteSpace(_name))">Guardar</button>
+                <button type="submit" class="btn btn-primary" disabled="@(_saving || NameProblem is not null)">Guardar</button>
             </div>
         </form>
     </AppDialog>
@@ -110,6 +110,8 @@
 
     private TableHistoryRow? _editing;
     private string? _name, _phone, _editError;
+    private readonly FieldState _fields = new();
+    private string? NameProblem => FieldRules.Text(_name, "Escribe el nombre.", 150);
     private bool _saving;
 
     private IReadOnlyList<TableHistoryRow> Shown => [.. _rows.Where(r => r.Matches(_origin) && Finds(r))];
@@ -175,6 +177,7 @@
     private Task Edit(TableHistoryRow row)
     {
         _editing = row;
+        _fields.Clear();
         _name = row.GuestName;
         _phone = row.Phone;
         _editError = null;

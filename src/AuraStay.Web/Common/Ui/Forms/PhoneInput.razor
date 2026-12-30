@@ -21,6 +21,7 @@
                 AriaLabel="@AriaLabel"
                 Placeholder="@Placeholder"
                 Disabled="Disabled"
+                UpdateOnInput="UpdateOnInput"
                 class="form-control" />
 </div>
 
@@ -58,6 +59,10 @@
 
     [Parameter]
     public bool Disabled { get; set; }
+
+    /// <summary>Publica cada dígito, para que el formulario sepa al momento si ya está completo.</summary>
+    [Parameter]
+    public bool UpdateOnInput { get; set; }
 
     /// <summary>Tamaño Bootstrap del grupo: "sm", "lg" o vacío.</summary>
     [Parameter]

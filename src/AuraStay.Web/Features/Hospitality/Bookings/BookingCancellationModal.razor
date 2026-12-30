@@ -9,9 +9,9 @@
                 <p>Vas a cancelar la reserva <strong>@booking.Code</strong> de @booking.GuestName.</p>
                 <p class="text-muted fs-12">Se liberarán sus fechas. La reserva dejará de admitir pagos y contacto por WhatsApp.</p>
                 <label class="form-label" for="booking-cancellation-reason">Motivo de la cancelación <span class="text-danger">*</span></label>
-                <textarea id="booking-cancellation-reason" class="form-control" rows="3" required
+                <textarea id="booking-cancellation-reason" class="@_fields.Css("reason", ReasonProblem, _reason.Length > 0)" @onblur="@(() => _fields.Touch("reason"))" rows="3" required
                           maxlength="@BookingCancellationRules.ReasonMaxLength" disabled="@_submitting"
-                          @bind="_reason" @bind:event="oninput"></textarea>
+                          @bind="_reason" @bind:event="oninput"></textarea><FieldProblem State="_fields" Field="reason" Problem="@ReasonProblem" />
                 <div class="form-text">El motivo quedará registrado en el historial de la reserva. Máximo 300 caracteres.</div>
                 <div class="form-check mt-3">
                     <input id="booking-cancellation-confirm" class="form-check-input" type="checkbox" required
@@ -24,8 +24,9 @@
                 }
             </div>
             <div class="modal-footer">
+                <FormNote Problem="@Missing" />
                 <button type="button" class="btn btn-light" disabled="@_submitting" @onclick="CloseAsync">Volver sin cancelar</button>
-                <button type="submit" class="btn btn-danger" disabled="@(_submitting || !_confirmed || string.IsNullOrWhiteSpace(_reason))">
+                <button type="submit" class="btn btn-danger" disabled="@(_submitting || Missing is not null)">
                     @(_submitting ? "Cancelando…" : "Confirmar cancelación")
                 </button>
             </div>
@@ -38,6 +39,9 @@
     [Parameter] public Func<string, Task<string?>>? OnConfirm { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     private string _reason = "";
+    private readonly FieldState _fields = new();
+    private string? ReasonProblem => FieldRules.Text(_reason, "Escribe el motivo.", BookingCancellationRules.ReasonMaxLength);
+    private string? Missing => ReasonProblem ?? (_confirmed ? null : "Marca la confirmación.");
     private bool _confirmed, _submitting;
     private string? _error;
 

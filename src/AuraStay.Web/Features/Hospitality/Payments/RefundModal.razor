@@ -20,6 +20,7 @@
 
                 <EditForm Model="_form" OnValidSubmit="SubmitAsync">
                     <DataAnnotationsValidator />
+                    <FieldColors />
 
                     <div class="modal-body">
 
@@ -61,7 +62,7 @@
                             <label class="form-label" for="rf-amount">Importe a devolver</label>
                             <div class="input-group">
                                 <span class="input-group-text">$</span>
-                                <input id="rf-amount" type="number" class="form-control"
+                                <input id="rf-amount" type="number" class="@(_form.Amount > 0m && OverLimitProblem is null ? "form-control is-valid" : "form-control is-invalid")"
                                        min="0.01" step="0.01" max="@Refundable"
                                        @key="@($"rf-amount-{_numberGeneration}")"
                                        value="@_form.Amount"
@@ -78,7 +79,7 @@
 
                         <div class="mb-2">
                             <label class="form-label" for="rf-reason">Motivo</label>
-                            <TextField id="rf-reason" class="form-control" MaxChars="300"
+                            <TextField id="rf-reason" UpdateOnInput="true" class="form-control" MaxChars="300"
                                        Placeholder="Cancelación tardía, cargo duplicado, cortesía…"
                                        AriaLabel="Motivo del reembolso"
                                        @bind-Value="_form.Reason" />
@@ -88,7 +89,7 @@
                             </span>
                         </div>
 
-                        <CashApprovalFields @ref="_approval" Id="refund" Approvers="Approvers" Busy="_saving" Reason="El reembolso requiere autorización de otra persona con el permiso crítico de Pagos." />
+                        <CashApprovalFields @ref="_approval" OnChanged="StateHasChanged" Id="refund" Approvers="Approvers" Busy="_saving" Reason="El reembolso requiere autorización de otra persona con el permiso crítico de Pagos." />
 
                         <span class="d-block text-muted fs-11">
                             <i class="ti ti-info-circle me-1"></i>
@@ -109,10 +110,12 @@
 
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-                        <button type="submit" class="btn btn-danger" disabled="@(_saving || Approvers.Count == 0)">
+                        <SubmitGate Context="missing">
+<button type="submit" class="btn btn-danger" disabled="@(_saving || missing is not null || OverLimitProblem is not null || _approval?.Missing is not null || Approvers.Count == 0)">
                             <i class="ti ti-arrow-back-up me-1"></i>
                             @(_saving ? "Procesando…" : "Confirmar reembolso")
                         </button>
+</SubmitGate>
                     </div>
                 </EditForm>
             </div>
@@ -179,6 +182,8 @@
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private string? OverLimitProblem => _form.Amount is { } amount ? OverLimit(amount) : null;
 
     private void OnAmountChanged(ChangeEventArgs e)
     {

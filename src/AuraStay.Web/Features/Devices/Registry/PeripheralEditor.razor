@@ -12,7 +12,7 @@
                     <section class="peripheral-editor-section" aria-labelledby="hardware-identity-heading">
                         <div class="peripheral-editor-section-heading"><i class="ri-settings-3-line" aria-hidden="true"></i><h3 id="hardware-identity-heading">Identificación del equipo</h3></div>
                         <div class="peripheral-editor-fields">
-                            <div><label for="hardware-name" class="form-label">Nombre del equipo <span>Obligatorio</span></label><input id="hardware-name" class="form-control" required maxlength="120" placeholder="Ej. Impresora de recepción" @bind="Draft.Name" /><p class="peripheral-editor-help mt-2 mb-0">Usa un nombre que permita reconocerlo en la operación.</p></div>
+                            <div><label for="hardware-name" class="form-label">Nombre del equipo <span>Obligatorio</span></label><input id="hardware-name" class="@_fields.Css("name", NameProblem, Draft.Name.Length > 0)" @onblur="@(() => _fields.Touch("name"))" aria-required="true" maxlength="120" placeholder="Ej. Impresora de recepción" @bind="Draft.Name" @bind:event="oninput" /><FieldProblem State="_fields" Field="name" Problem="@NameProblem" /><p class="peripheral-editor-help mt-2 mb-0">Usa un nombre que permita reconocerlo en la operación.</p></div>
                             <div><label for="hardware-kind" class="form-label">Tipo de dispositivo</label><select id="hardware-kind" class="form-select" @bind="Draft.Kind" @bind:after="InvalidateProbe">@foreach (var kind in Enum.GetValues<PeripheralKind>()) { <option value="@kind">@HardwareLabels.Kind(kind)</option> }</select></div>
                             <div><label for="hardware-model" class="form-label">Modelo <span>Opcional</span></label><input id="hardware-model" class="form-control" maxlength="80" placeholder="Marca o referencia del fabricante" @bind="Draft.Model" /></div>
                         </div>
@@ -24,7 +24,7 @@
                             @if (Draft.Connection == PeripheralConnection.Network)
                             {
                                 <div class="peripheral-editor-network">
-                                    <div><label for="hardware-ip" class="form-label">Dirección IP <span>Obligatoria</span></label><input id="hardware-ip" class="form-control font-monospace" placeholder="192.168.1.81" required maxlength="15" @bind="Draft.IpAddress" @bind:after="InvalidateProbe" /></div>
+                                    <div><label for="hardware-ip" class="form-label">Dirección IP <span>Obligatoria</span></label><input id="hardware-ip" class="@_fields.Css("ip", IpProblem, Draft.IpAddress.Length > 0, "form-control font-monospace")" @onblur="@(() => _fields.Touch("ip"))" placeholder="192.168.1.81" aria-required="true" maxlength="15" @bind="Draft.IpAddress" @bind:event="oninput" @bind:after="InvalidateProbe" /><FieldProblem State="_fields" Field="ip" Problem="@IpProblem" /></div>
                                     <div><label for="hardware-port" class="form-label">Puerto</label><InputNumber id="hardware-port" class="form-control" min="1" max="65535" @bind-Value="Draft.Port" @bind-Value:after="InvalidateProbe" /></div>
                                 </div>
                                 <p class="peripheral-editor-help mb-0">La prueba admite una IP de red local y los puertos de impresión 9100, 515 o 631.</p>
@@ -60,8 +60,8 @@
         </EditForm>
     </ChildContent>
     <Footer>
-        <span class="peripheral-editor-footer-note">Revisa la estación antes de guardar.</span>
-        <div class="peripheral-editor-actions"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" form="peripheral-editor-form" class="btn btn-primary">Guardar dispositivo</button></div>
+        <span class="peripheral-editor-footer-note" role="status">@(Missing ?? "Revisa la estación antes de guardar.")</span>
+        <div class="peripheral-editor-actions"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" form="peripheral-editor-form" class="btn btn-primary" disabled="@(Missing is not null)">Guardar dispositivo</button></div>
     </Footer>
 </HardwareDialog>
 </div>
@@ -75,6 +75,12 @@
     [Parameter] public EventCallback<PeripheralCard> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     private bool _noResponse, _showProbe;
+    private readonly FieldState _fields = new();
+    private string? NameProblem => FieldRules.Text(Draft.Name, "Escribe el nombre del equipo.", 120);
+    private string? IpProblem => Draft.Connection != PeripheralConnection.Network ? null
+        : FieldRules.Text(Draft.IpAddress, "Escribe la dirección IP.", 15)
+          ?? (System.Net.IPAddress.TryParse(Draft.IpAddress.Trim(), out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && Draft.IpAddress.Count(c => c == '.') == 3 ? null : "Escribe una dirección como 192.168.1.81.");
+    private string? Missing => NameProblem ?? IpProblem ?? FieldRules.Explain(() => HardwareRules.NormalizePeripheral(Draft));
     private string? _error;
     private void InvalidateProbe() { _showProbe = false; Draft.Connected = false; Draft.LastHeartbeatAtUtc = null; }
     private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(new(Draft, _noResponse)); _showProbe = true; } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }

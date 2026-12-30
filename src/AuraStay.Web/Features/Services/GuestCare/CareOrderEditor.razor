@@ -2,7 +2,7 @@
 <form id="care-order-form" @onsubmit="() => OnSave.InvokeAsync(Draft)" @onsubmit:preventDefault>
 <fieldset disabled="@Busy" class="border-0 p-0 m-0">
     <div class="care-order-context"><h2 class="care-order-heading"><i class="ri-home-4-line" aria-hidden="true"></i>Estancia</h2>
-    <div class="row g-3 mb-3"><div class="col-12"><label for="care-order-stay" class="form-label">Unidad / reserva en casa</label><select id="care-order-stay" class="form-select" @bind="Draft.StayId">@if (InHouse.Length == 0) { <option value="@Guid.Empty">No hay estancias en casa</option> } else { <option value="@Guid.Empty">Elige una estancia</option> }@foreach (var stay in InHouse) { <option value="@stay.Id">@stay.Unit · @stay.Guest · @stay.BookingCode</option> }</select></div></div>
+    <div class="row g-3 mb-3"><div class="col-12"><label for="care-order-stay" class="form-label">Unidad / reserva en casa</label><select id="care-order-stay" class="@_fields.Css("stay", StayProblem, CurrentStay is not null, "form-select")" @onblur="@(() => _fields.Touch("stay"))" @bind="Draft.StayId">@if (InHouse.Length == 0) { <option value="@Guid.Empty">No hay estancias en casa</option> } else { <option value="@Guid.Empty">Elige una estancia</option> }@foreach (var stay in InHouse) { <option value="@stay.Id">@stay.Unit · @stay.Guest · @stay.BookingCode</option> }</select><FieldProblem State="_fields" Field="stay" Problem="@StayProblem" /></div></div>
     </div>
     <div class="care-order-layout"><section class="care-order-catalog" aria-labelledby="care-catalog-heading">
     <h2 id="care-catalog-heading" class="care-order-heading"><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Productos y servicios</h2>
@@ -44,6 +44,8 @@
 </form>
 </ChildContent><Footer><button type="button" class="btn btn-sm btn-light" disabled="@Busy" @onclick="CloseAsync"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button>@if (Missing is { } missing) { <span class="fs-12 text-muted me-auto">@missing</span> }<button type="submit" form="care-order-form" class="btn btn-sm btn-primary" disabled="@(Busy || Missing is not null)">@if (Busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } else { <i class="ri-save-line me-1" aria-hidden="true"></i> }Registrar pedido</button></Footer></HardwareDialog>
 @code {
+    private readonly FieldState _fields = new();
+    private string? StayProblem => CurrentStay is null ? "Elige la estancia." : null;
     private IReadOnlyList<TabOption<int>> UnifiedTabs => Categories.Select((category, index) => new TabOption<int>(index, category.Name, category.Id == CareFood.Category.Id ? "ri-restaurant-line" : "ri-customer-service-2-line", PanelId: "care-catalog-panel")).ToArray();
 
     [Parameter, EditorRequired] public CareOrderDraft Draft { get; set; } = new();
@@ -63,7 +65,7 @@
     private IReadOnlyList<string> SelectedAreas => [.. Selected.Select(x => x.Area).Distinct().Order()];
 
     /// <summary>Lo primero que falta para registrar el pedido.</summary>
-    private string? Missing => CurrentStay is null ? "Elige la estancia."
+    private string? Missing => StayProblem is { } stay ? stay
         : !Selected.Any() ? "Agrega al menos un producto o servicio."
         : Draft.Scheduled && Draft.ScheduledAt is null ? "Elige el día de la entrega."
         : Draft.Scheduled && Draft.ScheduledAt <= DateTime.Now ? "La entrega tiene que ser más tarde que ahora."

@@ -13,7 +13,8 @@
             <p class="mb-0">Total @Money.Format(Row.Total) · Ya pagó @Money.Format(Row.Paid) · <strong>Falta @Money.FormatExact(Row.Owed)</strong></p>
             <div>
                 <label class="form-label" for="ep-amount">Cuánto recibes</label>
-                <CurrencyInput id="ep-amount" class="form-control" @bind-Value="_amount" disabled="@_saving" />
+                <CurrencyInput id="ep-amount" class="@(AmountProblem is null ? "form-control is-valid" : "form-control is-invalid")" @bind-Value="_amount" InputValueChanged="value => _typed = value" disabled="@_saving" />
+                <FieldProblem Problem="@AmountProblem" />
             </div>
             <div>
                 <label class="form-label" for="ep-method">Cómo paga</label>
@@ -35,7 +36,7 @@
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-            <button type="submit" class="btn btn-primary" disabled="@(_saving || _amount <= 0m)">@(_saving ? "Guardando…" : "Registrar pago")</button>
+            <button type="submit" class="btn btn-primary" disabled="@(_saving || AmountProblem is not null)">@(_saving ? "Guardando…" : "Registrar pago")</button>
         </div>
     </EditForm>
 </AppDialog>
@@ -49,18 +50,20 @@
 
     private readonly Guid _command = Guid.CreateVersion7();
     private decimal _amount;
+    private decimal? _typed;
+    private string? AmountProblem => FieldRules.Number(_typed, 0.01m, 9_999_999m, "Escribe cuánto recibes.");
     private PaymentProvider _provider = PaymentProvider.Transfer;
     private string _reference = "";
     private bool _saving;
     private string? _error;
 
-    protected override void OnInitialized() => _amount = Row.Paid == 0m ? Row.SuggestedDeposit : Row.Owed;
+    protected override void OnInitialized() => _typed = _amount = Row.Paid == 0m ? Row.SuggestedDeposit : Row.Owed;
 
     private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
 
     private async Task SubmitAsync()
     {
-        if (_saving)
+        if (_saving || AmountProblem is not null)
             return;
 
         _saving = true;

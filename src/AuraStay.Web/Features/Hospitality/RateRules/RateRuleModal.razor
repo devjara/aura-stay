@@ -20,6 +20,7 @@
                 </div>
                 <EditForm EditContext="_editContext" OnValidSubmit="SubmitAsync" class="rate-rule-form">
                     <DataAnnotationsValidator />
+                    <FieldColors />
                     <div class="modal-body rr-modal-body">
                         @if (Duplicating is not null)
                         {
@@ -31,7 +32,7 @@
                                     <div class="rr-section-heading"><span class="rr-section-icon" aria-hidden="true"><i class="ti ti-bed"></i></span><div><h3 id="rr-scope-heading">Regla y unidades</h3><p>Una misma tarifa puede aplicarse a varias unidades.</p></div></div>
                                     <div class="mb-3">
                                         <label class="form-label" for="rr-name">Nombre de la regla</label>
-                                        <TextField id="rr-name" class="form-control" MaxChars="60" Placeholder="Ej. Temporada de invierno" AriaLabel="Nombre de la regla" @bind-Value="_draft.Name" />
+                                        <TextField id="rr-name" UpdateOnInput="true" class="form-control" MaxChars="60" Placeholder="Ej. Temporada de invierno" AriaLabel="Nombre de la regla" @bind-Value="_draft.Name" />
                                         <ValidationMessage For="() => _draft.Name" class="text-danger fs-12" />
                                     </div>
                                     @if (IsEditing)

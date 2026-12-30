@@ -54,6 +54,13 @@ public abstract class SanitizedInputBase : InputBase<string?>, IAsyncDisposable
     protected void HandleChange(ChangeEventArgs e) =>
         CurrentValueAsString = e.Value?.ToString();
 
+    /// <summary>Al salir de un campo vacío lo valida, para marcarlo si era obligatorio.</summary>
+    protected void HandleBlur()
+    {
+        if (string.IsNullOrWhiteSpace(CurrentValue))
+            EditContext?.NotifyFieldChanged(FieldIdentifier);
+    }
+
     /// <summary>Limpieza que aplica este campo. Se ejecuta en el servidor.</summary>
     protected abstract string? Sanitize(string? raw);
 

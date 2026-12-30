@@ -23,6 +23,7 @@
 
                 <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
                     <DataAnnotationsValidator />
+                    <FieldColors />
 
                     <div class="modal-body">
 
@@ -60,7 +61,8 @@
                                 {
                                     <div class="input-group">
                                         <input type="text" id="cp-code"
-                                               class="form-control font-monospace text-uppercase"
+                                               class="@_fields.Css("code", CodeProblem, _draft.Code.Length > 0, "form-control font-monospace text-uppercase")"
+                                               @onblur="@(() => _fields.Touch("code"))"
                                                placeholder="VERANO26" maxlength="24"
                                                aria-label="Código promocional"
                                                value="@_draft.Code"
@@ -189,7 +191,8 @@
                         <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
                             Cancelar
                         </button>
-                        <button type="submit" class="btn btn-primary btn-sm" disabled="@_saving">
+                        <SubmitGate Context="missing">
+<button type="submit" class="btn btn-primary btn-sm" disabled="@(_saving || missing is not null)">
                             @if (_saving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -200,6 +203,7 @@
                             }
                             @(IsEditing ? "Guardar cambios" : "Crear cupón")
                         </button>
+</SubmitGate>
                     </div>
                 </EditForm>
             </div>
@@ -276,6 +280,7 @@
     private void ResetDraft()
     {
         _error = null;
+        _fields.Clear();
         _saving = false;
 
         var source = Editing ?? Duplicating;
@@ -322,6 +327,10 @@
                 _draft.ValidTo.ToString("yyyy-MM-dd")
             ]
         };
+
+    private readonly FieldState _fields = new();
+
+    private string? CodeProblem => FieldRules.Text(_draft.Code, "Escribe el código.", 24, 3);
 
     private void OnCodeInput(ChangeEventArgs e) =>
         _draft.Code = InputSanitizer.Code(e.Value?.ToString(), 24) ?? "";

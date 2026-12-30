@@ -9,7 +9,7 @@
     {
         <div class="mb-3">
             <label class="form-label" for="@(Id + "-approver")">Quién autoriza</label>
-            <select id="@(Id + "-approver")" class="form-select" required @bind="_approverId" @bind:after="ClearPins">
+            <select id="@(Id + "-approver")" class="form-select" required @bind="_approverId" @bind:after="ApproverChanged">
                 <option value="">Elige a quien autoriza…</option>
                 @foreach (var person in Approvers)
                 {
@@ -20,11 +20,11 @@
         <div class="row g-3">
             <div class="col-sm-6">
                 <label class="form-label" for="@(Id + "-own-pin")">Tu PIN</label>
-                <input id="@(Id + "-own-pin")" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required @bind="_requesterPin" @bind:event="oninput" />
+                <input id="@(Id + "-own-pin")" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required @bind="_requesterPin" @bind:event="oninput" @bind:after="ChangedAsync" />
             </div>
             <div class="col-sm-6">
                 <label class="form-label" for="@(Id + "-approver-pin")">PIN de quien autoriza</label>
-                <input id="@(Id + "-approver-pin")" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required @bind="_approverPin" @bind:event="oninput" />
+                <input id="@(Id + "-approver-pin")" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required @bind="_approverPin" @bind:event="oninput" @bind:after="ChangedAsync" />
             </div>
         </div>
         <p class="fs-11 text-muted mt-2 mb-0">Autoriza otra persona. Los PIN se borran después de cada intento.</p>
@@ -36,8 +36,25 @@
     [Parameter] public string Reason { get; set; } = "La operación requiere autorización de otra persona con el permiso crítico de Pagos.";
     [Parameter] public IReadOnlyList<CashApprover> Approvers { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Cambió quién autoriza o un PIN, para que el formulario revise su botón.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
     private Guid? _approverId;
     private string _requesterPin = "", _approverPin = "";
+
+    /// <summary>Lo que falta para autorizar, o <c>null</c>.</summary>
+    public string? Missing => Approvers.Count == 0 ? "No hay quien autorice."
+        : _approverId is null ? "Elige quién autoriza."
+        : _requesterPin.Length == 0 ? "Escribe tu PIN."
+        : _approverPin.Length == 0 ? "Falta el PIN de quien autoriza." : null;
+
+    private Task ChangedAsync() => OnChanged.InvokeAsync();
+
+    private Task ApproverChanged()
+    {
+        ClearPins();
+        return ChangedAsync();
+    }
 
     public CashApproval Capture() => new(_approverId, _requesterPin, _approverPin);
 

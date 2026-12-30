@@ -11,8 +11,8 @@
                     <section class="access-editor-section" aria-labelledby="role-identity-heading">
                         <div class="access-editor-section-heading"><i class="ri-shield-user-line" aria-hidden="true"></i><h3 id="role-identity-heading">Datos del rol</h3></div>
                         <div class="access-editor-fields">
-                            <div><label for="role-name" class="form-label">Nombre del rol <span>Obligatorio</span></label><input id="role-name" class="form-control" required maxlength="70" placeholder="Ej. Coordinación de recepción" @bind="Draft.Name" /></div>
-                            <div><label for="role-description" class="form-label">Descripción corta <span>Obligatoria</span></label><textarea id="role-description" class="form-control" rows="3" required maxlength="180" placeholder="Describe las responsabilidades de este perfil" @bind="Draft.Description"></textarea><p class="access-editor-help mt-2 mb-0">Ayuda a elegir el perfil correcto al invitar a una persona.</p></div>
+                            <div><label for="role-name" class="form-label">Nombre del rol <span>Obligatorio</span></label><input id="role-name" class="@_fields.Css("name", NameProblem, Draft.Name.Length > 0)" @onblur="@(() => _fields.Touch("name"))" aria-required="true" maxlength="70" placeholder="Ej. Coordinación de recepción" @bind="Draft.Name" @bind:event="oninput" /><FieldProblem State="_fields" Field="name" Problem="@NameProblem" /></div>
+                            <div><label for="role-description" class="form-label">Descripción corta <span>Obligatoria</span></label><textarea id="role-description" class="@_fields.Css("description", DescriptionProblem, Draft.Description.Length > 0)" @onblur="@(() => _fields.Touch("description"))" rows="3" aria-required="true" maxlength="180" placeholder="Describe las responsabilidades de este perfil" @bind="Draft.Description" @bind:event="oninput"></textarea><FieldProblem State="_fields" Field="description" Problem="@DescriptionProblem" /><p class="access-editor-help mt-2 mb-0">Ayuda a elegir el perfil correcto al invitar a una persona.</p></div>
                         </div>
                     </section>
                     @if (!Editing)
@@ -43,7 +43,7 @@
             </div>
         </EditForm>
     </ChildContent>
-    <Footer><span class="access-editor-footer-note">Revisa el perfil y su base de permisos.</span><div class="access-editor-actions"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" form="role-editor-form" class="btn btn-primary">Guardar rol</button></div></Footer>
+    <Footer><span class="access-editor-footer-note" role="status">@(Missing ?? "Revisa el perfil y su base de permisos.")</span><div class="access-editor-actions"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" form="role-editor-form" class="btn btn-primary" disabled="@(Missing is not null)">Guardar rol</button></div></Footer>
 </AccessDialog>
 
 @code {
@@ -55,6 +55,10 @@
     [Parameter] public EventCallback<SaveRoleRequest> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     private Guid? _baseRole;
+    private readonly FieldState _fields = new();
+    private string? NameProblem => FieldRules.Text(Draft.Name, "Escribe el nombre del rol.", 70);
+    private string? DescriptionProblem => FieldRules.Text(Draft.Description, "Escribe la descripción.", 180);
+    private string? Missing => NameProblem ?? DescriptionProblem ?? FieldRules.Explain(() => StaffAccessRules.NormalizeRole(Draft));
     private string? _error;
     protected override void OnInitialized() => _baseRole = BaseRoleId;
     private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(new(Draft, _baseRole)); } catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); } }

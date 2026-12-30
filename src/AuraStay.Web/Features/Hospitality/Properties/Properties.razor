@@ -47,6 +47,7 @@ else
 {
     <EditForm Model="_form" OnValidSubmit="SaveAsync" class="property-settings-form">
         <DataAnnotationsValidator />
+                    <FieldColors />
 
         <div class="row g-3">
 
@@ -76,7 +77,7 @@ else
                                 <label class="form-label fs-12" for="pr-slug">Identificador en enlaces</label>
                                 <div class="input-group">
                                     <span class="input-group-text">/</span>
-                                    <input type="text" id="pr-slug" class="form-control font-monospace"
+                                    <input type="text" id="pr-slug" class="@(string.IsNullOrWhiteSpace(_form.Slug) ? "form-control font-monospace is-invalid" : "form-control font-monospace is-valid")"
                                            maxlength="100" placeholder="aura-cabanas"
                                            aria-label="Identificador en enlaces"
                                            value="@_form.Slug"
@@ -302,8 +303,9 @@ else
                             @onclick="RevertAsync">
                         Descartar cambios
                     </button>
-                    <button type="submit" class="btn btn-primary property-settings-save d-inline-flex align-items-center"
-                            disabled="@(!IsDirty || _saving || !_canEdit || BookingCodeFormat.Problem(_form.BookingCodes.Letters) is not null)">
+                    <SubmitGate Context="missing">
+<button type="submit" class="btn btn-primary property-settings-save d-inline-flex align-items-center"
+                            disabled="@(!IsDirty || _saving || !_canEdit || BookingCodeFormat.Problem(_form.BookingCodes.Letters) is not null || missing is not null)">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -314,6 +316,7 @@ else
                         }
                         Guardar ajustes
                     </button>
+</SubmitGate>
                 </div>
             </div>
 

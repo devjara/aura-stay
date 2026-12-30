@@ -78,8 +78,11 @@ public sealed class CashFrontendTests
             })
         });
         var fields = host.Get<CashApprovalFields>();
+        Set(host.Get<CashOperationModal>(), "_concept", "Compra de gas");
         Set(fields, "_approverId", (Guid?)Supervisor.Id);
         Set(fields, "_requesterPin", "1234");
+        await host.Invoke(host.Get<CashOperationModal>(), "SubmitAsync");
+        Assert.Null(received);
         Set(fields, "_approverPin", "5678");
         if (fail) await Assert.ThrowsAsync<InvalidOperationException>(() => host.Invoke(host.Get<CashOperationModal>(), "SubmitAsync"));
         else await host.Invoke(host.Get<CashOperationModal>(), "SubmitAsync");

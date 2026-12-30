@@ -750,3 +750,19 @@ El selector de hora compartido. Usa el Flatpickr que ya trae el template, con el
 ## Validación de formularios · 29 de diciembre de 2026
 
 `Common/Ui/Forms/FieldState.cs` y `FieldProblem.razor` son la forma compartida de marcar un campo: rojo al salir de él si está mal, verde cuando está bien, y el mensaje debajo. El formulario apaga su botón mientras `Problem` no sea nulo y dice en el pie lo primero que falta. Las reglas van en una clase aparte que también usa el servidor.
+
+Desde el 30 de diciembre de 2026 todos los formularios de captura siguen esta forma. Hay dos caminos, según cómo esté hecho el formulario:
+
+- **A mano:** `FieldState` guarda qué campos ya se visitaron, `FieldProblem` pinta el mensaje y `FormNote` dice en el pie lo primero que falta. Los campos usan `@bind:event="oninput"` para que el botón se encienda al escribir y se apague al borrar.
+- **Con `EditForm`:** `FieldColors`, justo después de `DataAnnotationsValidator`, da los mismos colores a los controles que heredan de `InputBase`. `SubmitGate` envuelve el botón y le pasa lo primero que falta.
+
+`FieldRules` reúne lo que se repite: texto, número, correo y `Explain`, que pregunta a la misma regla que aplica el servidor al guardar. Así la pantalla y el servidor no se separan. `Explain` solo convierte en mensaje los errores explicados; cualquier otro sigue su camino.
+
+Detalles que conviene saber:
+
+- Los campos opcionales no se pintan de verde: el color solo aparece donde hay una regla.
+- `SanitizedInputBase.HandleBlur` valida al salir de un campo vacío. Sin eso, el navegador no avisa y el obligatorio se quedaba sin marcar.
+- `EmailField` y `PhoneField` con `UpdateOnInput` esperan a que el dato esté completo antes de publicarlo, para no marcar en rojo a quien todavía escribe.
+- `CashApprovalFields.Missing` dice qué falta para autorizar, sin enseñar los PIN.
+
+Quedan fuera `Login` y `SetPassword`: se envían sin circuito y un botón apagado estorba a los gestores de contraseñas.

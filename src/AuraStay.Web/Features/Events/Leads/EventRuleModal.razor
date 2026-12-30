@@ -10,7 +10,7 @@
             <p class="mb-0">Valen para todos los eventos de este tipo. Deja vacío lo que no apliques.</p>
             <div>
                 <label class="form-label" for="er-guests">Máximo de personas</label>
-                <input id="er-guests" type="number" class="form-control" min="1" max="5000" @bind="_maxGuests" />
+                <input id="er-guests" type="number" class="@_fields.Css("guests", GuestsProblem, _maxGuests is not null)" @onblur="@(() => _fields.Touch("guests"))" min="1" max="5000" @bind="_maxGuests" @bind:event="oninput" /><FieldProblem State="_fields" Field="guests" Problem="@GuestsProblem" />
             </div>
             <div>
                 <label class="form-label" for="er-music-display">Música hasta las</label>
@@ -23,7 +23,7 @@
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
-            <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Guardando…" : "Guardar reglas")</button>
+            <button type="submit" class="btn btn-primary" disabled="@(_saving || GuestsProblem is not null)">@(_saving ? "Guardando…" : "Guardar reglas")</button>
         </div>
     </EditForm>
 </AppDialog>
@@ -36,6 +36,8 @@
     [Parameter, EditorRequired] public Func<EventRule, Task<string?>> OnSubmit { get; set; } = null!;
 
     private int? _maxGuests;
+    private readonly FieldState _fields = new();
+    private string? GuestsProblem => _maxGuests is null ? null : FieldRules.Number(_maxGuests, 1, 5000, "", 0);
     private TimeOnly? _musicUntil;
     private decimal _deposit;
     private bool _saving;

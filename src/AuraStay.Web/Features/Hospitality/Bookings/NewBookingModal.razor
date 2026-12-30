@@ -27,6 +27,7 @@
 
                 <EditForm Model="_draft" OnValidSubmit="SubmitAsync" FormName="new-booking" class="frontend-modal-form">
                     <DataAnnotationsValidator />
+                    <FieldColors />
 
                     <div class="modal-body" inert="@(_submitting ? string.Empty : null)" aria-busy="@(_submitting ? "true" : "false")">
                         <div class="nb-layout">
@@ -155,20 +156,20 @@
                                 <div class="nb-guest-grid">
                                 <div class="nb-guest-field">
                                     <label class="form-label" for="nb-guest-name">Nombre completo</label>
-                                    <TextField id="nb-guest-name" class="form-control" IsPersonName="true" MaxChars="80"
+                                    <TextField id="nb-guest-name" UpdateOnInput="true" class="form-control" IsPersonName="true" MaxChars="80"
                                                Placeholder="Nombre completo"
                                                AriaLabel="Nombre del huésped" @bind-Value="_draft.GuestName" />
                                     <ValidationMessage For="() => _draft.GuestName" class="text-danger fs-11" />
                                 </div>
                                 <div class="nb-guest-field">
                                     <label class="form-label" for="nb-guest-email">Correo electrónico</label>
-                                    <EmailField id="nb-guest-email" class="form-control" Placeholder="Correo electrónico"
+                                    <EmailField id="nb-guest-email" UpdateOnInput="true" class="form-control" Placeholder="Correo electrónico"
                                                 AriaLabel="Correo del huésped" @bind-Value="_draft.GuestEmail" />
                                     <ValidationMessage For="() => _draft.GuestEmail" class="text-danger fs-11" />
                                 </div>
                                 <div class="nb-guest-field">
                                     <span class="form-label d-block">Teléfono</span>
-                                    <PhoneInput @bind-Value="_draft.GuestPhone"
+                                    <PhoneInput UpdateOnInput="true" @bind-Value="_draft.GuestPhone"
                                                 @bind-CountryIso="_draft.GuestPhoneCountry"
                                                 AriaLabel="Teléfono del huésped" />
                                     <ValidationMessage For="() => _draft.GuestPhone" class="text-danger fs-11" />
@@ -557,9 +558,11 @@
                         <button type="button" class="btn btn-light" disabled="@_submitting" @onclick="CloseAsync">
                             @(_outcome?.Ok == true ? "Cerrar" : "Cancelar")
                         </button>
-                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing || _pricingFailure is not null || HasInvalidCoupon || HasInvalidStay)">
+                        <SubmitGate Context="missing">
+<button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing || _pricingFailure is not null || HasInvalidCoupon || HasInvalidStay || missing is not null)">
                             <i class="ti ti-calendar-plus me-1"></i>@(_submitting ? "Guardando…" : _quoteNotice is not null ? "Confirmar nuevo importe y crear" : "Crear reserva")
                         </button>
+</SubmitGate>
                     </div>
                 </EditForm>
             </div>

@@ -2,6 +2,8 @@
 
 <input @ref="Element"
        @onchange="HandleChange"
+       @onblur="HandleBlur"
+       @oninput="HandleInput"
        @attributes="AdditionalAttributes"
        type="email"
        class="@CssClass"
@@ -15,6 +17,16 @@
        spellcheck="false" />
 
 @code {
+    /// <summary>Publica en cuanto el dato está completo, para no marcar en rojo a quien todavía escribe.</summary>
+    [Parameter]
+    public bool UpdateOnInput { get; set; }
+
+    private void HandleInput(ChangeEventArgs e)
+    {
+        if (UpdateOnInput && (FieldRules.Email(e.Value?.ToString()) is null || !string.IsNullOrEmpty(CurrentValue)))
+            HandleChange(e);
+    }
+
     protected override int MaxLength => InputSanitizer.EmailMaxLength;
 
     protected override string GuardKind => "email";

@@ -1,0 +1,5 @@
+@code {
+    [CascadingParameter] private EditContext? Form { get; set; }
+
+    protected override void OnParametersSet() => Form?.SetFieldCssClassProvider(FieldColorProvider.Instance);
+}
