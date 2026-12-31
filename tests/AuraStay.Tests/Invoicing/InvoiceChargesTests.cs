@@ -31,6 +31,17 @@ public sealed class InvoiceChargesTests
         Assert.Equal((5400m, 864m, 162m), (lodging.Net, lodging.Vat, lodging.LodgingTax));
     }
 
+    /// <summary>En una cuenta pequeña el redondeo engaña: $1.60 de $10.03 parece 15.95 %. Vale la tasa guardada.</summary>
+    [Fact]
+    public void The_stored_rate_wins_over_the_rounded_amount()
+    {
+        var booking = new E.Booking { CheckIn = new DateOnly(2026, 3, 10), CheckOut = new DateOnly(2026, 3, 11), SubtotalAmount = 10.03m, TaxAmount = 1.60m, TotalAmount = 11.63m };
+        Assert.Equal(15.95m, InvoiceCharges.ForStay(booking, 0m, Today, 0m)[0].Rates!.Vat);
+
+        booking.TaxRatePercent = 16m;
+        Assert.Equal(16m, InvoiceCharges.ForStay(booking, 0m, Today, 0m)[0].Rates!.Vat);
+    }
+
     /// <summary>El incluido no está en la reserva, pero la factura lo separa sin cambiar el total.</summary>
     [Fact]
     public void An_included_lodging_tax_is_split_from_the_price()

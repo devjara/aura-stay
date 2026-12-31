@@ -539,6 +539,8 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
             b.Property(money).HasPrecision(12, 2);
 
         b.Property(x => x.LodgingTaxAmount).HasPrecision(12, 2).HasDefaultValue(0m);
+        b.Property(x => x.TaxRatePercent).HasPrecision(5, 2);
+        b.Property(x => x.LodgingTaxPercent).HasPrecision(5, 2);
 
         b.Property(x => x.IcalLastSeenAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
@@ -561,6 +563,7 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
             t.HasCheckConstraint("CK_Bookings_Amounts",
                 "[SubtotalAmount] >= 0 AND [AddonsAmount] >= 0 AND [DiscountAmount] >= 0 AND [TaxAmount] >= 0 AND [ServicesAmount] >= 0 AND [TotalAmount] >= 0 AND [PaidAmount] >= 0");
             t.HasCheckConstraint("CK_Bookings_LodgingTax", "[LodgingTaxAmount] >= 0");
+            t.HasCheckConstraint("CK_Bookings_TaxRates", "[TaxRatePercent] BETWEEN 0 AND 100 AND [LodgingTaxPercent] BETWEEN 0 AND 100");
         });
 
         b.HasOne<Property>()

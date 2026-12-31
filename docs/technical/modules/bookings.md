@@ -1815,4 +1815,4 @@ El impuesto de hospedaje que **se suma** al precio, solo sobre el alojamiento ya
 
 ### `BookingMapping.StoredRate()`
 
-La tasa se deduce de los importes guardados en la reserva. Antes se usaba la de hoy: al cambiar el impuesto en Propiedad, el detalle de una reserva vieja enseñaba otro total. `Reconcile` ya no compara el impuesto con la tasa de hoy; sigue avisando si los importes de la fila no suman.
+Desde el 31 de diciembre de 2026 la reserva guarda sus tasas (`TaxRatePercent` y `LodgingTaxPercent`) y se usan esas. `StoredRate()` queda para las viejas de las que no se pudo saber: la deduce de sus importes. Antes se usaba la de hoy: al cambiar el impuesto en Propiedad, el detalle de una reserva vieja enseñaba otro total. `Reconcile` ya no compara el impuesto con la tasa de hoy; sigue avisando si los importes de la fila no suman.

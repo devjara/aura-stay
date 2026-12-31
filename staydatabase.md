@@ -457,6 +457,8 @@ Se borra de verdad, sin `IsDeleted`: antes hay que pasar sus artículos a otra.
 | `AddonsAmount` | `decimal(12,2)` | NOT NULL | Suma de extras |
 | `DiscountAmount` | `decimal(12,2)` | NOT NULL | Descuento aplicado |
 | `TaxAmount` | `decimal(12,2)` | NOT NULL | Impuestos |
+| `TaxRatePercent` | `decimal(5,2)` | NULL | Tasa de `TaxAmount` al reservar. `NULL` = reserva vieja de la que no se pudo saber |
+| `LodgingTaxPercent` | `decimal(5,2)` | NULL | Tasa del impuesto de hospedaje sumado al reservar |
 | `ServicesAmount` | `decimal(12,2)` | NOT NULL | Pedidos de `ops.ServiceOrders` entregados con cargo a la estancia. Columna propia y no sumada a extras: un extra se contrató al reservar, un desayuno se pidió el martes |
 | `TotalAmount` | `decimal(12,2)` | NOT NULL | Total final. **Incluye `ServicesAmount`**: el saldo que cobra recepción es `TotalAmount - PaidAmount`, y si los servicios no entraran se cobrarían de menos |
 | `PaidAmount` | `decimal(12,2)` | NOT NULL | Total cobrado (actualizado con `Payments`) |
@@ -601,6 +603,8 @@ Migración `InvoiceCorrections`. `PropertyBilling` añade `Events` (`at_end`, `p
 Migración `InvoiceParts`: `Invoices.Part` (`int`, 1 por defecto) numera los documentos de una cuenta y entra en los índices únicos.
 
 Migración `InvoiceAddendas`: `core.InvoiceAddendas` guarda las empresas que piden datos extra, una por identificador fiscal y propiedad, con sus datos en JSON (`Fields`). `Invoices.Extras` (JSON) conserva los que llevó cada factura.
+
+Migración `InvoiceLineTaxes`: `core.InvoiceLineTaxes` guarda los impuestos de cada renglón (`Kind`: `vat` o `lodging_tax`; `Rate`, `BaseAmount`, `Amount`), con clave renglón, tipo y tasa, y se borra con él. Sustituye a `InvoiceLines.VatAmount` y `LodgingTaxAmount`, cuyos importes traslada. También añade las tasas de `Bookings`: toma la del negocio si reproduce el importe, si no un porcentaje entero, y si ninguna cuadra queda `NULL`.
 
 La migración `LodgingTax` añade `Properties.LodgingTaxMode` (`none`, `included`, `added`), `Properties.LodgingTaxPercent` y `Bookings.LodgingTaxAmount`.
 

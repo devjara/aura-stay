@@ -62,6 +62,46 @@ public sealed class MexicoInvoicingTests
         Assert.True(vat > 0 || credit.Vat == 0m);
     }
 
+    /// <summary>Cada impuesto lleva su base y su tasa, y el documento los suma sin mezclar tasas.</summary>
+    [Fact]
+    public void Each_tax_carries_its_base_and_rate()
+    {
+        var document = Assert.Single(Plan(Company, new(ChargeKind.Lodging, "Hospedaje", 6426m), new(ChargeKind.Restaurant, "Restaurante", 580m),
+            new(ChargeKind.Other, "Libro", 108m) { Rates = new(8m, 3m) }).Documents);
+
+        Assert.Equal([new(TaxKind.Vat, 5400m, 16m, 864m), new(TaxKind.LodgingTax, 5400m, 3m, 162m)], document.Lines[0].Taxes);
+        Assert.Equal([new(TaxKind.Vat, 5900m, 16m, 944m), new(TaxKind.Vat, 100m, 8m, 8m), new(TaxKind.LodgingTax, 5400m, 3m, 162m)], document.Taxes);
+    }
+
+    /// <summary>A tasa 0 el impuesto queda escrito y vale 0: el redondeo no puede inventar un centavo de IVA.</summary>
+    [Fact]
+    public void A_zero_rate_never_charges_a_cent()
+    {
+        for (var cents = 1; cents <= 20_000; cents += 7)
+        {
+            var line = MexicoTaxes.Split(new InvoiceCharge(ChargeKind.Lodging, "Hospedaje", cents / 100m), new InvoiceRates(0m, 3m));
+            Assert.Equal((cents / 100m, 0m, 0m), (line.Total, line.Vat, line.Taxes[0].Rate));
+        }
+    }
+
+    /// <summary>Con dos tasas de IVA, la nota lleva un renglón de cada una y suma exactamente lo devuelto.</summary>
+    [Fact]
+    public void Credit_note_keeps_each_rate_apart()
+    {
+        var rules = new MexicoInvoicing().Invoices!;
+        var original = Assert.Single(Plan(Company, new(ChargeKind.Lodging, "Hospedaje", 6426m), new(ChargeKind.Restaurant, "Restaurante", 580m),
+            new(ChargeKind.Other, "Libro", 108m) { Rates = new(8m, 0m) }).Documents);
+
+        for (var cents = 1; cents <= 711_400; cents += 997)
+        {
+            var credit = rules.CreditNote(original, cents / 100m, "Devolución");
+            Assert.Equal(cents / 100m, credit.Total);
+            Assert.All(credit.Lines, l => Assert.True(l.Net >= 0m && l.Taxes.Count(t => t.Kind == TaxKind.Vat) == 1 && l.Taxes.All(t => t.Amount >= 0m && t.Base >= 0m)));
+        }
+
+        Assert.Equal(original.Taxes, rules.CreditNote(original, original.Total, "Devolución").Taxes);
+    }
+
     [Fact]
     public void Company_invoice_splits_what_was_paid()
     {

@@ -314,6 +314,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("decimal(12,2)")
                         .HasDefaultValue(0m);
 
+                    b.Property<decimal?>("LodgingTaxPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<decimal>("PaidAmount")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
@@ -355,6 +359,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
+                    b.Property<decimal?>("TaxRatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
@@ -394,6 +402,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                             t.HasCheckConstraint("CK_Bookings_Occupancy", "[Adults] >= 1 AND [Children] >= 0");
 
                             t.HasCheckConstraint("CK_Bookings_Stay", "[CheckOut] > [CheckIn]");
+
+                            t.HasCheckConstraint("CK_Bookings_TaxRates", "[TaxRatePercent] BETWEEN 0 AND 100 AND [LodgingTaxPercent] BETWEEN 0 AND 100");
                         });
                 });
 
@@ -2227,10 +2237,6 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<decimal>("LodgingTaxAmount")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("decimal(12,2)");
-
                     b.Property<decimal>("NetAmount")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
@@ -2240,10 +2246,6 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.Property<Guid?>("TableCheckId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("VatAmount")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("decimal(12,2)");
 
                     b.HasKey("InvoiceId", "Position");
 
@@ -6583,7 +6585,44 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("TableCheckId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.OwnsMany("AuraStay.Web.Common.Persistence.Entities.InvoiceLineTax", "Taxes", b1 =>
+                        {
+                            b1.Property<Guid>("InvoiceId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Kind")
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)");
+
+                            b1.Property<decimal>("Rate")
+                                .HasPrecision(7, 4)
+                                .HasColumnType("decimal(7,4)");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("decimal(12,2)");
+
+                            b1.Property<decimal>("BaseAmount")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("decimal(12,2)");
+
+                            b1.HasKey("InvoiceId", "Position", "Kind", "Rate");
+
+                            b1.ToTable("InvoiceLineTaxes", "core", t =>
+                                {
+                                    t.HasCheckConstraint("CK_InvoiceLineTaxes_Amounts", "[BaseAmount] >= 0 AND [Amount] >= 0 AND [Rate] BETWEEN 0 AND 100");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("InvoiceId", "Position");
+                        });
+
                     b.Navigation("Invoice");
+
+                    b.Navigation("Taxes");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LocalEvent", b =>

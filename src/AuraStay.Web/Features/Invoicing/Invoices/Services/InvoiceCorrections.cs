@@ -135,11 +135,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
             var again = InvoiceRows.New(Guid.CreateVersion7(), propertyId, InvoiceType.Global, billing, InvoiceRows.DocumentOf(global, rest),
                 global.CustomerKind, global.Currency.Trim(), global.AccountName, global.AccountLabel, access.UserId);
             (again.Period, again.PeriodFrom, again.PeriodTo, again.OriginalInvoiceId) = (global.Period, global.PeriodFrom, global.PeriodTo, global.Id);
-            again.Lines = [.. rest.Select((l, i) => new E.InvoiceLineRow
-            {
-                Position = i, Kind = l.Kind, Description = l.Description, NetAmount = l.NetAmount, VatAmount = l.VatAmount, LodgingTaxAmount = l.LodgingTaxAmount,
-                BookingId = l.BookingId, TableCheckId = l.TableCheckId, InquiryId = l.InquiryId, PaymentId = l.PaymentId, AccountName = l.AccountName, AccountLabel = l.AccountLabel
-            })];
+            again.Lines = [.. rest.Select(InvoiceRows.Copy)];
             db.Invoices.Add(again);
         }
 

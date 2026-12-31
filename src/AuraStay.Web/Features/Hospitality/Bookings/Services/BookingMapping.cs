@@ -150,8 +150,8 @@ public static class BookingMapping
             CouponPercent = CouponPercent(promo, row),
             LongStayPercent = OtherDiscountPercent(promo, row),
 
-            TaxRate = StoredRate(row.TaxAmount, row.SubtotalAmount - row.DiscountAmount + row.AddonsAmount, taxRate),
-            LodgingTaxRate = StoredRate(row.LodgingTaxAmount, row.SubtotalAmount - row.DiscountAmount, 0m),
+            TaxRate = row.TaxRatePercent / 100m ?? StoredRate(row.TaxAmount, row.SubtotalAmount - row.DiscountAmount + row.AddonsAmount, taxRate),
+            LodgingTaxRate = row.LodgingTaxPercent / 100m ?? StoredRate(row.LodgingTaxAmount, row.SubtotalAmount - row.DiscountAmount, 0m),
 
             Payments = [.. row.Payments
                 .Where(p => p.Status == D.PaymentStatus.Succeeded && p.PaymentType != D.PaymentType.Refund)
@@ -196,7 +196,7 @@ public static class BookingMapping
     }
 
     /// <summary>
-    /// La tasa con la que se guardó la reserva, que no cambia aunque el negocio cambie la suya.
+    /// La tasa de una reserva vieja que no la guardó, deducida de sus importes.
     /// </summary>
     private static decimal StoredRate(decimal amount, decimal taxed, decimal current) =>
         taxed > 0m ? amount / taxed : current;

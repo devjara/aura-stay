@@ -88,7 +88,7 @@
             var plan = Billing.Rules!.Invoices!.Plan(new InvoiceRequest(Billing.Issuer, Billing.Rules!.Global!.Customer, [.. chosen.SelectMany(a => a.Charges)]));
             if (plan.Documents is not [var whole, ..]) return null;
             var count = chosen.Count == 1 ? Get("UiSalesOne") : Get("UiSalesMany", chosen.Count);
-            return whole with { Lines = [new InvoiceLine(ChargeKind.Other, count, whole.Net, whole.Vat, whole.LodgingTax)] };
+            return whole with { Lines = [InvoiceLine.Combine(ChargeKind.Other, count, whole.Lines)] };
         }
     }
 

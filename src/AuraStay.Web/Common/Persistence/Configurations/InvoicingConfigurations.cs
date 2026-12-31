@@ -118,10 +118,19 @@ public sealed class InvoiceLineConfiguration : IEntityTypeConfiguration<InvoiceL
         b.Property(x => x.Kind).HasConversion(EnumMaps.InvoiceChargeKind).HasMaxLength(20).IsRequired();
         b.Property(x => x.Description).HasMaxLength(200).IsRequired();
         b.Property(x => x.NetAmount).HasPrecision(12, 2);
-        b.Property(x => x.VatAmount).HasPrecision(12, 2);
-        b.Property(x => x.LodgingTaxAmount).HasPrecision(12, 2);
         b.Property(x => x.AccountName).HasMaxLength(200);
         b.Property(x => x.AccountLabel).HasMaxLength(300);
+        b.OwnsMany(x => x.Taxes, taxes =>
+        {
+            taxes.ToTable("InvoiceLineTaxes", "core", t =>
+                t.HasCheckConstraint("CK_InvoiceLineTaxes_Amounts", "[BaseAmount] >= 0 AND [Amount] >= 0 AND [Rate] BETWEEN 0 AND 100"));
+            taxes.WithOwner().HasForeignKey("InvoiceId", "Position");
+            taxes.HasKey("InvoiceId", "Position", "Kind", "Rate");
+            taxes.Property(x => x.Kind).HasConversion(EnumMaps.InvoiceTaxKind).HasMaxLength(20).ValueGeneratedNever();
+            taxes.Property(x => x.Rate).HasPrecision(7, 4).ValueGeneratedNever();
+            taxes.Property(x => x.BaseAmount).HasPrecision(12, 2);
+            taxes.Property(x => x.Amount).HasPrecision(12, 2);
+        });
         b.HasOne<Booking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<TableCheck>().WithMany().HasForeignKey(x => x.TableCheckId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<PrivateEventInquiry>().WithMany().HasForeignKey(x => x.InquiryId).OnDelete(DeleteBehavior.Restrict);

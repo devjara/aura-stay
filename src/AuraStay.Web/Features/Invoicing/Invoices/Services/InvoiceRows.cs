@@ -105,7 +105,8 @@ internal static class InvoiceRows
         return row;
     });
 
-    public static InvoiceLine Read(E.InvoiceLineRow row) => new(row.Kind, row.Description, row.NetAmount, row.VatAmount, row.LodgingTaxAmount);
+    public static InvoiceLine Read(E.InvoiceLineRow row) => new(row.Kind, row.Description, row.NetAmount,
+        [.. row.Taxes.Select(t => new InvoiceTax(t.Kind, t.BaseAmount, t.Rate, t.Amount)).OrderBy(t => t.Kind).ThenByDescending(t => t.Rate)]);
 
     /// <summary>Los mismos importes, para otra factura.</summary>
     public static IReadOnlyList<InvoiceCharge> Settled(IEnumerable<E.InvoiceLineRow> rows) =>
@@ -121,13 +122,13 @@ internal static class InvoiceRows
     public static InvoiceView View(E.Invoice row)
     {
         var sales = row.Type != InvoiceType.Global ? [] : row.Lines.OrderBy(l => l.Position).GroupBy(RefOf)
-            .Select(g => (Ref: g.Key, First: g.First(), Lines: g.ToList())).ToList();
+            .Select(g => (Ref: g.Key, First: g.First(), Lines: g.ToList(), Sum: InvoiceLine.Combine(g.First().Kind, g.First().AccountLabel ?? "", [.. g.Select(Read)]))).ToList();
         var document = DocumentOf(row, row.Lines);
 
         if (row.Type == InvoiceType.Global)
             document = document with
             {
-                Lines = [.. sales.Select(s => new InvoiceLine(s.First.Kind, s.First.AccountLabel ?? "", s.Lines.Sum(l => l.NetAmount), s.Lines.Sum(l => l.VatAmount), s.Lines.Sum(l => l.LodgingTaxAmount)))]
+                Lines = [.. sales.Select(s => s.Sum)]
             };
 
         return new InvoiceView(row.Id, row.Status, row.AccountName, row.AccountLabel, row.Currency.Trim(), Local(row.CreatedAtUtc),
@@ -140,7 +141,7 @@ internal static class InvoiceRows
             CustomerKind = row.CustomerKind,
             CancelReason = row.CancelReason,
             CancelledAt = row.CancelledAtUtc is { } cancelled ? Local(cancelled) : null,
-            Sales = [.. sales.Select(s => new InvoiceSale(s.Ref, s.First.AccountName ?? "", s.First.AccountLabel ?? "", s.Lines.Sum(l => l.NetAmount + l.VatAmount + l.LodgingTaxAmount), Settled(s.Lines)))]
+            Sales = [.. sales.Select(s => new InvoiceSale(s.Ref, s.First.AccountName ?? "", s.First.AccountLabel ?? "", s.Sum.Total, Settled(s.Lines)))]
         };
     }
 
@@ -155,8 +156,18 @@ internal static class InvoiceRows
         : payment is { } p ? new(InvoiceSource.EventPayment, p)
         : new(InvoiceSource.Event, inquiry ?? Guid.Empty);
 
+    /// <summary>El mismo renglón de una venta, para la global que se rehace.</summary>
+    public static E.InvoiceLineRow Copy(E.InvoiceLineRow line, int position)
+    {
+        var copy = Line(Read(line), position);
+        (copy.BookingId, copy.TableCheckId, copy.InquiryId, copy.PaymentId) = (line.BookingId, line.TableCheckId, line.InquiryId, line.PaymentId);
+        (copy.AccountName, copy.AccountLabel) = (line.AccountName, line.AccountLabel);
+        return copy;
+    }
+
     private static E.InvoiceLineRow Line(InvoiceLine line, int position) => new()
     {
-        Position = position, Kind = line.Kind, Description = line.Description, NetAmount = line.Net, VatAmount = line.Vat, LodgingTaxAmount = line.LodgingTax
+        Position = position, Kind = line.Kind, Description = line.Description, NetAmount = line.Net,
+        Taxes = [.. line.Taxes.Select(t => new E.InvoiceLineTax { Kind = t.Kind, Rate = t.Rate, BaseAmount = t.Base, Amount = t.Amount })]
     };
 }

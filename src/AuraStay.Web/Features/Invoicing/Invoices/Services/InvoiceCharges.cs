@@ -17,8 +17,8 @@ public static class InvoiceCharges
     {
         var room = booking.SubtotalAmount - booking.DiscountAmount;
         var taxable = room + booking.AddonsAmount;
-        var vat = taxable > 0m ? Percent(booking.TaxAmount, taxable) : today.Vat;
-        var lodgingTax = booking.LodgingTaxAmount > 0m && room > 0m ? Percent(booking.LodgingTaxAmount, room) : includedLodgingTax;
+        var vat = booking.TaxRatePercent ?? (taxable > 0m ? Percent(booking.TaxAmount, taxable) : today.Vat);
+        var lodgingTax = booking.LodgingTaxAmount > 0m && room > 0m ? booking.LodgingTaxPercent ?? Percent(booking.LodgingTaxAmount, room) : includedLodgingTax;
         var addons = booking.AddonsAmount > 0m ? Math.Round(booking.AddonsAmount * (1m + vat / 100m), 2) : 0m;
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
         var lodging = booking.TotalAmount - booking.ServicesAmount - addons;
