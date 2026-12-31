@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 30 de diciembre de 2026 · apartado 217, facturación para México.
-**Base integrada:** `develop` hasta el PR #70, desplegado en DEV como `0.2.0-dev.284`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/invoicing-mexico`, apartado 217, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 3021 pruebas correctas en local (30 de diciembre), con el apartado 217.
-**Dónde empezar:** «Sigue» del apartado 217 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 31 de diciembre de 2026 · apartado 221, contratos de la DLL de facturación.
+**Base integrada:** `develop` hasta el PR #74: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
+**Trabajo en curso:** `feature/invoicing-contracts`, apartado 221, sin PR todavía. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 3041 pruebas correctas en local (31 de diciembre), con el apartado 221.
+**Dónde empezar:** «Sigue» del apartado 221, «Para retomar el 31 de diciembre» del 220 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -164,7 +164,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 27 de diciembre de 2026 | 182 – 193 · Cabañas, Docker, eventos a n8n, Solicitudes de eventos, Oportunidades y «Tu zona» · 2600 pruebas | PR #43 a #52 |
 | 28 de diciembre de 2026 | 194 · Bitácora al día y pendientes en una sola lista · 195 · Resumen del día y noches vacías hacia n8n · 196 · n8n conectado, validación de webhooks e historial de envíos · 197 · Buzón de pruebas y diseño nuevo de los correos al huésped · 2653 pruebas | PR #53 y #54; el 197, integrado el día 29 desde `feature/test-inbox` |
 | 29 de diciembre de 2026 | 198 – 212 · Avisos hacia n8n, limpieza de cabañas, Caja y Reportes, Restaurante y Servicio, solicitudes de eventos, avisos de cocina, responsables y participantes · 2847 pruebas | PR #55 (apartado 197) a #65; el 212 entra con el #66 |
-| 30 de diciembre de 2026 | 213 · Formularios homologados · 2866 pruebas | PR #66, fusionada |
+| 30 de diciembre de 2026 | 213 – 220 · Formularios homologados, mesas ilustradas, portal del huésped, reservar mesa y Facturación para México en modo de prueba · 3033 pruebas | PR #66 a #74, fusionadas |
+| 31 de diciembre de 2026 | 221 · Contratos de la DLL de facturación · 3041 pruebas | `feature/invoicing-contracts` |
 
 ---
 
@@ -12147,3 +12148,22 @@ En este orden:
 **Sin probar:** celular y portugués de Facturación, y un sello real del SAT.
 
 **Después:** iCal, cuando el usuario termine sus ejercicios. Al terminarlos se cierran las dos direcciones del túnel y se borra la estancia de prueba «Mariana Prueba» de Cabaña Dunas.
+
+## 221. Contratos de la DLL de facturación · Claude · 31 de diciembre de 2026
+
+El usuario pidió revisar la estructura de `AuraStay.Invoicing` antes de seguir, para que crezca sin mezclar responsabilidades. Se acordaron tres pasos, cada uno con su PR; este es el primero, en `feature/invoicing-contracts`. **No cambia ninguna pantalla, ningún importe ni la base.**
+
+- **Contrato por piezas:** `ICountryInvoicing` reúne identificador, catálogos, facturas, sello y global. La que un país no tiene es `null`; ya no hay `HasSeal` ni `HasGlobalInvoice`.
+- **País empezado:** sin reglas de factura se puede registrar y no factura nada. Es lo que hacía falta para Brasil, Argentina, Perú y Chile.
+- **México repartido:** receptor, impuestos, datos fiscales y catálogos, cada uno en su clase. Un `Rfc` mal escrito ya no puede existir.
+- **Lista de países inyectable:** las pruebas usan un país inventado.
+- **Carpetas:** `Contracts`, `Models` y `Countries`. Dos pruebas nuevas vigilan que los contratos no nombren países y que un país no use otro.
+- Patrones elegidos y descartados, en `docs/technical/modules/invoicing.md`.
+
+**Comprobado:** la suite completa, 3041 pruebas correctas. **Sin probar:** las pantallas de Facturación en el navegador.
+
+**Sigue:**
+
+1. **Impuestos con base y tasa** (paso 2, con migración). El renglón no guarda la tasa y el XML del CFDI la pide. Además, la de una reserva se deduce del importe redondeado: con $10.03 e IVA de $1.60 sale 15.95 %. Hay que decidir cómo recuperar la tasa de las reservas ya guardadas.
+2. **Textos** (paso 3): los de pantalla pasan a la web, y los conceptos de la factura van en el idioma del país.
+3. Lo demás del apartado 220.

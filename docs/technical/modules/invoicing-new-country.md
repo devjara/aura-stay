@@ -20,18 +20,20 @@ México está hecho. Los demás países se terminan cuando un cliente de ahí co
 ## Pasos
 
 1. **Investigar y anotar** en `docs/technical/modules/invoicing.md`, con enlace a la fuente oficial: identificador y dígito verificador, documentos, tasas (hospedaje y restaurante pueden ser distintas), exenciones a extranjeros, correcciones y plazos.
-2. **Reglas:** `src/AuraStay.Invoicing/<Country>/<Country>Invoicing.cs`, que implementa `ICountryInvoicing`. Lo que no exista ahí se apaga:
+2. **Reglas:** `src/AuraStay.Invoicing/Countries/<Country>/<Country>Invoicing.cs`, que implementa `ICountryInvoicing` y solo reúne las piezas, una clase por pieza. No se copia ni se hereda de México. Lo que no exista ahí se apaga:
 
    | Miembro | Si el país no lo usa |
    | --- | --- |
-   | `RegimesFor`, `UsesFor` | Lista vacía; el campo no sale |
-   | `PostalCodeLength` | `0`; no se pide |
-   | `HasSeal` | `false`; no sale la tarjeta del sello |
-   | `HasGlobalInvoice` | `false`; no sale la factura global |
-   | `HasAddenda` | `false`; la pestaña avisa de que ahí no hay |
+   | `Catalog.RegimesFor`, `Catalog.UsesFor` | Lista vacía; el campo no sale |
+   | `Catalog.PostalCodeLength` | `0`; no se pide |
+   | `Seal` | `null`; no sale la tarjeta del sello |
+   | `Global` | `null`; no sale la factura global |
+   | `Invoices.HasAddenda` | `false`; la pestaña avisa de que ahí no hay |
 
-   `Plan()` devuelve uno o varios documentos por cuenta. Al sustituir recibe solo los renglones de un documento y debe devolver uno.
-3. **Registrarlo** en `InvoicingCountries.All`. Desde ese momento se puede usar en Datos de facturación.
+   Para dejarlo solo **empezado**, `Invoices` va en `null`: se puede registrar y no factura nada.
+
+   `Invoices.Plan()` devuelve uno o varios documentos por cuenta. Al sustituir recibe solo los renglones de un documento y debe devolver uno.
+3. **Registrarlo** en `InvoicingCountries.BuiltIn`. Si tiene `Invoices`, desde ese momento se puede usar en Datos de facturación.
 4. **Textos propios** en `InvoicingTexts.resx` y en cada idioma, con el país al final: `UiHintLocal_BR`. `Every_country_has_its_own_texts` dice cuáles faltan.
 5. **Pruebas** en `tests/AuraStay.Tests/Invoicing/<Country>InvoicingTests.cs`, con los documentos reales del cliente como ejemplos: los importes deben salir iguales, al centavo.
 6. **Ver las pantallas** con ese país, en computadora y celular.

@@ -12,7 +12,7 @@ else if (_billing is null)
 {
     <Skeleton Shape="SkeletonShape.Form" Label="@Get("UiLoading")" Rows="4" />
 }
-else if (_billing.Rules is not { HasAddenda: true } rules)
+else if (_billing.Rules is not { Invoices.HasAddenda: true } rules)
 {
     <div class="card custom-card"><EmptyState Kind="EmptyKind.Notice" Icon="ti ti-file-info" Title="@Get("UiAddendaNotHere", HotelCountries.NameOf(_billing.Country))" Text="@Get("UiAddendaNotHereText")" /></div>
 }
@@ -53,7 +53,7 @@ else
                     <fieldset disabled="@(!_canEdit || _busy)">
                         <div class="row g-3 mb-3">
                             <div class="col-md-5">
-                                <label class="form-label" for="addenda-tax-id">@rules.TaxIdName</label>
+                                <label class="form-label" for="addenda-tax-id">@rules.TaxIds.Name</label>
                                 <input id="addenda-tax-id" class="form-control text-uppercase" maxlength="20" autocomplete="off" value="@draft.TaxId" @oninput="@(e => _draft = draft with { TaxId = Text(e).ToUpperInvariant() })" />
                             </div>
                             <div class="col-md-7">
@@ -88,7 +88,7 @@ else
                         <button type="button" class="btn btn-light mt-3" disabled="@(draft.Fields.Count >= InvoiceAddendas.MaxFields)" @onclick="@(() => _draft = draft with { Fields = [.. draft.Fields, new("", null)] })"><i class="ti ti-plus me-1" aria-hidden="true"></i>@Get("UiAddendaFieldAdd")</button>
                     </fieldset>
                     <footer>
-                        <span role="status">@(IsDirty ? InvoiceAddendas.Problem(InvoiceAddendas.Clean(draft), rules) ?? Get("UiDirty") : Get("UiUpToDate"))</span>
+                        <span role="status">@(IsDirty ? InvoiceAddendas.Problem(InvoiceAddendas.Clean(draft), rules.TaxIds) ?? Get("UiDirty") : Get("UiUpToDate"))</span>
                         @if (IsNew)
                         {
                             <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => Open(_all.FirstOrDefault())">@Get("UiAddendaCancel")</button>
@@ -97,13 +97,13 @@ else
                         {
                             <button type="button" class="btn btn-light text-danger" disabled="@(!_canEdit || _busy)" @onclick="@(() => _asking = Asking.Remove)">@Get("UiAddendaRemove")</button>
                         }
-                        <button type="button" class="btn btn-primary" disabled="@(!_canEdit || _busy || !IsDirty || InvoiceAddendas.Problem(InvoiceAddendas.Clean(draft), rules) is not null)" @onclick="SaveAsync">@Get(_busy ? "UiSaving" : "UiAddendaSave")</button>
+                        <button type="button" class="btn btn-primary" disabled="@(!_canEdit || _busy || !IsDirty || InvoiceAddendas.Problem(InvoiceAddendas.Clean(draft), rules.TaxIds) is not null)" @onclick="SaveAsync">@Get(_busy ? "UiSaving" : "UiAddendaSave")</button>
                     </footer>
                 </section>
 
                 <aside class="card custom-card" aria-labelledby="addenda-preview">
                     <h2 id="addenda-preview">@Get("UiAddendaPreview")</h2>
-                    <p>@Get("UiAddendaPreviewText", rules.TaxIdName)</p>
+                    <p>@Get("UiAddendaPreviewText", rules.TaxIds.Name)</p>
                     <dl>
                         @foreach (var field in draft.Fields.Where(f => f.Label.Trim().Length > 0))
                         {

@@ -1,5 +1,8 @@
 using System.Security.Claims;
-using AuraStay.Invoicing;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Countries;
+using AuraStay.Invoicing.Countries.Mexico;
+using AuraStay.Invoicing.Models;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
@@ -26,6 +29,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
 {
     private static readonly InvoiceCustomer Abroad = new() { Residence = "BR", TaxId = "X1234567", Name = "Huésped de Brasil" };
 
+    private IInvoicingCountries _countries = InvoicingCountries.BuiltIn;
     private Guid _booking;
 
     public async Task InitializeAsync()
@@ -78,6 +82,41 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
 
         await Billing().SaveAsync(board.Billing with { Country = "MX" });
         Assert.Equal(billing, await Billing().GetAsync());
+    }
+
+    /// <summary>
+    /// Un país empezado tiene identificador y catálogos, pero no reglas de factura: se guarda y no prepara nada.
+    /// </summary>
+    [Fact]
+    public async Task A_started_country_invoices_nothing()
+    {
+        _countries = new InvoicingCountries(new MexicoInvoicing(), new Neighbor(null));
+        var draft = Billing().In(await Billing().GetAsync(), "UY");
+        Assert.Null(draft.Rules);
+
+        await Billing().SaveAsync(draft);
+        Assert.Equal(("UY", false), ((await Billing().GetAsync()).Country, (await Billing().GetAsync()).IsReady));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Service().PrepareAsync(await DraftAsync()));
+    }
+
+    /// <summary>
+    /// Un país que separa la cuenta y no tiene sello, global ni adendas funciona sin tocar los servicios.
+    /// </summary>
+    [Fact]
+    public async Task A_country_with_other_pieces_needs_no_change_in_the_services()
+    {
+        _countries = new InvoicingCountries(new MexicoInvoicing(), new Neighbor(new TwoDocuments()));
+        await Billing().SaveAsync(Billing().In(await Billing().GetAsync(), "UY"));
+
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        var board = await Service().BoardAsync();
+        var together = board.Together(board.Invoices.Single(i => i.Id == saved.Id));
+        Assert.Equal((2, 4640m, "UY"), (together.Count, together.Sum(i => i.Document.Total), saved.Country));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing().CheckSealAsync([1], [1], "x"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas().SaveAsync(new Addenda(Guid.CreateVersion7(), "URE180429TM6", "Universidad", [new("Orden", null)])));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareGlobalAsync(new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Month, DateOnly.FromDateTime(DateTime.Today), [], 0m)));
+        await Service().DiscardAsync(saved.Id);
     }
 
     /// <summary>
@@ -483,13 +522,13 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         await db.SaveChangesAsync();
     }
 
-    private InvoiceService Service(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
+    private InvoiceService Service(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
 
-    private BillingService Billing(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
+    private BillingService Billing(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
 
-    private InvoiceAddendas Addendas(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
+    private InvoiceAddendas Addendas(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
 
-    private InvoiceCorrections Corrections(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
+    private InvoiceCorrections Corrections(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
 
     private InvoicingAccess Access(bool signedIn)
     {
@@ -502,6 +541,39 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
 
         return new InvoicingAccess(new Tenant(), new SessionUser(principal), principal,
             new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance));
+    }
+
+    /// <summary>Un país inventado con las piezas que se le den.</summary>
+    private sealed class Neighbor(IInvoiceRules? invoices) : ICountryInvoicing
+    {
+        private static readonly MexicoInvoicing Mexico = new();
+
+        public string Country => "UY";
+        public string Currency => "MXN";
+        public ITaxIdRules TaxIds => Mexico.TaxIds;
+        public ITaxCatalog Catalog => Mexico.Catalog;
+        public IInvoiceRules? Invoices => invoices;
+        public ISealRules? Seal => null;
+        public IGlobalInvoiceRules? Global => null;
+    }
+
+    /// <summary>Parte cada cuenta en dos documentos iguales, sin impuestos.</summary>
+    private sealed class TwoDocuments : IInvoiceRules
+    {
+        public bool HasAddenda => false;
+
+        public IReadOnlyList<InvoiceProblem> CheckIssuer(InvoiceIssuer issuer) => [];
+
+        public InvoicePlan Plan(InvoiceRequest request)
+        {
+            var half = request.Charges.Sum(c => c.Paid) / 2m;
+            var document = new InvoiceDocument("Prueba", new InvoiceRecipient("1", "CLIENTE", "", "", ""), [new InvoiceLine(ChargeKind.Other, "Mitad", half, 0m, 0m)]);
+            return new InvoicePlan([document, document], []);
+        }
+
+        public InvoiceDocument CreditNote(InvoiceDocument original, decimal amount, string description) => throw new NotSupportedException();
+
+        public string CancelCode(CancelReason reason) => "";
     }
 
     /// <summary>

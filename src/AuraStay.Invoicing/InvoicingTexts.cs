@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using AuraStay.Invoicing.Contracts;
 
 namespace AuraStay.Invoicing;
 

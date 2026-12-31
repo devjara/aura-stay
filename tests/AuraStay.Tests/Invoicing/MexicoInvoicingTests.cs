@@ -1,7 +1,10 @@
 using System.Collections;
 using System.Globalization;
 using AuraStay.Invoicing;
-using AuraStay.Invoicing.Mexico;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Countries;
+using AuraStay.Invoicing.Countries.Mexico;
+using AuraStay.Invoicing.Models;
 using Xunit;
 
 namespace AuraStay.Tests.Invoicing;
@@ -18,7 +21,7 @@ public sealed class MexicoInvoicingTests
     };
 
     private static InvoicePlan Plan(InvoiceCustomer customer, params InvoiceCharge[] charges) =>
-        new MexicoInvoicing().Plan(new InvoiceRequest(Issuer, customer,
+        new MexicoInvoicing().Invoices!.Plan(new InvoiceRequest(Issuer, customer,
             charges.Length > 0 ? charges : [new(ChargeKind.Lodging, "Hospedaje, 3 noches", 6426m), new(ChargeKind.Restaurant, "Restaurante", 580m)]));
 
     [Theory]
@@ -31,7 +34,33 @@ public sealed class MexicoInvoicingTests
     [InlineData("", TaxIdCheck.Invalid)]
     [InlineData(null, TaxIdCheck.Invalid)]
     public void Rfc_is_checked_by_shape_date_and_digit(string? rfc, TaxIdCheck expected) =>
-        Assert.Equal(expected, Rfc.Check(rfc));
+        Assert.Equal(expected, new MexicoInvoicing().TaxIds.Check(rfc));
+
+    /// <summary>Un RFC que existe como tal ya está limpio; uno mal escrito no llega a existir.</summary>
+    [Fact]
+    public void Rfc_only_exists_when_it_is_well_written()
+    {
+        var rfc = Rfc.Parse(" eku-900317 3c9 ");
+        Assert.Equal(("EKU9003173C9", PartyKind.Company, false, true), (rfc?.Value, rfc?.Kind, rfc?.IsGeneric, rfc?.HasMatchingDigit));
+        Assert.Equal(rfc, Rfc.Parse("EKU9003173C9"));
+        Assert.Equal((Rfc.Public, Rfc.Foreign), (Rfc.Parse("xaxx010101000"), Rfc.Parse("xexx010101000")));
+        Assert.Null(Rfc.Parse("EKU9013173C9"));
+    }
+
+    /// <summary>La nota de crédito suma lo devuelto y no inventa impuestos que la factura no tenía.</summary>
+    [Theory]
+    [InlineData(16, 3, 1000.01)]
+    [InlineData(0, 3, 333.33)]
+    [InlineData(16, 0, 0.01)]
+    public void Credit_note_adds_up_to_the_refund(int vat, int lodgingTax, double refund)
+    {
+        var rules = new MexicoInvoicing().Invoices!;
+        var original = Assert.Single(rules.Plan(new InvoiceRequest(Issuer with { Rates = new(vat, lodgingTax) }, Company, [new(ChargeKind.Lodging, "Hospedaje", 6426m)])).Documents);
+        var credit = rules.CreditNote(original, (decimal)refund, "Devolución");
+
+        Assert.Equal(((decimal)refund, "G02"), (credit.Total, credit.Recipient.Use));
+        Assert.True(vat > 0 || credit.Vat == 0m);
+    }
 
     [Fact]
     public void Company_invoice_splits_what_was_paid()
@@ -51,7 +80,7 @@ public sealed class MexicoInvoicingTests
     {
         for (var cents = 1; cents <= 20_000; cents += 7)
         {
-            var line = MexicoInvoicing.Split(new InvoiceCharge(ChargeKind.Lodging, "Hospedaje", cents / 100m), Issuer.Rates);
+            var line = MexicoTaxes.Split(new InvoiceCharge(ChargeKind.Lodging, "Hospedaje", cents / 100m), Issuer.Rates);
             Assert.Equal(cents / 100m, line.Total);
             Assert.InRange(line.Vat - line.Net * 0.16m, -0.015m, 0.015m);
         }
@@ -66,7 +95,7 @@ public sealed class MexicoInvoicingTests
         var plan = Plan(new InvoiceCustomer { Kind = kind, Residence = country, TaxId = id, Name = "Cliente Ejemplo" });
 
         var document = Assert.Single(plan.Documents);
-        Assert.Equal(new InvoiceRecipient(Rfc.Foreign, "CLIENTE EJEMPLO", "616", "S01", "42501") { ForeignCountry = country, ForeignTaxId = id }, document.Recipient);
+        Assert.Equal(new InvoiceRecipient(Rfc.Foreign.Value, "CLIENTE EJEMPLO", "616", "S01", "42501") { ForeignCountry = country, ForeignTaxId = id }, document.Recipient);
         Assert.Equal(7006m, document.Total);
         Assert.Equal(944m, document.Vat);
     }
@@ -83,7 +112,7 @@ public sealed class MexicoInvoicingTests
     public void Person_without_rfc_goes_to_the_general_public()
     {
         var recipient = Assert.Single(Plan(new InvoiceCustomer { Residence = "MX" }).Documents).Recipient;
-        Assert.Equal(new InvoiceRecipient(Rfc.Public, "PUBLICO EN GENERAL", "616", "S01", "42501"), recipient);
+        Assert.Equal(new InvoiceRecipient(Rfc.Public.Value, "PUBLICO EN GENERAL", "616", "S01", "42501"), recipient);
     }
 
     /// <summary>Hay RFC reales cuyo dígito no cuadra: se avisa y decide el SAT.</summary>
@@ -139,9 +168,11 @@ public sealed class MexicoInvoicingTests
     [Fact]
     public void Only_finished_countries_are_offered()
     {
-        Assert.Equal("RFC", InvoicingCountries.Find("mx")?.TaxIdName);
-        Assert.Null(InvoicingCountries.Find("BR"));
-        Assert.Null(InvoicingCountries.Find(null));
+        IInvoicingCountries countries = InvoicingCountries.BuiltIn;
+        Assert.Equal("RFC", countries.Find("mx")?.TaxIds.Name);
+        Assert.Equal("MX", countries.Default.Country);
+        Assert.Null(countries.Find("BR"));
+        Assert.Null(countries.Find(null));
     }
 }
 
@@ -202,8 +233,8 @@ public sealed class InvoicingTextsTests
         var own = keys.Where(k => k.Contains('_')).Select(k => k[..^3]).Distinct().ToList();
 
         Assert.NotEmpty(own);
-        foreach (var rules in InvoicingCountries.All)
-            Assert.Empty(own.Where(k => (rules.HasSeal || !k.Contains("Seal")) && (rules.HasGlobalInvoice || !k.Contains("Global")))
+        foreach (var rules in InvoicingCountries.BuiltIn.All)
+            Assert.Empty(own.Where(k => (rules.Seal is not null || !k.Contains("Seal")) && (rules.Global is not null || !k.Contains("Global")))
                 .Select(k => $"{k}_{rules.Country}").Except(keys));
     }
 
@@ -218,7 +249,7 @@ public sealed class InvoicingTextsTests
     public void Regimes_follow_the_tax_id(string taxId, int count, bool company, bool person)
     {
         var rules = new MexicoInvoicing();
-        var codes = rules.RegimesFor(rules.KindOf(taxId)).Select(r => r.Code).ToList();
+        var codes = rules.Catalog.RegimesFor(rules.TaxIds.KindOf(taxId)).Select(r => r.Code).ToList();
         Assert.Equal((count, company, person), (codes.Count, codes.Contains("601"), codes.Contains("612")));
     }
 

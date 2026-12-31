@@ -1,4 +1,4 @@
-using AuraStay.Invoicing;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
 

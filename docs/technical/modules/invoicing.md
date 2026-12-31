@@ -1,12 +1,19 @@
 # Facturación · notas técnicas
 
-## Estado · 30 de diciembre de 2026
+## Estado · 31 de diciembre de 2026
 
 Hechas las reglas de México, los datos fiscales, las reglas del negocio y la comprobación del sello (Datos de facturación), y Facturas con la factura global y las correcciones. Todo en modo de prueba. Falta el proveedor que timbra: **nada se emite todavía**.
 
 ## `AuraStay.Invoicing`
 
-Una sola DLL, sin base de datos ni pantallas, con una carpeta por país. `ICountryInvoicing` es el contrato e `InvoicingCountries` la lista de los que están hechos.
+Una sola DLL, sin base de datos ni pantallas:
+
+| Carpeta | Qué tiene |
+| --- | --- |
+| `Contracts` | Las interfaces. No nombran a ningún país. |
+| `Models` | Lo que entra y sale de las reglas. Tampoco nombran a ninguno. |
+| `Countries` | `InvoicingCountries`, la lista, y una carpeta por país. Un país no usa otro. |
+| `Resources` | Los textos. |
 
 **Por qué una DLL y no una por país:** cada cliente tiene su contenedor con la misma versión de AuraStay, y el país es un dato de su propiedad. Con una DLL por país habría que armar una entrega distinta para cada uno. Separarlas solo compensa si un país lo mantiene otro equipo o se actualiza a otro ritmo, y el contrato ya lo permite.
 
@@ -22,11 +29,24 @@ Es el mismo Vertical Slice del resto de AuraStay. La DLL no es una capa aparte p
 | `Features/Invoicing/Settings` | Datos del negocio, sello, adendas y permisos (`BillingService`, `InvoiceAddendas`, `InvoicingAccess`) | De la DLL |
 | `Features/Invoicing/Invoices` | Facturas, factura global y correcciones (`InvoiceService`, `InvoiceCorrections`) | De la DLL y de `Settings`, nunca al revés |
 
-**Patrones:** cada país es una estrategia (`ICountryInvoicing`) y `InvoicingCountries.Find` elige cuál. Agregar un país no toca los servicios.
+### Patrones
+
+Decididos con el usuario el 31 de diciembre de 2026. Un patrón entra cuando resuelve un problema que ya existe.
+
+| Patrón | Dónde | Por qué |
+| --- | --- | --- |
+| Estrategia | `ICountryInvoicing` | Los servicios no cambian con el país |
+| Composición de piezas | `TaxIds`, `Catalog`, `Invoices`, `Seal`, `Global` | Un país solo escribe lo que tiene. Lo que no existe es `null`, y no puede haber un «sí tiene» que falle al usarse |
+| Lista inyectable | `IInvoicingCountries` | Las pruebas usan un país inventado |
+| Objeto de valor | `Rfc` | Si existe, está bien escrito y limpio |
+
+**Con el XML y el proveedor:** *Builder* para armar el CFDI por partes, *Adapter* para el proveedor, una tabla de transiciones para el estado de la factura, y *Outbox* con clave repetible, para no perder ni duplicar un timbre. La interfaz del proveedor se escribe al elegirlo.
+
+**Descartados:** una clase base de país (obligaría a los demás a heredar la forma de México), *Abstract Factory* (la composición ya lo cubre), repositorios sobre EF y un mediador.
 
 Las tablas siguen en `Common/Persistence`, como las de los demás módulos. La persistencia usa tres enumeraciones de la DLL (`PartyKind`, `ChargeKind` y `CancelReason`) para no repetirlas.
 
-`InvoicingBoundaryTests` falla si la DLL depende de algo más que .NET, si la aplicación nombra la carpeta de un país o si `Settings` usa `Invoices`.
+`InvoicingBoundaryTests` falla si la DLL depende de algo más que .NET, si `Contracts` o `Models` nombran un país, si un país usa otro, si la aplicación nombra la carpeta de un país o si `Settings` usa `Invoices`.
 
 ### El país del hotel
 
@@ -37,7 +57,13 @@ Las tablas siguen en `Common/Persistence`, como las de los demás módulos. La p
 
 ### Lo que cada país enciende o apaga
 
-`RegimesFor` y `UsesFor` vacíos, `PostalCodeLength` en cero, `HasSeal`, `HasGlobalInvoice` y `HasAddenda`. La pantalla no pregunta «¿es México?» en ningún sitio.
+`RegimesFor` y `UsesFor` vacíos, `PostalCodeLength` en cero, `Seal` y `Global` en `null`, y `HasAddenda`. Esta última es un dato y no una pieza: las reglas del país no hacen nada con la adenda.
+
+Con `Invoices` en `null` el país está **empezado**: tiene identificador y catálogos, y `BillingProfile.In()` lo trata como un país sin reglas, así que no se factura nada.
+
+`BillingProfile.Rules` se guarda junto a `Country`. Para cambiar de país se usa `In()`, que cambia los dos; al guardar, el servidor vuelve a buscar las reglas y no se fía de las que llegan.
+
+La pantalla no pregunta «¿es México?» en ningún sitio.
 
 ### Textos por país
 
@@ -59,7 +85,19 @@ Sale de Propiedad, donde cada negocio elige si lo cobra, si va incluido o si se 
 
 El RFC tiene la forma y la fecha correctas y su dígito verificador no cuadra. Hay RFC reales así, de modo que se avisa y no se bloquea: decide el SAT.
 
-### `MexicoInvoicing`
+### `Countries/Mexico`
+
+| Archivo | Qué hace |
+| --- | --- |
+| `MexicoInvoicing` | Solo reúne las piezas |
+| `MexicoInvoices` | Revisa al negocio y arma el CFDI, la nota de crédito y la clave de cancelación |
+| `MexicoRecipient` | El receptor: público en general, quien vive fuera o cliente con RFC |
+| `MexicoTaxes` | Separa lo pagado en base e impuestos |
+| `FiscalData` | Nombre y código postal, iguales para negocio y cliente |
+| `Rfc`, `MexicoTaxIds` | El RFC, y lo que la pantalla pregunta mientras se escribe |
+| `SatCatalog`, `MexicoCatalog` | Las claves del SAT, y las mismas con su nombre |
+| `SealReader` | El sello |
+
 
 - Hospedaje y restaurante van en un solo CFDI 4.0. El impuesto de hospedaje se calcula solo sobre el hospedaje.
 - **Vive fuera:** RFC `XEXX010101000`, régimen 616, uso S01 y el código postal del negocio. Se guardan su país y su documento.
@@ -188,6 +226,6 @@ Sin adoptar nada todavía: no hay cuenta ni código que hable con ellos.
 
 ## Pruebas
 
-`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos; como ningún país los separa todavía, el segundo documento se copia a mano. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `A_started_country_invoices_nothing` y `A_country_with_other_pieces_needs_no_change_in_the_services` usan un país inventado: uno empezado, y uno que separa la cuenta en dos y no tiene sello, global ni adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
 
 `tests/AuraStay.Tests/Invoicing/MexicoInvoicingTests.cs`. El RFC `EKU9003173C9` es el de pruebas del SAT.

@@ -1,16 +1,18 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Models;
 
-namespace AuraStay.Invoicing.Mexico;
+namespace AuraStay.Invoicing.Countries.Mexico;
 
 /// <summary>Lee el sello digital (CSD) en memoria y dice si sirve. No guarda nada.</summary>
-internal static class SealReader
+internal sealed class SealReader : ISealRules
 {
     private const string TaxIdOid = "2.5.4.45";
     private const string BranchOid = "2.5.4.11";
 
-    public static SealCheck Check(byte[] certificate, byte[] privateKey, string password, string taxId, DateTime nowUtc)
+    public SealCheck Check(byte[] certificate, byte[] privateKey, string password, string taxId, DateTime nowUtc)
     {
         X509Certificate2 seal;
         try { seal = X509CertificateLoader.LoadCertificate(certificate); }

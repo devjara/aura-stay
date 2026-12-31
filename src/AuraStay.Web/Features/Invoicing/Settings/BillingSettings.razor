@@ -31,7 +31,7 @@ else
             <fieldset disabled="@(!_canEdit || _busy)">
                 <div class="row g-3">
                     <div class="col-md-5">
-                        <label class="form-label" for="billing-tax-id">@rules.TaxIdName</label>
+                        <label class="form-label" for="billing-tax-id">@rules.TaxIds.Name</label>
                         <input id="billing-tax-id" class="text-uppercase @Css(InvoiceField.TaxId, draft.TaxId)" maxlength="20" autocomplete="off" value="@draft.TaxId"
                                @oninput="e => _draft = draft with { TaxId = Text(e) }" @onblur="LeaveTaxId" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.TaxId)" Problem="@Problem(InvoiceField.TaxId)" />
@@ -42,7 +42,7 @@ else
                                @oninput="e => _draft = draft with { Name = Text(e) }" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.Name)" Problem="@Problem(InvoiceField.Name)" />
                     </div>
-                    @if (rules.RegimesFor(rules.KindOf(draft.TaxId)) is { Count: > 0 } regimes)
+                    @if (rules.Catalog.RegimesFor(rules.TaxIds.KindOf(draft.TaxId)) is { Count: > 0 } regimes)
                     {
                     <div class="col-md-7">
                         <label class="form-label" for="billing-regime">@Get("UiRegime")</label>
@@ -54,11 +54,11 @@ else
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.Regime)" Problem="@Problem(InvoiceField.Regime)" />
                     </div>
                     }
-                    @if (rules.PostalCodeLength > 0)
+                    @if (rules.Catalog.PostalCodeLength > 0)
                     {
                     <div class="col-md-5">
                         <label class="form-label" for="billing-postal-code">@Get("UiBusinessPostalCode")</label>
-                        <input id="billing-postal-code" class="@Css(InvoiceField.PostalCode, draft.PostalCode)" maxlength="@rules.PostalCodeLength" inputmode="numeric" autocomplete="off" value="@draft.PostalCode"
+                        <input id="billing-postal-code" class="@Css(InvoiceField.PostalCode, draft.PostalCode)" maxlength="@rules.Catalog.PostalCodeLength" inputmode="numeric" autocomplete="off" value="@draft.PostalCode"
                                @oninput="e => _draft = draft with { PostalCode = Text(e) }" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.PostalCode)" Problem="@Problem(InvoiceField.PostalCode)" />
                     </div>
@@ -83,7 +83,7 @@ else
                     }
                 </div>
             </fieldset>
-            @if (rules.HasGlobalInvoice)
+            @if (rules.Global is not null)
             {
             <label class="form-label mt-3" for="billing-global">@Get("UiGlobalRule")</label>
             <select id="billing-global" class="form-select billing-period" disabled="@(!_canEdit || _busy)" value="@draft.GlobalPeriod"
@@ -100,7 +100,7 @@ else
                 <button type="button" class="btn btn-primary" disabled="@(!_canEdit || _busy || !IsDirty || !CanSave)" @onclick="SaveAsync">@Get(_busy ? "UiSaving" : draft.Rules is null ? "UiSaveCountry" : "UiSave")</button>
             </footer>
         </section>
-        @if (_saved.Rules is { HasSeal: true } && draft.Country == _saved.Country)
+        @if (_saved.Rules is { Seal: not null } && draft.Country == _saved.Country)
         {
             <SealCard Billing="_saved" CanEdit="_canEdit" OnChecked="KeepSeal" />
         }
@@ -114,7 +114,7 @@ else
             <ol>
                 <li data-done="@(_saved.IsReady ? "" : null)"><strong>@Get("UiStepData")</strong><span>@Get(_saved.IsReady ? "UiStepDataDone" : "UiStepDataMissing")</span></li>
                 <li><strong>@Get("UiStepRules")</strong><span>@Get("UiStepRulesText")</span></li>
-                @if (steps.HasSeal) { <li data-done="@(_saved.IsSealed ? "" : null)"><strong>@steps.Text("UiStepSeal")</strong><span>@Get("UiStepSealText")</span></li> }
+                @if (steps.Seal is not null) { <li data-done="@(_saved.IsSealed ? "" : null)"><strong>@steps.Text("UiStepSeal")</strong><span>@Get("UiStepSealText")</span></li> }
                 <li><strong>@Get("UiStepTest")</strong><span>@Get("UiStepTestText")</span></li>
             </ol>
         </aside>
@@ -160,7 +160,7 @@ else
 
     private void PickCountry(ChangeEventArgs e)
     {
-        _draft = _draft! with { Country = Text(e) };
+        _draft = Store.In(_draft!, Text(e));
         _state.Clear();
     }
 

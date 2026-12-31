@@ -44,20 +44,20 @@ public static class EnumMaps
         (Domain.InvoicePeriod.Week, "week"),
         (Domain.InvoicePeriod.Month, "month"));
 
-    public static readonly ValueConverter<AuraStay.Invoicing.CancelReason, string> InvoiceCancelReason = For(
-        (AuraStay.Invoicing.CancelReason.Replaced, "replaced"),
-        (AuraStay.Invoicing.CancelReason.Duplicate, "duplicate"),
-        (AuraStay.Invoicing.CancelReason.NotDone, "not_done"),
-        (AuraStay.Invoicing.CancelReason.SplitFromGlobal, "split_from_global"));
+    public static readonly ValueConverter<AuraStay.Invoicing.Models.CancelReason, string> InvoiceCancelReason = For(
+        (AuraStay.Invoicing.Models.CancelReason.Replaced, "replaced"),
+        (AuraStay.Invoicing.Models.CancelReason.Duplicate, "duplicate"),
+        (AuraStay.Invoicing.Models.CancelReason.NotDone, "not_done"),
+        (AuraStay.Invoicing.Models.CancelReason.SplitFromGlobal, "split_from_global"));
 
-    public static readonly ValueConverter<AuraStay.Invoicing.PartyKind, string> InvoicePartyKind = For(
-        (AuraStay.Invoicing.PartyKind.Person, "person"),
-        (AuraStay.Invoicing.PartyKind.Company, "company"));
+    public static readonly ValueConverter<AuraStay.Invoicing.Models.PartyKind, string> InvoicePartyKind = For(
+        (AuraStay.Invoicing.Models.PartyKind.Person, "person"),
+        (AuraStay.Invoicing.Models.PartyKind.Company, "company"));
 
-    public static readonly ValueConverter<AuraStay.Invoicing.ChargeKind, string> InvoiceChargeKind = For(
-        (AuraStay.Invoicing.ChargeKind.Lodging, "lodging"),
-        (AuraStay.Invoicing.ChargeKind.Restaurant, "restaurant"),
-        (AuraStay.Invoicing.ChargeKind.Other, "other"));
+    public static readonly ValueConverter<AuraStay.Invoicing.Models.ChargeKind, string> InvoiceChargeKind = For(
+        (AuraStay.Invoicing.Models.ChargeKind.Lodging, "lodging"),
+        (AuraStay.Invoicing.Models.ChargeKind.Restaurant, "restaurant"),
+        (AuraStay.Invoicing.Models.ChargeKind.Other, "other"));
 
     public static readonly ValueConverter<LodgingTaxMode, string> LodgingTaxMode = For(
         (Domain.LodgingTaxMode.None, "none"),

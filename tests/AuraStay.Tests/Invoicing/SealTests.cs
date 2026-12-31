@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using AuraStay.Invoicing;
-using AuraStay.Invoicing.Mexico;
+using AuraStay.Invoicing.Countries.Mexico;
 using Xunit;
 
 namespace AuraStay.Tests.Invoicing;
@@ -20,7 +20,7 @@ public sealed class SealTests
     public void A_good_seal_gives_only_public_facts()
     {
         var (certificate, key, password) = TestSeal.Create(TaxId);
-        var check = new MexicoInvoicing().CheckSeal(certificate, key, password, TaxId, Now);
+        var check = new MexicoInvoicing().Seal!.Check(certificate, key, password, TaxId, Now);
 
         Assert.Null(check.Problem);
         Assert.Equal((TaxId, "30001000000500003416", new DateTime(2028, 5, 18, 0, 0, 0, DateTimeKind.Utc)), (check.Facts!.TaxId, check.Facts.Serial, check.Facts.ExpiresAtUtc));
@@ -39,7 +39,7 @@ public sealed class SealTests
         if (what == "key") (_, key, password) = TestSeal.Create(TaxId);
         if (what == "file") certificate = [1, 2, 3];
 
-        var check = new MexicoInvoicing().CheckSeal(certificate, key, what == "password" ? "otra" : password,
+        var check = new MexicoInvoicing().Seal!.Check(certificate, key, what == "password" ? "otra" : password,
             what == "other" ? "URE180429TM6" : TaxId, what == "expired" ? Now.AddYears(5) : Now);
 
         Assert.Equal((null, problem), (check.Facts, check.Problem));

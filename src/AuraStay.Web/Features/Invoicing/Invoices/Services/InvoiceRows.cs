@@ -1,4 +1,5 @@
 using AuraStay.Invoicing;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
@@ -24,7 +25,7 @@ internal static class InvoiceRows
     /// <summary>Los documentos de unos cargos, o el error con lo que falta.</summary>
     public static IReadOnlyList<InvoiceDocument> PlanAll(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges)
     {
-        var plan = billing.Rules!.Plan(new InvoiceRequest(billing.Issuer, customer, charges));
+        var plan = billing.Rules!.Invoices!.Plan(new InvoiceRequest(billing.Issuer, customer, charges));
         if (plan.Problems.FirstOrDefault() is { } problem)
             throw new InvalidOperationException(problem.Message);
 

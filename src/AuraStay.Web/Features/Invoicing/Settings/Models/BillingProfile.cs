@@ -1,4 +1,5 @@
-using AuraStay.Invoicing;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Invoicing.Settings.Models;
@@ -19,11 +20,16 @@ public sealed record BillingProfile(string Country, string TaxId, string Name, s
     /// <summary>El sello es de este RFC y no ha vencido.</summary>
     public bool IsSealed => Seal is { } seal && seal.TaxId == TaxId && seal.ExpiresAt > DateTime.Now;
 
-    public ICountryInvoicing? Rules => InvoicingCountries.Find(Country);
+    /// <summary>Las reglas de <see cref="Country"/>. <c>null</c> mientras ahí no se pueda facturar.</summary>
+    public ICountryInvoicing? Rules { get; init; }
 
     public InvoiceIssuer Issuer => new(TaxId, Name, Regime, PostalCode, Rates);
 
-    public IReadOnlyList<InvoiceProblem> Problems => Rules?.CheckIssuer(Issuer) ?? [];
+    /// <summary>El mismo negocio en otro país, con las reglas de ahí. Uno empezado cuenta como sin reglas.</summary>
+    public BillingProfile In(string country, IInvoicingCountries countries) =>
+        this with { Country = country, Rules = countries.Find(country) is { Invoices: not null } rules ? rules : null };
+
+    public IReadOnlyList<InvoiceProblem> Problems => Rules?.Invoices?.CheckIssuer(Issuer) ?? [];
 
     public bool IsReady => Rules is not null && Problems.Count == 0;
 }
