@@ -26,3 +26,14 @@ Carpeta `payment`, aprobada el 31 de diciembre de 2026. Los datos son de ejemplo
 - `VerPanel.dc.html`, `VerModal.dc.html` y `VerCelular.dc.html`: ver y preparar facturas sin salir de la lista. **Aprobada la A** el 31 de diciembre de 2026: panel a la derecha, que en el celular sube desde abajo. La B, una ventana al centro, quedó descartada.
 
 Aprobado también: se factura desde el primer pago, y el enlace vence al facturar o al terminar el mes de la salida.
+
+### El cliente pide su factura
+
+Aprobada por el usuario el 31 de diciembre de 2026. Datos de ejemplo.
+
+- `FacturaInicio.dc.html`: «Necesito factura» en el Inicio del portal del huésped.
+- `FacturaConocido.dc.html`: a quien ya tiene factura se le ofrecen los mismos datos, con el RFC tapado salvo el final.
+- `FacturaDatos.dc.html` y `FacturaListo.dc.html`: el formulario, con el nombre y el correo de la reserva, y la confirmación.
+- `SolicitudRecibida.dc.html` y `SolicitudPedir.dc.html`: lo que ve recepción en Facturas, incluido quien sigue hospedado, y cómo pide los datos con un enlace.
+
+Cambios que pidió el usuario el mismo día: el enlace (`Cliente`, `ClienteListo` y `ClienteVencido`) usa **la misma vista que el portal**, sin PIN y sin nombre ni correo escritos; y al cliente **ya no se le pregunta para qué usará la factura**. El uso depende del régimen: AuraStay pone G03 si lo admite y S01 si no, y recepción puede cambiarlo.

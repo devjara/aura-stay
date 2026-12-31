@@ -58,6 +58,8 @@
   <data name="UiPreparedOne" xml:space="preserve"><value>Preparada</value></data>
   <data name="UiDiscarded" xml:space="preserve"><value>Descartada</value></data>
   <data name="UiAll" xml:space="preserve"><value>Todas</value></data>
+  <data name="UiPastCustomer" xml:space="preserve"><value>São os dados da nota fiscal de {0}. Confira antes de preparar.</value></data>
+  <data name="UiOtherCustomer" xml:space="preserve"><value>Digitar outros</value></data>
   <data name="UiClear" xml:space="preserve"><value>Limpar</value></data>
   <data name="UiFrom" xml:space="preserve"><value>De</value></data>
   <data name="UiTo" xml:space="preserve"><value>Até</value></data>

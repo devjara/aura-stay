@@ -3,6 +3,14 @@
 <div class="invoice-editor">
     <section aria-label="@(Title ?? Get("UiInvoiceAccount"))">
         @if (Title is not null) { <h3>@Title</h3> }
+        @if (Account.Email.Length > 0) { <p class="text-muted fs-12 mb-3"><i class="ti ti-mail me-1" aria-hidden="true"></i>@Account.Email</p> }
+        @if (_past is { } past)
+        {
+            <div class="alert alert-light border d-flex align-items-center justify-content-between gap-2 py-2 fs-12" role="status">
+                <span><i class="ti ti-history me-1" aria-hidden="true"></i>@Get("UiPastCustomer", past.On.ToString("d MMM yyyy", Money.Culture))</span>
+                <button type="button" class="btn btn-sm btn-light text-nowrap" disabled="@_busy" @onclick="StartOver">@Get("UiOtherCustomer")</button>
+            </div>
+        }
 
         <fieldset disabled="@_busy">
             <legend>@Get("UiWhereLives")</legend>
@@ -151,6 +159,10 @@
     private readonly Dictionary<string, string> _extras = [];
     private string _country = "", _taxId = "", _name = "", _regime = "", _use = "", _postalCode = "";
     private PartyKind _kind;
+
+    /// <summary>De qué factura salieron los datos, mientras no se cambie de cliente.</summary>
+    private PastCustomer? _past;
+
     private CardKind? _card;
     private string? _error;
     private bool _busy;
@@ -194,7 +206,14 @@
     {
         _country = Billing.Country;
         Reset();
-        if (Original is not { } original) return;
+        if (Original is not { } original)
+        {
+            if (Account.Past is not { } past) return;
+            var known = past.Customer;
+            (_past, _kind, _country) = (past, known.Kind, known.Residence);
+            (_taxId, _name, _regime, _use, _postalCode) = (known.TaxId ?? "", known.Name ?? "", known.Regime ?? "", known.Use ?? "", known.PostalCode ?? "");
+            return;
+        }
         var to = original.Document.Recipient;
         foreach (var extra in original.Extras) _extras[extra.Label] = extra.Value ?? "";
         (_kind, _card) = (original.CustomerKind, original.Card);
@@ -220,6 +239,12 @@
     private string Css(InvoiceField field, string value, string control = "form-control") =>
         _state.Css(field.ToString(), Problem(field), value.Trim().Length > 0, control);
 
+    private void StartOver()
+    {
+        (_country, _kind) = (Billing.Country, PartyKind.Person);
+        Reset();
+    }
+
     private void PickCountry(string iso)
     {
         if (iso == _country) return;
@@ -236,7 +261,7 @@
 
     private void Reset()
     {
-        (_taxId, _name, _regime, _use, _postalCode, _error) = ("", "", "", "", "", null);
+        (_taxId, _name, _regime, _use, _postalCode, _error, _past) = ("", "", "", "", "", null, null);
         if (_kind == PartyKind.Person && Account.Name != Get("UiNoName")) _name = Account.Name;
         _state.Clear();
     }

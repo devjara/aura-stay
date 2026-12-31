@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Facturas: pedirle los datos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f7f8fc}
+a{color:#0f766e}a:hover{color:#0b5f58}
+button,input,select{font-family:inherit}
+.card{background:#fff;border:1px solid #e9ebf2;border-radius:12px}
+.btn{cursor:pointer;border:0;border-radius:8px;min-height:38px;padding:6px 14px;font-size:14px;font-weight:500;background:#f6f5fc;color:#1b2540}.btn:hover{background:#eceaf7}
+.main{background:#0f766e;color:#fff;font-weight:600}.main:hover{background:#0b5f58}
+.soft{background:#e6f1ef;color:#0c605a}.soft:hover{background:#d5e7e4}
+.go{background:#e4f7ec;color:#14663a}.go:hover{background:#d2f0df}
+.wide{width:100%;min-height:44px}
+.bd{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:5px;white-space:nowrap}
+.mut{color:#5a6478;font-size:13px;line-height:1.5;margin:0}
+.t{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+.t th,.t td{padding:12px 12px;border-top:1px solid #e9ebf2;font-weight:400;white-space:nowrap}.t thead th{font-weight:600;font-size:13px}
+.r{text-align:right}
+.in{font-size:14px;min-height:40px;box-sizing:border-box;border:1px solid #e1e4ec;border-radius:8px;padding:6px 12px;background:#fff;color:#1b2540}
+.row{display:flex;justify-content:space-between;gap:14px;font-size:14px}
+.sep{border-top:1px solid #e9ebf2;padding-top:12px}
+.note{border:1px solid #e9ebf2;background:#f8f7fd;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: 'Segoe UI', Inter, system-ui, sans-serif; color: #1b2540; padding: 22px 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<header><h1 style="margin: 0; font-size: 20px; font-weight: 600">Facturas</h1><p class="mut">Datos de ejemplo</p></header>
+<div class="card" style="padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><input class="in" aria-label="Buscar" placeholder="Cliente, reserva o cuenta" style="flex: 1 1 220px"><select class="in" aria-label="Qué mostrar" value="{{filter}}" onChange="{{setFilter}}" style="flex: 0 1 220px"><option value="all">Todas</option><option value="asked">Pidieron factura</option><option value="ready">Por facturar</option></select><span style="font-size: 14px">Desde</span><button type="button" class="in" style="flex: 0 1 150px; text-align: left">16 Ene 2027</button><span style="font-size: 14px">Hasta</span><button type="button" class="in" style="flex: 0 1 150px; text-align: left">14 Feb 2027</button></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start">
+<section class="card" aria-label="Cuentas" style="flex: 3 1 560px; min-width: 0"><div class="row" style="align-items: center; padding: 14px 16px"><strong style="font-size: 15px">Facturas <span class="bd" style="background: #f3f4f8; font-weight: 400">{{count}}</span></strong><button type="button" class="btn">Factura global</button></div><div style="overflow-x: auto"><table class="t"><thead><tr><th scope="col">Cliente</th><th scope="col">De dónde sale</th><th scope="col" class="r">Total</th><th scope="col">Estado</th><th scope="col">Datos del cliente</th><th scope="col" class="r">Acciones</th></tr></thead><tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><tr style="background: {{r.bg}}"><td><strong style="font-weight: 600">{{r.name}}</strong></td><td>{{r.from}}<div class="mut" style="margin-top: 3px">{{r.unit}}</div></td><td class="r"><strong style="font-weight: 600">{{r.total}}</strong></td><td><span class="bd" style="background: {{r.stBg}}; color: {{r.stInk}}">{{r.st}}</span><div class="mut" style="margin-top: 3px">{{r.stNote}}</div></td><td><span class="bd" style="background: {{r.dBg}}; color: {{r.dInk}}">{{r.d}}</span><div class="mut" style="margin-top: 3px">{{r.dNote}}</div></td><td class="r"><button type="button" class="{{r.cls}}" onClick="{{r.open}}">{{r.act}}</button></td></tr></sc-for></tbody></table></div></section>
+<aside class="card" aria-label="Cuenta elegida" style="flex: 1 1 380px; min-width: 0; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<div class="row" style="align-items: flex-start"><div><h2 style="margin: 0 0 3px; font-size: 18px; font-weight: 600">{{p.name}}</h2><p class="mut">{{p.from}}</p></div><strong style="font-size: 18px; white-space: nowrap">{{p.total}}</strong></div>
+<sc-if value="{{got}}" hint-placeholder-val="{{true}}"><section style="display: flex; flex-direction: column; gap: 12px"><div class="note" role="status">{{sentBy}}</div><sc-for list="{{fields}}" as="f" hint-placeholder-count="6"><div class="row sep"><span class="mut">{{f.k}}</span><strong style="font-weight: 600; text-align: right; overflow-wrap: anywhere">{{f.v}}</strong></div></sc-for>
+<sc-if value="{{closed}}" hint-placeholder-val="{{true}}"><button type="button" class="btn main wide">Revisar y preparar factura</button></sc-if><sc-if value="{{staying}}" hint-placeholder-val="{{false}}"><p class="note" style="margin: 0; background: #fff6e3; border-color: #f3dfb3; color: #6d4300">Sigue en la cabaña. Podrás facturar al cerrar su cuenta, con todo lo que consuma.</p></sc-if><button type="button" class="btn wide">Corregir datos</button></section></sc-if>
+<sc-if value="{{missing}}" hint-placeholder-val="{{false}}"><section style="display: flex; flex-direction: column; gap: 10px"><h3 style="margin: 0; font-size: 15px; font-weight: 600">Faltan sus datos fiscales</h3><p class="mut">Mándale un enlace para que los escriba, sin cuenta ni contraseña. Solo verá su cabaña, sus fechas y el total.</p><button type="button" class="btn go wide" onClick="{{byWhats}}">Pedir por WhatsApp</button><button type="button" class="btn soft wide" onClick="{{byMail}}">Pedir por correo</button><button type="button" class="btn wide" onClick="{{byCopy}}">Copiar enlace</button><div class="sep" style="margin-top: 4px"><button type="button" class="btn wide">Escribirlos yo</button></div><p class="mut">El enlace vence al facturar o al terminar febrero.</p></section></sc-if>
+<sc-if value="{{waiting}}" hint-placeholder-val="{{false}}"><section style="display: flex; flex-direction: column; gap: 10px"><div class="note" role="status">{{waitText}} Te avisamos cuando lo llene.</div><button type="button" class="btn soft wide">Enviar otra vez</button><button type="button" class="btn wide">Escribirlos yo</button><button type="button" class="btn wide" style="background: #fdeceb; color: #a32a1e" onClick="{{cancel}}">Anular enlace</button></section></sc-if>
+</aside></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":720}}'>
+const ROWS = [
+{ name: 'Laura Soto', from: 'Reserva EJE-2027-0031 · Cabaña Dunas', total: '$4,640.00', d: 'got', by: 'Los envió Laura desde su portal, hoy a las 10:42.', out: '14 feb 2027', f: ['UNIVERSIDAD EJEMPLO', 'URE180429TM6', '601 · General de Ley', 'G03 · Gastos en general', '86991', 'laura@ejemplo.mx'] },
+{ name: 'Marco Ruiz', from: 'Reserva EJE-2027-0029 · Cabaña Bosque', total: '$3,480.00', d: 'none', out: '14 feb 2027' },
+{ name: 'Diana Peña', from: 'Restaurante · CHK-0214', total: '$1,160.00', d: 'wait', how: 'Enlace enviado por WhatsApp ayer.', out: '13 feb 2027' },
+{ name: 'Carla Vega', from: 'Reserva EJE-2027-0034 · Cabaña Laguna', total: '$5,220.00', d: 'got', stay: true, by: 'Los envió Carla desde su portal, ayer a las 18:05.', out: '16 feb 2027', f: ['CARLA VEGA', 'CACX7605101P8', '605 · Sueldos y salarios', 'S01 · Sin efectos fiscales', '73310', 'carla@ejemplo.mx'] },
+{ name: 'Iván Cruz', from: 'Reserva EJE-2027-0018 · Cabaña Laguna', total: '$2,900.00', d: 'none', out: '4 feb 2027' }];
+const D = { got: ['Completos', '#e4f7ec', '#14663a', 'Del cliente'], none: ['Sin pedir', '#f3f4f8', '#4a5468', 'Sin RFC'], wait: ['Esperando', '#e2effb', '#1f4f86', 'Enlace enviado'] };
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { at: 1, filter: 'all', sent: {} }; }
+renderVals() {
+const s = this.state, all = ROWS.map((r, i) => ({ ...r, i, ...(s.sent[i] || {}) })), a = all[s.at], K = ['Nombre', 'RFC', 'Régimen', 'Uso (lo pone AuraStay)', 'Código postal', 'Correo'];
+const mark = more => () => this.setState({ sent: { ...s.sent, [s.at]: more } });
+const list = all.filter(r => s.filter === 'all' || (s.filter === 'asked' ? r.d !== 'none' : !r.stay));
+return {
+filter: s.filter, setFilter: e => this.setState({ filter: e.target.value }), count: list.length,
+rows: list.map(r => ({ name: r.name, from: r.from.split(' · ')[0], unit: r.from.split(' · ')[1], total: r.total, bg: r.i === s.at ? '#f6f5fc' : '#ffffff', st: r.stay ? 'En estancia' : 'Por facturar', stBg: r.stay ? '#ece6f8' : '#fff1d6', stInk: r.stay ? '#553a86' : '#7a4a00', stNote: (r.stay ? 'Sale el ' : 'Se cerró el ') + r.out,
+d: D[r.d][0], dBg: D[r.d][1], dInk: D[r.d][2], dNote: D[r.d][3], act: r.stay ? 'Ver datos' : 'Facturar', cls: r.stay ? 'btn soft' : 'btn go', open: () => this.setState({ at: r.i }) })),
+p: { name: a.name, from: a.from, total: a.total }, got: a.d === 'got', missing: a.d === 'none', waiting: a.d === 'wait', closed: !a.stay, staying: !!a.stay, sentBy: a.by || '', waitText: a.how || '',
+fields: (a.f || []).map((v, i) => ({ k: K[i], v })),
+byWhats: mark({ d: 'wait', how: 'Enlace enviado por WhatsApp hoy.' }), byMail: mark({ d: 'wait', how: 'Enlace enviado por correo hoy.' }), byCopy: mark({ d: 'wait', how: 'Enlace copiado hoy.' }), cancel: mark({ d: 'none' })
+};
+}
+}
+</script>
+</body>
+</html>

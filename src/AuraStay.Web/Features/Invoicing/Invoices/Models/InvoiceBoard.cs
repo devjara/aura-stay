@@ -20,6 +20,9 @@ public sealed record InvoiceReceipt(PaymentProvider Provider, DateTime PaidAt, d
     };
 }
 
+/// <summary>Los datos de la última factura de un cliente, y de qué día es.</summary>
+public sealed record PastCustomer(InvoiceCustomer Customer, DateTime On);
+
 /// <summary>Una cuenta cerrada y pagada que todavía no tiene factura.</summary>
 public sealed record InvoiceAccount(InvoiceSource Source, Guid Id, string Name, string Label, DateOnly ClosedOn, string Currency,
     IReadOnlyList<InvoiceCharge> Charges)
@@ -28,6 +31,12 @@ public sealed record InvoiceAccount(InvoiceSource Source, Guid Id, string Name, 
     public Guid? InquiryId { get; init; }
 
     public IReadOnlyList<InvoiceReceipt> Receipts { get; init; } = [];
+
+    /// <summary>El correo del cliente. Vacío si no lo dejó.</summary>
+    public string Email { get; init; } = "";
+
+    /// <summary>Con qué datos se le facturó la última vez.</summary>
+    public PastCustomer? Past { get; init; }
 
     public InvoiceRef Ref => new(Source, Id);
 

@@ -26,7 +26,7 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var billing = await BillingRows.BillingAsync(db, countries, access.Property(), ct);
-        var accounts = await InvoiceAccounts.ListAsync(db, billing, Since, null, ct);
+        var accounts = await PastCustomers.AddAsync(db, billing, await InvoiceAccounts.ListAsync(db, billing, Since, null, ct), ct);
         var rows = await db.Invoices.AsNoTracking().Include(i => i.Lines)
             .Where(i => i.CreatedAtUtc >= Since).OrderByDescending(i => i.CreatedAtUtc).ToListAsync(ct);
 

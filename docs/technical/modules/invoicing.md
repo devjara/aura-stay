@@ -222,6 +222,16 @@ Facturación no tiene estilos propios para lo que ya existe en el sistema; lo pi
 - **Avisos:** `alert alert-light border` y `alert alert-warning`.
 - **Opciones para elegir:** `category-pill`. **Día, Semana y Mes:** `AppTabs`.
 
+### `PastCustomers`: datos del huésped al facturar
+
+Lo pidió el usuario el 31 de diciembre de 2026. Al abrir una cuenta sale el correo del cliente y, si ya se le facturó, el formulario lleno con los datos de su última factura vigente. «Escribir otros» lo vacía.
+
+- **Exige el mismo correo y el mismo nombre.** Recepción puede usar el correo del negocio para varias personas, y a ninguna debe salirle el RFC de otra.
+- **No cuentan** las de Público en general, las descartadas, las canceladas ni las de otro país.
+- **Los datos extra de la empresa no se copian:** una orden de compra cambia en cada factura.
+- **La nacionalidad no elige el país:** lo que cuenta es dónde vive.
+- El correo todavía no se guarda en la factura; llega con el enlace del cliente.
+
 ### Fechas que se consultan
 
 `InvoiceFilterBar` es la barra de filtros de Reservas y Pagos: buscador, qué mostrar, Desde y Hasta. Abre en los últimos 30 días y llega a 120 contando hoy. No lleva botones de periodo: el usuario los quitó el 31 de diciembre de 2026 porque el calendario ya hace lo mismo.

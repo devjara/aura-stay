@@ -58,6 +58,8 @@
   <data name="UiPreparedOne" xml:space="preserve"><value>Preparada</value></data>
   <data name="UiDiscarded" xml:space="preserve"><value>Descartada</value></data>
   <data name="UiAll" xml:space="preserve"><value>Todas</value></data>
+  <data name="UiPastCustomer" xml:space="preserve"><value>Son los datos de su factura del {0}. Revísalos antes de preparar.</value></data>
+  <data name="UiOtherCustomer" xml:space="preserve"><value>Escribir otros</value></data>
   <data name="UiClear" xml:space="preserve"><value>Limpiar</value></data>
   <data name="UiFrom" xml:space="preserve"><value>Desde</value></data>
   <data name="UiTo" xml:space="preserve"><value>Hasta</value></data>
