@@ -62,6 +62,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
             invoice.AccountName, invoice.AccountLabel, access.UserId);
         InvoiceRows.Assign(row, InvoiceRows.RefOf(invoice), invoice.InquiryId);
         (row.OriginalInvoiceId, row.Part) = (invoice.Id, invoice.Part);
+        row.Extras = await InvoiceAddendas.RequireAsync(db, billing, clean, ct);
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
@@ -91,7 +92,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         var document = billing.Rules!.CreditNote(original, refund.Payment.Amount, InvoicingTexts.Get("UiChargeRefund"));
         var row = InvoiceRows.New(command, propertyId, InvoiceType.CreditNote, billing, document, invoice.CustomerKind, invoice.Currency.Trim(),
             invoice.AccountName, refund.Label, access.UserId);
-        (row.OriginalInvoiceId, row.PaymentId) = (invoice.Id, refund.Payment.Id);
+        (row.OriginalInvoiceId, row.PaymentId, row.Extras) = (invoice.Id, refund.Payment.Id, InvoiceRows.Copy(invoice.Extras));
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
@@ -120,7 +121,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         var own = InvoiceRows.New(command, propertyId, InvoiceType.Invoice, billing, document, clean.Kind, global.Currency.Trim(),
             lines[0].AccountName ?? "", lines[0].AccountLabel ?? "", access.UserId);
         InvoiceRows.Assign(own, sale, lines[0].InquiryId);
-        own.OriginalInvoiceId = global.Id;
+        (own.OriginalInvoiceId, own.Extras) = (global.Id, await InvoiceAddendas.RequireAsync(db, billing, clean, ct));
         db.Invoices.Add(own);
 
         var rest = global.Lines.Where(l => InvoiceRows.RefOf(l) != sale).OrderBy(l => l.Position).ToList();

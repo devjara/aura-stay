@@ -14,7 +14,7 @@ else if (_board is not { } board)
 else if (_editing is { } account)
 {
     <button type="button" class="btn btn-light invoice-back" @onclick="() => _editing = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBack")</button>
-    <InvoiceEditor @key="account.Id" Account="account" Billing="board.Billing" Submit="(command, customer) => PrepareAsync(account, command, customer)" />
+    <InvoiceEditor @key="account.Id" Account="account" Billing="board.Billing" Addendas="board.Addendas" Submit="(command, customer) => PrepareAsync(account, command, customer)" />
 }
 else if (_joining)
 {
@@ -24,7 +24,7 @@ else if (_joining)
 else if (_correcting is { } wrong)
 {
     <button type="button" class="btn btn-light invoice-back" @onclick="() => _correcting = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBack")</button>
-    <InvoiceCorrection @key="wrong.Id" Invoice="wrong" Billing="board.Billing" OnDone="CorrectedAsync" />
+    <InvoiceCorrection @key="wrong.Id" Invoice="wrong" Billing="board.Billing" Addendas="board.Addendas" OnDone="CorrectedAsync" />
 }
 else if (_viewing is { } invoice)
 {
@@ -33,7 +33,7 @@ else if (_viewing is { } invoice)
         <p>@invoice.AccountLabel · @invoice.AccountName</p>
         @foreach (var document in board.Together(invoice))
         {
-            <InvoiceDocumentCard @key="document.Id" Document="document.Document" Country="@document.Country" Currency="@document.Currency" Status="document.Status" />
+            <InvoiceDocumentCard @key="document.Id" Document="document.Document" Country="@document.Country" Currency="@document.Currency" Status="document.Status" Extras="document.Extras" />
         }
     </div>
 }

@@ -107,7 +107,29 @@ public class Invoice
     public Guid? CancelledByUserId { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
 
+    /// <summary>Los datos que pidió la empresa, tal como quedaron.</summary>
+    public List<InvoiceExtra> Extras { get; set; } = [];
+
     public ICollection<InvoiceLineRow> Lines { get; set; } = [];
+}
+
+/// <summary>Una empresa que pide datos suyos en la factura (adenda).</summary>
+public class InvoiceAddenda
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public string TaxId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<InvoiceExtra> Fields { get; set; } = [];
+    public Guid? UpdatedByUserId { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
+/// <summary>Un dato de la adenda. Sin valor, se pregunta en cada factura.</summary>
+public class InvoiceExtra
+{
+    public string Label { get; set; } = "";
+    public string? Value { get; set; }
 }
 
 /// <summary>Un renglón de la factura, ya separado en base e impuestos.</summary>

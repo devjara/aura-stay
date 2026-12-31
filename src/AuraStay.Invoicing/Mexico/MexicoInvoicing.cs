@@ -13,6 +13,7 @@ public sealed partial class MexicoInvoicing : ICountryInvoicing
     public int PostalCodeLength => 5;
     public bool HasSeal => true;
     public bool HasGlobalInvoice => true;
+    public bool HasAddenda => true;
 
     public TaxIdCheck CheckTaxId(string? taxId) => Rfc.Check(taxId);
 

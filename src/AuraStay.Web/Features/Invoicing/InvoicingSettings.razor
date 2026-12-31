@@ -16,4 +16,18 @@
     </div>
 </div>
 
-<BillingSettings />
+<div class="mb-3"><AppTabs TValue="bool" Id="billing-tabs" Label="@Get("UiBillingLink")" Items="Tabs" Value="_addendas" ValueChanged="value => _addendas = value" /></div>
+
+<div id="billing-panel" role="tabpanel" aria-labelledby="@(_addendas ? "billing-tab-addendas" : "billing-tab-data")">
+    @if (_addendas) { <AddendaSettings /> } else { <BillingSettings /> }
+</div>
+
+@code {
+    private bool _addendas;
+
+    private static IReadOnlyList<TabOption<bool>> Tabs =>
+    [
+        new(false, Get("UiAddendaTabData"), "ti ti-id-badge-2", Id: "billing-tab-data", PanelId: "billing-panel", Count: null),
+        new(true, Get("UiAddendaTab"), "ti ti-list-details", Id: "billing-tab-addendas", PanelId: "billing-panel", Count: null)
+    ];
+}

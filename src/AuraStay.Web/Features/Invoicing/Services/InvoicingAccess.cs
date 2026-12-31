@@ -21,6 +21,13 @@ public sealed class InvoicingAccess(ITenantContext tenant, SessionUser session, 
         return await AllowsAsync(ModuleAccess.Payments) ? propertyId : throw Refused("ErrDenied");
     }
 
+    /// <summary>La propiedad, si quien está en sesión puede cambiar sus datos de facturación.</summary>
+    public async Task<Guid> BillingEditorAsync()
+    {
+        var propertyId = Property();
+        return await AllowsAsync(ModuleAccess.Properties) ? propertyId : throw Refused("ErrBillingDenied");
+    }
+
     public static InvalidOperationException Refused(string key, params object?[] values) =>
         new(values.Length == 0 ? InvoicingTexts.Get(key) : InvoicingTexts.Get(key, values));
 }

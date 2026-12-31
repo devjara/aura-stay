@@ -58,7 +58,13 @@ public sealed record InvoiceCustomer
     public string? Regime { get; init; }
     public string? Use { get; init; }
     public string? PostalCode { get; init; }
+
+    /// <summary>Lo que se escribió de los datos que pide su empresa. No es fiscal ni cambia el importe.</summary>
+    public IReadOnlyList<InvoiceExtra> Extras { get; init; } = [];
 }
+
+/// <summary>Un dato que pide una empresa en su factura. Sin valor, se pregunta cada vez.</summary>
+public sealed record InvoiceExtra(string Label, string? Value);
 
 /// <summary>Un cargo de la cuenta, con el importe que pagó el cliente, impuestos incluidos.</summary>
 public sealed record InvoiceCharge(ChargeKind Kind, string Description, decimal Paid)

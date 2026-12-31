@@ -2161,6 +2161,40 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceAddenda", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TaxId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("PropertyId", "TaxId")
+                        .IsUnique();
+
+                    b.ToTable("InvoiceAddendas", "core");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceLineRow", b =>
                 {
                     b.Property<Guid>("InvoiceId")
@@ -6453,6 +6487,72 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TableCheckId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("AuraStay.Web.Common.Persistence.Entities.InvoiceExtra", "Extras", b1 =>
+                        {
+                            b1.Property<Guid>("InvoiceId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Label")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1.HasKey("InvoiceId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Invoices", "core");
+
+                            b1
+                                .ToJson("Extras")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("InvoiceId");
+                        });
+
+                    b.Navigation("Extras");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceAddenda", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("AuraStay.Web.Common.Persistence.Entities.InvoiceExtra", "Fields", b1 =>
+                        {
+                            b1.Property<Guid>("InvoiceAddendaId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Label")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1.HasKey("InvoiceAddendaId", "__synthesizedOrdinal");
+
+                            b1.ToTable("InvoiceAddendas", "core");
+
+                            b1
+                                .ToJson("Fields")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("InvoiceAddendaId");
+                        });
+
+                    b.Navigation("Fields");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceLineRow", b =>

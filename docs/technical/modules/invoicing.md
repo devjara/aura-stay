@@ -21,7 +21,7 @@ Una sola DLL, sin base de datos ni pantallas, con una carpeta por país. `ICount
 
 ### Lo que cada país enciende o apaga
 
-`RegimesFor` y `UsesFor` vacíos, `PostalCodeLength` en cero, `HasSeal` y `HasGlobalInvoice`. La pantalla no pregunta «¿es México?» en ningún sitio.
+`RegimesFor` y `UsesFor` vacíos, `PostalCodeLength` en cero, `HasSeal`, `HasGlobalInvoice` y `HasAddenda`. La pantalla no pregunta «¿es México?» en ningún sitio.
 
 ### Textos por país
 
@@ -77,7 +77,7 @@ La pantalla ofrece los 19 mientras el RFC no esté completo; después, solo los 
 
 No hay un permiso propio de Facturación en la matriz.
 
-Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections` e `InvoiceParts`.
+Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections`, `InvoiceParts` e `InvoiceAddendas`.
 
 ### «Primero, los datos de tu negocio»
 
@@ -128,6 +128,16 @@ El hospedaje y los extras usan las tasas con las que se cobró la reserva; resta
 
 Hay países que separan una cuenta en varios documentos, como hospedaje y restaurante. Cada uno es una fila con su número, y los índices únicos son por cuenta y número. Se ven, se descartan y se cancelan juntos; sustituir cambia solo uno. México usa siempre el 1.
 
+### Datos extra por cliente (adendas): `InvoiceAddendas`
+
+Pestaña de Datos de facturación, aprobada con maqueta el 30 de diciembre de 2026. Cada empresa, por su identificador fiscal, dice qué datos quiere en su factura y si se preguntan cada vez o son fijos. En `core.InvoiceAddendas`, un dato sin valor es uno que se pregunta.
+
+- **Bloquea:** si falta un dato, la factura no se prepara. Lo decidió el usuario, porque la empresa puede rechazarla. El servidor lo vuelve a comprobar al preparar, sustituir y separar de la global.
+- **Se copian a la factura** (`Invoices.Extras`): cambiar o quitar la empresa no toca las ya preparadas. La nota de crédito lleva los de su factura.
+- **No son fiscales:** no cambian importes ni pasan por las reglas del país.
+- **Solo donde existen:** `HasAddenda` de cada país. Un cliente que vive fuera no tiene.
+- **Falta el archivo:** todavía no se escribe el nodo `Addenda` del XML. Depende del proveedor y, si la empresa tiene formato propio, de su guía técnica. No está confirmado que la API de Facturama las admita.
+
 ### `CountryFlags`
 
 Son las de la maqueta aprobada, dibujadas en SVG: Windows no pinta las banderas de los emojis.
@@ -162,6 +172,6 @@ Sin adoptar nada todavía: no hay cuenta ni código que hable con ellos.
 
 ## Pruebas
 
-`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos; como ningún país los separa todavía, el segundo documento se copia a mano. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos; como ningún país los separa todavía, el segundo documento se copia a mano. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
 
 `tests/AuraStay.Tests/Invoicing/MexicoInvoicingTests.cs`. El RFC `EKU9003173C9` es el de pruebas del SAT.

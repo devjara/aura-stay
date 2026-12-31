@@ -89,6 +89,25 @@
             </div>
             <p class="invoice-hint">@Rules.Text(IsAbroad ? "UiHintAbroad" : IsPublic ? "UiHintPublic" : "UiHintLocal")</p>
         </fieldset>
+
+        @if (Asking is { } asking)
+        {
+            <fieldset disabled="@_busy">
+                <legend>@Get("UiAddendaAsks", asking.Name)</legend>
+                <div class="row g-3">
+                    @foreach (var (field, index) in asking.Fields.Where(f => f.Value is null).Select((f, i) => (f, i)))
+                    {
+                        <div class="col-md-6" @key="field.Label">
+                            <label class="form-label" for="@($"invoice-extra-{index}")">@field.Label</label>
+                            <input id="@($"invoice-extra-{index}")" class="@_state.Css(field.Label, MissingOf(field.Label), MissingOf(field.Label) is null)" maxlength="@InvoiceAddendas.MaxValue" autocomplete="off"
+                                   value="@_extras.GetValueOrDefault(field.Label)" @oninput="e => _extras[field.Label] = Text(e)" @onblur="() => _state.Touch(field.Label)" />
+                            <FieldProblem State="_state" Field="@field.Label" Problem="@MissingOf(field.Label)" />
+                        </div>
+                    }
+                </div>
+                <p class="invoice-hint">@Get("UiExtrasHint")</p>
+            </fieldset>
+        }
     </section>
 
     <aside aria-label="@Get("UiPreviewTitle")">
@@ -97,8 +116,9 @@
             @if (documents.Count > 1) { <p class="invoice-hint">@Get("UiDocumentsMany", documents.Count)</p> }
             @foreach (var document in documents)
             {
-                <InvoiceDocumentCard Document="document" Country="@Billing.Country" Currency="@Account.Currency" />
+                <InvoiceDocumentCard Document="document" Country="@Billing.Country" Currency="@Account.Currency" Extras="Extras" />
             }
+            @if (MissingExtras is { Length: > 0 } missing) { <p class="invoice-missing" role="status">@Get("UiExtrasMissing", missing)</p> }
         }
         else
         {
@@ -109,13 +129,14 @@
             </div>
         }
         @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
-        <button type="button" class="btn btn-primary invoice-prepare" disabled="@(_busy || !Plan.IsReady)" @onclick="PrepareAsync">@(_busy ? Get("UiPreparing") : ActionLabel ?? Get("UiPrepare"))</button>
+        <button type="button" class="btn btn-primary invoice-prepare" disabled="@(_busy || !CanPrepare)" @onclick="PrepareAsync">@(_busy ? Get("UiPreparing") : ActionLabel ?? Get("UiPrepare"))</button>
     </aside>
 </div>
 
 @code {
     [Parameter, EditorRequired] public InvoiceAccount Account { get; set; } = null!;
     [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
+    [Parameter] public IReadOnlyList<Addenda> Addendas { get; set; } = [];
     [Parameter] public string? Title { get; set; }
     [Parameter] public string? ActionLabel { get; set; }
 
@@ -127,6 +148,7 @@
 
     private readonly Guid _command = Guid.CreateVersion7();
     private readonly FieldState _state = new();
+    private readonly Dictionary<string, string> _extras = [];
     private string _country = "", _taxId = "", _name = "", _regime = "", _use = "", _postalCode = "";
     private PartyKind _kind;
     private string? _error;
@@ -143,8 +165,20 @@
 
     private InvoiceCustomer Customer => new()
     {
-        Kind = _kind, Residence = _country, TaxId = _taxId, Name = _name, Regime = _regime, Use = _use.Length > 0 ? _use : null, PostalCode = _postalCode
+        Kind = _kind, Residence = _country, TaxId = _taxId, Name = _name, Regime = _regime, Use = _use.Length > 0 ? _use : null, PostalCode = _postalCode,
+        Extras = [.. _extras.Select(x => new InvoiceExtra(x.Key, x.Value))]
     };
+
+    /// <summary>La empresa a la que se factura, si pide datos suyos.</summary>
+    private Addenda? Asking => InvoiceAddendas.For(Addendas, Billing, Customer);
+
+    private IReadOnlyList<InvoiceExtra> Extras => Asking is { } asking ? InvoiceAddendas.Fill(asking, Customer.Extras) : [];
+
+    private string MissingExtras => string.Join(", ", Extras.Where(x => string.IsNullOrWhiteSpace(x.Value)).Select(x => x.Label));
+
+    private string? MissingOf(string label) => Extras.Any(x => x.Label == label && string.IsNullOrWhiteSpace(x.Value)) ? Get("UiExtraRequired") : null;
+
+    private bool CanPrepare => Plan.IsReady && MissingExtras.Length == 0;
 
     private InvoicePlan Plan => Rules.Plan(new InvoiceRequest(Billing.Issuer, Customer, Account.Charges));
 
@@ -154,6 +188,7 @@
         Reset();
         if (Original is not { } original) return;
         var to = original.Document.Recipient;
+        foreach (var extra in original.Extras) _extras[extra.Label] = extra.Value ?? "";
         _kind = original.CustomerKind;
         _country = to.ForeignCountry ?? Billing.Country;
         if (to.ForeignTaxId is null && Rules.IsGeneric(to.TaxId)) return;
@@ -206,7 +241,7 @@
 
     private async Task PrepareAsync()
     {
-        if (_busy || !Plan.IsReady) return;
+        if (_busy || !CanPrepare) return;
         _busy = true;
         _error = null;
         try

@@ -14,4 +14,4 @@ El primer país es México. Las demás pantallas y países son diseño, no está
 
 Aprobadas y programadas en modo de prueba el 30 de diciembre de 2026: `Sellos.dc.html` (sellos y timbres), `Global.dc.html` (factura global) y `Corregir.dc.html` (cancelar, sustituir o nota de crédito).
 
-`Adendas.dc.html` (datos extra que pide una empresa) está en propuesta desde el 30 de diciembre de 2026: sin aprobar ni programar.
+`Adendas.dc.html` (datos extra que pide una empresa) se aprobó y programó el 30 de diciembre de 2026, como pestaña de Datos de facturación.

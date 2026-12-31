@@ -600,6 +600,8 @@ Migración `InvoiceCorrections`. `PropertyBilling` añade `Events` (`at_end`, `p
 
 Migración `InvoiceParts`: `Invoices.Part` (`int`, 1 por defecto) numera los documentos de una cuenta y entra en los índices únicos.
 
+Migración `InvoiceAddendas`: `core.InvoiceAddendas` guarda las empresas que piden datos extra, una por identificador fiscal y propiedad, con sus datos en JSON (`Fields`). `Invoices.Extras` (JSON) conserva los que llevó cada factura.
+
 La migración `LodgingTax` añade `Properties.LodgingTaxMode` (`none`, `included`, `added`), `Properties.LodgingTaxPercent` y `Bookings.LodgingTaxAmount`.
 
 ### `core.IcalFeeds` *(Sincronización OTAs)*

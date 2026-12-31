@@ -5,7 +5,7 @@
 @if (_customer is { } account)
 {
     <button type="button" class="btn btn-light correction-back" @onclick="() => _customer = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBackToOptions")</button>
-    <InvoiceEditor @key="account.Id" Account="account" Billing="Billing" Original="@(_choice == Choice.Replace ? Invoice : null)" Submit="SubmitCustomerAsync"
+    <InvoiceEditor @key="account.Id" Account="account" Billing="Billing" Addendas="Addendas" Original="@(_choice == Choice.Replace ? Invoice : null)" Submit="SubmitCustomerAsync"
                    Title="@Get(_choice == Choice.Replace ? "UiReplaceTitle" : "UiSplitTitle")" ActionLabel="@(_choice == Choice.Replace ? Get("UiWrongDataGo") : null)" />
 }
 else
@@ -62,6 +62,7 @@ else
 @code {
     [Parameter, EditorRequired] public InvoiceView Invoice { get; set; } = null!;
     [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
+    [Parameter] public IReadOnlyList<Addenda> Addendas { get; set; } = [];
 
     /// <summary>Terminó. Lleva la factura nueva, si salió una.</summary>
     [Parameter] public EventCallback<InvoiceView?> OnDone { get; set; }
