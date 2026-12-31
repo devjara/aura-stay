@@ -1,20 +1,18 @@
-.global-editor { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 1rem; align-items: start; font-size: 14px; }
-.global-editor > .card { padding: 1.35rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
+.global-editor { display: grid; gap: 1.25rem; font-size: 14px; }
 .global-editor header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; }
-.global-editor h2 { font-size: 20px; font-weight: 600; margin: 0; }
-.global-editor aside { position: sticky; top: 8.5rem; }
-.global-editor aside > .btn { width: 100%; min-height: 44px; }
-.global-choices { display: flex; flex-wrap: wrap; gap: .4rem; }
-.global-choice { min-height: 40px; padding: .35rem 1rem; border: 1.5px solid var(--default-border); border-radius: 999px; background: var(--custom-white); color: var(--default-text-color); font-weight: 500; }
-.global-choice[aria-pressed="true"] { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, var(--custom-white)); font-weight: 600; }
-.global-choice:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; }
+.global-editor h3 { font-size: 16px; font-weight: 600; margin: 0; }
+.global-preview > .btn { width: 100%; min-height: 44px; }
 .global-period { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 1.1rem 0; padding: .5rem; border-radius: .75rem; background: color-mix(in srgb, var(--primary-color) 5%, var(--custom-white)); }
 .global-period strong { font-weight: 600; text-align: center; }
 .global-period .btn { min-width: 44px; min-height: 44px; }
+.global-jump { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-bottom: 1.1rem; }
+.global-jump label { margin: 0; font-weight: 500; }
+.global-jump small { font-size: 13px; color: var(--text-muted); }
+.global-jump ::deep .app-date-picker { width: 11rem; }
 .global-help { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .75rem; }
 .global-help p { margin: 0; color: var(--text-muted); line-height: 1.55; }
 .global-help .btn { flex: none; min-height: 40px; }
-.global-sales { list-style: none; margin: 0; padding: 0; max-height: 26rem; overflow-y: auto; border: 1px solid var(--tariff-card-border); border-radius: .75rem; }
+.global-sales { list-style: none; margin: 0; padding: 0; max-height: 20rem; overflow-y: auto; border: 1px solid var(--tariff-card-border); border-radius: .75rem; }
 .global-sales li + li { border-top: 1px solid var(--tariff-card-border); }
 .global-sales label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .9rem; padding: .75rem 1rem; cursor: pointer; }
 .global-sales label:hover { background: color-mix(in srgb, var(--primary-color) 5%, var(--custom-white)); }
@@ -22,11 +20,6 @@
 .global-sales strong { font-weight: 600; overflow-wrap: anywhere; }
 .global-sales small { display: block; margin-top: .15rem; font-size: 13px; color: var(--text-muted); }
 .global-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.global-card { padding: 1.25rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
 .global-waiting { padding: 1.25rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
 .global-waiting p { margin: .5rem 0 0; color: var(--text-muted); }
-.global-open { padding: .75rem 1rem; border-radius: .75rem; background: #fdeee2; color: #8f4312; line-height: 1.5; }
-[data-theme-mode="dark"] .global-open { background: rgba(245, 180, 120, .16); color: #f5b478; }
-@media (max-width: 991.98px) {
-    .global-editor { grid-template-columns: minmax(0, 1fr); }
-    .global-editor aside { position: static; }
-}

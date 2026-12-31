@@ -1,0 +1,42 @@
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-xl-3 col-lg-4 col-md-6">
+                <SearchField Placeholder="@Get("UiSearch")" AriaLabel="@Get("UiSearch")" Value="@Filter.Search" ValueChanged="search => EmitAsync(Filter with { Search = search })" />
+            </div>
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="@Get("UiFilter")" value="@Filter.Show" @onchange="ShowAsync">
+                    <option value="@InvoiceShow.All">@Get("UiAll")</option>
+                    <option value="@InvoiceShow.Pending">@Get("UiToInvoice")</option>
+                    <option value="@InvoiceShow.Prepared">@Get("UiPrepared")</option>
+                </select>
+            </div>
+            <div class="col-xl-2 col-lg-3 col-md-6 invoice-filter-day">
+                <label for="invoices-from-display">@Get("UiFrom")</label>
+                <AppDatePicker Id="invoices-from" Label="@Get("UiFrom")" Value="Filter.From" Min="InvoiceBoard.Oldest(Today)" Max="Filter.To" ValueChanged="day => EmitAsync(Filter with { From = day })" />
+            </div>
+            <div class="col-xl-2 col-lg-3 col-md-6 invoice-filter-day">
+                <label for="invoices-to-display">@Get("UiTo")</label>
+                <AppDatePicker Id="invoices-to" Label="@Get("UiTo")" Value="Filter.To" Min="Filter.From" Max="Today" ValueChanged="day => EmitAsync(Filter with { To = day })" />
+            </div>
+            @if (Filter != InvoiceFilter.Default(Today))
+            {
+                <div class="col-auto">
+                    <button type="button" class="btn btn-light text-nowrap" @onclick="() => EmitAsync(InvoiceFilter.Default(Today))"><i class="ti ti-filter-off me-1" aria-hidden="true"></i>@Get("UiClear")</button>
+                </div>
+            }
+            <div class="col-auto text-muted fs-12">@Get("UiDatesLimit", InvoiceBoard.Days)</div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceFilter Filter { get; set; } = default!;
+    [Parameter] public EventCallback<InvoiceFilter> FilterChanged { get; set; }
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private Task EmitAsync(InvoiceFilter next) => FilterChanged.InvokeAsync(next);
+
+    private Task ShowAsync(ChangeEventArgs e) =>
+        Enum.TryParse<InvoiceShow>(e.Value?.ToString(), out var show) ? EmitAsync(Filter with { Show = show }) : Task.CompletedTask;
+}

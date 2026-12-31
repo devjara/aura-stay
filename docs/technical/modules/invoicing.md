@@ -93,6 +93,10 @@ Sale de Propiedad, donde cada negocio elige si lo cobra, si va incluido o si se 
 
 El RFC tiene la forma y la fecha correctas y su dígito verificador no cuadra. Hay RFC reales así, de modo que se avisa y no se bloquea: decide el SAT.
 
+### `InvoiceSettlement` y `PaymentTerms`
+
+Entra cómo se ha pagado la cuenta y el país devuelve sus claves. `PaymentMeans.Card` no dice si es de crédito o de débito porque el cobro no lo guarda: si la forma de pago depende de eso, falta `InvoiceField.Payment` y la pantalla lo pregunta. Un país que no pide forma de pago deja `Payment` en `null`.
+
 ### `Countries/Mexico`
 
 | Archivo | Qué hace |
@@ -101,6 +105,7 @@ El RFC tiene la forma y la fecha correctas y su dígito verificador no cuadra. H
 | `MexicoInvoices` | Revisa al negocio y arma el CFDI, la nota de crédito y la clave de cancelación |
 | `MexicoRecipient` | El receptor: público en general, quien vive fuera o cliente con RFC |
 | `MexicoTaxes` | Separa lo pagado en base e impuestos |
+| `MexicoPayments` | La forma y el método de pago |
 | `FiscalData` | Nombre y código postal, iguales para negocio y cliente |
 | `Rfc`, `MexicoTaxIds` | El RFC, y lo que la pantalla pregunta mientras se escribe |
 | `SatCatalog`, `MexicoCatalog` | Las claves del SAT, y las mismas con su nombre |
@@ -112,11 +117,34 @@ El RFC tiene la forma y la fecha correctas y su dígito verificador no cuadra. H
 - **Persona sin RFC:** `XAXX010101000`, «PUBLICO EN GENERAL».
 - **Empresa:** el nombre va sin «S.A. de C.V.» y en mayúsculas, como lo pide el CFDI 4.0.
 
+### `MexicoPayments`
+
+Reglas de la [guía de llenado del CFDI 4.0](https://bhrmx.com/wp-content/uploads/2022/01/GuiaAnexoCFDI4.0.pdf), leída el 31 de diciembre de 2026 en una copia de 2022 porque el sitio del SAT no respondía. **Falta cotejar la versión vigente.**
+
+- **Pagada por completo:** `PUE`, con la forma con la que se cobró más, sumando los cobros iguales. Con dos importes iguales elige el negocio; AuraStay toma la que se cobró primero.
+- **Con saldo:** forma `99` y método `PPD`. La regla está lista, pero todavía no se ofrecen cuentas con saldo: antes hacen falta los complementos de pago.
+- **Sin cobros registrados:** no se factura. Inventar una forma de pago obligaría a cancelar.
+- **Nota de crédito:** la misma forma que su factura.
+- **Parcialidad o anticipo** (apéndice 6): si ya se sabe qué se reservó y cuánto cuesta, pagar una parte es una venta en parcialidades. Solo es anticipo si no se conoce el servicio o el precio. Un depósito en garantía no es ninguno de los dos.
+
+**Por confirmar:** Stripe y Mercado Pago se tratan como tarjeta. Mercado Pago también cobra con saldo o en efectivo, y ahí la clave sería otra. Con varias tarjetas distintas se hace una sola pregunta, por la del importe mayor.
+
 ### `SealReader`
 
 Comprueba el sello (CSD) en memoria: que los archivos se lean, que la contraseña abra la llave, que la llave sea de ese certificado, que no sea la e.firma, que sea del RFC del negocio y que no esté vencido. La e.firma se distingue porque su certificado no trae sucursal (`OU`).
 
 Solo devuelve RFC, número y vencimiento. `CheckSealAsync` borra los archivos de la memoria al terminar y **nunca se guardan ni el certificado, ni la llave, ni la contraseña**. Por eso, al conectar el proveedor habrá que cargarlos otra vez. Probado con certificados inventados; falta uno real del SAT.
+
+`ProblemOf` revisa cada archivo al elegirlo, sin contraseña: terminación, contenido y, en el certificado, dueño, vencimiento y que no sea la e.firma. De la llave solo comprueba que tenga la forma de una llave cifrada. El que no sirve no se queda puesto. El `accept` del navegador no basta: se salta con «Todos los archivos».
+
+### `FieldTyping` y `FiscalInput`
+
+Lo que un campo fiscal deja escribir. El país lo define (`ITaxIdRules.Typing`) y `FiscalInput` lo aplica en el navegador (`attachTyping`, en `input-guard.js`) y otra vez en el servidor.
+
+- **RFC:** `Rfc.Prefix` acepta cualquier principio de un RFC bueno: letras, año, mes, día y homoclave. La fecha completa y el dígito verificador los revisa `Rfc`.
+- **Persona y empresa usan la misma expresión.** Si «Empresa» quitara la cuarta letra, al pegar el RFC de una persona saldría otro RFC bien formado, de alguien más. Se deja escribir y se avisa que es de persona.
+- **Corregir en medio** solo quita los caracteres que no caben en el campo. Con la regla de posición, borrar una letra se llevaría lo que va detrás.
+- **No se exige vocal en la segunda letra** ni se compara con el nombre: hay RFC reales sin ella, y el nombre no basta para saber los apellidos.
 
 ### `CreditNote()`
 
@@ -139,7 +167,7 @@ La pantalla ofrece los 19 mientras el RFC no esté completo; después, solo los 
 
 No hay un permiso propio de Facturación en la matriz.
 
-Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections`, `InvoiceParts`, `InvoiceAddendas` e `InvoiceLineTaxes`, que añade `core.InvoiceLineTaxes`.
+Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections`, `InvoiceParts`, `InvoiceAddendas` `InvoiceLineTaxes`, que añade `core.InvoiceLineTaxes`, e `InvoicePayment`.
 
 ### «Primero, los datos de tu negocio»
 
@@ -164,9 +192,55 @@ Los cuatro motivos de cancelación no son un ajuste: los fija el SAT.
 - La factura guarda sus datos e importes: no cambia aunque después cambien la reserva o el negocio. Un reembolso posterior no la toca: para eso está la nota de crédito.
 - **Permisos:** preparar y descartar, edición de Pagos; los datos fiscales, edición de Propiedad.
 
+### `InvoicePayments`
+
+Lee los cobros de cada cuenta, sin propinas y sin lo devuelto. Al corregir o al separar una venta de la global usa los cobros **como estaban al facturar**: lo devuelto después lleva su nota de crédito y no cambia la forma de pago. La respuesta sobre la tarjeta se guarda en `Invoices.PaymentCard` para no volver a pedir el voucher al corregir un dato, y se puede cambiar ahí mismo.
+
+Las facturas de prueba anteriores a la migración no llevan forma de pago y su tarjeta no la enseña.
+
 ### Factura global: `PrepareGlobalAsync()`
 
 Junta las ventas de un periodo a nombre de «PUBLICO EN GENERAL», con un renglón por venta. Se pueden quitar las de quien vaya a pedir la suya. El servidor vuelve a comprobar que cada venta sea del periodo, siga libre y sume lo mismo.
+
+### `InvoicesPanel` e `InvoiceSidePanel`
+
+Facturar, ver, corregir y la factura global se abren en un panel junto a la lista, nunca en otra pantalla.
+
+- **Se guarda el id abierto** (`_selected`), no el objeto: al recargar, el panel enseña lo que hay en la base.
+- **Las flechas siguen la lista filtrada** y cambian de página si hace falta. Se saltan las cuentas que no se pueden facturar.
+- **Al preparar** queda abierta la factura, con un botón a la siguiente cuenta por facturar. Al descartar vuelve a abrirse su cuenta.
+- **Pasar a otra cuenta borra lo tecleado** en la que estaba abierta.
+- **Ancho:** desde 1200 px va al lado; por debajo se pone encima, y desde 768 px hacia abajo sube desde abajo. El selector `aside.invoice-side.card` es así de específico porque el tema pone `position: relative` a `.card`.
+- **`.scrollToTop` se esconde** con el panel abierto (`aurastay.css`): tapaba el botón de preparar.
+
+### Diseño homologado
+
+Facturación no tiene estilos propios para lo que ya existe en el sistema; lo pidió el usuario el 31 de diciembre de 2026:
+
+- **Estados:** `InvoiceStatePill`, con `badge bg-*-transparent` e icono, como `BookingStatusPill`.
+- **Acciones de la tabla:** `RowActions`. El clic nace en otro componente, por eso `OpenAsync` pide repintar.
+- **Avisos:** `alert alert-light border` y `alert alert-warning`.
+- **Opciones para elegir:** `category-pill`. **Día, Semana y Mes:** `AppTabs`.
+
+### Fechas que se consultan
+
+`InvoiceFilterBar` es la barra de filtros de Reservas y Pagos: buscador, qué mostrar, Desde y Hasta. Abre en los últimos 30 días y llega a 120 contando hoy. No lleva botones de periodo: el usuario los quitó el 31 de diciembre de 2026 porque el calendario ya hace lo mismo.
+
+- **Se leen siempre los 120 días** y `InvoiceBoard.Between` recorta en memoria: cambiar de fechas no vuelve a la base.
+- **`LoadedFrom` lee 30 días más**, que la lista no enseña. Sin ellos, la factura global del primer mes saldría sin las ventas de sus primeros días y nadie lo notaría.
+- **Una cuenta cuenta por el día en que se cerró; una factura, por el día en que se preparó.**
+
+### Campos que se leen mientras se escribe
+
+Van con `@bind:get`, `@bind:set` y `@bind:event="oninput"`, nunca con `value="@x" @oninput="…"`. Con lo segundo, Blazor devuelve al navegador cada letra que recibe y borra las que se escribieron mientras tanto; se nota al escribir rápido o con una conexión lenta.
+
+### `GlobalInvoiceEditor`
+
+El periodo se elige con las flechas o, fuera de ese recuadro, con un calendario que lleva al día, la semana o el mes de la fecha elegida.
+
+- **Sin ventas en el periodo** sale el dibujo `EmptyArt.Sales` y un botón a la venta más reciente. La vista previa y el botón de preparar se esconden.
+- **El panel lleva `role="dialog"`** para que Esc cierre primero el calendario y no el panel: `AppDatePicker` busca ese rol.
+- **El calendario se dibuja en el `body`**; `aurastay.css` lo sube sobre el panel, que en pantallas angostas va encima de todo.
 
 ### `InvoiceCorrections`
 
@@ -225,7 +299,11 @@ Lista del usuario revisada el 31 de diciembre de 2026 contra la Resolución Misc
 ### Orden aprobado
 
 1. **Impuestos con base y tasa.** Hecho el 31 de diciembre de 2026: ver `InvoiceTax`.
-2. **Datos del cliente y del pago.** Forma de pago, PUE, PPD y anticipos, y el **enlace para que el cliente llene sus datos de facturación**. Todo lleva maqueta antes de programar.
+2. **Datos del cliente y del pago.** Maqueta aprobada el 31 de diciembre de 2026, en [`docs/design/invoicing/payment`](../../design/invoicing/README.md). Va por partes:
+   - Forma y método de pago. **Hecho:** ver `MexicoPayments`.
+   - Cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
+   - La pestaña única.
+   - El **enlace para que el cliente llene sus datos de facturación**.
 3. **XML, sellado y validación local.**
 4. **PAC, cancelaciones reales y pruebas.**
 5. **OTAs, autofacturación y división de cuentas.**
@@ -234,7 +312,7 @@ Lista del usuario revisada el 31 de diciembre de 2026 contra la Resolución Misc
 
 Lo pidió el usuario el 31 de diciembre de 2026. El hotel manda un enlace de su cuenta y el huésped o su empresa escribe RFC, nombre, régimen, uso del CFDI, código postal y correo, sin sesión y sin que recepción los teclee. Usa las mismas reglas del país que la pantalla de Facturar.
 
-No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y **el hotel revisa y factura**. Hacerlo antes deja lista la mitad de aquella. Lo que hay que resolver en la maqueta: enlace difícil de adivinar y con caducidad, qué se enseña de la cuenta a quien lo abre, si se corrige después de enviarlo y por dónde se manda.
+No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y **el hotel revisa y factura**. Hacerlo antes deja lista la mitad de aquella. Aprobado en la maqueta: un enlace por cuenta que no se puede adivinar, que vence al facturar o al terminar el mes de la salida y que solo enseña fechas, cabaña y total.
 
 ### Reglas que mandan
 
@@ -287,6 +365,8 @@ No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y 
 ## Pruebas
 
 `InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `A_started_country_invoices_nothing` y `A_country_with_other_pieces_needs_no_change_in_the_services` usan un país inventado: uno empezado, y uno que separa la cuenta en dos y no tiene sello, global ni adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+
+`The_payment_form_follows_the_payments_of_the_account` cubre la forma de pago al preparar, corregir y devolver.
 
 `Upgrading_recovers_the_rate_of_each_tax` sube y deshace la migración `InvoiceLineTaxes` con datos dentro.
 

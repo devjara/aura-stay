@@ -107,6 +107,15 @@ public class Invoice
     public Guid? CancelledByUserId { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
 
+    /// <summary>La clave de la forma de pago. Vacía si el país no la pide.</summary>
+    public string PaymentForm { get; set; } = "";
+
+    /// <summary>La clave del método de pago, ej. <c>PUE</c>.</summary>
+    public string PaymentMethod { get; set; } = "";
+
+    /// <summary>Lo que se contestó sobre la tarjeta.</summary>
+    public CardKind? PaymentCard { get; set; }
+
     /// <summary>Los datos que pidió la empresa, tal como quedaron.</summary>
     public List<InvoiceExtra> Extras { get; set; } = [];
 

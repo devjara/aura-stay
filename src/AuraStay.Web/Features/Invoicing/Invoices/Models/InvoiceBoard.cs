@@ -9,12 +9,25 @@ public enum InvoiceSource { Stay, Table, Event, EventPayment }
 /// <summary>Qué cuenta es.</summary>
 public readonly record struct InvoiceRef(InvoiceSource Source, Guid Id);
 
+/// <summary>Un cobro de la cuenta, ya sin lo que se devolvió.</summary>
+public sealed record InvoiceReceipt(PaymentProvider Provider, DateTime PaidAt, decimal Amount)
+{
+    public PaymentMeans Means => Provider switch
+    {
+        PaymentProvider.Cash => PaymentMeans.Cash,
+        PaymentProvider.Transfer => PaymentMeans.Transfer,
+        _ => PaymentMeans.Card
+    };
+}
+
 /// <summary>Una cuenta cerrada y pagada que todavía no tiene factura.</summary>
 public sealed record InvoiceAccount(InvoiceSource Source, Guid Id, string Name, string Label, DateOnly ClosedOn, string Currency,
     IReadOnlyList<InvoiceCharge> Charges)
 {
     /// <summary>De qué evento es, si la cuenta es uno de sus pagos.</summary>
     public Guid? InquiryId { get; init; }
+
+    public IReadOnlyList<InvoiceReceipt> Receipts { get; init; } = [];
 
     public InvoiceRef Ref => new(Source, Id);
 
@@ -36,6 +49,9 @@ public sealed record InvoiceView(Guid Id, InvoiceStatus Status, string AccountNa
     /// <summary>Los datos que pidió la empresa.</summary>
     public IReadOnlyList<InvoiceExtra> Extras { get; init; } = [];
 
+    /// <summary>Lo que se contestó sobre la tarjeta.</summary>
+    public CardKind? Card { get; init; }
+
     public PartyKind CustomerKind { get; init; }
     public CancelReason? CancelReason { get; init; }
     public DateTime? CancelledAt { get; init; }
@@ -51,13 +67,32 @@ public sealed record InvoiceSale(InvoiceRef Ref, string Name, string Label, deci
 public sealed record InvoiceRefund(Guid Id, decimal Amount, DateTime On, string Label);
 
 /// <summary>Lo que se elige para la factura global.</summary>
-public sealed record GlobalDraft(Guid Command, InvoicePeriod Period, DateOnly From, IReadOnlyList<InvoiceRef> Accounts, decimal Total);
+public sealed record GlobalDraft(Guid Command, InvoicePeriod Period, DateOnly From, IReadOnlyList<InvoiceRef> Accounts, decimal Total)
+{
+    public CardKind? Card { get; init; }
+}
 
 /// <summary>Lo que enseña la pestaña Facturas.</summary>
 public sealed record InvoiceBoard(BillingProfile Billing, IReadOnlyList<InvoiceAccount> Accounts, IReadOnlyList<InvoiceView> Invoices, bool CanEdit)
 {
-    /// <summary>Cuántos días hacia atrás se enseñan.</summary>
-    public const int Days = 90;
+    /// <summary>Cuántos días se pueden consultar, contando hoy.</summary>
+    public const int Days = 120;
+
+    /// <summary>Los días que se enseñan al entrar.</summary>
+    public const int DefaultDays = 30;
+
+    /// <summary>El primer día que se puede consultar.</summary>
+    public static DateOnly Oldest(DateOnly today) => today.AddDays(1 - Days);
+
+    /// <summary>Desde qué día se lee. Va un mes más atrás para que la semana y el mes del primer día salgan completos en la factura global.</summary>
+    public static DateOnly LoadedFrom(DateOnly today) => Oldest(today).AddDays(-30);
+
+    /// <summary>Solo lo de esas fechas: las cuentas por el día en que se cerraron y las facturas por el día en que se prepararon.</summary>
+    public InvoiceBoard Between(DateOnly from, DateOnly to) => this with
+    {
+        Accounts = [.. Accounts.Where(a => a.ClosedOn >= from && a.ClosedOn <= to)],
+        Invoices = [.. Invoices.Where(i => DateOnly.FromDateTime(i.CreatedAt) is var day && day >= from && day <= to)]
+    };
 
     /// <summary>Las empresas que piden datos suyos.</summary>
     public IReadOnlyList<Addenda> Addendas { get; init; } = [];
@@ -70,7 +105,10 @@ public sealed record InvoiceBoard(BillingProfile Billing, IReadOnlyList<InvoiceA
 }
 
 /// <summary>Lo que se teclea para preparar una factura.</summary>
-public sealed record InvoiceDraft(Guid Command, InvoiceSource Source, Guid AccountId, decimal Total, InvoiceCustomer Customer);
+public sealed record InvoiceDraft(Guid Command, InvoiceSource Source, Guid AccountId, decimal Total, InvoiceCustomer Customer)
+{
+    public CardKind? Card { get; init; }
+}
 
 /// <summary>Los días, semanas o meses de la factura global.</summary>
 public static class InvoicePeriods

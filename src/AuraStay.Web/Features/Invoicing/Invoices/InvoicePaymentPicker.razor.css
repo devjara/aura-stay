@@ -1,0 +1,12 @@
+.invoice-paid { font-size: 14px; }
+.invoice-paid legend { font-size: 16px; font-weight: 600; margin-bottom: .75rem; }
+.invoice-paid ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.invoice-paid li, .invoice-paid__card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: .75rem .9rem; border-radius: .75rem; }
+.invoice-paid li { background: color-mix(in srgb, var(--primary-color) 5%, var(--custom-white)); }
+.invoice-paid li b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.invoice-paid ul + .invoice-paid__card { margin-top: .75rem; }
+.invoice-paid__card { border: 1.5px solid var(--default-border); }
+.invoice-paid__card > span:first-child { flex: 1 1 220px; }
+.invoice-paid strong { display: block; font-weight: 600; }
+.invoice-paid small { display: block; margin-top: .15rem; font-size: 13px; color: var(--text-muted); }
+.invoice-paid__kinds { display: flex; gap: .5rem; }

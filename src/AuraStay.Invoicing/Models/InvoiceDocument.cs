@@ -42,6 +42,9 @@ public sealed record InvoiceRecipient(string TaxId, string Name, string Regime, 
 
 public sealed record InvoiceDocument(string Name, InvoiceRecipient Recipient, IReadOnlyList<InvoiceLine> Lines)
 {
+    /// <summary>Cómo se pagó. <c>null</c> si el país no lo pide.</summary>
+    public PaymentTerms? Payment { get; init; }
+
     public decimal Net => Lines.Sum(l => l.Net);
     public decimal Vat => Lines.Sum(l => l.Vat);
     public decimal LodgingTax => Lines.Sum(l => l.LodgingTax);

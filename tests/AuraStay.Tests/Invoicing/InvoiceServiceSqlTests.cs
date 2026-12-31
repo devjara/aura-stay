@@ -30,12 +30,14 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
     private static readonly InvoiceCustomer Abroad = new() { Residence = "BR", TaxId = "X1234567", Name = "Huésped de Brasil" };
 
     private IInvoicingCountries _countries = InvoicingCountries.BuiltIn;
+    private readonly List<Guid> _paid = [];
     private Guid _booking;
 
     public async Task InitializeAsync()
     {
         _booking = (await TestStays.CheckedInAsync(database, BookingStatus.CheckedOut)).Id;
         await ChangeStayAsync(b => (b.SubtotalAmount, b.TaxAmount, b.TotalAmount, b.PaidAmount) = (4000m, 640m, 4640m, 4640m));
+        await PayAsync(_booking, 4640m, PaymentProvider.Transfer);
         await Billing().SaveAsync(new BillingProfile("MX", "eku-900317 3c9", " Escuela Kemper Urgate ", "601", "42501", new InvoiceRates(0m, 0m)));
     }
 
@@ -46,7 +48,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property && i.Type == InvoiceType.CreditNote).ExecuteDeleteAsync();
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking && p.RefundsPaymentId != null).ExecuteDeleteAsync();
-        await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking).ExecuteDeleteAsync();
+        await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking || _paid.Contains(p.Id)).ExecuteDeleteAsync();
         await db.InvoiceAddendas.IgnoreQueryFilters().Where(a => a.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.PropertyBilling.IgnoreQueryFilters().Where(b => b.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await TestStays.RetireAsync(database);
@@ -291,7 +293,10 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
             var account = (await Service().BoardAsync()).Accounts.Single(a => a.Id == check);
             Assert.Equal((InvoiceSource.Table, 580m, "Laura Soto"), (account.Source, account.Total, account.Name));
 
-            var saved = await Service().PrepareAsync(new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.Table, check, 580m, new InvoiceCustomer { Residence = "MX" }));
+            var table6 = new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.Table, check, 580m, new InvoiceCustomer { Residence = "MX" });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareAsync(table6));
+            var saved = await Service().PrepareAsync(table6 with { Card = CardKind.Debit });
+            Assert.Equal((new PaymentTerms("28", "PUE"), CardKind.Debit), (saved.Document.Payment, saved.Card));
             Assert.Equal((500m, 80m, "XAXX010101000"), (saved.Document.Net, saved.Document.Vat, saved.Document.Recipient.TaxId));
             await Service().DiscardAsync(saved.Id);
 
@@ -331,6 +336,31 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.Replaced), Of(board, saved.Id));
         Assert.Equal(command, Assert.Single(board.Prepared).Id);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, Abroad));
+    }
+
+    /// <summary>
+    /// Al corregir se puede cambiar la respuesta sobre la tarjeta, y lo devuelto después no cambia la forma de pago.
+    /// </summary>
+    [Fact]
+    public async Task The_payment_form_follows_the_payments_of_the_account()
+    {
+        await PayAsync(_booking, 5000m, PaymentProvider.PosTerminal);
+        var draft = await DraftAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareAsync(draft));
+        var saved = await Service().PrepareAsync(draft with { Card = CardKind.Credit });
+        Assert.Equal(new PaymentTerms("04", "PUE"), saved.Document.Payment);
+
+        await RefundAsync(null, 4900m, DateTime.UtcNow.AddSeconds(1), _paid[^1]);
+        var receipts = await Corrections().ReceiptsAsync(saved.Id, saved.Account!.Value);
+        Assert.Equal([(PaymentMeans.Transfer, 4640m), (PaymentMeans.Card, 5000m)], receipts.Select(r => (r.Means, r.Amount)).Order());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, Abroad));
+        Assert.Equal(InvoiceStatus.Prepared, Of(await Service().BoardAsync(), saved.Id).Item1);
+        var again = await Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, Abroad, CardKind.Debit);
+        Assert.Equal(("28", CardKind.Debit), (again.Document.Payment!.Form, again.Card));
+
+        await Service().DiscardAsync(again.Id);
+        Assert.Equal("03", (await Service().PrepareAsync(await DraftAsync())).Document.Payment!.Form);
     }
 
     /// <summary>Repetida: la cuenta vuelve. Si la venta no se hizo, no vuelve.</summary>
@@ -379,6 +409,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
     {
         var other = (await TestStays.CheckedInAsync(database, BookingStatus.CheckedOut)).Id;
         await ChangeStayAsync(b => (b.SubtotalAmount, b.TaxAmount, b.TotalAmount, b.PaidAmount) = (1000m, 160m, 1160m, 1160m), other);
+        await PayAsync(other, 1160m, PaymentProvider.Cash);
         var sales = (await Service().BoardAsync()).Accounts.Where(a => a.Id == _booking || a.Id == other).ToList();
         var draft = new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Day, sales[0].ClosedOn, [.. sales.Select(a => a.Ref)], 5800m);
 
@@ -393,6 +424,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         var own = await Corrections().SplitAsync(Guid.CreateVersion7(), global.Id, new InvoiceRef(InvoiceSource.Stay, other), Abroad);
 
         var board = await Service().BoardAsync();
+        Assert.Equal(("03", "01", "03"), (global.Document.Payment!.Form, own.Document.Payment!.Form, board.Prepared.Single(i => i.Type == InvoiceType.Global).Document.Payment!.Form));
         Assert.Equal((InvoiceType.Invoice, "X1234567", 1160m), (own.Type, own.Document.Recipient.ForeignTaxId, own.Document.Total));
         Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.SplitFromGlobal), Of(board, global.Id));
         var rest = Assert.Single(board.Prepared, i => i.Type == InvoiceType.Global);
@@ -453,7 +485,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
 
         E.Payment Pay(Guid id, decimal amount) => new()
         {
-            Id = id, PropertyId = SeedIds.Property, InquiryId = inquiry, Provider = PaymentProvider.PosTerminal, PaymentType = PaymentType.Deposit, Amount = amount,
+            Id = id, PropertyId = SeedIds.Property, InquiryId = inquiry, Provider = PaymentProvider.Transfer, PaymentType = PaymentType.Deposit, Amount = amount,
             Currency = "MXN", Status = PaymentStatus.Succeeded, PaidAtUtc = DateTime.UtcNow
         };
     }
@@ -500,13 +532,30 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
 
     private static (InvoiceStatus, CancelReason?) Of(InvoiceBoard board, Guid id) => board.Invoices.Where(i => i.Id == id).Select(i => (i.Status, i.CancelReason)).Single();
 
-    /// <summary>Un cobro de la estancia y su devolución, sin tocar el saldo de la reserva.</summary>
-    private async Task<Guid> RefundAsync(decimal amount, DateTime at)
+    private async Task PayAsync(Guid booking, decimal amount, PaymentProvider provider)
     {
-        var (paid, refund) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        _paid.Add(Guid.CreateVersion7());
         await using var db = database.CreateContext();
-        db.Payments.Add(Move(paid, PaymentType.Full, null));
+        db.Payments.Add(new E.Payment
+        {
+            Id = _paid[^1], PropertyId = SeedIds.Property, BookingId = booking, Provider = provider, PaymentType = PaymentType.Full, Amount = amount,
+            Currency = "MXN", Status = PaymentStatus.Succeeded, PaidAtUtc = DateTime.UtcNow
+        });
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>Una devolución, sin tocar el saldo de la reserva. Sin decir de qué cobro, crea uno igual.</summary>
+    private Task<Guid> RefundAsync(decimal amount, DateTime at) => RefundAsync(amount, amount, at, Guid.CreateVersion7());
+
+    private async Task<Guid> RefundAsync(decimal? payment, decimal amount, DateTime at, Guid paid)
+    {
+        var refund = Guid.CreateVersion7();
+        await using var db = database.CreateContext();
+        if (payment is not null)
+        {
+            db.Payments.Add(Move(paid, PaymentType.Full, null));
+            await db.SaveChangesAsync();
+        }
         db.Payments.Add(Move(refund, PaymentType.Refund, paid));
         await db.SaveChangesAsync();
         return refund;

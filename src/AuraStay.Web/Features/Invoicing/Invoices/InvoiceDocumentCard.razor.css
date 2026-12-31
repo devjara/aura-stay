@@ -1,7 +1,6 @@
 .invoice-doc { padding: 1.25rem; font-size: 14px; border-color: var(--tariff-card-border); border-radius: .85rem; }
+.invoice-doc--plain { padding: 0; }
 .invoice-doc__head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; font-size: 16px; }
-.invoice-chip { font-size: 13px; font-weight: 600; padding: .25rem .65rem; border-radius: 999px; background: #eef2f6; color: #475569; }
-.invoice-chip[data-state="ok"] { background: #e2f3ea; color: #1a6b47; }
 .invoice-doc__to { display: flex; gap: .75rem; margin: 1rem 0; padding: .85rem; border-radius: .65rem; background: color-mix(in srgb, #bfa777 7%, var(--custom-white)); }
 .invoice-doc__to > div { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
 .invoice-doc__to span { font-size: 13px; color: var(--text-muted); }
@@ -13,7 +12,8 @@
 .invoice-doc__sub { color: var(--text-muted); }
 .invoice-doc dl > div:not(.invoice-doc__sub) + .invoice-doc__sub, .invoice-doc__total { border-top: 1px solid var(--tariff-card-border); padding-top: .65rem; }
 .invoice-doc__total :is(dt, dd) { font-weight: 600; font-size: 18px; }
+.invoice-doc .invoice-doc__payment { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--tariff-card-border); }
+.invoice-doc .invoice-doc__payment dt { color: var(--text-muted); }
+.invoice-doc .invoice-doc__payment dd { white-space: normal; text-align: right; font-weight: 600; }
 .invoice-doc__extras { margin: 1.25rem 0 .65rem; padding-top: 1rem; border-top: 1px solid var(--tariff-card-border); font-size: 14px; font-weight: 600; }
 .invoice-doc dd.invoice-doc__extra { white-space: normal; overflow-wrap: anywhere; text-align: right; }
-[data-theme-mode="dark"] .invoice-chip { background: rgba(148, 163, 184, .18); color: #cbd5e1; }
-[data-theme-mode="dark"] .invoice-chip[data-state="ok"] { background: rgba(140, 220, 178, .16); color: #8cdcb2; }

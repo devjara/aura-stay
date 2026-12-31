@@ -27,6 +27,15 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         return [.. (await PendingRefundsAsync(db, invoice, ct)).Select(r => new InvoiceRefund(r.Payment.Id, r.Payment.Amount, BillingRows.Local(r.Payment.PaidAtUtc), r.Label))];
     }
 
+    /// <summary>Los cobros de la cuenta de una factura o, en la global, de una de sus ventas.</summary>
+    public async Task<IReadOnlyList<InvoiceReceipt>> ReceiptsAsync(Guid id, InvoiceRef account, CancellationToken ct = default)
+    {
+        access.Property();
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var invoice = await InvoiceService.FindAsync(db, id, ct) ?? throw Refused("ErrMissing");
+        return await PaidAsync(db, invoice, [account], ct);
+    }
+
     /// <summary>Cancela sin sustituir todos los documentos de la cuenta. Si la venta no se hizo, la cuenta deja de ofrecerse.</summary>
     public async Task CancelAsync(Guid id, CancelReason reason, CancellationToken ct = default)
     {
@@ -46,7 +55,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
     }
 
     /// <summary>Emite otra con los datos corregidos y los mismos importes, y cancela la anterior.</summary>
-    public async Task<InvoiceView> ReplaceAsync(Guid command, Guid id, InvoiceCustomer customer, CancellationToken ct = default)
+    public async Task<InvoiceView> ReplaceAsync(Guid command, Guid id, InvoiceCustomer customer, CardKind? card = null, CancellationToken ct = default)
     {
         var propertyId = await access.EditorAsync();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -60,13 +69,14 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
 
         var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
         var clean = InvoiceRows.Clean(customer);
-        var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(invoice.Lines));
+        var receipts = await PaidAsync(db, invoice, [InvoiceRows.RefOf(invoice)], ct);
+        var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(invoice.Lines), InvoicePayments.Settled(receipts, card));
         await CancelRowAsync(db, invoice, CancelReason.Replaced, ct);
 
         var row = InvoiceRows.New(command, propertyId, InvoiceType.Invoice, billing, document, clean.Kind, invoice.Currency.Trim(),
             invoice.AccountName, invoice.AccountLabel, access.UserId);
         InvoiceRows.Assign(row, InvoiceRows.RefOf(invoice), invoice.InquiryId);
-        (row.OriginalInvoiceId, row.Part) = (invoice.Id, invoice.Part);
+        (row.OriginalInvoiceId, row.Part, row.PaymentCard) = (invoice.Id, invoice.Part, card);
         row.Extras = await InvoiceAddendas.RequireAsync(db, billing, clean, ct);
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
@@ -97,7 +107,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         var document = billing.Rules!.Invoices!.CreditNote(original, refund.Payment.Amount, InvoicingTexts.Get("UiChargeRefund"));
         var row = InvoiceRows.New(command, propertyId, InvoiceType.CreditNote, billing, document, invoice.CustomerKind, invoice.Currency.Trim(),
             invoice.AccountName, refund.Label, access.UserId);
-        (row.OriginalInvoiceId, row.PaymentId, row.Extras) = (invoice.Id, refund.Payment.Id, BillingRows.Copy(invoice.Extras));
+        (row.OriginalInvoiceId, row.PaymentId, row.Extras, row.PaymentCard) = (invoice.Id, refund.Payment.Id, BillingRows.Copy(invoice.Extras), invoice.PaymentCard);
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
@@ -105,7 +115,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
     }
 
     /// <summary>Saca una venta de la global: cancela la global, factura la venta al cliente y rehace la global sin ella.</summary>
-    public async Task<InvoiceView> SplitAsync(Guid command, Guid id, InvoiceRef sale, InvoiceCustomer customer, CancellationToken ct = default)
+    public async Task<InvoiceView> SplitAsync(Guid command, Guid id, InvoiceRef sale, InvoiceCustomer customer, CardKind? card = null, CancellationToken ct = default)
     {
         var propertyId = await access.EditorAsync();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -120,21 +130,22 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
 
         var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
         var clean = InvoiceRows.Clean(customer);
-        var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(lines));
+        var receipts = await PaidAsync(db, global, [sale], ct);
+        var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(lines), InvoicePayments.Settled(receipts, card));
         await CancelRowAsync(db, global, CancelReason.SplitFromGlobal, ct);
 
         var own = InvoiceRows.New(command, propertyId, InvoiceType.Invoice, billing, document, clean.Kind, global.Currency.Trim(),
             lines[0].AccountName ?? "", lines[0].AccountLabel ?? "", access.UserId);
         InvoiceRows.Assign(own, sale, lines[0].InquiryId);
-        (own.OriginalInvoiceId, own.Extras) = (global.Id, await InvoiceAddendas.RequireAsync(db, billing, clean, ct));
+        (own.OriginalInvoiceId, own.PaymentCard, own.Extras) = (global.Id, card, await InvoiceAddendas.RequireAsync(db, billing, clean, ct));
         db.Invoices.Add(own);
 
         var rest = global.Lines.Where(l => InvoiceRows.RefOf(l) != sale).OrderBy(l => l.Position).ToList();
         if (rest.Count > 0)
         {
-            var again = InvoiceRows.New(Guid.CreateVersion7(), propertyId, InvoiceType.Global, billing, InvoiceRows.DocumentOf(global, rest),
+            var again = InvoiceRows.New(Guid.CreateVersion7(), propertyId, InvoiceType.Global, billing, await RestAsync(db, billing, global, rest, ct),
                 global.CustomerKind, global.Currency.Trim(), global.AccountName, global.AccountLabel, access.UserId);
-            (again.Period, again.PeriodFrom, again.PeriodTo, again.OriginalInvoiceId) = (global.Period, global.PeriodFrom, global.PeriodTo, global.Id);
+            (again.Period, again.PeriodFrom, again.PeriodTo, again.OriginalInvoiceId, again.PaymentCard) = (global.Period, global.PeriodFrom, global.PeriodTo, global.Id, global.PaymentCard);
             again.Lines = [.. rest.Select(InvoiceRows.Copy)];
             db.Invoices.Add(again);
         }
@@ -169,15 +180,39 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
             ? row.OriginalInvoiceId == originalId ? InvoiceRows.View(row) : throw Refused("ErrTaken")
             : null;
 
+    /// <summary>Los cobros como estaban al facturar: lo devuelto después lleva su nota de crédito.</summary>
+    private static async Task<IReadOnlyList<InvoiceReceipt>> PaidAsync(AppDbContext db, E.Invoice invoice, IReadOnlyCollection<InvoiceRef> accounts, CancellationToken ct) =>
+        [.. (await InvoicePayments.ListAsync(db, accounts, await FirstInvoicedAsync(db, invoice, ct), ct)).SelectMany(g => g)];
+
+    /// <summary>
+    /// La global sin la venta que salió. Si con lo que queda no se sabe la forma de pago, conserva la que tenía.
+    /// </summary>
+    private static async Task<InvoiceDocument> RestAsync(AppDbContext db, BillingProfile billing, E.Invoice global, IReadOnlyList<E.InvoiceLineRow> rest, CancellationToken ct)
+    {
+        var receipts = await PaidAsync(db, global, [.. rest.Select(InvoiceRows.RefOf).Distinct()], ct);
+        var document = InvoiceRows.DocumentOf(global, rest);
+        var plan = billing.Rules!.Invoices!.Plan(new InvoiceRequest(billing.Issuer, billing.Rules.Global!.Customer, InvoiceRows.Settled(rest))
+        {
+            Settlement = InvoicePayments.Settled(receipts, global.PaymentCard)
+        });
+        return plan.Documents is [var again, ..] ? document with { Payment = again.Payment } : document;
+    }
+
+    /// <summary>Cuándo salió la primera factura de la cadena.</summary>
+    private static async Task<DateTime> FirstInvoicedAsync(AppDbContext db, E.Invoice invoice, CancellationToken ct)
+    {
+        var (since, previous) = (invoice.CreatedAtUtc, invoice.OriginalInvoiceId);
+        while (previous is { } id && await db.Invoices.AsNoTracking().Where(i => i.Id == id).Select(i => new { i.CreatedAtUtc, i.OriginalInvoiceId }).FirstOrDefaultAsync(ct) is { } older)
+            (since, previous) = (older.CreatedAtUtc, older.OriginalInvoiceId);
+        return since;
+    }
+
     private sealed record Pending(E.Payment Payment, string Label, IReadOnlyList<E.InvoiceLineRow> Lines);
 
     /// <summary>Cuenta desde la primera factura de la cadena: sustituirla no hace perder un reembolso.</summary>
     private static async Task<IReadOnlyList<Pending>> PendingRefundsAsync(AppDbContext db, E.Invoice invoice, CancellationToken ct)
     {
-        var (since, previous) = (invoice.CreatedAtUtc, invoice.OriginalInvoiceId);
-        while (previous is { } id && await db.Invoices.AsNoTracking().Where(i => i.Id == id).Select(i => new { i.CreatedAtUtc, i.OriginalInvoiceId }).FirstOrDefaultAsync(ct) is { } older)
-            (since, previous) = (older.CreatedAtUtc, older.OriginalInvoiceId);
-
+        var since = await FirstInvoicedAsync(db, invoice, ct);
         var sales = invoice.Type == InvoiceType.Global
             ? invoice.Lines.GroupBy(InvoiceRows.RefOf).ToDictionary(g => g.Key, g => (Label: g.First().AccountLabel ?? "", Lines: (IReadOnlyList<E.InvoiceLineRow>)[.. g]))
             : new() { [InvoiceRows.RefOf(invoice)] = (invoice.AccountLabel, [.. invoice.Lines]) };

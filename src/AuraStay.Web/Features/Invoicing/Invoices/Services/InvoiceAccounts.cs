@@ -68,7 +68,8 @@ internal static class InvoiceAccounts
         if (only is null or { Source: InvoiceSource.Event or InvoiceSource.EventPayment })
             accounts.AddRange(await EventsAsync(db, billing, since, only, ct));
 
-        return [.. accounts.OrderByDescending(a => a.ClosedOn).ThenBy(a => a.Label, StringComparer.Ordinal)];
+        var receipts = await InvoicePayments.ListAsync(db, [.. accounts.Select(a => a.Ref)], null, ct);
+        return [.. accounts.Select(a => a with { Receipts = [.. receipts[a.Ref]] }).OrderByDescending(a => a.ClosedOn).ThenBy(a => a.Label, StringComparer.Ordinal)];
     }
 
     /// <summary>

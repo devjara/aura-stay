@@ -1,0 +1,43 @@
+@using AuraStay.Web.Features.Hospitality.Payments.Models
+
+<fieldset class="invoice-paid" disabled="@Disabled">
+    <legend>@Get("UiHowPaid")</legend>
+    @if (Detailed)
+    {
+        <ul>
+            @foreach (var receipt in Receipts)
+            {
+                <li><span><strong>@receipt.Provider.Label()</strong><small>@receipt.PaidAt.ToString("d MMM yyyy", Money.Culture)</small></span><b>@Money.FormatExact(receipt.Amount, Currency)</b></li>
+            }
+        </ul>
+    }
+    @if (Asks)
+    {
+        <div class="invoice-paid__card" role="group" aria-labelledby="invoice-card-question">
+            <span><strong id="invoice-card-question">@Get("UiCardQuestion")</strong><small>@Get("UiCardHelp")</small></span>
+            <span class="invoice-paid__kinds">
+                @foreach (var (kind, label) in Kinds)
+                {
+                    <button type="button" class="category-pill" @key="kind" aria-pressed="@(Card == kind ? "true" : "false")" @onclick="() => CardChanged.InvokeAsync(kind)">@label</button>
+                }
+            </span>
+        </div>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<InvoiceReceipt> Receipts { get; set; } = [];
+    [Parameter, EditorRequired] public string Currency { get; set; } = "";
+    [Parameter] public CardKind? Card { get; set; }
+    [Parameter] public EventCallback<CardKind?> CardChanged { get; set; }
+
+    /// <summary>Si la factura necesita saber de qué era la tarjeta.</summary>
+    [Parameter] public bool Asks { get; set; }
+
+    /// <summary>Enseña cada cobro. La global junta demasiados.</summary>
+    [Parameter] public bool Detailed { get; set; } = true;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    private static IReadOnlyList<(CardKind Kind, string Label)> Kinds => [(CardKind.Credit, Get("UiCredit")), (CardKind.Debit, Get("UiDebit"))];
+}

@@ -1,7 +1,7 @@
-<section class="card custom-card invoice-doc" aria-label="@Document.Name">
+<section class="@(Plain ? "invoice-doc invoice-doc--plain" : "card custom-card invoice-doc")" aria-label="@Document.Name">
     <header class="invoice-doc__head">
         <strong>@Document.Name</strong>
-        <span class="invoice-chip" data-state="@State">@StateLabel</span>
+        @if (!Plain) { <span class="badge bg-light text-muted">@Get("UiPreview")</span> }
     </header>
     <div class="invoice-doc__to">
         <CountryFlag Country="@(Document.Recipient.ForeignCountry ?? Country)" Width="27" />
@@ -24,6 +24,13 @@
         }
         <div class="invoice-doc__total"><dt>@Get("UiTotal")</dt><dd>@Money.FormatExact(Document.Total, Currency)</dd></div>
     </dl>
+    @if (Document.Payment is { } payment)
+    {
+        <dl class="invoice-doc__payment">
+            <div><dt>@Get("UiPaymentForm")</dt><dd>@Get($"PaymentForm{payment.Form}_{Country}")</dd></div>
+            <div><dt>@Get("UiPaymentMethod")</dt><dd>@Get($"PaymentMethod{payment.Method}_{Country}")</dd></div>
+        </dl>
+    }
     @if (Extras.Count > 0)
     {
         <h3 class="invoice-doc__extras">@Get("UiExtrasTitle")</h3>
@@ -44,19 +51,9 @@
     /// <summary>Los datos que pide la empresa.</summary>
     [Parameter] public IReadOnlyList<InvoiceExtra> Extras { get; set; } = [];
 
-    /// <summary>Sin estado es la vista previa.</summary>
-    [Parameter] public InvoiceStatus? Status { get; set; }
+    /// <summary>Una factura ya guardada, sin marco: el panel dice su estado. Si no, es la vista previa.</summary>
+    [Parameter] public bool Plain { get; set; }
 
     private IEnumerable<string> Details => new[] { ("UiRegime", Document.Recipient.Regime), ("UiUse", Document.Recipient.Use), ("UiPostalCode", Document.Recipient.PostalCode) }
         .Where(d => d.Item2.Length > 0).Select(d => $"{Get(d.Item1)} {d.Item2}");
-
-    private string State => Status switch { InvoiceStatus.Prepared => "ok", _ => "off" };
-
-    private string StateLabel => Status switch
-    {
-        InvoiceStatus.Prepared => Get("UiPreparedOne"),
-        InvoiceStatus.Discarded => Get("UiDiscarded"),
-        InvoiceStatus.Cancelled => Get("UiCancelled"),
-        _ => Get("UiPreview")
-    };
 }

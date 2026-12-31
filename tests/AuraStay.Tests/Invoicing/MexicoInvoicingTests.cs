@@ -20,9 +20,47 @@ public sealed class MexicoInvoicingTests
         Regime = "601", PostalCode = "42501"
     };
 
+    private static readonly InvoiceSettlement Transferred = new([new(PaymentMeans.Transfer, 7006m)]);
+
     private static InvoicePlan Plan(InvoiceCustomer customer, params InvoiceCharge[] charges) =>
         new MexicoInvoicing().Invoices!.Plan(new InvoiceRequest(Issuer, customer,
-            charges.Length > 0 ? charges : [new(ChargeKind.Lodging, "Hospedaje, 3 noches", 6426m), new(ChargeKind.Restaurant, "Restaurante", 580m)]));
+            charges.Length > 0 ? charges : [new(ChargeKind.Lodging, "Hospedaje, 3 noches", 6426m), new(ChargeKind.Restaurant, "Restaurante", 580m)]) { Settlement = Transferred });
+
+    private static InvoicePlan Pay(CardKind? card, decimal owed, params InvoicePayment[] payments) =>
+        new MexicoInvoicing().Invoices!.Plan(new InvoiceRequest(Issuer, Company, [new(ChargeKind.Lodging, "Hospedaje", 1000m)])
+        {
+            Settlement = new(payments) { Card = card, Owed = owed }
+        });
+
+    /// <summary>La factura lleva la forma con la que se cobró más, sumando los cobros iguales. Con dos iguales, la primera.</summary>
+    [Fact]
+    public void Payment_form_is_the_one_that_paid_the_most()
+    {
+        Assert.Equal(new PaymentTerms("01", "PUE"), Pay(null, 0m, new InvoicePayment(PaymentMeans.Cash, 1000m)).Documents[0].Payment);
+        Assert.Equal("03", Pay(null, 0m, new(PaymentMeans.Card, 400m), new(PaymentMeans.Transfer, 600m)).Documents[0].Payment!.Form);
+        Assert.Equal("01", Pay(null, 0m, new(PaymentMeans.Cash, 300m), new(PaymentMeans.Transfer, 400m), new(PaymentMeans.Cash, 300m)).Documents[0].Payment!.Form);
+        Assert.Equal("03", Pay(null, 0m, new(PaymentMeans.Transfer, 500m), new(PaymentMeans.Cash, 500m)).Documents[0].Payment!.Form);
+    }
+
+    /// <summary>La terminal no dice si la tarjeta era de crédito o de débito: sin contestarlo no hay factura.</summary>
+    [Fact]
+    public void A_card_needs_its_kind()
+    {
+        var card = new InvoicePayment(PaymentMeans.Card, 1000m);
+        Assert.Equal(new InvoiceProblem(InvoiceField.Payment, "CardKindMissing"), Assert.Single(Pay(null, 0m, card).Problems));
+        Assert.Equal("04", Pay(CardKind.Credit, 0m, card).Documents[0].Payment!.Form);
+        Assert.Equal("28", Pay(CardKind.Debit, 0m, card).Documents[0].Payment!.Form);
+        Assert.Equal("01", Pay(CardKind.Debit, 0m, new InvoicePayment(PaymentMeans.Cash, 1000m)).Documents[0].Payment!.Form);
+    }
+
+    /// <summary>Mientras falte dinero, la forma queda por definir. Pagada y sin cobros, no se inventa ninguna.</summary>
+    [Fact]
+    public void What_is_still_owed_goes_in_installments()
+    {
+        Assert.Equal(new PaymentTerms("99", "PPD"), Pay(null, 700m, new InvoicePayment(PaymentMeans.Card, 300m)).Documents[0].Payment);
+        Assert.Equal(new PaymentTerms("99", "PPD"), Pay(null, 1000m).Documents[0].Payment);
+        Assert.Equal("PaymentMissing", Assert.Single(Pay(null, 0m).Problems).Key);
+    }
 
     [Theory]
     [InlineData("EKU9003173C9", TaxIdCheck.Valid)]
@@ -47,6 +85,47 @@ public sealed class MexicoInvoicingTests
         Assert.Null(Rfc.Parse("EKU9013173C9"));
     }
 
+    /// <summary>Cualquier principio de un RFC bueno se puede escribir; un carácter fuera de lugar, no.</summary>
+    [Theory]
+    [InlineData("EKU9003173C9")]
+    [InlineData("CUSC850516316")]
+    [InlineData("Ñ&A000229AB0")]
+    [InlineData("XAXX010101000")]
+    [InlineData("XEXX010101000")]
+    public void Every_beginning_of_a_good_rfc_can_be_typed(string rfc)
+    {
+        var typing = new MexicoInvoicing().TaxIds.Typing;
+
+        Assert.NotNull(Rfc.Parse(rfc));
+        Assert.All(Enumerable.Range(0, rfc.Length + 1), length => Assert.Matches(typing.Prefix, rfc[..length]));
+        Assert.All(rfc, c => Assert.Matches(typing.Allowed, c.ToString()));
+    }
+
+    [Theory]
+    [InlineData("9")]
+    [InlineData("EK9")]
+    [InlineData("EKUAB")]
+    [InlineData("EKU9A")]
+    [InlineData("EKU902")]
+    [InlineData("EKU9013")]
+    [InlineData("EKU90034")]
+    [InlineData("EKU900332")]
+    [InlineData("EKU900317*")]
+    [InlineData("EKU9003173CB")]
+    [InlineData("EKU9003173C99")]
+    public void A_misplaced_character_cannot_be_typed(string text) =>
+        Assert.DoesNotMatch(new MexicoInvoicing().TaxIds.Typing.Prefix, text);
+
+    /// <summary>El aviso dice qué lleva el RFC de quien se eligió.</summary>
+    [Theory]
+    [InlineData(PartyKind.Company, "EKU900317", "RfcInvalidCompany")]
+    [InlineData(PartyKind.Person, "CUSC8505", "RfcInvalidPerson")]
+    [InlineData(PartyKind.Company, "EKU*900317#3C9", "RfcInvalidCompany")]
+    [InlineData(PartyKind.Person, "XAXX010101000", "RfcGeneric")]
+    [InlineData(PartyKind.Company, "CUSC850516316", "RfcIsPerson")]
+    public void A_bad_rfc_says_what_is_missing(PartyKind kind, string rfc, string problem) =>
+        Assert.Equal(problem, Plan(Company with { Kind = kind, TaxId = rfc }).Problems.First(p => p.Field == InvoiceField.TaxId).Key);
+
     /// <summary>La nota de crédito suma lo devuelto y no inventa impuestos que la factura no tenía.</summary>
     [Theory]
     [InlineData(16, 3, 1000.01)]
@@ -55,11 +134,12 @@ public sealed class MexicoInvoicingTests
     public void Credit_note_adds_up_to_the_refund(int vat, int lodgingTax, double refund)
     {
         var rules = new MexicoInvoicing().Invoices!;
-        var original = Assert.Single(rules.Plan(new InvoiceRequest(Issuer with { Rates = new(vat, lodgingTax) }, Company, [new(ChargeKind.Lodging, "Hospedaje", 6426m)])).Documents);
+        var original = Assert.Single(rules.Plan(new InvoiceRequest(Issuer with { Rates = new(vat, lodgingTax) }, Company, [new(ChargeKind.Lodging, "Hospedaje", 6426m)]) { Settlement = Transferred }).Documents);
         var credit = rules.CreditNote(original, (decimal)refund, "Devolución");
 
         Assert.Equal(((decimal)refund, "G02"), (credit.Total, credit.Recipient.Use));
         Assert.True(vat > 0 || credit.Vat == 0m);
+        Assert.Equal(original.Payment, credit.Payment);
     }
 
     /// <summary>Cada impuesto lleva su base y su tasa, y el documento los suma sin mezclar tasas.</summary>

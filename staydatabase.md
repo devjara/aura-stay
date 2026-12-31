@@ -606,6 +606,8 @@ Migración `InvoiceAddendas`: `core.InvoiceAddendas` guarda las empresas que pid
 
 Migración `InvoiceLineTaxes`: `core.InvoiceLineTaxes` guarda los impuestos de cada renglón (`Kind`: `vat` o `lodging_tax`; `Rate`, `BaseAmount`, `Amount`), con clave renglón, tipo y tasa, y se borra con él. Sustituye a `InvoiceLines.VatAmount` y `LodgingTaxAmount`, cuyos importes traslada. También añade las tasas de `Bookings`: toma la del negocio si reproduce el importe, si no un porcentaje entero, y si ninguna cuadra queda `NULL`.
 
+Migración `InvoicePayment`: `Invoices.PaymentForm` y `PaymentMethod` guardan las claves oficiales de cómo se pagó, vacías en las anteriores, y `PaymentCard` (`credit` o `debit`) lo que se contestó sobre la tarjeta.
+
 La migración `LodgingTax` añade `Properties.LodgingTaxMode` (`none`, `included`, `added`), `Properties.LodgingTaxPercent` y `Bookings.LodgingTaxAmount`.
 
 ### `core.IcalFeeds` *(Sincronización OTAs)*

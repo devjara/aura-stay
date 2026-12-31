@@ -7,51 +7,25 @@
 {
     <LoadError Size="EmptySize.Page" What="las facturas" Failure="_failure" OnRetry="LoadAsync" />
 }
-else if (_board is not { } board)
+else if (_board is not { } board || _shown is not { } shown)
 {
     <Skeleton Shape="SkeletonShape.Table" Label="@Get("UiLoading")" Title="@Get("UiInvoices")" Columns="@Columns" />
-}
-else if (_editing is { } account)
-{
-    <button type="button" class="btn btn-light invoice-back" @onclick="() => _editing = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBack")</button>
-    <InvoiceEditor @key="account.Id" Account="account" Billing="board.Billing" Addendas="board.Addendas" Submit="(command, customer) => PrepareAsync(account, command, customer)" />
-}
-else if (_joining)
-{
-    <button type="button" class="btn btn-light invoice-back" @onclick="() => _joining = false"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBack")</button>
-    <GlobalInvoiceEditor Accounts="board.Accounts" Billing="board.Billing" OnPrepared="PreparedAsync" OnStale="LoadAsync" />
-}
-else if (_correcting is { } wrong)
-{
-    <button type="button" class="btn btn-light invoice-back" @onclick="() => _correcting = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBack")</button>
-    <InvoiceCorrection @key="wrong.Id" Invoice="wrong" Billing="board.Billing" Addendas="board.Addendas" OnDone="CorrectedAsync" />
-}
-else if (_viewing is { } invoice)
-{
-    <button type="button" class="btn btn-light invoice-back" @onclick="() => _viewing = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBack")</button>
-    <div class="invoice-single">
-        <p>@invoice.AccountLabel · @invoice.AccountName</p>
-        @foreach (var document in board.Together(invoice))
-        {
-            <InvoiceDocumentCard @key="document.Id" Document="document.Document" Country="@document.Country" Currency="@document.Currency" Status="document.Status" Extras="document.Extras" />
-        }
-    </div>
 }
 else
 {
     @if (board.Billing.Rules is { } country)
     {
-        <div class="invoice-notice">
-            <span><i class="ti ti-flask" aria-hidden="true"></i>@country.Text("UiTestBanner")</span>
-            <AuthorizeView Policy="@ModuleAccess.ViewProperties"><a href="/invoicing/settings">@Get("UiBillingLink")</a></AuthorizeView>
+        <div class="alert alert-light border d-flex justify-content-between flex-wrap gap-2 py-2 fs-12 mb-3" role="status">
+            <span><i class="ti ti-flask me-1" aria-hidden="true"></i>@country.Text("UiTestBanner")</span>
+            <AuthorizeView Policy="@ModuleAccess.ViewProperties"><a class="alert-link" href="/invoicing/settings">@Get("UiBillingLink")</a></AuthorizeView>
         </div>
     }
 
     <KpiGrid Label="@Get("UiSummary")">
-        <KpiCard Label="@Get("UiToInvoice")" Icon="ti ti-file-invoice" Tone="@(board.Accounts.Count > 0 ? KpiTone.Orange : KpiTone.Neutral)" Value="@board.Accounts.Count.ToString()"
-                 Period="@Get("UiWindow", InvoiceBoard.Days)" Caption="@Get("UiToInvoiceCaption")" Details="@Totals(board.Accounts.Select(a => (a.Currency, a.Total)))" />
-        <KpiCard Label="@Get("UiPrepared")" Icon="ti ti-file-check" Tone="@(board.Prepared.Any() ? KpiTone.Success : KpiTone.Neutral)" Value="@board.Prepared.Count().ToString()"
-                 Period="@Get("UiWindow", InvoiceBoard.Days)" Caption="@board.Billing.Rules?.Text("UiPreparedCaption")" Details="@Totals(board.Prepared.Select(i => (i.Currency, i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total)))" />
+        <KpiCard Label="@Get("UiToInvoice")" Icon="ti ti-file-invoice" Tone="@(shown.Accounts.Count > 0 ? KpiTone.Orange : KpiTone.Neutral)" Value="@shown.Accounts.Count.ToString()"
+                 Period="@RangeLabel" Caption="@Get("UiToInvoiceCaption")" Details="@Totals(shown.Accounts.Select(a => (a.Currency, a.Total)))" />
+        <KpiCard Label="@Get("UiPrepared")" Icon="ti ti-file-check" Tone="@(shown.Prepared.Any() ? KpiTone.Success : KpiTone.Neutral)" Value="@shown.Prepared.Count().ToString()"
+                 Period="@RangeLabel" Caption="@board.Billing.Rules?.Text("UiPreparedCaption")" Details="@Totals(shown.Prepared.Select(i => (i.Currency, i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total)))" />
     </KpiGrid>
 
     @if (!board.Billing.IsReady)
@@ -61,19 +35,16 @@ else
         </div>
     }
 
-    <div class="card custom-card invoice-list">
-        <div class="card-header">
-            <div class="invoice-filters" role="group" aria-label="@Get("UiFilter")">
-                @foreach (var (value, label) in Filters)
-                {
-                    <button type="button" class="invoice-filter" @key="value" aria-pressed="@(_filter == value ? "true" : "false")" @onclick="() => PickFilter(value)">@label</button>
-                }
-            </div>
+    <InvoiceFilterBar Filter="_filter" FilterChanged="Apply" Today="Today" />
+
+    <div class="invoice-desk" data-open="@(IsOpen ? "" : null)">
+    <div class="card custom-card">
+        <div class="card-header justify-content-between">
+            <div class="card-title">@Get("UiInvoices")<span class="badge bg-light text-default ms-2 fw-normal">@_rows.Count</span></div>
             @if (board is { CanEdit: true, Billing: { IsReady: true, Rules.Global: not null } })
             {
-                <button type="button" class="btn btn-light invoice-global" disabled="@(board.Accounts.Count == 0)" @onclick="() => _joining = true"><i class="ti ti-files me-1" aria-hidden="true"></i>@Get("UiGlobalInvoice")</button>
+                <button type="button" class="btn btn-light btn-sm" disabled="@(board.Accounts.Count == 0)" @onclick="Join"><i class="ti ti-files me-1" aria-hidden="true"></i>@Get("UiGlobalInvoice")</button>
             }
-            <div class="invoice-search"><SearchField Placeholder="@Get("UiSearch")" AriaLabel="@Get("UiSearch")" Value="@_search" ValueChanged="Search" /></div>
         </div>
 
         @if (_rows.Count == 0)
@@ -82,48 +53,35 @@ else
             {
                 <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Payments" Title="@Get("UiEmptyTitle")" Text="@Get("UiEmptyText")" />
             }
+            else if (shown.Accounts.Count + shown.Invoices.Count == 0)
+            {
+                <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Sales" Title="@Get("UiRangeNone")" Text="@Get("UiRangeNoneText")" Action="@Get("UiRangeAll", InvoiceBoard.Days)" OnAction="() => Apply(_filter with { From = InvoiceBoard.Oldest(Today), To = Today })" />
+            }
             else
             {
-                <EmptyState Kind="EmptyKind.NoMatches" Title="@Get("UiNoMatchTitle")" Text="@Get("UiNoMatchText")" OnAction="ClearFilters" />
+                <EmptyState Kind="EmptyKind.NoMatches" Title="@Get("UiNoMatchTitle")" Text="@Get("UiNoMatchText")" OnAction="() => Apply(_filter with { Show = InvoiceShow.All, Search = null })" />
             }
         }
         else
         {
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead><tr>@foreach (var column in Columns) { <th scope="col" class="@(column == Get("UiTotal") || column == Get("UiActions") ? "text-end" : null)">@column</th> }</tr></thead>
+                <table class="table text-nowrap table-hover align-middle mb-0">
+                    <thead><tr>@foreach (var column in ShownColumns) { <th scope="col" class="@(column == Get("UiTotal") || column == Get("UiActions") ? "text-end" : null)">@column</th> }</tr></thead>
                     <tbody>
                         @foreach (var row in Slice.Items)
                         {
-                            <tr @key="row.Id">
+                            <tr @key="row.Id" class="@(!_joining && row.Id == _selected ? "table-active" : null)">
                                 <td>
-                                    <div class="invoice-who">
+                                    <div class="d-flex align-items-center gap-2">
                                         @if (row.Country is not null) { <CountryFlag Country="@row.Country" Width="27" /> }
-                                        <div><strong>@row.Name</strong><small>@row.TaxId</small></div>
+                                        <div><span class="d-block fw-medium">@row.Name</span><span class="d-block text-muted fs-11">@row.TaxId</span></div>
                                     </div>
                                 </td>
                                 <td>@row.Label</td>
-                                <td>@row.Document</td>
-                                <td class="text-end invoice-total">@Money.FormatExact(row.Total, row.Currency)</td>
-                                <td><span class="invoice-chip" data-state="@row.State">@row.StateLabel</span><small>@row.Note</small></td>
-                                <td class="text-end">
-                                    @if (row.Account is { } pending)
-                                    {
-                                        <button type="button" class="btn btn-sm btn-primary" disabled="@(!board.CanEdit || !board.Billing.IsReady || !CanInvoice(pending))" @onclick="() => _editing = pending">@Get("UiInvoice")</button>
-                                    }
-                                    else if (row.Invoice is { } saved)
-                                    {
-                                        <RowActions MenuLabel="@($"{Get("UiActions")}: {row.Name}")" Actions="@([
-                                            new(Get("UiView"), "ti ti-eye", ActionTone.View, () => Show(saved), AriaLabel: $"{Get("UiView")}: {row.Label}"),
-                                            CanCorrect(saved)
-                                                ? new(Get("UiCorrect"), "ti ti-pencil", ActionTone.Edit, () => Correct(saved), AriaLabel: $"{Get("UiCorrect")}: {row.Label}")
-                                                : null,
-                                            board.CanEdit && saved.Status == InvoiceStatus.Prepared
-                                                ? new(Get("UiDiscard"), "ti ti-trash", ActionTone.Danger, () => DiscardAsync(saved), AriaLabel: $"{Get("UiDiscard")}: {row.Label}")
-                                                : null,
-                                        ])" />
-                                    }
-                                </td>
+                                @if (!IsOpen) { <td>@row.Document</td> }
+                                <td class="text-end fw-semibold">@Money.FormatExact(row.Total, row.Currency)</td>
+                                <td><InvoiceStatePill Status="row.Status" /><span class="d-block text-muted fs-11 mt-1">@row.Note</span></td>
+                                <td class="text-end"><RowActions MenuLabel="@($"{Get("UiActions")}: {row.Label}")" Actions="[ActionFor(row)]" /></td>
                             </tr>
                         }
                     </tbody>
@@ -132,30 +90,102 @@ else
             <TablePager TItem="Row" Slice="Slice" PageChanged="page => _page = page" Label="@Get("UiPaging")" Large="true" />
         }
     </div>
+
+    @if (_joining)
+    {
+        <InvoiceSidePanel @key="@("global")" Title="@Get("UiGlobalInvoice")" OnClose="Close">
+            <GlobalInvoiceEditor Accounts="board.Accounts" Billing="board.Billing" OnPrepared="saved => PreparedAsync(saved, null)" OnStale="LoadAsync" />
+        </InvoiceSidePanel>
+    }
+    else if (Pending is { } account)
+    {
+        <InvoiceSidePanel @key="@("one")" Title="@account.Name" Subtitle="@account.Label" Position="Position" Count="Walk.Count" OnMove="Move" OnClose="Close">
+            <Status><InvoiceStatePill /></Status>
+            <ChildContent>
+                <InvoiceEditor @key="account.Id" Account="account" Billing="board.Billing" Addendas="board.Addendas" Submit="(command, customer, card) => PrepareAsync(account, command, customer, card)" />
+            </ChildContent>
+        </InvoiceSidePanel>
+    }
+    else if (Selected is { } invoice)
+    {
+        <InvoiceSidePanel @key="@("one")" Title="@invoice.AccountName" Subtitle="@invoice.AccountLabel" Position="Position" Count="Walk.Count" OnMove="Move" OnClose="Close">
+            <Status><InvoiceStatePill Status="invoice.Status" /></Status>
+            <ChildContent>
+                @if (_correcting)
+                {
+                    <button type="button" class="btn btn-light invoice-return" @onclick="() => _correcting = false"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBackToInvoice")</button>
+                    <InvoiceCorrection @key="invoice.Id" Invoice="invoice" Billing="board.Billing" Addendas="board.Addendas" OnDone="CorrectedAsync" />
+                }
+                else
+                {
+                    @foreach (var document in board.Together(invoice))
+                    {
+                        <InvoiceDocumentCard @key="document.Id" Document="document.Document" Country="@document.Country" Currency="@document.Currency" Extras="document.Extras" Plain="true" />
+                    }
+                    <section class="invoice-history">
+                        <h3>@Get("UiHistory")</h3>
+                        <dl>@foreach (var (on, what) in History(invoice)) { <div @key="what"><dt>@Day(on)</dt><dd>@what</dd></div> }</dl>
+                    </section>
+                    @if (_next is { } next && board.Accounts.FirstOrDefault(a => a.Id == next) is { } following)
+                    {
+                        <button type="button" class="btn btn-primary invoice-next" @onclick="() => Open(following.Id)">@Get("UiNextPending", following.Name)<i class="ti ti-arrow-right ms-1" aria-hidden="true"></i></button>
+                    }
+                    @if (board.CanEdit && invoice.Status == InvoiceStatus.Prepared)
+                    {
+                        <div class="invoice-actions">
+                            @if (CanCorrect(invoice)) { <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => _correcting = true"><i class="ti ti-pencil me-1" aria-hidden="true"></i>@Get("UiCorrect")</button> }
+                            <button type="button" class="btn btn-danger-light" disabled="@_busy" @onclick="() => DiscardAsync(invoice)"><i class="ti ti-trash me-1" aria-hidden="true"></i>@Get("UiDiscard")</button>
+                        </div>
+                    }
+                }
+            </ChildContent>
+        </InvoiceSidePanel>
+    }
+    </div>
 }
 
 @code {
     private const int PageSize = 10;
 
-    private enum Shown { All, Pending, Prepared }
-
     /// <summary>Un renglón de la lista: una cuenta por facturar o una factura.</summary>
     private sealed record Row(Guid Id, string Name, string TaxId, string? Country, string Label, string Document, decimal Total, string Currency,
-        string State, string StateLabel, string Note, InvoiceAccount? Account, InvoiceView? Invoice);
+        InvoiceStatus? Status, string Note, InvoiceAccount? Account, InvoiceView? Invoice);
 
     private InvoiceBoard? _board;
+
+    /// <summary>Lo de las fechas elegidas.</summary>
+    private InvoiceBoard? _shown;
+
+    private InvoiceFilter _filter = InvoiceFilter.Default(Today);
     private LoadFailure? _failure;
     private IReadOnlyList<Row> _rows = [];
-    private InvoiceAccount? _editing;
-    private InvoiceView? _viewing, _correcting;
-    private bool _joining;
-    private Shown _filter;
-    private string? _search;
+
+    /// <summary>Lo abierto en el panel: una cuenta por facturar o una factura.</summary>
+    private Guid? _selected;
+
+    /// <summary>La cuenta que se propone al terminar una factura.</summary>
+    private Guid? _next;
+
+    private bool _joining, _correcting;
     private int _page = 1;
     private bool _busy;
 
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+    private string RangeLabel => $"{Day(_filter.From.ToDateTime(TimeOnly.MinValue))} – {Day(_filter.To.ToDateTime(TimeOnly.MinValue))}";
+
     private static IReadOnlyList<string> Columns => [Get("UiCustomer"), Get("UiOrigin"), Get("UiDocument"), Get("UiTotal"), Get("UiState"), Get("UiActions")];
-    private static IReadOnlyList<(Shown Value, string Label)> Filters => [(Shown.All, Get("UiAll")), (Shown.Pending, Get("UiToInvoice")), (Shown.Prepared, Get("UiPrepared"))];
+
+    /// <summary>Con el panel abierto hay menos sitio.</summary>
+    private IEnumerable<string> ShownColumns => IsOpen ? Columns.Where(c => c != Get("UiDocument")) : Columns;
+
+    private InvoiceAccount? Pending => _board?.Accounts.FirstOrDefault(a => a.Id == _selected);
+    private InvoiceView? Selected => _board?.Invoices.FirstOrDefault(i => i.Id == _selected);
+    private bool IsOpen => _joining || Pending is not null || Selected is not null;
+
+    /// <summary>Los renglones que se pueden abrir, en el orden de la lista.</summary>
+    private IReadOnlyList<Row> Walk => [.. _rows.Where(r => r.Account is not { } account || CanOpen(account))];
+
+    private int Position => Walk.ToList().FindIndex(r => r.Id == _selected) + 1;
     private PageSlice<Row> Slice => PageSlice<Row>.Of(_rows, _page, PageSize);
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -173,24 +203,44 @@ else
 
     private void Arrange()
     {
-        if (_board is not { } board) return;
-        IEnumerable<Row> pending = _filter == Shown.Prepared ? [] : board.Accounts.Select(PendingRow);
-        IEnumerable<Row> saved = _filter == Shown.Pending ? [] : board.Invoices.Where(i => _filter == Shown.All || i.Status == InvoiceStatus.Prepared).Select(SavedRow);
-        var search = _search?.Trim() ?? "";
+        if (_board?.Between(_filter.From, _filter.To) is not { } board) return;
+        _shown = board;
+        IEnumerable<Row> pending = _filter.Show == InvoiceShow.Prepared ? [] : board.Accounts.Select(PendingRow);
+        IEnumerable<Row> saved = _filter.Show == InvoiceShow.Pending ? [] : board.Invoices.Where(i => _filter.Show == InvoiceShow.All || i.Status == InvoiceStatus.Prepared).Select(SavedRow);
+        var search = _filter.Search?.Trim() ?? "";
         _rows = [.. pending.Concat(saved).Where(r => search.Length == 0 || $"{r.Name} {r.TaxId} {r.Label}".Contains(search, StringComparison.CurrentCultureIgnoreCase))];
         _page = Slice.Page;
     }
 
-    private Row PendingRow(InvoiceAccount a) => new(a.Id, a.Name, "", null, a.Label, "—", a.Total, a.Currency, "todo", Get("UiPending"),
+    private Row PendingRow(InvoiceAccount a) => new(a.Id, a.Name, "", null, a.Label, "—", a.Total, a.Currency, null,
         _board!.Billing.Rules is null || CanInvoice(a) ? Get("UiClosedOn", Day(a.ClosedOn.ToDateTime(TimeOnly.MinValue))) : Get("ErrCurrency", a.Currency, _board.Billing.Rules.Currency), a, null);
 
     private Row SavedRow(InvoiceView i) => new(i.Id, i.Document.Recipient.Name, i.Document.Recipient.ForeignTaxId ?? i.Document.Recipient.TaxId,
         i.Document.Recipient.ForeignCountry ?? i.Country, i.AccountLabel,
         i.Type switch { InvoiceType.Global => Get("UiGlobalInvoice"), InvoiceType.CreditNote => Get("UiCreditNote"), _ => i.Document.Name },
         i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total, i.Currency,
-        i.Status == InvoiceStatus.Prepared ? "ok" : "off", Get(i.Status switch { InvoiceStatus.Prepared => "UiPreparedOne", InvoiceStatus.Cancelled => "UiCancelled", _ => "UiDiscarded" }),
+        i.Status,
         i.CancelledAt is { } cancelled ? Get("UiCancelledOn", Reason(i.CancelReason), Day(cancelled))
             : i.DiscardedAt is { } discarded ? Get("UiDiscardedOn", Day(discarded)) : Get("UiPreparedOn", Day(i.CreatedAt)), null, i);
+
+    private RowAction ActionFor(Row row) => row.Account is { } account
+        ? new(Get("UiInvoice"), "ti ti-file-invoice", ActionTone.Positive, () => OpenAsync(row.Id), Disabled: !CanOpen(account), AriaLabel: $"{Get("UiInvoice")}: {row.Label}")
+        : new(Get("UiView"), "ti ti-eye", ActionTone.View, () => OpenAsync(row.Id), AriaLabel: $"{Get("UiView")}: {row.Label}");
+
+    /// <summary>El botón vive en otro componente, así que hay que pedir que se repinte.</summary>
+    private Task OpenAsync(Guid id)
+    {
+        Open(id);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private static IEnumerable<(DateTime On, string What)> History(InvoiceView i)
+    {
+        if (i.CancelledAt is { } cancelled) yield return (cancelled, $"{Get("UiCancelled")} · {Reason(i.CancelReason)}");
+        else if (i.DiscardedAt is { } discarded) yield return (discarded, Get("UiDiscarded"));
+        yield return (i.CreatedAt, Get("UiPreparedOne"));
+    }
 
     private static string Reason(CancelReason? reason) => Get(reason switch
     {
@@ -201,58 +251,73 @@ else
 
     private bool CanInvoice(InvoiceAccount account) => account.Currency == _board?.Billing.Rules?.Currency;
 
+    private bool CanOpen(InvoiceAccount account) => _board is { CanEdit: true, Billing.IsReady: true } && CanInvoice(account);
+
     private static string Day(DateTime day) => day.ToString("dd MMM yyyy", Money.Culture);
 
     private static IReadOnlyList<KpiDetail> Totals(IEnumerable<(string Currency, decimal Total)> amounts) =>
         [.. amounts.GroupBy(a => a.Currency).Select(g => new KpiDetail(g.Key, Money.FormatExact(g.Sum(a => a.Total), g.Key)))];
 
-    private void PickFilter(Shown filter)
+    private void Apply(InvoiceFilter filter)
     {
         (_filter, _page) = (filter, 1);
         Arrange();
     }
 
-    private void Search(string? search)
+    private void Open(Guid id)
     {
-        (_search, _page) = (search, 1);
-        Arrange();
+        if (_busy) return;
+        (_selected, _next, _joining, _correcting) = (id, null, false, false);
     }
 
-    private void ClearFilters()
+    private void Join()
     {
-        (_search, _filter, _page) = (null, Shown.All, 1);
-        Arrange();
+        if (!_busy) (_selected, _next, _joining, _correcting) = (null, null, true, false);
     }
 
-    private async Task PrepareAsync(InvoiceAccount account, Guid command, InvoiceCustomer customer) =>
-        await PreparedAsync(await Store.PrepareAsync(new InvoiceDraft(command, account.Source, account.Id, account.Total, customer)));
+    private void Close() => (_selected, _next, _joining, _correcting) = (null, null, false, false);
 
-    private async Task PreparedAsync(InvoiceView saved)
+    /// <summary>Pasa a la de arriba o a la de abajo, y la lista la sigue si está en otra página.</summary>
+    private void Move(int step)
+    {
+        var at = Position - 1 + step;
+        if (_busy || Position == 0 || at < 0 || at >= Walk.Count) return;
+        var row = Walk[at];
+        Open(row.Id);
+        _page = _rows.ToList().IndexOf(row) / PageSize + 1;
+    }
+
+    private async Task PrepareAsync(InvoiceAccount account, Guid command, InvoiceCustomer customer, CardKind? card)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var following = After(account);
+            await PreparedAsync(await Store.PrepareAsync(new InvoiceDraft(command, account.Source, account.Id, account.Total, customer) { Card = card }), following);
+        }
+        finally { _busy = false; StateHasChanged(); }
+    }
+
+    /// <summary>La siguiente cuenta por facturar; al llegar al final vuelve a empezar.</summary>
+    private Guid? After(InvoiceAccount account)
+    {
+        var accounts = _shown!.Accounts.ToList();
+        var at = accounts.IndexOf(account);
+        return accounts.Skip(at + 1).Concat(accounts.Take(Math.Max(at, 0))).FirstOrDefault(CanOpen)?.Id;
+    }
+
+    private async Task PreparedAsync(InvoiceView saved, Guid? next)
     {
         Toasts.Success(_board!.Billing.Rules!.Text("UiPreparedToast"));
-        (_editing, _joining, _viewing) = (null, false, saved);
         await LoadAsync();
-        StateHasChanged();
+        (_selected, _next, _joining, _correcting) = (saved.Id, next, false, false);
     }
 
     private async Task CorrectedAsync(InvoiceView? saved)
     {
-        (_correcting, _viewing) = (null, saved);
         await LoadAsync();
-    }
-
-    private Task Correct(InvoiceView invoice)
-    {
-        _correcting = invoice;
-        StateHasChanged();
-        return Task.CompletedTask;
-    }
-
-    private Task Show(InvoiceView invoice)
-    {
-        _viewing = invoice;
-        StateHasChanged();
-        return Task.CompletedTask;
+        (_selected, _correcting) = (saved?.Id ?? _selected, false);
     }
 
     private async Task DiscardAsync(InvoiceView invoice)
@@ -264,6 +329,8 @@ else
             await Store.DiscardAsync(invoice.Id);
             Toasts.Success(Get("UiDiscardedToast"));
             await LoadAsync();
+            _selected = _board?.Accounts.FirstOrDefault(a => a.Ref == invoice.Account)?.Id ?? _selected;
+            _next = null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
         finally { _busy = false; StateHasChanged(); }

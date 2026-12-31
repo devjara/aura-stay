@@ -32,14 +32,13 @@ else
                 <div class="row g-3">
                     <div class="col-md-5">
                         <label class="form-label" for="billing-tax-id">@rules.TaxIds.Name</label>
-                        <input id="billing-tax-id" class="text-uppercase @Css(InvoiceField.TaxId, draft.TaxId)" maxlength="20" autocomplete="off" value="@draft.TaxId"
-                               @oninput="e => _draft = draft with { TaxId = Text(e) }" @onblur="LeaveTaxId" />
+                        <FiscalInput id="billing-tax-id" class="@Css(InvoiceField.TaxId, draft.TaxId)" Typing="rules.TaxIds.Typing" Value="@draft.TaxId"
+                                     ValueChanged="value => _draft = draft with { TaxId = value }" @onblur="LeaveTaxId" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.TaxId)" Problem="@Problem(InvoiceField.TaxId)" />
                     </div>
                     <div class="col-md-7">
                         <label class="form-label" for="billing-name">@Get("UiLegalName")</label>
-                        <input id="billing-name" class="@Css(InvoiceField.Name, draft.Name)" maxlength="254" autocomplete="off" value="@draft.Name"
-                               @oninput="e => _draft = draft with { Name = Text(e) }" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
+                        <input id="billing-name" class="@Css(InvoiceField.Name, draft.Name)" maxlength="254" autocomplete="off" @bind:get="draft.Name" @bind:set="@(value => _draft = draft with { Name = value ?? "" })" @bind:event="oninput" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.Name)" Problem="@Problem(InvoiceField.Name)" />
                     </div>
                     @if (rules.Catalog.RegimesFor(rules.TaxIds.KindOf(draft.TaxId)) is { Count: > 0 } regimes)
@@ -58,8 +57,8 @@ else
                     {
                     <div class="col-md-5">
                         <label class="form-label" for="billing-postal-code">@Get("UiBusinessPostalCode")</label>
-                        <input id="billing-postal-code" class="@Css(InvoiceField.PostalCode, draft.PostalCode)" maxlength="@rules.Catalog.PostalCodeLength" inputmode="numeric" autocomplete="off" value="@draft.PostalCode"
-                               @oninput="e => _draft = draft with { PostalCode = Text(e) }" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
+                        <FiscalInput id="billing-postal-code" class="@Css(InvoiceField.PostalCode, draft.PostalCode)" Typing="FieldTyping.Digits(rules.Catalog.PostalCodeLength)" inputmode="numeric" Value="@draft.PostalCode"
+                                     ValueChanged="value => _draft = draft with { PostalCode = value }" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.PostalCode)" Problem="@Problem(InvoiceField.PostalCode)" />
                     </div>
                     }

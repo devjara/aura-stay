@@ -11,12 +11,12 @@
 else
 {
     <div class="correction">
-        <section class="card custom-card" aria-labelledby="correction-title">
+        <section aria-labelledby="correction-title">
             <div class="correction-from">
-                <div><strong>@Invoice.Document.Recipient.Name</strong><span>@Invoice.AccountLabel</span></div>
+                <strong>@Invoice.Document.Recipient.Name</strong>
                 <strong class="correction-total">@Money.FormatExact(Invoice.Document.Total, Invoice.Currency)</strong>
             </div>
-            <h2 id="correction-title">@Get("UiCorrectTitle")</h2>
+            <h3 id="correction-title">@Get("UiCorrectTitle")</h3>
             <div class="correction-options">
                 @foreach (var option in Options)
                 {
@@ -48,14 +48,14 @@ else
             }
         </section>
 
-        <aside class="card custom-card" aria-labelledby="correction-next">
-            <h2 id="correction-next">@Get("UiCorrectNext")</h2>
+        <section class="correction-next" aria-labelledby="correction-next">
+            <h3 id="correction-next">@Get("UiCorrectNext")</h3>
             <ol>@foreach (var step in Steps) { <li @key="step">@step</li> }</ol>
-            @if (_choice != Choice.Refund) { <p class="correction-note">@Rules.Text("UiMayWait")</p> }
+            @if (_choice != Choice.Refund) { <p class="alert alert-light border py-2 fs-12 mb-0">@Rules.Text("UiMayWait")</p> }
             <div class="correction-code"><span>@Rules.Text("UiCorrectSat")</span><strong>@Code</strong></div>
             @if (_error is not null) { <div class="alert alert-danger mb-0" role="alert">@_error</div> }
             <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="GoAsync">@(_busy ? Get("UiWorking") : Go)</button>
-        </aside>
+        </section>
     </div>
 }
 
@@ -137,16 +137,9 @@ else
     private async Task GoAsync()
     {
         if (_busy) return;
-        if (_choice == Choice.Replace)
+        if (_choice is Choice.Replace or Choice.Split)
         {
-            _customer = new InvoiceAccount(InvoiceSource.Stay, Invoice.Id, Invoice.AccountName, Invoice.AccountLabel, DateOnly.FromDateTime(Invoice.CreatedAt), Invoice.Currency,
-                [.. Invoice.Document.Lines.Select(l => new InvoiceCharge(l.Kind, l.Description, l.Total) { Settled = l })]);
-            return;
-        }
-        if (_choice == Choice.Split)
-        {
-            var sale = Invoice.Sales[_sale];
-            _customer = new InvoiceAccount(sale.Ref.Source, sale.Ref.Id, sale.Name, sale.Label, DateOnly.FromDateTime(Invoice.CreatedAt), Invoice.Currency, sale.Charges);
+            await OpenCustomerAsync();
             return;
         }
 
@@ -171,11 +164,30 @@ else
         finally { _busy = false; }
     }
 
-    private async Task SubmitCustomerAsync(Guid command, InvoiceCustomer customer)
+    /// <summary>Abre los datos del cliente con los cobros de su cuenta.</summary>
+    private async Task OpenCustomerAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var sale = _choice == Choice.Split ? Invoice.Sales[_sale] : null;
+            var receipts = await Store.ReceiptsAsync(Invoice.Id, sale?.Ref ?? Invoice.Account!.Value);
+            var on = DateOnly.FromDateTime(Invoice.CreatedAt);
+            _customer = sale is not null
+                ? new InvoiceAccount(sale.Ref.Source, sale.Ref.Id, sale.Name, sale.Label, on, Invoice.Currency, sale.Charges) { Receipts = receipts }
+                : new InvoiceAccount(InvoiceSource.Stay, Invoice.Id, Invoice.AccountName, Invoice.AccountLabel, on, Invoice.Currency,
+                    [.. Invoice.Document.Lines.Select(l => new InvoiceCharge(l.Kind, l.Description, l.Total) { Settled = l })]) { Receipts = receipts };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task SubmitCustomerAsync(Guid command, InvoiceCustomer customer, CardKind? card)
     {
         var saved = _choice == Choice.Replace
-            ? await Store.ReplaceAsync(command, Invoice.Id, customer)
-            : await Store.SplitAsync(command, Invoice.Id, Invoice.Sales[_sale].Ref, customer);
+            ? await Store.ReplaceAsync(command, Invoice.Id, customer, card)
+            : await Store.SplitAsync(command, Invoice.Id, Invoice.Sales[_sale].Ref, customer, card);
         Toasts.Success(Rules.Text("UiPreparedToast"));
         await OnDone.InvokeAsync(saved);
     }
