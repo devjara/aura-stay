@@ -70,6 +70,9 @@ public class Invoice
 
     public string Country { get; set; } = "";
 
+    /// <summary>Qué documento es de los que salieron de la cuenta, desde 1.</summary>
+    public int Part { get; set; } = 1;
+
     /// <summary>Ej. <c>CFDI 4.0</c>.</summary>
     public string DocumentName { get; set; } = "";
 

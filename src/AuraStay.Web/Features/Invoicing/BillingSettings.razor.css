@@ -1,4 +1,5 @@
 .billing { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 1rem; align-items: start; font-size: 14px; }
+.billing--single { grid-template-columns: minmax(0, 1fr); }
 .billing-column { display: grid; gap: 1rem; align-content: start; }
 .billing legend { font-size: 14px; font-weight: 600; margin-bottom: .55rem; }
 .billing-options { display: grid; gap: .5rem; }

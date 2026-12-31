@@ -51,8 +51,8 @@ else
         <aside class="card custom-card" aria-labelledby="correction-next">
             <h2 id="correction-next">@Get("UiCorrectNext")</h2>
             <ol>@foreach (var step in Steps) { <li @key="step">@step</li> }</ol>
-            @if (_choice != Choice.Refund) { <p class="correction-note">@Get("UiMayWait", Rules.Authority)</p> }
-            <div class="correction-code"><span>@Get("UiCorrectSat", Rules.Authority)</span><strong>@Code</strong></div>
+            @if (_choice != Choice.Refund) { <p class="correction-note">@Rules.Text("UiMayWait")</p> }
+            <div class="correction-code"><span>@Rules.Text("UiCorrectSat")</span><strong>@Code</strong></div>
             @if (_error is not null) { <div class="alert alert-danger mb-0" role="alert">@_error</div> }
             <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="GoAsync">@(_busy ? Get("UiWorking") : Go)</button>
         </aside>
@@ -85,7 +85,7 @@ else
         get
         {
             if (IsGlobal) yield return (Choice.Split, Get("UiSplit"), Get("UiSplitNote"), true);
-            else yield return (Choice.Replace, Get("UiWrongData"), Get("UiWrongDataNote"), true);
+            else yield return (Choice.Replace, Get("UiWrongData"), Rules.Text("UiWrongDataNote"), true);
             yield return (Choice.Duplicate, Get("UiDuplicate"), Get("UiDuplicateNote"), true);
             yield return (Choice.NotDone, Get("UiNotDone"), Get("UiNotDoneNote"), true);
             yield return (Choice.Refund, Get("UiRefunded"), Get(_refunds is { Count: 0 } ? "UiRefundedNone" : "UiRefundedNote"), _refunds is { Count: > 0 });
@@ -175,7 +175,7 @@ else
         var saved = _choice == Choice.Replace
             ? await Store.ReplaceAsync(command, Invoice.Id, customer)
             : await Store.SplitAsync(command, Invoice.Id, Invoice.Sales[_sale].Ref, customer);
-        Toasts.Success(Get("UiPreparedToast", Rules.Authority));
+        Toasts.Success(Rules.Text("UiPreparedToast"));
         await OnDone.InvokeAsync(saved);
     }
 }

@@ -14,4 +14,7 @@ public static class InvoicingTexts
         ?? throw new InvalidOperationException($"Falta el texto «{key}» de facturación.");
 
     public static string Get(string key, params object?[] values) => string.Format(CultureInfo.CurrentUICulture, Get(key), values);
+
+    /// <summary>El texto propio de un país, guardado como <c>Clave_MX</c>.</summary>
+    public static string Text(this ICountryInvoicing rules, string key) => Get($"{key}_{rules.Country}");
 }

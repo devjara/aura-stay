@@ -52,8 +52,66 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
 
         Assert.Equal(("EKU9003173C9", "ESCUELA KEMPER URGATE", 16m, true), (billing.TaxId, billing.Name, billing.Rates.Vat, billing.IsReady));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { TaxId = "EKU" }));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { Country = "BR" }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { Country = "ZZ" }));
         Assert.Equal(billing, await Service().BillingAsync());
+    }
+
+    /// <summary>
+    /// Un país sin reglas se puede elegir y no factura nada. Al volver, los datos siguen ahí.
+    /// </summary>
+    [Fact]
+    public async Task A_country_without_rules_is_saved_and_invoices_nothing()
+    {
+        var billing = await Service().BillingAsync();
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { Country = "UY" }));
+        await Service().DiscardAsync(saved.Id);
+
+        await Service().SaveBillingAsync(billing with { Country = "UY", TaxId = "" });
+        var board = await Service().BoardAsync();
+        Assert.Equal(("UY", false), (board.Billing.Country, board.Billing.IsReady));
+        Assert.Contains(board.Accounts, a => a.Id == _booking);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Service().PrepareAsync(await DraftAsync()));
+
+        await Service().SaveBillingAsync(board.Billing with { Country = "MX" });
+        Assert.Equal(billing, await Service().BillingAsync());
+    }
+
+    /// <summary>
+    /// Hay países que separan una cuenta en varios documentos: se ven, se descartan y se cancelan juntos.
+    /// </summary>
+    [Fact]
+    public async Task The_documents_of_an_account_go_together()
+    {
+        async Task<Guid> SecondAsync(Guid first)
+        {
+            await using var db = database.CreateContext();
+            var copy = await db.Invoices.IgnoreQueryFilters().AsNoTracking().Include(i => i.Lines).SingleAsync(i => i.Id == first);
+            (copy.Id, copy.Part) = (Guid.CreateVersion7(), 2);
+            foreach (var line in copy.Lines)
+                (line.InvoiceId, line.Invoice) = (copy.Id, copy);
+            db.Invoices.Add(copy);
+            await db.SaveChangesAsync();
+            return copy.Id;
+        }
+
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        var second = await SecondAsync(saved.Id);
+        await Assert.ThrowsAsync<DbUpdateException>(() => SecondAsync(saved.Id));
+
+        var board = await Service().BoardAsync();
+        Assert.Equal(new[] { saved.Id, second }.Order(), board.Together(board.Invoices.Single(i => i.Id == second)).Select(i => i.Id).Order());
+        await Service().DiscardAsync(second);
+        Assert.Empty((await Service().BoardAsync()).Prepared);
+
+        saved = await Service().PrepareAsync(await DraftAsync());
+        second = await SecondAsync(saved.Id);
+        var fixedOne = await Corrections().ReplaceAsync(Guid.CreateVersion7(), second, Abroad with { Name = "Nombre Corregido" });
+        await Corrections().CancelAsync(saved.Id, CancelReason.Duplicate);
+
+        board = await Service().BoardAsync();
+        Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.Duplicate), Of(board, fixedOne.Id));
+        Assert.Contains(board.Accounts, a => a.Id == _booking);
     }
 
     [Fact]

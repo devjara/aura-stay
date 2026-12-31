@@ -1,6 +1,6 @@
 # Facturación (en modo de prueba)
 
-Sección propia del menú, entre Restaurante y Configuración. Por ahora, solo México.
+Sección propia del menú, entre Restaurante y Configuración. Por ahora, solo con las reglas de México; los demás países se preparan cuando un cliente los contrata.
 
 ## Rutas y acceso
 
@@ -22,6 +22,7 @@ Todavía no se manda nada al SAT ni al cliente.
 
 ## Datos de facturación
 
+- **País del hotel:** decide las reglas. Si todavía no están hechas, se guarda el país y la pantalla lo avisa.
 - **Negocio:** RFC, razón social, régimen y código postal.
 - **Reglas:** cómo se facturan los eventos (todo al final, cada pago o nunca) y cada cuánto se junta la factura global.
 - **Sello digital:** se comprueba y se olvida; no se guardan los archivos ni la contraseña.
@@ -30,4 +31,4 @@ Los impuestos se cambian en Hospedaje › Propiedad.
 
 ## Referencias de implementación
 
-Las decisiones técnicas están en [`technical/modules/invoicing.md`](../technical/modules/invoicing.md).
+Las decisiones técnicas están en [`technical/modules/invoicing.md`](../technical/modules/invoicing.md). Para agregar un país: [`invoicing-new-country.md`](../technical/modules/invoicing-new-country.md).

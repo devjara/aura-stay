@@ -2081,6 +2081,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid?>("OriginalInvoiceId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Part")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<Guid?>("PaymentId")
                         .HasColumnType("uniqueidentifier");
 
@@ -2122,31 +2127,31 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BookingId")
-                        .IsUnique()
-                        .HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");
-
                     b.HasIndex("CancelledByUserId");
 
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("DiscardedByUserId");
 
-                    b.HasIndex("InquiryId")
+                    b.HasIndex("OriginalInvoiceId");
+
+                    b.HasIndex("BookingId", "Part")
+                        .IsUnique()
+                        .HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");
+
+                    b.HasIndex("InquiryId", "Part")
                         .IsUnique()
                         .HasFilter("[InquiryId] IS NOT NULL AND [PaymentId] IS NULL AND [Status] = 'prepared'");
 
-                    b.HasIndex("OriginalInvoiceId");
-
-                    b.HasIndex("PaymentId")
+                    b.HasIndex("PaymentId", "Part")
                         .IsUnique()
                         .HasFilter("[PaymentId] IS NOT NULL AND [Status] = 'prepared'");
 
-                    b.HasIndex("TableCheckId")
+                    b.HasIndex("PropertyId", "CreatedAtUtc");
+
+                    b.HasIndex("TableCheckId", "Part")
                         .IsUnique()
                         .HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared'");
-
-                    b.HasIndex("PropertyId", "CreatedAtUtc");
 
                     b.ToTable("Invoices", "core", t =>
                         {

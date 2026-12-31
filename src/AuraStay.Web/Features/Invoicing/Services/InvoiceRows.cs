@@ -36,18 +36,26 @@ internal static class InvoiceRows
     public static async Task<BillingProfile> ReadyBillingAsync(AppDbContext db, Guid propertyId, CancellationToken ct) =>
         await BillingAsync(db, propertyId, ct) is { IsReady: true } billing ? billing : throw Refused("ErrSetup");
 
-    /// <summary>El documento de unos cargos, o el error con lo que falta.</summary>
-    public static InvoiceDocument Plan(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges)
+    /// <summary>El único documento de unos cargos, para lo que ya salió en uno solo.</summary>
+    public static InvoiceDocument Plan(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges) =>
+        PlanAll(billing, customer, charges) is [var only] ? only : throw Refused("ErrReason");
+
+    /// <summary>Los documentos de unos cargos, o el error con lo que falta.</summary>
+    public static IReadOnlyList<InvoiceDocument> PlanAll(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges)
     {
         var plan = billing.Rules!.Plan(new InvoiceRequest(billing.Issuer, customer, charges));
         if (plan.Problems.FirstOrDefault() is { } problem)
             throw new InvalidOperationException(problem.Message);
 
-        var document = plan.Documents.Single();
-        var to = document.Recipient;
-        return to.Name.Length > MaxName || to.ForeignTaxId?.Length > MaxForeignTaxId || to.ForeignCountry is { Length: not 2 }
-            ? throw Refused("ErrTooLong") : document;
+        return plan.Documents.Select(d => d.Recipient).Any(to => to.Name.Length > MaxName || to.ForeignTaxId?.Length > MaxForeignTaxId || to.ForeignCountry is { Length: not 2 })
+            ? throw Refused("ErrTooLong") : plan.Documents;
     }
+
+    /// <summary>Los documentos vigentes de la misma cuenta. Una global o una nota de crédito va sola.</summary>
+    public static async Task<IReadOnlyList<E.Invoice>> TogetherAsync(AppDbContext db, E.Invoice invoice, CancellationToken ct) =>
+        invoice.Type != InvoiceType.Invoice || invoice.Status != InvoiceStatus.Prepared ? [invoice]
+            : await db.Invoices.AsNoTracking().Where(i => i.Type == InvoiceType.Invoice && i.Status == InvoiceStatus.Prepared
+                && i.BookingId == invoice.BookingId && i.TableCheckId == invoice.TableCheckId && i.InquiryId == invoice.InquiryId && i.PaymentId == invoice.PaymentId).ToListAsync(ct);
 
     public static InvoiceCustomer Clean(InvoiceCustomer customer) => customer with
     {
@@ -144,6 +152,8 @@ internal static class InvoiceRows
             row.DiscardedAtUtc is { } discarded ? Local(discarded) : null, document)
         {
             Type = row.Type,
+            Country = row.Country,
+            Account = row.Type == InvoiceType.Invoice ? RefOf(row) : null,
             CustomerKind = row.CustomerKind,
             CancelReason = row.CancelReason,
             CancelledAt = row.CancelledAtUtc is { } cancelled ? Local(cancelled) : null,

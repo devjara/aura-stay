@@ -598,6 +598,8 @@ Migración `Invoicing`. `PropertyBilling` guarda los datos fiscales del negocio,
 
 Migración `InvoiceCorrections`. `PropertyBilling` añade `Events` (`at_end`, `per_payment`, `never`), `GlobalPeriod` (`day`, `week`, `month`) y lo público del sello: `SealTaxId`, `SealSerial`, `SealExpiresAtUtc`, quién lo comprobó y cuándo. `Invoices` añade `Type` (`invoice`, `global`, `credit_note`), el estado `cancelled` con su motivo, quién y cuándo, `OriginalInvoiceId` (la que corrige), `InquiryId` y `PaymentId` (eventos y reembolsos) y el periodo de la global. En la global, la cuenta de cada venta está en su renglón. Los índices únicos solo miran las preparadas, así que una cancelada libera la cuenta.
 
+Migración `InvoiceParts`: `Invoices.Part` (`int`, 1 por defecto) numera los documentos de una cuenta y entra en los índices únicos.
+
 La migración `LodgingTax` añade `Properties.LodgingTaxMode` (`none`, `included`, `added`), `Properties.LodgingTaxPercent` y `Bookings.LodgingTaxAmount`.
 
 ### `core.IcalFeeds` *(Sincronización OTAs)*

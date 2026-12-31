@@ -6,22 +6,33 @@
 {
     <LoadError Size="EmptySize.Page" What="los datos de facturación" Failure="_failure" OnRetry="LoadAsync" />
 }
-else if (_draft is not { Rules: { } rules } draft || _saved is null)
+else if (_draft is not { } draft || _saved is null)
 {
     <Skeleton Shape="SkeletonShape.Form" Label="@Get("UiLoading")" Rows="4" />
 }
 else
 {
-    <div class="billing">
+    <div class="billing @(draft.Rules is null ? "billing--single" : null)">
         <div class="billing-column">
         <section class="card custom-card" aria-labelledby="billing-title">
-            <h2 id="billing-title"><CountryFlag Country="@draft.Country" Width="27" />@Get("UiBusinessIn", PhoneCountries.Find(draft.Country).Name)</h2>
-            <p>@Get("UiIssuerHelp")</p>
+            <h2 id="billing-title"><CountryFlag Country="@draft.Country" Width="27" />@Get("UiBusinessIn", HotelCountries.NameOf(draft.Country))</h2>
+            <label class="form-label" for="billing-country">@Get("UiHotelCountry")</label>
+            <select id="billing-country" class="form-select billing-period" disabled="@(!_canEdit || _busy)" value="@draft.Country" @onchange="PickCountry">
+                @foreach (var (iso, name) in HotelCountries.All) { <option value="@iso" @key="iso">@name</option> }
+            </select>
+            <p class="mt-2">@Get("UiHotelCountryHelp")</p>
+            @if (draft.Rules is not { } rules)
+            {
+                <EmptyState Kind="EmptyKind.Notice" Icon="ti ti-world" Title="@Get("UiCountryLater", HotelCountries.NameOf(draft.Country))" Text="@Get("UiCountryLaterText")" />
+            }
+            else
+            {
+            <p>@rules.Text("UiIssuerHelp")</p>
             <fieldset disabled="@(!_canEdit || _busy)">
                 <div class="row g-3">
                     <div class="col-md-5">
                         <label class="form-label" for="billing-tax-id">@rules.TaxIdName</label>
-                        <input id="billing-tax-id" class="text-uppercase @Css(InvoiceField.TaxId, draft.TaxId)" maxlength="16" autocomplete="off" value="@draft.TaxId"
+                        <input id="billing-tax-id" class="text-uppercase @Css(InvoiceField.TaxId, draft.TaxId)" maxlength="20" autocomplete="off" value="@draft.TaxId"
                                @oninput="e => _draft = draft with { TaxId = Text(e) }" @onblur="LeaveTaxId" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.TaxId)" Problem="@Problem(InvoiceField.TaxId)" />
                     </div>
@@ -31,21 +42,27 @@ else
                                @oninput="e => _draft = draft with { Name = Text(e) }" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.Name)" Problem="@Problem(InvoiceField.Name)" />
                     </div>
+                    @if (rules.RegimesFor(rules.KindOf(draft.TaxId)) is { Count: > 0 } regimes)
+                    {
                     <div class="col-md-7">
                         <label class="form-label" for="billing-regime">@Get("UiRegime")</label>
                         <select id="billing-regime" class="@Css(InvoiceField.Regime, draft.Regime, "form-select")" value="@draft.Regime"
                                 @onchange="e => _draft = draft with { Regime = Text(e) }" @onblur="@(() => _state.Touch(nameof(InvoiceField.Regime)))">
                             <option value="">@Get("UiChoose")</option>
-                            @foreach (var option in rules.RegimesFor(rules.KindOf(draft.TaxId))) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
+                            @foreach (var option in regimes) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
                         </select>
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.Regime)" Problem="@Problem(InvoiceField.Regime)" />
                     </div>
+                    }
+                    @if (rules.PostalCodeLength > 0)
+                    {
                     <div class="col-md-5">
                         <label class="form-label" for="billing-postal-code">@Get("UiBusinessPostalCode")</label>
-                        <input id="billing-postal-code" class="@Css(InvoiceField.PostalCode, draft.PostalCode)" maxlength="5" inputmode="numeric" autocomplete="off" value="@draft.PostalCode"
+                        <input id="billing-postal-code" class="@Css(InvoiceField.PostalCode, draft.PostalCode)" maxlength="@rules.PostalCodeLength" inputmode="numeric" autocomplete="off" value="@draft.PostalCode"
                                @oninput="e => _draft = draft with { PostalCode = Text(e) }" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.PostalCode)" Problem="@Problem(InvoiceField.PostalCode)" />
                     </div>
+                    }
                 </div>
             </fieldset>
 
@@ -66,6 +83,8 @@ else
                     }
                 </div>
             </fieldset>
+            @if (rules.HasGlobalInvoice)
+            {
             <label class="form-label mt-3" for="billing-global">@Get("UiGlobalRule")</label>
             <select id="billing-global" class="form-select billing-period" disabled="@(!_canEdit || _busy)" value="@draft.GlobalPeriod"
                     @onchange="e => _draft = Enum.TryParse<InvoicePeriod>(Text(e), out var period) ? draft with { GlobalPeriod = period } : draft">
@@ -73,31 +92,38 @@ else
                 <option value="@InvoicePeriod.Week">@Get("UiPeriodWeek")</option>
                 <option value="@InvoicePeriod.Month">@Get("UiPeriodMonth")</option>
             </select>
+            }
+            }
 
             <footer>
                 <span role="status">@Get(IsDirty ? "UiDirty" : "UiUpToDate")</span>
-                <button type="button" class="btn btn-primary" disabled="@(!_canEdit || _busy || !IsDirty || !draft.IsReady)" @onclick="SaveAsync">@Get(_busy ? "UiSaving" : "UiSave")</button>
+                <button type="button" class="btn btn-primary" disabled="@(!_canEdit || _busy || !IsDirty || !CanSave)" @onclick="SaveAsync">@Get(_busy ? "UiSaving" : draft.Rules is null ? "UiSaveCountry" : "UiSave")</button>
             </footer>
         </section>
-        <SealCard Billing="_saved" CanEdit="_canEdit" OnChecked="KeepSeal" />
+        @if (_saved.Rules is { HasSeal: true } && draft.Country == _saved.Country)
+        {
+            <SealCard Billing="_saved" CanEdit="_canEdit" OnChecked="KeepSeal" />
+        }
         </div>
 
+        @if (draft.Rules is { } steps)
+        {
         <div class="billing-column">
         <aside class="card custom-card" aria-labelledby="billing-steps">
             <h2 id="billing-steps">@Get("UiStepsTitle")</h2>
             <ol>
                 <li data-done="@(_saved.IsReady ? "" : null)"><strong>@Get("UiStepData")</strong><span>@Get(_saved.IsReady ? "UiStepDataDone" : "UiStepDataMissing")</span></li>
                 <li><strong>@Get("UiStepRules")</strong><span>@Get("UiStepRulesText")</span></li>
-                <li data-done="@(_saved.IsSealed ? "" : null)"><strong>@Get("UiStepSeal")</strong><span>@Get("UiStepSealText")</span></li>
+                @if (steps.HasSeal) { <li data-done="@(_saved.IsSealed ? "" : null)"><strong>@steps.Text("UiStepSeal")</strong><span>@Get("UiStepSealText")</span></li> }
                 <li><strong>@Get("UiStepTest")</strong><span>@Get("UiStepTestText")</span></li>
             </ol>
-            <p>@Get("UiOneCountry")</p>
         </aside>
         <section class="card custom-card" aria-labelledby="billing-stamps">
             <h2 id="billing-stamps">@Get("UiStampsTitle")</h2>
             <p class="mb-0"><strong>@Get("UiStampsNone").</strong> @Get("UiStampsText")</p>
         </section>
         </div>
+        }
     </div>
 }
 
@@ -108,6 +134,9 @@ else
     private bool _canEdit, _busy;
 
     private bool IsDirty => _draft != _saved;
+
+    /// <summary>De un país sin reglas solo se guarda cuál es.</summary>
+    private bool CanSave => _draft is { IsReady: true } or { Rules: null };
 
     private static IReadOnlyList<(EventInvoicing Mode, string Label, string Help)> EventRules =>
     [
@@ -129,6 +158,12 @@ else
         catch (Exception ex) when (ex is not OperationCanceledException) { _failure = Log.ReportLoad(ex, "los datos de facturación"); }
     }
 
+    private void PickCountry(ChangeEventArgs e)
+    {
+        _draft = _draft! with { Country = Text(e) };
+        _state.Clear();
+    }
+
     private void LeaveTaxId()
     {
         _draft = _draft! with { TaxId = _draft.TaxId.Trim().ToUpperInvariant() };
@@ -139,7 +174,7 @@ else
 
     private async Task SaveAsync()
     {
-        if (_busy || _draft is not { IsReady: true } draft) return;
+        if (_busy || !CanSave || _draft is not { } draft) return;
         _busy = true;
         try
         {

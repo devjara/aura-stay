@@ -13,3 +13,5 @@ Desde el 30 de diciembre de 2026 Facturación es una sección propia del menú; 
 El primer país es México. Las demás pantallas y países son diseño, no están programados. Las tasas son de ejemplo y las confirma un contador de cada país.
 
 Aprobadas y programadas en modo de prueba el 30 de diciembre de 2026: `Sellos.dc.html` (sellos y timbres), `Global.dc.html` (factura global) y `Corregir.dc.html` (cancelar, sustituir o nota de crédito).
+
+`Adendas.dc.html` (datos extra que pide una empresa) está en propuesta desde el 30 de diciembre de 2026: sin aprobar ni programar.
