@@ -57,6 +57,14 @@ internal static class InvoiceRows
             : await db.Invoices.AsNoTracking().Where(i => i.Type == InvoiceType.Invoice && i.Status == InvoiceStatus.Prepared
                 && i.BookingId == invoice.BookingId && i.TableCheckId == invoice.TableCheckId && i.InquiryId == invoice.InquiryId && i.PaymentId == invoice.PaymentId).ToListAsync(ct);
 
+    /// <summary>El identificador fiscal sin espacios, guiones ni puntos.</summary>
+    public static string Compact(string? value) => new([.. (value ?? "").ToUpperInvariant().Where(c => char.IsLetterOrDigit(c) || c == '&')]);
+
+    public static IReadOnlyList<InvoiceExtra> Read(IEnumerable<E.InvoiceExtra>? extras) => [.. (extras ?? []).Select(x => new InvoiceExtra(x.Label, x.Value))];
+
+    /// <summary>Los mismos datos para otra factura: cada una guarda los suyos.</summary>
+    public static List<E.InvoiceExtra> Copy(IEnumerable<E.InvoiceExtra>? extras) => [.. (extras ?? []).Select(x => new E.InvoiceExtra { Label = x.Label, Value = x.Value })];
+
     public static InvoiceCustomer Clean(InvoiceCustomer customer) => customer with
     {
         TaxId = InputSanitizer.Text(customer.TaxId),
@@ -153,6 +161,7 @@ internal static class InvoiceRows
         {
             Type = row.Type,
             Country = row.Country,
+            Extras = Read(row.Extras),
             Account = row.Type == InvoiceType.Invoice ? RefOf(row) : null,
             CustomerKind = row.CustomerKind,
             CancelReason = row.CancelReason,

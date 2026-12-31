@@ -28,6 +28,7 @@ México está hecho. Los demás países se terminan cuando un cliente de ahí co
    | `PostalCodeLength` | `0`; no se pide |
    | `HasSeal` | `false`; no sale la tarjeta del sello |
    | `HasGlobalInvoice` | `false`; no sale la factura global |
+   | `HasAddenda` | `false`; la pestaña avisa de que ahí no hay |
 
    `Plan()` devuelve uno o varios documentos por cuenta. Al sustituir recibe solo los renglones de un documento y debe devolver uno.
 3. **Registrarlo** en `InvoicingCountries.All`. Desde ese momento se puede usar en Datos de facturación.

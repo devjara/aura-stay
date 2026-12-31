@@ -24,6 +24,13 @@
         }
         <div class="invoice-doc__total"><dt>@Get("UiTotal")</dt><dd>@Money.FormatExact(Document.Total, Currency)</dd></div>
     </dl>
+    @if (Extras.Count > 0)
+    {
+        <h3 class="invoice-doc__extras">@Get("UiExtrasTitle")</h3>
+        <dl>
+            @foreach (var extra in Extras) { <div @key="extra.Label"><dt>@extra.Label</dt><dd class="invoice-doc__extra">@(string.IsNullOrWhiteSpace(extra.Value) ? "—" : extra.Value)</dd></div> }
+        </dl>
+    }
 </section>
 
 @code {
@@ -33,6 +40,9 @@
     [Parameter, EditorRequired] public string Country { get; set; } = "";
 
     [Parameter, EditorRequired] public string Currency { get; set; } = "";
+
+    /// <summary>Los datos que pide la empresa.</summary>
+    [Parameter] public IReadOnlyList<InvoiceExtra> Extras { get; set; } = [];
 
     /// <summary>Sin estado es la vista previa.</summary>
     [Parameter] public InvoiceStatus? Status { get; set; }

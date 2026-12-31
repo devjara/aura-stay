@@ -71,6 +71,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.DiscardedAtUtc).HasColumnType("datetime2(3)");
 
+        b.OwnsMany(x => x.Extras, extras => extras.ToJson());
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
         b.HasIndex(x => new { x.BookingId, x.Part }).IsUnique().HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");
         b.HasIndex(x => new { x.TableCheckId, x.Part }).IsUnique().HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared'");
@@ -87,6 +88,23 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CancelledByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.DiscardedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class InvoiceAddendaConfiguration : IEntityTypeConfiguration<InvoiceAddenda>
+{
+    public void Configure(EntityTypeBuilder<InvoiceAddenda> b)
+    {
+        b.ToTable("InvoiceAddendas", "core");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TaxId).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(254).IsRequired();
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+        b.OwnsMany(x => x.Fields, fields => fields.ToJson());
+        b.HasIndex(x => new { x.PropertyId, x.TaxId }).IsUnique();
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

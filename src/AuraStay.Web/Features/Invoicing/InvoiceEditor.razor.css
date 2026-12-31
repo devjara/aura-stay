@@ -15,9 +15,11 @@
 .invoice-waiting { padding: 1.25rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
 .invoice-waiting__total { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .invoice-waiting p { margin: .5rem 0 0; color: var(--text-muted); }
+.invoice-missing { margin: 0 0 .75rem; padding: .75rem .9rem; border-radius: .75rem; background: #fdeee2; color: #8f4312; line-height: 1.5; }
 .invoice-prepare { width: 100%; min-height: 44px; }
 @media (max-width: 991.98px) {
     .invoice-editor { grid-template-columns: minmax(0, 1fr); }
     .invoice-editor aside { position: static; }
 }
 [data-theme-mode="dark"] .invoice-warning { color: #f5b478; }
+[data-theme-mode="dark"] .invoice-missing { background: rgba(245, 180, 120, .16); color: #f5b478; }

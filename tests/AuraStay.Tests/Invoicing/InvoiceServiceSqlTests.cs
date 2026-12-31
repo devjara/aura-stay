@@ -41,6 +41,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking && p.RefundsPaymentId != null).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking).ExecuteDeleteAsync();
+        await db.InvoiceAddendas.IgnoreQueryFilters().Where(a => a.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.PropertyBilling.IgnoreQueryFilters().Where(b => b.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await TestStays.RetireAsync(database);
     }
@@ -75,6 +76,48 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
 
         await Service().SaveBillingAsync(board.Billing with { Country = "MX" });
         Assert.Equal(billing, await Service().BillingAsync());
+    }
+
+    /// <summary>
+    /// La empresa que pide datos no se factura sin ellos, y la factura los conserva aunque después cambien.
+    /// </summary>
+    [Fact]
+    public async Task A_company_is_not_invoiced_without_the_data_it_asks_for()
+    {
+        var company = new InvoiceCustomer { Kind = PartyKind.Company, Residence = "MX", TaxId = "ure-180429 tm6", Name = "Universidad Robotica Española", Regime = "601", PostalCode = "86991" };
+        var addenda = new Addenda(Guid.CreateVersion7(), "URE180429TM6", "Universidad", [new("Orden de compra", null), new("Proveedor", "00871")]);
+        await Addendas().SaveAsync(addenda);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas().SaveAsync(addenda with { Id = Guid.CreateVersion7() }));
+
+        var draft = await DraftAsync() with { Customer = company };
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareAsync(draft));
+        Assert.Contains("Orden de compra", error.Message);
+
+        var saved = await Service().PrepareAsync(draft with { Customer = company with { Extras = [new("Orden de compra", " OC-1 "), new("Proveedor", "otro")] } });
+        Assert.Equal([new("Orden de compra", "OC-1"), new("Proveedor", "00871")], saved.Extras);
+        Assert.Equal(4640m, saved.Document.Total);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, company));
+        var again = await Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, company with { Extras = [new("Orden de compra", "OC-2")] });
+        await Addendas().RemoveAsync(addenda.Id);
+
+        var board = await Service().BoardAsync();
+        Assert.Empty(board.Addendas);
+        Assert.Equal("OC-2", board.Invoices.Single(i => i.Id == again.Id).Extras[0].Value);
+        await Service().DiscardAsync(again.Id);
+        Assert.Empty((await Service().PrepareAsync(draft with { Command = Guid.CreateVersion7() })).Extras);
+    }
+
+    [Theory]
+    [InlineData("XAXX010101000", "Universidad", "Orden", "1")]
+    [InlineData("URE180429TM6", " ", "Orden", "1")]
+    [InlineData("URE180429TM6", "Universidad", " ", "1")]
+    [InlineData("URE180429TM6", "Universidad", "Orden", " ")]
+    [InlineData("URE180429TM6", "Universidad", "proveedor", "1")]
+    public async Task An_incomplete_addenda_is_not_saved(string taxId, string name, string label, string value)
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas().SaveAsync(new Addenda(Guid.CreateVersion7(), taxId, name, [new("Proveedor", "1"), new(label, value)])));
+        Assert.Empty(await Addendas().ListAsync());
     }
 
     /// <summary>
@@ -397,6 +440,8 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.PrepareAsync(draft));
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.DiscardAsync(draft.Command));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas(signedIn: false).RemoveAsync(draft.Command));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas(signedIn: false).SaveAsync(new Addenda(draft.Command, "URE180429TM6", "X", [new("Orden", null)])));
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.CheckSealAsync([1], [1], "x"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.PrepareGlobalAsync(new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Day, default, [], 0m)));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections(signedIn: false).CancelAsync(draft.Command, CancelReason.Duplicate));
@@ -437,6 +482,8 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
     }
 
     private InvoiceService Service(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
+
+    private InvoiceAddendas Addendas(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
 
     private InvoiceCorrections Corrections(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
 

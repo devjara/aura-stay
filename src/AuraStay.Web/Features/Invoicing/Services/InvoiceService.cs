@@ -7,6 +7,7 @@ using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Invoicing.Models;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
+using static AuraStay.Web.Features.Invoicing.Services.InvoiceRows;
 using static AuraStay.Web.Features.Invoicing.Services.InvoicingAccess;
 
 namespace AuraStay.Web.Features.Invoicing.Services;
@@ -32,13 +33,13 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
     /// </summary>
     public async Task SaveBillingAsync(BillingProfile draft, CancellationToken ct = default)
     {
-        var propertyId = await BillingEditorAsync();
+        var propertyId = await access.BillingEditorAsync();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
         var current = await InvoiceRows.BillingAsync(db, propertyId, ct);
         var clean = draft with
         {
-            TaxId = Compact(draft.TaxId),
+            TaxId = InvoiceRows.Compact(draft.TaxId),
             Name = Upper(draft.Name),
             PostalCode = draft.PostalCode.Trim(),
             Rates = current.Rates
@@ -75,7 +76,7 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
     {
         try
         {
-            var propertyId = await BillingEditorAsync();
+            var propertyId = await access.BillingEditorAsync();
             await using var db = await dbFactory.CreateDbContextAsync(ct);
             var billing = await InvoiceRows.ReadyBillingAsync(db, propertyId, ct);
             if (!billing.Rules!.HasSeal)
@@ -109,7 +110,10 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         var rows = await db.Invoices.AsNoTracking().Include(i => i.Lines)
             .Where(i => i.CreatedAtUtc >= Since).OrderByDescending(i => i.CreatedAtUtc).ToListAsync(ct);
 
-        return new InvoiceBoard(billing, accounts, [.. rows.Select(InvoiceRows.View)], await access.AllowsAsync(ModuleAccess.Payments));
+        return new InvoiceBoard(billing, accounts, [.. rows.Select(InvoiceRows.View)], await access.AllowsAsync(ModuleAccess.Payments))
+        {
+            Addendas = await InvoiceAddendas.ListAsync(db, ct)
+        };
     }
 
     /// <summary>
@@ -133,12 +137,13 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
 
         var customer = InvoiceRows.Clean(draft.Customer);
         List<E.Invoice> rows = [];
+        var extras = await InvoiceAddendas.RequireAsync(db, billing, customer, ct);
         foreach (var document in InvoiceRows.PlanAll(billing, customer, found.Charges))
         {
             var row = InvoiceRows.New(rows.Count == 0 ? draft.Command : Guid.CreateVersion7(), propertyId, InvoiceType.Invoice, billing, document,
                 customer.Kind, found.Currency, found.Name, found.Label, access.UserId);
             InvoiceRows.Assign(row, account, found.InquiryId);
-            row.Part = rows.Count + 1;
+            (row.Part, row.Extras) = (rows.Count + 1, Copy(extras));
             rows.Add(row);
         }
 
@@ -212,14 +217,6 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         if (account.Currency != billing.Rules!.Currency)
             throw Refused("ErrCurrency", account.Currency, billing.Rules.Currency);
     }
-
-    private async Task<Guid> BillingEditorAsync()
-    {
-        var propertyId = access.Property();
-        return await CanEditBillingAsync() ? propertyId : throw Refused("ErrBillingDenied");
-    }
-
-    private static string Compact(string? value) => new([.. (value ?? "").ToUpperInvariant().Where(c => char.IsLetterOrDigit(c) || c == '&')]);
 
     private static string Upper(string? value) => (InputSanitizer.Text(value) ?? "").ToUpperInvariant();
 }

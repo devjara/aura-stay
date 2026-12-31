@@ -210,6 +210,7 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Services.InvoiceService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Services.InvoiceCorrections>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Services.InvoicingAccess>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Services.InvoiceAddendas>();
 builder.Services.AddScoped<TwoPinVerifier>();
 
 builder.Services.AddScoped<CashShiftStore>();

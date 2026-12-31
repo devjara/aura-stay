@@ -57,6 +57,9 @@ public sealed record InvoiceView(Guid Id, InvoiceStatus Status, string AccountNa
     /// <summary>De qué cuenta es, si es una factura suelta.</summary>
     public InvoiceRef? Account { get; init; }
 
+    /// <summary>Los datos que pidió la empresa.</summary>
+    public IReadOnlyList<InvoiceExtra> Extras { get; init; } = [];
+
     public PartyKind CustomerKind { get; init; }
     public CancelReason? CancelReason { get; init; }
     public DateTime? CancelledAt { get; init; }
@@ -74,11 +77,17 @@ public sealed record InvoiceRefund(Guid Id, decimal Amount, DateTime On, string 
 /// <summary>Lo que se elige para la factura global.</summary>
 public sealed record GlobalDraft(Guid Command, InvoicePeriod Period, DateOnly From, IReadOnlyList<InvoiceRef> Accounts, decimal Total);
 
+/// <summary>Los datos que una empresa pide en sus facturas.</summary>
+public sealed record Addenda(Guid Id, string TaxId, string Name, IReadOnlyList<InvoiceExtra> Fields);
+
 /// <summary>Lo que enseña la pestaña Facturas.</summary>
 public sealed record InvoiceBoard(BillingProfile Billing, IReadOnlyList<InvoiceAccount> Accounts, IReadOnlyList<InvoiceView> Invoices, bool CanEdit)
 {
     /// <summary>Cuántos días hacia atrás se enseñan.</summary>
     public const int Days = 90;
+
+    /// <summary>Las empresas que piden datos suyos.</summary>
+    public IReadOnlyList<Addenda> Addendas { get; init; } = [];
 
     public IEnumerable<InvoiceView> Prepared => Invoices.Where(i => i.Status == InvoiceStatus.Prepared);
 

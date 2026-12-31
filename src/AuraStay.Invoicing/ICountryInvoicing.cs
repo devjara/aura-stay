@@ -20,6 +20,9 @@ public interface ICountryInvoicing
     /// <summary>Si las ventas sin cliente se juntan en una sola factura.</summary>
     bool HasGlobalInvoice { get; }
 
+    /// <summary>Si las empresas pueden pedir datos suyos en la factura, ej. la adenda de México.</summary>
+    bool HasAddenda { get; }
+
     TaxIdCheck CheckTaxId(string? taxId);
 
     /// <summary>Si es el identificador que se pone cuando el cliente no da el suyo.</summary>

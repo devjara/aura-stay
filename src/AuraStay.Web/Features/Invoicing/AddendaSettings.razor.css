@@ -1,0 +1,28 @@
+.addenda-intro { color: var(--text-muted); font-size: 14px; line-height: 1.6; }
+.addenda { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr) minmax(260px, 1.2fr); gap: 1rem; align-items: start; font-size: 14px; }
+.addenda > .card { margin: 0; padding: 1.35rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
+.addenda h2 { font-size: 18px; font-weight: 600; margin: 0 0 1rem; overflow-wrap: anywhere; }
+.addenda p { margin: 1rem 0 0; color: var(--text-muted); line-height: 1.6; }
+.addenda-list { display: grid; gap: .5rem; max-height: 26rem; overflow-y: auto; margin-bottom: .75rem; }
+.addenda-client { display: grid; gap: .1rem; padding: .65rem .9rem; text-align: left; border: 1.5px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); color: var(--default-text-color); overflow-wrap: anywhere; }
+.addenda-client strong { font-weight: 600; }
+.addenda-client small { font-size: 13px; color: var(--text-muted); }
+.addenda-fields { display: grid; gap: .75rem; }
+.addenda-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: end; padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; }
+.addenda-field .btn-icon { width: 40px; height: 40px; }
+.addenda-choices, .addenda-field__value { grid-column: 1 / -1; }
+.addenda-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.addenda-choice { min-height: 40px; padding: .4rem .9rem; border: 1.5px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); color: var(--default-text-color); font-weight: 500; }
+:is(.addenda-client, .addenda-choice):hover { background: color-mix(in srgb, var(--primary-color) 6%, var(--custom-white)); }
+:is(.addenda-client, .addenda-choice)[aria-pressed="true"] { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, var(--custom-white)); }
+:is(.addenda-client, .addenda-choice):focus-visible { outline: 3px solid var(--primary-color); outline-offset: -2px; }
+.addenda footer { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--tariff-card-border); }
+.addenda footer span { margin-right: auto; color: var(--text-muted); }
+.addenda dl { display: grid; gap: .65rem; margin: 1rem 0 0; }
+.addenda dl > div { display: flex; justify-content: space-between; gap: 1rem; }
+.addenda dt { font-weight: 400; color: var(--text-muted); overflow-wrap: anywhere; }
+.addenda dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.addenda dd[data-asked] { font-weight: 400; color: #8f4312; }
+[data-theme-mode="dark"] .addenda dd[data-asked] { color: #f5b478; }
+@media (max-width: 1199.98px) { .addenda { grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); } .addenda aside { grid-column: 1 / -1; } }
+@media (max-width: 767.98px) { .addenda { grid-template-columns: minmax(0, 1fr); } }

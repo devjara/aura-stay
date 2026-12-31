@@ -271,4 +271,49 @@
   <data name="UiSaveCountry" xml:space="preserve"><value>Guardar país</value></data>
   <data name="ErrCountryInUse" xml:space="preserve"><value>Ya hay facturas preparadas con las reglas del país anterior. Descártalas antes de cambiarlo.</value></data>
   <data name="UiDocumentsMany" xml:space="preserve"><value>Salen {0} documentos de esta cuenta.</value></data>
+  <data name="UiAddendaTabData" xml:space="preserve"><value>Tu negocio</value></data>
+  <data name="UiAddendaTab" xml:space="preserve"><value>Datos extra por cliente</value></data>
+  <data name="UiAddendaText" xml:space="preserve"><value>Algunas empresas piden datos suyos en la factura, como la orden de compra. Se llaman adendas: el SAT no las exige y no cambian el importe.</value></data>
+  <data name="UiAddendaNotHere" xml:space="preserve"><value>En {0} no hay adendas</value></data>
+  <data name="UiAddendaNotHereText" xml:space="preserve"><value>Aquí se anotan los datos que piden algunas empresas de México.</value></data>
+  <data name="UiAddendaEmpty" xml:space="preserve"><value>Ninguna empresa pide datos extra</value></data>
+  <data name="UiAddendaEmptyText" xml:space="preserve"><value>Agrega la primera cuando un cliente te pida, por ejemplo, su orden de compra en la factura.</value></data>
+  <data name="UiAddendaClients" xml:space="preserve"><value>Empresas</value></data>
+  <data name="UiAddendaAdd" xml:space="preserve"><value>Agregar empresa</value></data>
+  <data name="UiAddendaNew" xml:space="preserve"><value>Empresa nueva</value></data>
+  <data name="UiAddendaOthers" xml:space="preserve"><value>Las demás empresas y personas se facturan como siempre.</value></data>
+  <data name="UiAddendaAsks" xml:space="preserve"><value>Qué pide {0}</value></data>
+  <data name="UiAddendaField" xml:space="preserve"><value>Dato</value></data>
+  <data name="UiAddendaFieldHint" xml:space="preserve"><value>Ej. Orden de compra</value></data>
+  <data name="UiAddendaFieldRemove" xml:space="preserve"><value>Quitar el dato {0}</value></data>
+  <data name="UiAddendaFieldAdd" xml:space="preserve"><value>Agregar dato</value></data>
+  <data name="UiAddendaAsk" xml:space="preserve"><value>Preguntar en cada factura</value></data>
+  <data name="UiAddendaFixed" xml:space="preserve"><value>Siempre el mismo</value></data>
+  <data name="UiAddendaValue" xml:space="preserve"><value>Valor</value></data>
+  <data name="UiAddendaSave" xml:space="preserve"><value>Guardar empresa</value></data>
+  <data name="UiAddendaSaved" xml:space="preserve"><value>Empresa guardada. Sus próximas facturas pedirán estos datos.</value></data>
+  <data name="UiAddendaRemove" xml:space="preserve"><value>Quitar empresa</value></data>
+  <data name="UiAddendaRemoveText" xml:space="preserve"><value>Sus próximas facturas ya no pedirán datos extra. Las que ya preparaste los conservan.</value></data>
+  <data name="UiAddendaRemoved" xml:space="preserve"><value>Empresa quitada.</value></data>
+  <data name="UiAddendaLeave" xml:space="preserve"><value>Tienes cambios sin guardar</value></data>
+  <data name="UiAddendaLeaveText" xml:space="preserve"><value>Si cambias de empresa ahora, se pierden.</value></data>
+  <data name="UiAddendaLeaveGo" xml:space="preserve"><value>Salir sin guardar</value></data>
+  <data name="UiAddendaPreview" xml:space="preserve"><value>Así saldrá en su factura</value></data>
+  <data name="UiAddendaPreviewText" xml:space="preserve"><value>Al escribir su {0}, la factura pide lo que falte.</value></data>
+  <data name="UiAddendaAsked" xml:space="preserve"><value>Se pregunta</value></data>
+  <data name="UiAddendaOwnFile" xml:space="preserve"><value>¿La empresa mandó una guía técnica con su propio formato? Ese archivo lo prepara AuraStay aparte.</value></data>
+  <data name="UiAddendaOne" xml:space="preserve"><value>1 dato extra</value></data>
+  <data name="UiAddendaMany" xml:space="preserve"><value>{0} datos extra</value></data>
+  <data name="UiExtrasTitle" xml:space="preserve"><value>Datos que pide la empresa</value></data>
+  <data name="UiExtrasHint" xml:space="preserve"><value>La empresa puede rechazar la factura si falta alguno.</value></data>
+  <data name="UiExtrasMissing" xml:space="preserve"><value>Falta: {0}.</value></data>
+  <data name="UiExtraRequired" xml:space="preserve"><value>Lo pide la empresa.</value></data>
+  <data name="ErrExtraMissing" xml:space="preserve"><value>{0} pide «{1}» en su factura.</value></data>
+  <data name="ErrAddendaTaken" xml:space="preserve"><value>Ya hay una empresa con ese identificador.</value></data>
+  <data name="ErrAddendaTaxId" xml:space="preserve"><value>Escribe un {0} válido.</value></data>
+  <data name="ErrAddendaName" xml:space="preserve"><value>Escribe el nombre de la empresa.</value></data>
+  <data name="ErrAddendaFields" xml:space="preserve"><value>Agrega entre 1 y {0} datos.</value></data>
+  <data name="ErrAddendaBlank" xml:space="preserve"><value>Completa el nombre y el valor de cada dato.</value></data>
+  <data name="ErrAddendaRepeated" xml:space="preserve"><value>Hay dos datos con el mismo nombre.</value></data>
+  <data name="UiAddendaCancel" xml:space="preserve"><value>Cancelar</value></data>
 </root>

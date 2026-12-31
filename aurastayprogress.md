@@ -12086,6 +12086,19 @@ En `feature/invoicing-countries`, desde `develop` tras integrar el PR #71. El us
 
 **Comprobado:** la suite completa, 3024 pruebas correctas. En el navegador, con datos de prueba que se borraron: elegir Uruguay, guardarlo, el aviso en Facturas y la vista previa de México. **Sin probar:** celular, modo oscuro y portugués de lo nuevo, y un país real que separe la cuenta en varios documentos.
 
-**Adendas:** maqueta hecha (`docs/design/invoicing/Adendas.dc.html`), pendiente de que el usuario la apruebe.
+En el PR #72, abierto a `develop`. La maqueta de las adendas va incluida.
 
-**Sigue:** programar las adendas cuando se aprueben; elegir proveedor y timbrar de verdad. iCal queda al último.
+**Sigue:** las adendas, en el apartado 219; elegir proveedor y timbrar de verdad. iCal queda al último.
+
+## 219. Adendas: datos extra por cliente · Claude · 30 de diciembre de 2026
+
+En `feature/invoicing-addenda`, sobre la rama del PR #72. Maqueta aprobada por el usuario.
+
+- **Pestaña «Datos extra por cliente»** en Datos de facturación: qué pide cada empresa, y si se pregunta en cada factura o es siempre lo mismo.
+- **Al facturar**, con el RFC de esa empresa salen sus campos. **Si falta uno, no se prepara.**
+- La factura conserva sus datos aunque después cambie la empresa. No cambian el importe.
+- Migración `InvoiceAddendas`, aplicada en la base de desarrollo.
+
+**Comprobado:** la suite completa, 3030 pruebas correctas. En el navegador, con datos de prueba que se borraron: agregar una empresa, facturarle sin y con la orden de compra, y quitarla; en claro y en oscuro. **Sin probar:** celular y portugués.
+
+**Sigue (31 de diciembre):** los efectos fiscales, que el usuario consulta con su hermana, que es contadora; la validación de los campos y los archivos XML y JSON. Después, dejar empezados Brasil, Argentina, Perú y Chile en la DLL: identificador fiscal, moneda y datos que piden, sin preparar facturas. Elegir proveedor y timbrar de verdad. iCal queda al último.

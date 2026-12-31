@@ -13,5 +13,7 @@
 .invoice-doc__sub { color: var(--text-muted); }
 .invoice-doc dl > div:not(.invoice-doc__sub) + .invoice-doc__sub, .invoice-doc__total { border-top: 1px solid var(--tariff-card-border); padding-top: .65rem; }
 .invoice-doc__total :is(dt, dd) { font-weight: 600; font-size: 18px; }
+.invoice-doc__extras { margin: 1.25rem 0 .65rem; padding-top: 1rem; border-top: 1px solid var(--tariff-card-border); font-size: 14px; font-weight: 600; }
+.invoice-doc dd.invoice-doc__extra { white-space: normal; overflow-wrap: anywhere; text-align: right; }
 [data-theme-mode="dark"] .invoice-chip { background: rgba(148, 163, 184, .18); color: #cbd5e1; }
 [data-theme-mode="dark"] .invoice-chip[data-state="ok"] { background: rgba(140, 220, 178, .16); color: #8cdcb2; }
