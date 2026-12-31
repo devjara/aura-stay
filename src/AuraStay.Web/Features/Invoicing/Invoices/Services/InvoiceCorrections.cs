@@ -1,4 +1,6 @@
 using AuraStay.Invoicing;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Invoicing.Invoices.Models;
@@ -14,7 +16,7 @@ namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 /// <summary>
 /// Cancela, sustituye y resta de una factura con las mismas reglas que tendrá una vez emitida.
 /// </summary>
-public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access)
+public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries)
 {
     /// <summary>Los reembolsos hechos después de facturar que todavía no tienen nota de crédito.</summary>
     public async Task<IReadOnlyList<InvoiceRefund>> RefundsAsync(Guid id, CancellationToken ct = default)
@@ -56,7 +58,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (invoice.Type != InvoiceType.Invoice)
             throw Refused("ErrReason");
 
-        var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
+        var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
         var clean = InvoiceRows.Clean(customer);
         var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(invoice.Lines));
         await CancelRowAsync(db, invoice, CancelReason.Replaced, ct);
@@ -85,14 +87,14 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (invoice.Status != InvoiceStatus.Prepared || invoice.Type == InvoiceType.CreditNote)
             throw Refused("ErrNotLive");
 
-        var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
+        var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
         var refund = (await PendingRefundsAsync(db, invoice, ct)).FirstOrDefault(r => r.Payment.Id == refundId) ?? throw Refused("ErrRefund");
         var credited = await db.Invoices.Where(i => i.OriginalInvoiceId == id && i.Type == InvoiceType.CreditNote && i.Status == InvoiceStatus.Prepared).SumAsync(i => i.TotalAmount, ct);
         var original = InvoiceRows.DocumentOf(invoice, refund.Lines);
         if (refund.Payment.Amount > original.Total || refund.Payment.Amount > invoice.TotalAmount - credited)
             throw Refused("ErrRefundTooBig");
 
-        var document = billing.Rules!.CreditNote(original, refund.Payment.Amount, InvoicingTexts.Get("UiChargeRefund"));
+        var document = billing.Rules!.Invoices!.CreditNote(original, refund.Payment.Amount, InvoicingTexts.Get("UiChargeRefund"));
         var row = InvoiceRows.New(command, propertyId, InvoiceType.CreditNote, billing, document, invoice.CustomerKind, invoice.Currency.Trim(),
             invoice.AccountName, refund.Label, access.UserId);
         (row.OriginalInvoiceId, row.PaymentId, row.Extras) = (invoice.Id, refund.Payment.Id, BillingRows.Copy(invoice.Extras));
@@ -116,7 +118,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (global.Type != InvoiceType.Global || lines.Count == 0)
             throw Refused("ErrReason");
 
-        var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
+        var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
         var clean = InvoiceRows.Clean(customer);
         var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(lines));
         await CancelRowAsync(db, global, CancelReason.SplitFromGlobal, ct);

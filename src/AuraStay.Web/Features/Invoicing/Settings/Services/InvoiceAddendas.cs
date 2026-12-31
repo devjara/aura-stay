@@ -1,4 +1,6 @@
 using AuraStay.Invoicing;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
@@ -9,7 +11,7 @@ using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 namespace AuraStay.Web.Features.Invoicing.Settings.Services;
 
 /// <summary>Las empresas que piden datos suyos en la factura y qué datos son.</summary>
-public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access)
+public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries)
 {
     public const int MaxFields = 10;
     public const int MaxLabel = 60;
@@ -28,12 +30,12 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
         var propertyId = await access.BillingEditorAsync();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
-        var rules = (await BillingRows.BillingAsync(db, propertyId, ct)).Rules;
-        if (rules is not { HasAddenda: true })
+        var rules = (await BillingRows.BillingAsync(db, countries, propertyId, ct)).Rules;
+        if (rules is not { Invoices.HasAddenda: true })
             throw Refused("ErrCountry");
 
         var clean = Clean(draft);
-        if (Problem(clean, rules) is { } problem)
+        if (Problem(clean, rules.TaxIds) is { } problem)
             throw new InvalidOperationException(problem);
         if (await db.InvoiceAddendas.AnyAsync(a => a.TaxId == clean.TaxId && a.Id != clean.Id, ct))
             throw Refused("ErrAddendaTaken");
@@ -64,10 +66,10 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
     };
 
     /// <summary>Lo primero que le falta a la empresa para guardarse, o nada.</summary>
-    public static string? Problem(Addenda draft, ICountryInvoicing rules)
+    public static string? Problem(Addenda draft, ITaxIdRules taxIds)
     {
-        if (rules.CheckTaxId(draft.TaxId) == TaxIdCheck.Invalid || rules.IsGeneric(draft.TaxId))
-            return InvoicingTexts.Get("ErrAddendaTaxId", rules.TaxIdName);
+        if (taxIds.Check(draft.TaxId) == TaxIdCheck.Invalid || taxIds.IsGeneric(draft.TaxId))
+            return InvoicingTexts.Get("ErrAddendaTaxId", taxIds.Name);
         if (string.IsNullOrWhiteSpace(draft.Name))
             return InvoicingTexts.Get("ErrAddendaName");
         if (draft.Fields.Count is 0 or > MaxFields)
@@ -82,7 +84,7 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
 
     /// <summary>Lo que pide el cliente de una factura. Quien vive en otro país no tiene.</summary>
     public static Addenda? For(IReadOnlyList<Addenda> addendas, BillingProfile billing, InvoiceCustomer customer) =>
-        billing.Rules is { HasAddenda: true } && customer.Residence == billing.Country && BillingRows.Compact(customer.TaxId) is { Length: > 0 } taxId
+        billing.Rules is { Invoices.HasAddenda: true } && customer.Residence == billing.Country && BillingRows.Compact(customer.TaxId) is { Length: > 0 } taxId
             ? addendas.FirstOrDefault(a => a.TaxId == taxId) : null;
 
     /// <summary>Los datos ya llenos: los fijos de la empresa y los que se escribieron. Vacío si falta alguno.</summary>

@@ -1,4 +1,6 @@
 using AuraStay.Invoicing;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
@@ -17,13 +19,13 @@ namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 /// <summary>
 /// Las facturas del negocio. No habla con ningún proveedor: todo queda en AuraStay.
 /// </summary>
-public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access)
+public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries)
 {
     /// <summary>Las cuentas por facturar y las facturas de los últimos días.</summary>
     public async Task<InvoiceBoard> BoardAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var billing = await BillingRows.BillingAsync(db, access.Property(), ct);
+        var billing = await BillingRows.BillingAsync(db, countries, access.Property(), ct);
         var accounts = await InvoiceAccounts.ListAsync(db, billing, Since, null, ct);
         var rows = await db.Invoices.AsNoTracking().Include(i => i.Lines)
             .Where(i => i.CreatedAtUtc >= Since).OrderByDescending(i => i.CreatedAtUtc).ToListAsync(ct);
@@ -47,7 +49,7 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         if (await FindAsync(db, draft.Command, ct) is { } repeated)
             return InvoiceRows.RefOf(repeated) == account ? InvoiceRows.View(repeated) : throw Refused("ErrTaken");
 
-        var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
+        var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
         var found = (await InvoiceAccounts.ListAsync(db, billing, Since, account, ct)).SingleOrDefault() ?? throw Refused("ErrAccount");
         CheckCurrency(billing, found);
         if (found.Total != draft.Total)
@@ -82,8 +84,8 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         if (await FindAsync(db, draft.Command, ct) is { } repeated)
             return repeated.Type == InvoiceType.Global ? InvoiceRows.View(repeated) : throw Refused("ErrTaken");
 
-        var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
-        if (!billing.Rules!.HasGlobalInvoice)
+        var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
+        if (billing.Rules!.Global is not { } global)
             throw Refused("ErrReason");
         var wanted = draft.Accounts.ToHashSet();
         var sales = (await InvoiceAccounts.ListAsync(db, billing, Since, null, ct))
@@ -95,10 +97,9 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         if (sales.Count != wanted.Count || sales.Sum(a => a.Total) != draft.Total)
             throw Refused("ErrGlobalChanged");
 
-        var customer = new InvoiceCustomer { Residence = billing.Country };
-        var documents = sales.Select(a => (Account: a, Document: InvoiceRows.Plan(billing, customer, a.Charges))).ToList();
+        var documents = sales.Select(a => (Account: a, Document: InvoiceRows.Plan(billing, global.Customer, a.Charges))).ToList();
         var whole = documents[0].Document with { Lines = [.. documents.SelectMany(d => d.Document.Lines)] };
-        var row = InvoiceRows.New(draft.Command, propertyId, InvoiceType.Global, billing, whole, PartyKind.Person, sales[0].Currency,
+        var row = InvoiceRows.New(draft.Command, propertyId, InvoiceType.Global, billing, whole, global.Customer.Kind, sales[0].Currency,
             InvoicingTexts.Get("UiGlobalInvoice"), InvoiceRows.PeriodLabel(from, to), access.UserId);
         (row.Period, row.PeriodFrom, row.PeriodTo) = (draft.Period, from, to);
         row.Lines = [.. documents.SelectMany(d => InvoiceRows.SaleLines(d.Account, d.Document)).Select((line, i) => { line.Position = i; return line; })];

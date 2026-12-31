@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using AuraStay.Invoicing.Contracts;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
@@ -11,7 +12,7 @@ using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 namespace AuraStay.Web.Features.Invoicing.Settings.Services;
 
 /// <summary>Los datos fiscales del negocio y su sello digital.</summary>
-public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access)
+public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries)
 {
     /// <summary>Lo más que pesa un archivo del sello, en bytes.</summary>
     public const int MaxSealFile = 20 * 1024;
@@ -21,8 +22,11 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
     public async Task<BillingProfile> GetAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await BillingRows.BillingAsync(db, access.Property(), ct);
+        return await BillingRows.BillingAsync(db, countries, access.Property(), ct);
     }
+
+    /// <summary>El borrador con otro país, para enseñar lo que se pide ahí antes de guardar.</summary>
+    public BillingProfile In(BillingProfile draft, string country) => draft.In(country, countries);
 
     /// <summary>
     /// Guarda los datos y las reglas del negocio. Las tasas no: se cambian en Propiedad. De un país sin reglas solo guarda cuál es.
@@ -32,8 +36,8 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
         var propertyId = await access.BillingEditorAsync();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
-        var current = await BillingRows.BillingAsync(db, propertyId, ct);
-        var clean = draft with
+        var current = await BillingRows.BillingAsync(db, countries, propertyId, ct);
+        var clean = draft.In(draft.Country, countries) with
         {
             TaxId = BillingRows.Compact(draft.TaxId),
             Name = Upper(draft.Name),
@@ -74,13 +78,13 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
         {
             var propertyId = await access.BillingEditorAsync();
             await using var db = await dbFactory.CreateDbContextAsync(ct);
-            var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
-            if (!billing.Rules!.HasSeal)
+            var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
+            if (billing.Rules!.Seal is not { } rules)
                 throw Refused("ErrCountry");
             if (certificate.Length is 0 or > MaxSealFile || privateKey.Length is 0 or > MaxSealFile)
                 throw Refused("ErrSealSize");
 
-            var check = billing.Rules!.CheckSeal(certificate, privateKey, password, billing.TaxId, DateTime.UtcNow);
+            var check = rules.Check(certificate, privateKey, password, billing.TaxId, DateTime.UtcNow);
             if (check.Facts is not { } facts)
                 throw Refused(check.Problem!);
 
@@ -88,7 +92,7 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
             (row.SealTaxId, row.SealSerial, row.SealExpiresAtUtc) = (facts.TaxId, facts.Serial, facts.ExpiresAtUtc);
             (row.SealCheckedAtUtc, row.SealCheckedByUserId) = (DateTime.UtcNow, access.UserId);
             await db.SaveChangesAsync(ct);
-            return (await BillingRows.BillingAsync(db, propertyId, ct)).Seal!;
+            return (await BillingRows.BillingAsync(db, countries, propertyId, ct)).Seal!;
         }
         finally
         {

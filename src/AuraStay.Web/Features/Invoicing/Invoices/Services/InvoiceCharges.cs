@@ -1,4 +1,5 @@
 using AuraStay.Invoicing;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Persistence.Entities;
 using AuraStay.Web.Features.Invoicing.Invoices.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Models;

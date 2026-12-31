@@ -110,10 +110,10 @@ else
     private string Code => _choice switch
     {
         Choice.Refund => Get("UiCreditNote"),
-        Choice.Replace => Get("UiReasonCode", Rules.CancelCode(CancelReason.Replaced)),
-        Choice.Duplicate => Get("UiReasonCode", Rules.CancelCode(CancelReason.Duplicate)),
-        Choice.NotDone => Get("UiReasonCode", Rules.CancelCode(CancelReason.NotDone)),
-        _ => Get("UiReasonCode", Rules.CancelCode(CancelReason.SplitFromGlobal))
+        Choice.Replace => Get("UiReasonCode", Rules.Invoices!.CancelCode(CancelReason.Replaced)),
+        Choice.Duplicate => Get("UiReasonCode", Rules.Invoices!.CancelCode(CancelReason.Duplicate)),
+        Choice.NotDone => Get("UiReasonCode", Rules.Invoices!.CancelCode(CancelReason.NotDone)),
+        _ => Get("UiReasonCode", Rules.Invoices!.CancelCode(CancelReason.SplitFromGlobal))
     };
 
     protected override async Task OnInitializedAsync()

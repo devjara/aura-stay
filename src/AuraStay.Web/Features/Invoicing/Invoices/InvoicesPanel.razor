@@ -69,7 +69,7 @@ else
                     <button type="button" class="invoice-filter" @key="value" aria-pressed="@(_filter == value ? "true" : "false")" @onclick="() => PickFilter(value)">@label</button>
                 }
             </div>
-            @if (board is { CanEdit: true, Billing: { IsReady: true, Rules.HasGlobalInvoice: true } })
+            @if (board is { CanEdit: true, Billing: { IsReady: true, Rules.Global: not null } })
             {
                 <button type="button" class="btn btn-light invoice-global" disabled="@(board.Accounts.Count == 0)" @onclick="() => _joining = true"><i class="ti ti-files me-1" aria-hidden="true"></i>@Get("UiGlobalInvoice")</button>
             }

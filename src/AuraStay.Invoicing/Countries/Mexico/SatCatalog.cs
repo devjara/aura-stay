@@ -1,4 +1,6 @@
-namespace AuraStay.Invoicing.Mexico;
+using AuraStay.Invoicing.Models;
+
+namespace AuraStay.Invoicing.Countries.Mexico;
 
 /// <summary>Un régimen fiscal del SAT y quién puede tenerlo.</summary>
 public sealed record SatRegime(string Code, bool ForPerson, bool ForCompany)

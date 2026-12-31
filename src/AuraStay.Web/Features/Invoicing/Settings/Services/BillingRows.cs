@@ -1,4 +1,5 @@
-using AuraStay.Invoicing;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
@@ -13,12 +14,12 @@ internal static class BillingRows
 {
     public const int MaxName = 254;
 
-    public static async Task<BillingProfile> BillingAsync(AppDbContext db, Guid propertyId, CancellationToken ct)
+    public static async Task<BillingProfile> BillingAsync(AppDbContext db, IInvoicingCountries countries, Guid propertyId, CancellationToken ct)
     {
         var property = await db.Properties.AsNoTracking().Where(p => p.Id == propertyId)
             .Select(p => new { p.TaxRatePercent, p.LodgingTaxMode, p.LodgingTaxPercent }).FirstOrDefaultAsync(ct) ?? throw Refused("ErrNoProperty");
         var row = await db.PropertyBilling.AsNoTracking().FirstOrDefaultAsync(b => b.PropertyId == propertyId, ct)
-            ?? new E.PropertyBilling { Country = InvoicingCountries.All[0].Country };
+            ?? new E.PropertyBilling { Country = countries.Default.Country };
         var rates = new InvoiceRates(property.TaxRatePercent, property.LodgingTaxMode == LodgingTaxMode.None ? 0m : property.LodgingTaxPercent);
 
         return new BillingProfile(row.Country, row.TaxId, row.LegalName, row.Regime, row.PostalCode, rates)
@@ -28,11 +29,11 @@ internal static class BillingRows
             GlobalPeriod = row.GlobalPeriod,
             Seal = row is { SealTaxId: { } owner, SealSerial: { } serial, SealExpiresAtUtc: { } expires, SealCheckedAtUtc: { } read }
                 ? new BillingSeal(owner, serial, Local(expires), Local(read)) : null
-        };
+        }.In(row.Country, countries);
     }
 
-    public static async Task<BillingProfile> ReadyBillingAsync(AppDbContext db, Guid propertyId, CancellationToken ct) =>
-        await BillingAsync(db, propertyId, ct) is { IsReady: true } billing ? billing : throw Refused("ErrSetup");
+    public static async Task<BillingProfile> ReadyBillingAsync(AppDbContext db, IInvoicingCountries countries, Guid propertyId, CancellationToken ct) =>
+        await BillingAsync(db, countries, propertyId, ct) is { IsReady: true } billing ? billing : throw Refused("ErrSetup");
 
     /// <summary>El identificador fiscal sin espacios, guiones ni puntos.</summary>
     public static string Compact(string? value) => new([.. (value ?? "").ToUpperInvariant().Where(c => char.IsLetterOrDigit(c) || c == '&')]);

@@ -1,5 +1,5 @@
-using AuraStay.Invoicing;
-using AuraStay.Invoicing.Mexico;
+using AuraStay.Invoicing.Countries.Mexico;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Features.Invoicing.Invoices.Services;
 using Xunit;
 using E = AuraStay.Web.Common.Persistence.Entities;
@@ -27,7 +27,7 @@ public sealed class InvoiceChargesTests
         Assert.Equal([(ChargeKind.Lodging, 6426m), (ChargeKind.Other, 580m), (ChargeKind.Restaurant, 580m), (ChargeKind.Other, 116m)],
             charges.Select(c => (c.Kind, c.Paid)));
 
-        var lodging = MexicoInvoicing.Split(charges[0], charges[0].Rates!);
+        var lodging = MexicoTaxes.Split(charges[0], charges[0].Rates!);
         Assert.Equal((5400m, 864m, 162m), (lodging.Net, lodging.Vat, lodging.LodgingTax));
     }
 
@@ -37,7 +37,7 @@ public sealed class InvoiceChargesTests
     {
         var lodging = InvoiceCharges.ForStay(Stay(), 0m, Today, includedLodgingTax: 3m)[0];
 
-        var line = MexicoInvoicing.Split(lodging, lodging.Rates!);
+        var line = MexicoTaxes.Split(lodging, lodging.Rates!);
 
         Assert.True(line.LodgingTax > 0m);
         Assert.Equal(6264m, line.Total);

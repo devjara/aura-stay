@@ -55,7 +55,7 @@
                 }
                 @if (!IsAbroad && !IsPublic)
                 {
-                    @if (Rules.RegimesFor(_kind) is { Count: > 0 } regimes)
+                    @if (Rules.Catalog.RegimesFor(_kind) is { Count: > 0 } regimes)
                     {
                     <div class="col-md-6">
                         <label class="form-label" for="invoice-regime">@Get("UiRegime")</label>
@@ -67,16 +67,16 @@
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.Regime)" Problem="@Problem(InvoiceField.Regime)" />
                     </div>
                     }
-                    @if (Rules.PostalCodeLength > 0)
+                    @if (Rules.Catalog.PostalCodeLength > 0)
                     {
                     <div class="col-md-3">
                         <label class="form-label" for="invoice-postal-code">@Get("UiPostalCode")</label>
-                        <input id="invoice-postal-code" class="@Css(InvoiceField.PostalCode, _postalCode)" maxlength="@Rules.PostalCodeLength" inputmode="numeric" autocomplete="off" value="@_postalCode"
+                        <input id="invoice-postal-code" class="@Css(InvoiceField.PostalCode, _postalCode)" maxlength="@Rules.Catalog.PostalCodeLength" inputmode="numeric" autocomplete="off" value="@_postalCode"
                                @oninput="e => _postalCode = Text(e)" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.PostalCode)" Problem="@Problem(InvoiceField.PostalCode)" />
                     </div>
                     }
-                    @if (Rules.UsesFor(_regime) is { Count: > 0 } uses && _regime.Length > 0)
+                    @if (Rules.Catalog.UsesFor(_regime) is { Count: > 0 } uses && _regime.Length > 0)
                     {
                         <div class="col-md-3">
                             <label class="form-label" for="invoice-use">@Get("UiUse")</label>
@@ -161,7 +161,7 @@
 
     private string TaxIdLabel =>
         IsAbroad ? Get(_kind == PartyKind.Company ? "UiForeignTaxId" : "UiPassport")
-        : _kind == PartyKind.Person ? Get("UiOptional", Rules.TaxIdName) : Rules.TaxIdName;
+        : _kind == PartyKind.Person ? Get("UiOptional", Rules.TaxIds.Name) : Rules.TaxIds.Name;
 
     private InvoiceCustomer Customer => new()
     {
@@ -180,7 +180,7 @@
 
     private bool CanPrepare => Plan.IsReady && MissingExtras.Length == 0;
 
-    private InvoicePlan Plan => Rules.Plan(new InvoiceRequest(Billing.Issuer, Customer, Account.Charges));
+    private InvoicePlan Plan => Rules.Invoices!.Plan(new InvoiceRequest(Billing.Issuer, Customer, Account.Charges));
 
     protected override void OnInitialized()
     {
@@ -191,7 +191,7 @@
         foreach (var extra in original.Extras) _extras[extra.Label] = extra.Value ?? "";
         _kind = original.CustomerKind;
         _country = to.ForeignCountry ?? Billing.Country;
-        if (to.ForeignTaxId is null && Rules.IsGeneric(to.TaxId)) return;
+        if (to.ForeignTaxId is null && Rules.TaxIds.IsGeneric(to.TaxId)) return;
         (_taxId, _name, _regime, _use, _postalCode) = (to.ForeignTaxId ?? to.TaxId, to.Name, to.Regime, to.Use, to.PostalCode);
     }
 
@@ -236,7 +236,7 @@
     private void PickRegime(ChangeEventArgs e)
     {
         _regime = Text(e);
-        _use = Rules.UsesFor(_regime).FirstOrDefault()?.Code ?? "";
+        _use = Rules.Catalog.UsesFor(_regime).FirstOrDefault()?.Code ?? "";
     }
 
     private async Task PrepareAsync()

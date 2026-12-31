@@ -207,6 +207,7 @@ namespace AuraStay.Web
             builder.Services.AddScoped<UnitService>();
 
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddSingleton<AuraStay.Invoicing.Contracts.IInvoicingCountries>(AuraStay.Invoicing.Countries.InvoicingCountries.BuiltIn);
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Invoices.Services.InvoiceService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Invoices.Services.InvoiceCorrections>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.BillingService>();

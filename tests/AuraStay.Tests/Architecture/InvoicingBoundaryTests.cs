@@ -1,4 +1,5 @@
-using AuraStay.Invoicing;
+using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Countries;
 using Xunit;
 
 namespace AuraStay.Tests.Architecture;
@@ -26,10 +27,37 @@ public sealed class InvoicingBoundaryTests
     [Fact]
     public void The_application_never_names_a_country_folder()
     {
-        var folders = InvoicingCountries.All.Select(c => c.GetType().Namespace!).Distinct().ToList();
+        var folders = InvoicingCountries.BuiltIn.All.Select(c => c.GetType().Namespace!).Distinct().ToList();
 
         Assert.NotEmpty(folders);
         Assert.Empty(Sources("AuraStay.Web").Where(f => folders.Any(File.ReadAllText(f).Contains)));
+    }
+
+    /// <summary>
+    /// Los contratos y los modelos valen para cualquier país: ninguno puede nombrar a uno.
+    /// </summary>
+    [Fact]
+    public void Contracts_and_models_do_not_know_any_country()
+    {
+        var shared = Sources("AuraStay.Invoicing", "Contracts").Concat(Sources("AuraStay.Invoicing", "Models")).ToList();
+
+        Assert.NotEmpty(shared);
+        Assert.Empty(shared.Where(f => File.ReadAllText(f).Contains("AuraStay.Invoicing.Countries")));
+    }
+
+    /// <summary>
+    /// Un país no toma prestado de otro: cambiar las reglas de uno no puede mover las del vecino.
+    /// </summary>
+    [Fact]
+    public void A_country_does_not_use_another_one()
+    {
+        var root = Path.GetDirectoryName(Sources("AuraStay.Invoicing", "Countries").First(f => f.EndsWith("InvoicingCountries.cs")))!;
+        var countries = Directory.GetDirectories(root).Select(d => Path.GetFileName(d)!).ToList();
+
+        Assert.NotEmpty(countries);
+        foreach (var country in countries)
+            Assert.Empty(Sources("AuraStay.Invoicing", "Countries", country)
+                .Where(f => countries.Any(other => other != country && File.ReadAllText(f).Contains($"Countries.{other}"))));
     }
 
     /// <summary>
