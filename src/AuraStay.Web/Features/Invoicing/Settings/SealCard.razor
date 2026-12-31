@@ -1,5 +1,5 @@
 @using Microsoft.AspNetCore.Components.Forms
-@inject InvoiceService Store
+@inject BillingService Store
 @inject ILogger<SealCard> Log
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 
@@ -76,10 +76,10 @@
 
     private static async Task<byte[]> ReadAsync(IBrowserFile file)
     {
-        if (file.Size is 0 or > InvoiceService.MaxSealFile)
+        if (file.Size is 0 or > BillingService.MaxSealFile)
             throw new InvalidOperationException(Get("ErrSealSize"));
 
-        await using var stream = file.OpenReadStream(InvoiceService.MaxSealFile);
+        await using var stream = file.OpenReadStream(BillingService.MaxSealFile);
         var bytes = new byte[file.Size];
         await stream.ReadExactlyAsync(bytes);
         return bytes;

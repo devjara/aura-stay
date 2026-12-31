@@ -12,6 +12,22 @@ Una sola DLL, sin base de datos ni pantallas, con una carpeta por país. `ICount
 
 **México completo y los demás a medias.** Lo decidió el usuario el 30 de diciembre de 2026: un país se termina cuando un cliente de ahí contrata. Los pasos están en [`invoicing-new-country.md`](invoicing-new-country.md).
 
+### Dónde va cada cosa
+
+Es el mismo Vertical Slice del resto de AuraStay. La DLL no es una capa aparte por la que pasa todo: es una biblioteca de reglas, sin estado, que usan los slices.
+
+| Pieza | Qué tiene | De quién depende |
+| --- | --- | --- |
+| `AuraStay.Invoicing` | Reglas fiscales y sus textos | De nadie, solo de .NET |
+| `Features/Invoicing/Settings` | Datos del negocio, sello, adendas y permisos (`BillingService`, `InvoiceAddendas`, `InvoicingAccess`) | De la DLL |
+| `Features/Invoicing/Invoices` | Facturas, factura global y correcciones (`InvoiceService`, `InvoiceCorrections`) | De la DLL y de `Settings`, nunca al revés |
+
+**Patrones:** cada país es una estrategia (`ICountryInvoicing`) y `InvoicingCountries.Find` elige cuál. Agregar un país no toca los servicios.
+
+Las tablas siguen en `Common/Persistence`, como las de los demás módulos. La persistencia usa tres enumeraciones de la DLL (`PartyKind`, `ChargeKind` y `CancelReason`) para no repetirlas.
+
+`InvoicingBoundaryTests` falla si la DLL depende de algo más que .NET, si la aplicación nombra la carpeta de un país o si `Settings` usa `Invoices`.
+
 ### El país del hotel
 
 `PropertyBilling.Country` decide las reglas; la residencia del huésped, solo los datos que se le piden. Se elige en Datos de facturación, entre los de `HotelCountries`. No sale de `PhoneCountries` porque esa lista es la del teléfono y no tiene Uruguay ni Ecuador.
@@ -72,8 +88,8 @@ La pantalla ofrece los 19 mientras el RFC no esté completo; después, solo los 
 
 `Features/Invoicing`, con sección propia en el menú, entre Restaurante y Configuración. Lo pidió el usuario el 30 de diciembre de 2026; antes eran pestañas de Pagos y cortes y de Propiedad.
 
-- `/invoicing/invoices`: `Invoices.razor`, con el permiso de Pagos.
-- `/invoicing/settings`: `InvoicingSettings.razor`, con el de Propiedad.
+- `/invoicing/invoices`: `Invoices/Invoices.razor`, con el permiso de Pagos.
+- `/invoicing/settings`: `Settings/InvoicingSettings.razor`, con el de Propiedad.
 
 No hay un permiso propio de Facturación en la matriz.
 

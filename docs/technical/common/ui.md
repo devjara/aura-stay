@@ -766,3 +766,9 @@ Detalles que conviene saber:
 - `CashApprovalFields.Missing` dice qué falta para autorizar, sin enseñar los PIN.
 
 Quedan fuera `Login` y `SetPassword`: se envían sin circuito y un botón apagado estorba a los gestores de contraseñas.
+
+### [`Common/Ui/Dialogs/ConfirmModal.razor`](../../../src/AuraStay.Web/Common/Ui/Dialogs/ConfirmModal.razor)
+
+Confirmación para una acción que no se deshace. La usan la agenda de eventos y los datos extra por cliente de Facturación; estuvo en `Features/Events/Agenda` hasta que una segunda pantalla la necesitó (30 de diciembre de 2026).
+
+Sin su `@using`, Razor la pintaba como una etiqueta HTML desconocida y el botón no hacía nada. Desde entonces ese aviso (`RZ10012`) es un error de compilación en `AuraStay.Web.csproj`.

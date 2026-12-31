@@ -131,6 +131,7 @@ AuraStay.sln
 │   │   │   │   └── Reporting/                # ✅ Reportes
 │   │   │   ├── Events/                       # ✅ Leads/, Agenda/
 │   │   │   ├── Restaurant/                   # ✅ Menus/ y TableBookings/ en SQL
+│   │   │   ├── Invoicing/                    # ✅ Invoices/ y Settings/, en modo de prueba
 │   │   │   ├── Luggage/                      # ✅ Storage/ y LostProperty/ en SQL
 │   │   │   ├── Cms/                          # ⬜ [Módulo CMS]
 │   │   │   └── Notifications/                # ✅ Centro de notificaciones y webhooks
@@ -147,6 +148,7 @@ AuraStay.sln
 │   │   ├── Services/                         # Servicios del tema Vyzor (estado, menú, scripts)
 │   │   └── wwwroot/                          # assets/ (css, scss, js, libs, images, icon-fonts)
 │   │
+│   ├── AuraStay.Invoicing/                   # Reglas fiscales, una carpeta por país (hoy Mexico/)
 │   └── AuraStay.Modules.Contracts/           # Contratos compartidos para módulos V2 (POS, CFDI)
 │       ├── Hospitality/  Cms/  Events/  Restaurant/  Notifications/
 │

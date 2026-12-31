@@ -6,8 +6,8 @@ Sección propia del menú, entre Restaurante y Configuración. Por ahora, solo c
 
 | Ruta | Página | Permiso |
 |---|---|---|
-| `/invoicing/invoices` | [Facturas](../../src/AuraStay.Web/Features/Invoicing/Invoices.razor) | Pagos |
-| `/invoicing/settings` | [Datos de facturación](../../src/AuraStay.Web/Features/Invoicing/InvoicingSettings.razor) | Propiedad |
+| `/invoicing/invoices` | [Facturas](../../src/AuraStay.Web/Features/Invoicing/Invoices/Invoices.razor) | Pagos |
+| `/invoicing/settings` | [Datos de facturación](../../src/AuraStay.Web/Features/Invoicing/Settings/InvoicingSettings.razor) | Propiedad |
 
 Ver pide consultar ese módulo; preparar, corregir o guardar, editarlo.
 

@@ -12086,13 +12086,13 @@ En `feature/invoicing-countries`, desde `develop` tras integrar el PR #71. El us
 
 **Comprobado:** la suite completa, 3024 pruebas correctas. En el navegador, con datos de prueba que se borraron: elegir Uruguay, guardarlo, el aviso en Facturas y la vista previa de México. **Sin probar:** celular, modo oscuro y portugués de lo nuevo, y un país real que separe la cuenta en varios documentos.
 
-En el PR #72, abierto a `develop`. La maqueta de las adendas va incluida.
+Integrado en `develop` con el PR #72 y desplegado en DEV. La maqueta de las adendas va incluida.
 
 **Sigue:** las adendas, en el apartado 219; elegir proveedor y timbrar de verdad. iCal queda al último.
 
 ## 219. Adendas: datos extra por cliente · Claude · 30 de diciembre de 2026
 
-En `feature/invoicing-addenda`, sobre la rama del PR #72. Maqueta aprobada por el usuario.
+Integrado en `develop` con el PR #73. Maqueta aprobada por el usuario.
 
 - **Pestaña «Datos extra por cliente»** en Datos de facturación: qué pide cada empresa, y si se pregunta en cada factura o es siempre lo mismo.
 - **Al facturar**, con el RFC de esa empresa salen sus campos. **Si falta uno, no se prepara.**
@@ -12102,3 +12102,48 @@ En `feature/invoicing-addenda`, sobre la rama del PR #72. Maqueta aprobada por e
 **Comprobado:** la suite completa, 3030 pruebas correctas. En el navegador, con datos de prueba que se borraron: agregar una empresa, facturarle sin y con la orden de compra, y quitarla; en claro y en oscuro. **Sin probar:** celular y portugués.
 
 **Sigue (31 de diciembre):** los efectos fiscales, que el usuario consulta con su hermana, que es contadora; la validación de los campos y los archivos XML y JSON. Después, dejar empezados Brasil, Argentina, Perú y Chile en la DLL: identificador fiscal, moneda y datos que piden, sin preparar facturas. Elegir proveedor y timbrar de verdad. iCal queda al último.
+
+## 220. Facturación en dos slices y preguntas para la contadora · Claude · 30 de diciembre de 2026
+
+El usuario pidió que la DLL respete el Vertical Slice y los patrones del proyecto. En `feature/invoicing-slices`:
+
+- **La DLL ya cumplía:** solo reglas, sin base de datos ni pantallas. No se cambió.
+- **El módulo web no del todo:** estaba todo en una carpeta. Ahora son dos slices, `Invoices` y `Settings`, y los datos del negocio salieron de `InvoiceService` a `BillingService`.
+- **`ConfirmModal`** pasó de Eventos a `Common/Ui/Dialogs`.
+- **Pruebas que lo vigilan:** `InvoicingBoundaryTests`. Además, usar un componente sin su `@using` ya no compila.
+
+No cambia ninguna pantalla ni la base. **Comprobado:** la suite completa, 3033 pruebas correctas.
+
+### Preguntas para la hermana del usuario, que es contadora (31 de diciembre)
+
+1. **Hospedaje y restaurante:** ¿pueden ir en una sola factura con el IVA y el impuesto de hospedaje por separado?
+2. **Impuesto de hospedaje:** ¿se calcula sobre el precio sin IVA? ¿También aplica a cargos como limpieza o mascota?
+3. **Anticipos:** si alguien paga una parte antes de llegar, ¿se factura ese anticipo o todo al final?
+4. **Público en general:** ¿la factura global se hace por día, semana o mes? ¿Una factura suelta sin RFC debe llevar también los datos de la global?
+5. **Huésped extranjero:** ¿basta el RFC genérico con su pasaporte? ¿Paga siempre el mismo IVA?
+6. **Reembolsos:** ¿la nota de crédito lleva el uso G02 y reparte los impuestos en proporción?
+7. **Cancelaciones:** ¿hasta cuándo se puede cancelar y cuándo tiene que aceptar el cliente?
+8. **Propinas:** ¿es correcto dejarlas fuera de la factura?
+9. **Pago:** ¿cuándo se usa PUE y cuándo PPD con complemento de pago? AuraStay todavía no pide ese dato ni la forma de pago.
+10. **Dólares:** si el huésped paga en dólares, ¿qué tipo de cambio se usa?
+
+**Pedirle también** un XML real de una factura de hotel, con los datos del cliente tapados, como modelo para el archivo.
+
+### Para retomar el 31 de diciembre
+
+**Dónde está todo:** México funciona en modo de prueba, nada se emite. Las notas técnicas están en `docs/technical/modules/invoicing.md` y los pasos para otro país en `invoicing-new-country.md`, en la misma carpeta.
+
+En este orden:
+
+1. **Efectos fiscales.** Con las respuestas de la contadora, ajustar `Mexico/MexicoInvoicing.cs` y sus pruebas. Si algo depende de cada negocio, es un ajuste en Datos de facturación y no una regla fija.
+2. **Forma y método de pago** (pregunta 9): todavía no se piden ni se guardan. Llevan maqueta antes de programar.
+3. **Validación de los campos** de Datos de facturación y de Facturar: qué se avisa, qué se bloquea y con qué texto.
+4. **Archivos:** el XML del CFDI 4.0 con el nodo `Addenda` y el JSON del proveedor. El XML se puede avanzar sin proveedor; el JSON no.
+5. **Cotejar con el SAT** los usos del CFDI, que están escritos a mano.
+6. **Empezar Brasil, Argentina, Perú y Chile** en la DLL, solo identificador fiscal, moneda y datos que piden. Hoy un país registrado en `InvoicingCountries.All` ya puede preparar facturas: antes hace falta que el contrato distinga un país empezado de uno terminado.
+
+**Depende del usuario:** las respuestas de su hermana, el XML de ejemplo y elegir proveedor de timbrado. El sello real no se sube por el túnel.
+
+**Sin probar:** celular y portugués de Facturación, y un sello real del SAT.
+
+**Después:** iCal, cuando el usuario termine sus ejercicios. Al terminarlos se cierran las dos direcciones del túnel y se borra la estancia de prueba «Mariana Prueba» de Cabaña Dunas.

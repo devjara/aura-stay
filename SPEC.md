@@ -57,11 +57,14 @@ ResortPlatform.sln
 │   │   │   │
 │   │   │   ├── Cms/                         # [Módulo CMS] CRUD cms_sections + Upload/Compresión
 │   │   │   ├── Events/                      # [Módulo Eventos] Agenda Resort + Leads Bodas/Privados
+│   │   │   ├── Invoicing/                   # [Módulo Facturación] Facturas + Datos de facturación
 │   │   │   ├── Restaurant/                  # [Módulo Restaurante] Menús + Reservas de Mesa
 │   │   │   └── Notifications/               # [ESPECIALIZADO] NotificationService + SignalR Hub
 │   │   │
 │   │   ├── Components/                      # Layout Vyzor (Sidebar dinámico según enabled_modules)
 │   │   └── Program.cs
+│   │
+│   ├── AuraStay.Invoicing/                  # Reglas fiscales por país, sin base ni pantallas
 │   │
 │   └── Resort.Modules.Contracts/            # Contratos compartidos para futuros módulos V2 (POS, CFDI)
 │

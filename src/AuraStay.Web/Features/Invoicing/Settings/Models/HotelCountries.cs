@@ -1,6 +1,6 @@
 using AuraStay.Web.Common.Input;
 
-namespace AuraStay.Web.Features.Invoicing.Models;
+namespace AuraStay.Web.Features.Invoicing.Settings.Models;
 
 /// <summary>Los países donde puede estar un hotel, tengan o no sus reglas hechas.</summary>
 public static class HotelCountries

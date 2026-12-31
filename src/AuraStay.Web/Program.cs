@@ -207,10 +207,11 @@ namespace AuraStay.Web
             builder.Services.AddScoped<UnitService>();
 
 builder.Services.AddScoped<PaymentService>();
-builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Services.InvoiceService>();
-builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Services.InvoiceCorrections>();
-builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Services.InvoicingAccess>();
-builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Services.InvoiceAddendas>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Invoices.Services.InvoiceService>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Invoices.Services.InvoiceCorrections>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.BillingService>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoiceAddendas>();
 builder.Services.AddScoped<TwoPinVerifier>();
 
 builder.Services.AddScoped<CashShiftStore>();

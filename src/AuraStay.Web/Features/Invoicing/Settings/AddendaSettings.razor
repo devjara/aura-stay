@@ -1,5 +1,5 @@
-@using AuraStay.Web.Features.Events.Agenda
-@inject InvoiceService Billing
+@using AuraStay.Web.Common.Ui.Dialogs
+@inject BillingService Billing
 @inject InvoiceAddendas Store
 @inject ILogger<AddendaSettings> Log
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
@@ -141,9 +141,9 @@ else
     {
         try
         {
-            _canEdit = await Billing.CanEditBillingAsync();
+            _canEdit = await Billing.CanEditAsync();
             _all = await Store.ListAsync();
-            _billing = await Billing.BillingAsync();
+            _billing = await Billing.GetAsync();
             _failure = null;
             Open(_all.FirstOrDefault(a => a.Id == _draft?.Id) ?? _all.FirstOrDefault());
         }
