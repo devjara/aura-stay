@@ -1,0 +1,32 @@
+<section class="waiting-guest">
+    <p class="alert alert-light border py-2 fs-12 mb-0" role="status"><i class="ti ti-user-check me-1" aria-hidden="true"></i>@SentBy(Guest.Received)</p>
+    <dl>@foreach (var (label, value) in Details) { <div @key="label"><dt>@label</dt><dd>@value</dd></div> }</dl>
+    <p class="alert alert-warning py-2 fs-12 mb-0">@(Guest.IsStaying ? Get("UiGuestStaying") : Get("UiGuestOwes", Money.FormatExact(Guest.Balance, Guest.Currency)))</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public WaitingGuest Guest { get; set; } = default!;
+    [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = default!;
+
+    /// <summary>Quién mandó los datos y cuándo.</summary>
+    public static string SentBy(ReceivedData data) => Get(data.Origin == InvoiceDataOrigin.Portal ? "UiSentPortal" : "UiSentLink", DataWhen.Describe(data.On));
+
+    private IEnumerable<(string Label, string Value)> Details
+    {
+        get
+        {
+            var customer = Guest.Received.Customer;
+            var abroad = customer.Residence != Billing.Country;
+            yield return (Get("UiName"), customer.Name ?? "");
+            yield return (abroad || Billing.Rules is null ? Get("UiPassport") : Billing.Rules.TaxIds.Name, customer.TaxId ?? "");
+            if (abroad) yield return (Get("UiDataCountry"), HotelCountries.NameOf(customer.Residence));
+            else if (Billing.Rules is { } rules)
+            {
+                if (customer.Regime is { Length: > 0 } regime) yield return (Get("UiRegime"), rules.Catalog.RegimesFor(customer.Kind).FirstOrDefault(r => r.Code == regime)?.Label ?? regime);
+                if (rules.Catalog.UsesFor(customer.Regime).FirstOrDefault() is { } use) yield return (Get("UiGuestUse"), use.Label);
+                if (customer.PostalCode is { Length: > 0 } postal) yield return (Get("UiPostalCode"), postal);
+            }
+            yield return (Get("UiDataMail"), Guest.Received.Email);
+        }
+    }
+}

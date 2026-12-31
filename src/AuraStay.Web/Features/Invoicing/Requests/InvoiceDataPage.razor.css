@@ -1,0 +1,7 @@
+.invoice-link { --guest-accent: #0f766e; --guest-deep: color-mix(in srgb, var(--guest-accent) 82%, #000); --guest-tint: color-mix(in srgb, var(--guest-accent) 14%, #fff); --guest-ink: #1c2733; --guest-muted: #51606d; --guest-line: #dfe6ea; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; max-width: 480px; min-height: 100dvh; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); background: #f4f6f7; color: var(--guest-ink); font: 15px/1.45 var(--default-font-family, "Space Grotesk"), system-ui, sans-serif; }
+.invoice-link__brand { color: var(--guest-deep); font-size: 16px; }
+.invoice-link h1 { margin: 0 0 6px; color: inherit; font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+.invoice-link p { margin: 0; color: var(--guest-muted); font-size: 16px; }
+.invoice-link a { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid #b9c7cc; border-radius: 14px; background: #fff; color: var(--guest-ink); font-weight: 600; text-decoration: none; }
+.invoice-link a.is-main { min-height: 54px; border: 0; border-radius: 16px; background: var(--guest-accent); color: #fff; font-size: 17px; }
+.invoice-link a:focus-visible { outline: 3px solid var(--guest-accent); outline-offset: 2px; }

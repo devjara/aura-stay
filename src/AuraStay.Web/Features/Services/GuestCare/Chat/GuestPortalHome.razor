@@ -50,6 +50,17 @@
                 }
             </section>
         }
+        @if (Invoice is { } invoice)
+        {
+            @if (invoice.Sent is { } sent)
+            {
+                <section class="home-invoice is-sent" aria-label="Tu factura"><div><h2>Tu factura está en camino</h2><p>Recepción ya tiene tus datos. Te llega a @sent.Email al cerrar tu cuenta.</p></div><button type="button" @onclick="OnInvoice">Ver o corregir mis datos</button></section>
+            }
+            else
+            {
+                <section class="home-invoice" aria-label="Factura"><div class="home-invoice-top"><div><h2>¿Necesitas factura?</h2><p>Deja tus datos ahora y recepción la prepara al cerrar tu cuenta.</p></div><svg aria-hidden="true" width="58" height="66" viewBox="0 0 58 66"><path d="M6 4h34l12 12v46l-7-4-7 4-7-4-7 4-7-4-11 4z" fill="#fff" /><path d="M40 4v12h12z" fill="#e8c98a" /><path d="M15 24h28M15 33h28M15 42h16" stroke="#c99a45" stroke-width="4" stroke-linecap="round" /></svg></div><button type="button" class="is-main" @onclick="OnInvoice">Necesito factura</button></section>
+            }
+        }
         @if (Brand.Settings.WifiName is { Length: > 0 } wifi)
         {
             <section class="home-card home-wifi" aria-label="Wi-Fi">
@@ -89,6 +100,8 @@
     [Parameter] public IReadOnlyList<PortalTable> Tables { get; set; } = [];
     [Parameter] public EventCallback<PortalVenue> OnBook { get; set; }
     [Parameter] public EventCallback<PortalTable> OnTable { get; set; }
+    [Parameter] public AuraStay.Web.Features.Invoicing.Requests.Models.StayInvoice? Invoice { get; set; }
+    [Parameter] public EventCallback OnInvoice { get; set; }
     [Parameter] public bool Copied { get; set; }
     [Parameter] public EventCallback OnSignOut { get; set; }
     [Parameter] public EventCallback OnCopyKey { get; set; }

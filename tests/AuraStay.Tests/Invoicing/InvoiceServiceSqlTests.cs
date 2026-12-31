@@ -25,7 +25,7 @@ namespace AuraStay.Tests.Invoicing;
 /// De una cuenta pagada a su factura de prueba, contra SQL Server.
 /// </summary>
 [Collection(SqlCollection.Name)]
-public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLifetime
+public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLifetime
 {
     private static readonly InvoiceCustomer Abroad = new() { Residence = "BR", TaxId = "X1234567", Name = "Huésped de Brasil" };
 
@@ -47,6 +47,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteUpdateAsync(s => s.SetProperty(i => i.OriginalInvoiceId, i => i.Type == InvoiceType.CreditNote ? i.OriginalInvoiceId : null));
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property && i.Type == InvoiceType.CreditNote).ExecuteDeleteAsync();
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
+        await db.InvoiceCustomerData.IgnoreQueryFilters().Where(r => r.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking && p.RefundsPaymentId != null).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking || _paid.Contains(p.Id)).ExecuteDeleteAsync();
         await db.InvoiceAddendas.IgnoreQueryFilters().Where(a => a.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
@@ -522,6 +523,54 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.PrepareGlobalAsync(new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Day, default, [], 0m)));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections(signedIn: false).CancelAsync(draft.Command, CancelReason.Duplicate));
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await Billing(signedIn: false).SaveAsync(await Billing().GetAsync()));
+    }
+
+    /// <summary>
+    /// Quien ya tiene factura no vuelve a dictar sus datos, y nadie ve los de otra persona aunque compartan el correo.
+    /// </summary>
+    [Fact]
+    public async Task A_returning_guest_brings_the_data_of_the_last_invoice()
+    {
+        var company = new InvoiceCustomer { Kind = PartyKind.Company, Residence = "MX", TaxId = "URE180429TM6", Name = "Universidad Ejemplo", Regime = "601", Use = "G03", PostalCode = "86991" };
+        var (laura, other, mail) = (Guid.CreateVersion7(), Guid.CreateVersion7(), $"{Guid.NewGuid():N}@example.com");
+        var second = (await TestStays.CheckedInAsync(database, BookingStatus.CheckedOut)).Id;
+        await using var db = database.CreateContext();
+        db.Guests.AddRange(Guest(laura, "Laura"), Guest(other, "Marco"));
+        await db.SaveChangesAsync();
+        await ChangeStayAsync(b => b.GuestId = laura);
+        await ChangeStayAsync(b => (b.GuestId, b.PaidAmount) = (laura, b.TotalAmount), second);
+
+        try
+        {
+            async Task<InvoiceAccount> SecondAsync() => (await Service().BoardAsync()).Accounts.Single(a => a.Id == second);
+            Assert.Equal((mail, null), ((await SecondAsync()).Email, (await SecondAsync()).Past));
+
+            var generic = await Service().PrepareAsync(await DraftAsync() with { Customer = new InvoiceCustomer { Residence = "MX" } });
+            Assert.Null((await SecondAsync()).Past);
+            await Service().DiscardAsync(generic.Id);
+
+            var saved = await Service().PrepareAsync(await DraftAsync() with { Customer = company });
+            var past = (await SecondAsync()).Past!.Customer;
+            Assert.Equal((PartyKind.Company, "MX", "URE180429TM6", "UNIVERSIDAD EJEMPLO", "601", "G03", "86991"),
+                (past.Kind, past.Residence, past.TaxId, past.Name, past.Regime, past.Use, past.PostalCode));
+
+            await ChangeStayAsync(b => b.GuestId = other, second);
+            Assert.Null((await SecondAsync()).Past);
+
+            await ChangeStayAsync(b => b.GuestId = laura, second);
+            await Service().DiscardAsync(saved.Id);
+            Assert.Null((await SecondAsync()).Past);
+
+            await Service().PrepareAsync(await DraftAsync());
+            Assert.Equal(("BR", "X1234567"), ((await SecondAsync()).Past!.Customer.Residence, (await SecondAsync()).Past!.Customer.TaxId));
+        }
+        finally
+        {
+            await db.Bookings.IgnoreQueryFilters().Where(b => b.GuestId == laura || b.GuestId == other).ExecuteUpdateAsync(s => s.SetProperty(b => b.GuestId, (Guid?)null));
+            await db.Guests.IgnoreQueryFilters().Where(g => g.Id == laura || g.Id == other).ExecuteDeleteAsync();
+        }
+
+        E.Guest Guest(Guid id, string name) => new() { Id = id, PropertyId = SeedIds.Property, FirstName = name, LastName = "Soto", Email = mail, CreatedAtUtc = DateTime.UtcNow };
     }
 
     private async Task<InvoiceDraft> DraftAsync()

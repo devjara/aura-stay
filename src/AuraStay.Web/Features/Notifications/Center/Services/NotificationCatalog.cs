@@ -20,7 +20,7 @@ public sealed record EventDefinition(
     string SampleJson);
 
 /// <summary>
-/// Los veintisiete eventos que puede emitir AuraStay.
+/// Los veintiocho eventos que puede emitir AuraStay.
 /// </summary>
 public static class NotificationCatalog
 {
@@ -31,6 +31,7 @@ public static class NotificationCatalog
         Define("booking.cancelled", "Reserva cancelada", "Hospitality & Pagos", "Reservas", "/hospitality/bookings", "AUR-2026-0091", true, false, true, new { bookingCode = "AUR-2026-0091", guestName = "Diego Herrera", unit = "Habitación 204", arrivalDate = "2026-12-10", departureDate = "2026-12-12", status = "cancelled", total = 3600, currency = "MXN" }),
         Define("payment.received", "Pago recibido", "Hospitality & Pagos", "Pagos", "/operation/payments", "AUR-2026-0087", true, false, true, new { bookingCode = "AUR-2026-0087", guestName = "Camila Toledo", unit = "Suite Aura", amount = 4500, currency = "MXN", method = "transfer", balance = 4500 }),
         Define("payment.refunded", "Reembolso registrado", "Hospitality & Pagos", "Pagos", "/operation/payments", "AUR-2026-0091", false, false, false, new { bookingCode = "AUR-2026-0091", guestName = "Diego Herrera", unit = "Habitación 204", amount = 1200, currency = "MXN", method = "transfer", balance = 0 }),
+        Define(AuraStay.Web.Features.Invoicing.Requests.Services.CustomerDataService.ReceivedEvent, "Datos para factura recibidos", "Hospitality & Pagos", "Facturas", "/invoicing/invoices", "Factura", true, false, false, new { place = "Cabaña Dunas", origin = "portal" }),
         Define("ical.sync_error", "Error de sincronización iCal", "Operación & iCal", "Sincronización iCal", "/operation/ical-sync", "ICAL-0042", true, true, true, new { feedId = "ICAL-0042", provider = "Booking", unit = "Suite Aura", error = "upstream_timeout" }, AlertPriority.Critical),
         Define("ical.sync_completed", "Sincronización iCal completada", "Operación & iCal", "Sincronización iCal", "/operation/ical-sync", "ICAL-0041", false, false, false, new { feedId = "ICAL-0041", unit = "Villa Palma", importedEvents = 3 }),
         Define("ops.unit_ready", "Unidad lista para recibir huéspedes", "Operación & iCal", "Reservas", "/hospitality/units", "UNIT-0204", true, false, true, new { unitCode = "UNIT-0204", unit = "Habitación 204", status = "ready" }, AlertPriority.Informational),

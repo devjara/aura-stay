@@ -144,6 +144,7 @@ public partial class GuestPortal
     private async Task OpenAsync(PortalSession session)
     {
         CloseTableForm();
+        _invoiceOpen = false;
         _session = session; _tab = PortalTab.Home; _unread = _copied = false;
         _subscription?.Dispose();
         _subscription = Portal.Subscribe(session, change => InvokeAsync(async () =>
@@ -155,6 +156,7 @@ public partial class GuestPortal
         _catalog = await Orders.GetCatalogAsync(session.PropertyId);
         _venues = [.. (await Menus.VenuesAsync(session.PropertyId, _lifetime.Token)).Select(v => new PortalVenue(v.Id, v.Name, VenueHours.Today(v, Today.DayOfWeek), PortalTableRules.TakesTables(v)))];
         if (Categories.All(c => c.Id != _category)) PickCategory(Categories.FirstOrDefault()?.Id ?? Guid.Empty);
+        await LoadInvoiceAsync(session);
         await ReloadCoreAsync();
     }
     private async Task ReloadAsync()
@@ -302,7 +304,7 @@ public partial class GuestPortal
     private async Task CloseAsync(string? reason)
     {
         _subscription?.Dispose(); _subscription = null; _expiry?.Cancel();
-        _session = null; _stay = null; _messages = []; _orders = []; _catalog = []; _venues = []; _tables = [];
+        _session = null; _stay = null; _messages = []; _orders = []; _catalog = []; _venues = []; _tables = []; _invoice = null; _invoiceOpen = false;
         CloseTableForm();
         _cart.Clear(); _quickIds.Clear(); _text = _pin = ""; _pendingId = _orderCommand = null;
         _phonesOpen = _orderOpen = _unread = false; _notice = reason; _error = null;

@@ -579,5 +579,11 @@ public enum EventInvoicing
     Never
 }
 
+/// <summary>Por dónde se le mandó a un cliente el enlace para sus datos fiscales.</summary>
+public enum InvoiceLinkChannel { WhatsApp, Email, Copied }
+
+/// <summary>Desde dónde mandó el cliente sus datos fiscales.</summary>
+public enum InvoiceDataOrigin { Portal, Link }
+
 /// <summary>Cada cuánto se junta la factura global.</summary>
 public enum InvoicePeriod { Day, Week, Month }

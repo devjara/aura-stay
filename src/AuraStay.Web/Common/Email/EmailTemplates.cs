@@ -27,6 +27,7 @@ public static class EmailTemplates
 {
     public const string StaffInvitationKind = "staff.invitation";
     public const string PasswordResetKind = "auth.password_reset";
+    public const string InvoiceDataKind = "invoicing.customer_data";
 
     /// <summary>Escapa el marcado y deja los acentos y la eñe tal cual.</summary>
     private static readonly HtmlEncoder Html = HtmlEncoder.Create(UnicodeRanges.All);
@@ -61,6 +62,20 @@ public static class EmailTemplates
         ],
         action: ("Elegir contraseña nueva", link),
         note: $"El enlace sirve una sola vez y caduca en {Hours(LinkLifetime)} horas. Si no lo pediste, ignora este correo: tu contraseña sigue igual.");
+
+    /// <summary>El enlace para que un cliente escriba los datos de su factura.</summary>
+    public static EmailContent InvoiceData(EmailBrand brand, string personName, string place, string link, DateOnly lastDay) => Build(
+        brand,
+        subject: $"Tus datos para la factura de {brand.PropertyName}",
+        preheader: "Escríbelos desde tu celular, sin cuenta ni contraseña.",
+        heading: Greeting(personName),
+        paragraphs:
+        [
+            $"Para preparar la factura de {place} necesitamos tus datos fiscales.",
+            "Escríbelos con el botón: no necesitas cuenta ni contraseña. Ten a la mano tu Constancia de Situación Fiscal."
+        ],
+        action: ("Escribir mis datos", link),
+        note: $"El enlace sirve hasta el {lastDay.ToString("d 'de' MMMM", System.Globalization.CultureInfo.GetCultureInfo("es-MX"))} o hasta que salga tu factura. Si no la pediste, ignora este correo.");
 
     /// <summary>
     /// Un aviso del panel por correo para quien, por su perfil, ve el módulo del tema. Sin enlace si la instalación no tiene dirección pública.

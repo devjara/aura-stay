@@ -1,5 +1,6 @@
 using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Features.Invoicing.Requests.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
 
 namespace AuraStay.Web.Features.Invoicing.Invoices.Models;
@@ -20,6 +21,9 @@ public sealed record InvoiceReceipt(PaymentProvider Provider, DateTime PaidAt, d
     };
 }
 
+/// <summary>Los datos de la última factura de un cliente, y de qué día es.</summary>
+public sealed record PastCustomer(InvoiceCustomer Customer, DateTime On);
+
 /// <summary>Una cuenta cerrada y pagada que todavía no tiene factura.</summary>
 public sealed record InvoiceAccount(InvoiceSource Source, Guid Id, string Name, string Label, DateOnly ClosedOn, string Currency,
     IReadOnlyList<InvoiceCharge> Charges)
@@ -28,6 +32,24 @@ public sealed record InvoiceAccount(InvoiceSource Source, Guid Id, string Name, 
     public Guid? InquiryId { get; init; }
 
     public IReadOnlyList<InvoiceReceipt> Receipts { get; init; } = [];
+
+    /// <summary>El correo del cliente. Vacío si no lo dejó.</summary>
+    public string Email { get; init; } = "";
+
+    /// <summary>Con qué datos se le facturó la última vez.</summary>
+    public PastCustomer? Past { get; init; }
+
+    /// <summary>Los dígitos para escribirle por WhatsApp. Vacío si no dejó un número completo.</summary>
+    public string WhatsApp { get; init; } = "";
+
+    /// <summary>La cabaña, el restaurante o el evento, sin el código de la cuenta.</summary>
+    public string Place { get; init; } = "";
+
+    /// <summary>El día de llegada, si es una estancia.</summary>
+    public DateOnly? StartsOn { get; init; }
+
+    /// <summary>Los datos que mandó el cliente, o el enlace con que se le pidieron.</summary>
+    public DataRequest? Request { get; init; }
 
     public InvoiceRef Ref => new(Source, Id);
 
@@ -91,11 +113,15 @@ public sealed record InvoiceBoard(BillingProfile Billing, IReadOnlyList<InvoiceA
     public InvoiceBoard Between(DateOnly from, DateOnly to) => this with
     {
         Accounts = [.. Accounts.Where(a => a.ClosedOn >= from && a.ClosedOn <= to)],
+        Guests = [.. Guests.Where(g => g.CheckOut >= from && DateOnly.FromDateTime(g.Received.On) <= to)],
         Invoices = [.. Invoices.Where(i => DateOnly.FromDateTime(i.CreatedAt) is var day && day >= from && day <= to)]
     };
 
     /// <summary>Las empresas que piden datos suyos.</summary>
     public IReadOnlyList<Addenda> Addendas { get; init; } = [];
+
+    /// <summary>Quienes ya mandaron sus datos y todavía no se pueden facturar.</summary>
+    public IReadOnlyList<WaitingGuest> Guests { get; init; } = [];
 
     public IEnumerable<InvoiceView> Prepared => Invoices.Where(i => i.Status == InvoiceStatus.Prepared);
 

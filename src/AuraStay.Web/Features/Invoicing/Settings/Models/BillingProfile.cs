@@ -10,6 +10,9 @@ public sealed record BillingSeal(string TaxId, string Serial, DateTime ExpiresAt
 /// <summary>Los datos fiscales del negocio, con las tasas que tiene hoy en Propiedad.</summary>
 public sealed record BillingProfile(string Country, string TaxId, string Name, string Regime, string PostalCode, InvoiceRates Rates)
 {
+    /// <summary>El nombre con que los clientes conocen el negocio, no su razón social.</summary>
+    public string PropertyName { get; init; } = "";
+
     /// <summary>El impuesto de hospedaje ya va dentro del precio, así que las reservas no lo guardan aparte.</summary>
     public bool LodgingTaxIncluded { get; init; }
 

@@ -608,6 +608,8 @@ Migración `InvoiceLineTaxes`: `core.InvoiceLineTaxes` guarda los impuestos de c
 
 Migración `InvoicePayment`: `Invoices.PaymentForm` y `PaymentMethod` guardan las claves oficiales de cómo se pagó, vacías en las anteriores, y `PaymentCard` (`credit` o `debit`) lo que se contestó sobre la tarjeta.
 
+Migración `InvoiceCustomerData`: `core.InvoiceCustomerData` guarda los datos fiscales que mandó un cliente y el enlace con que se le pidieron, una fila por cuenta (`BookingId`, `TableCheckId`, `InquiryId` o `PaymentId`, `CK_InvoiceCustomerData_Owner`). `LinkToken` es único y distingue mayúsculas; `LinkChannel`: `whatsapp`, `email` o `copied`; `Origin`: `portal` o `link`. `ReceivedAtUtc` vacío significa que se siguen esperando.
+
 La migración `LodgingTax` añade `Properties.LodgingTaxMode` (`none`, `included`, `added`), `Properties.LodgingTaxPercent` y `Bookings.LodgingTaxAmount`.
 
 ### `core.IcalFeeds` *(Sincronización OTAs)*

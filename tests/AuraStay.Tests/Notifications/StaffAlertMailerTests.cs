@@ -32,6 +32,7 @@ public sealed class StaffEmailRulesTests
     [Theory]
     [InlineData("booking.confirmed", ModuleAccess.Bookings)]
     [InlineData("payment.received", ModuleAccess.Payments)]
+    [InlineData("invoicing.customer_data", ModuleAccess.Payments)]
     [InlineData("ical.sync_error", ModuleAccess.Ical)]
     [InlineData("events.private_inquiry_created", ModuleAccess.Events)]
     [InlineData("restaurant.reservation_created", ModuleAccess.Restaurant)]

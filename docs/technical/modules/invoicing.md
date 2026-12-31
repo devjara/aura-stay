@@ -222,6 +222,16 @@ Facturación no tiene estilos propios para lo que ya existe en el sistema; lo pi
 - **Avisos:** `alert alert-light border` y `alert alert-warning`.
 - **Opciones para elegir:** `category-pill`. **Día, Semana y Mes:** `AppTabs`.
 
+### `PastCustomers`: datos del huésped al facturar
+
+Lo pidió el usuario el 31 de diciembre de 2026. Al abrir una cuenta sale el correo del cliente y, si ya se le facturó, el formulario lleno con los datos de su última factura vigente. «Escribir otros» lo vacía.
+
+- **Exige el mismo correo y el mismo nombre.** Recepción puede usar el correo del negocio para varias personas, y a ninguna debe salirle el RFC de otra.
+- **No cuentan** las de Público en general, las descartadas, las canceladas ni las de otro país.
+- **Los datos extra de la empresa no se copian:** una orden de compra cambia en cada factura.
+- **La nacionalidad no elige el país:** lo que cuenta es dónde vive.
+- El correo todavía no se guarda en la factura; llega con el enlace del cliente.
+
 ### Fechas que se consultan
 
 `InvoiceFilterBar` es la barra de filtros de Reservas y Pagos: buscador, qué mostrar, Desde y Hasta. Abre en los últimos 30 días y llega a 120 contando hoy. No lleva botones de periodo: el usuario los quitó el 31 de diciembre de 2026 porque el calendario ya hace lo mismo.
@@ -303,16 +313,34 @@ Lista del usuario revisada el 31 de diciembre de 2026 contra la Resolución Misc
    - Forma y método de pago. **Hecho:** ver `MexicoPayments`.
    - Cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
    - La pestaña única.
-   - El **enlace para que el cliente llene sus datos de facturación**.
+   - El **enlace para que el cliente llene sus datos de facturación**. **Hecho,** también en el portal: ver «Enlace de datos del cliente».
 3. **XML, sellado y validación local.**
 4. **PAC, cancelaciones reales y pruebas.**
 5. **OTAs, autofacturación y división de cuentas.**
 
 ### Enlace de datos del cliente
 
-Lo pidió el usuario el 31 de diciembre de 2026. El hotel manda un enlace de su cuenta y el huésped o su empresa escribe RFC, nombre, régimen, uso del CFDI, código postal y correo, sin sesión y sin que recepción los teclee. Usa las mismas reglas del país que la pantalla de Facturar.
+Lo pidió el usuario el 31 de diciembre de 2026. **Hecho:** slice `Features/Invoicing/Requests`. El huésped escribe sus datos desde el portal, o cualquier cliente desde un enlace, con el mismo formulario (`InvoiceDataForm`) y las reglas del país. No es la autofacturación del paso 5: **el hotel revisa y factura**.
 
-No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y **el hotel revisa y factura**. Hacerlo antes deja lista la mitad de aquella. Aprobado en la maqueta: un enlace por cuenta que no se puede adivinar, que vence al facturar o al terminar el mes de la salida y que solo enseña fechas, cabaña y total.
+**Tabla.** `core.InvoiceCustomerData`, una fila por cuenta: guarda el enlace, una foto de la cuenta (lugar, fechas, total) y lo que mandó el cliente. No se llama `InvoiceRequest` porque ese nombre ya es de la DLL.
+
+**El enlace.** 32 bytes al azar. La columna usa la intercalación `Latin1_General_BIN2`: con la de la base, dos enlaces que solo cambian en mayúsculas serían el mismo. Vence al salir la factura o al terminar el mes de la salida, y si ese mes ya pasó, el mes en curso. **Nunca dura menos de tres días:** quien sale el 31 recibiría un enlace vencido. Al descartar la factura vuelve a servir.
+
+**Lo que no enseña.** Un enlace puede reenviarse. Al reabrirlo solo dice que ya hay datos; corregir empieza en blanco. Vencido, no dice de qué cuenta era. En el portal sí salen el nombre y las tres últimas letras del identificador, porque pide el PIN; el PIN es de toda la cabaña.
+
+**Usar los de la última factura.** El navegador nunca recibe el identificador completo: manda la elección y el servidor copia los datos.
+
+**El uso del CFDI no se pregunta.** AuraStay toma el primero de `UsesFor(régimen)`, y recepción puede cambiarlo.
+
+**Sin identificador no se guarda.** En el panel, una persona sin RFC sale a «Público en general». Quien pide factura la quiere a su nombre.
+
+**Sin sesión del panel.** `CustomerDataService` no tiene propiedad en sesión: consulta con `IgnoreQueryFilters()` y la propiedad escrita en cada consulta. `OfStayAsync` y `SendForStayAsync` son internos porque confían en que `PortalInvoiceService` ya comprobó la sesión del huésped.
+
+**WhatsApp.** El token se crea antes del clic para que el botón sea un enlace normal; abrir la ventana después de guardar lo bloquearía el navegador. Sin teléfono, WhatsApp deja elegir el contacto.
+
+**El aviso** `invoicing.customer_data` sale la primera vez que llegan los datos, no en cada corrección, y no lleva el identificador.
+
+**En Facturas.** `WaitingGuest` es quien ya mandó sus datos y sigue hospedado, o debe: se ve, pero no se factura. Con datos recibidos, el formulario abre lleno y tienen prioridad sobre los de la última factura.
 
 ### Reglas que mandan
 

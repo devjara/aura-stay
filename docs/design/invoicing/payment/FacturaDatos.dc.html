@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Primera vez: su nombre y correo ya salen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f4f6f7}
+a{color:#0f766e}a:hover{color:#0b5f58}
+button,input,select{font-family:inherit}
+.card{padding:16px 18px;border-radius:20px;background:#fff}
+.card h2{margin:0;font-size:18px;font-weight:700}
+.mut{color:#51606d;font-size:14px;line-height:1.45;margin:0}
+.pri{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border:0;border-radius:16px;background:#0f766e;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+.pri:hover{background:#0b5f58}.pri:disabled{background:#cfd8dc;color:#46545f;cursor:default}
+.sec{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border:1px solid #b9c7cc;border-radius:14px;background:#fff;color:#1c2733;font-size:15px;font-weight:600;cursor:pointer}
+.sec:hover{background:#eef3f4}
+.in{font-size:16px;min-height:50px;box-sizing:border-box;width:100%;border:1px solid #b9c7cc;border-radius:14px;padding:8px 14px;background:#fff;color:#1c2733;font-weight:400}
+label{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600}
+.hint{font-size:13px;font-weight:400;color:#51606d}
+.ln{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.sep{border-top:1px solid #dfe6ea;padding-top:12px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: 'Space Grotesk', system-ui, sans-serif; color: #1c2733; width: 390px; min-height: 1020px; box-sizing: border-box; background: #f4f6f7; display: flex; flex-direction: column">
+<sc-if value="{{isHome}}" hint-placeholder-val="{{true}}"><section style="display: flex; flex-direction: column">
+<header style="padding: 18px 20px 0; border-radius: 0 0 28px 28px; background: #dcebea; overflow: hidden"><div class="ln"><strong style="color: #0c605a">Cabañas El Mirador</strong><button type="button" style="min-height: 44px; border: 0; background: transparent; color: #0c605a; font-size: 15px; font-weight: 600">Salir</button></div><h1 style="margin: 8px 0 0; font-size: 30px; letter-spacing: -.02em">Hola, Laura</h1><p style="margin: 6px 0 0; font-size: 16px">Estás en Cabaña Dunas</p><img src="/_blob/0f915a79612ac804367092d84e9b9d91" alt="" style="display: block; width: 230px; height: 150px; object-fit: contain; margin: 4px auto -10px; mix-blend-mode: multiply"></header>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 20px">
+<div class="card"><div class="ln"><h2>Sales el domingo</h2><strong>12:00</strong></div><div aria-hidden="true" style="display: flex; gap: 6px; margin: 12px 0 8px"><i style="flex: 1; height: 8px; border-radius: 8px; background: #0f766e"></i><i style="flex: 1; height: 8px; border-radius: 8px; background: #0f766e"></i><i style="flex: 1; height: 8px; border-radius: 8px; background: #d5dee2"></i></div><p class="mut">Noche 2 de 3</p></div>
+<sc-if value="{{pending}}" hint-placeholder-val="{{true}}"><div class="card" style="background: #fbebcb; color: #6d4300; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><div><h2>¿Necesitas factura?</h2><p style="margin: 5px 0 0; font-size: 15px; line-height: 1.45">Deja tus datos ahora y recepción la prepara al cerrar tu cuenta.</p></div><svg aria-hidden="true" width="58" height="66" viewBox="0 0 58 66" style="flex: none"><path d="M6 4h34l12 12v46l-7-4-7 4-7-4-7 4-7-4-11 4z" fill="#fff"></path><path d="M40 4v12h12z" fill="#e8c98a"></path><path d="M15 24h28M15 33h28M15 42h16" stroke="#c99a45" stroke-width="4" stroke-linecap="round"></path></svg></div><button type="button" class="pri" onClick="{{ask}}">Necesito factura</button></div></sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{false}}"><div class="card" style="background: #dfeedd; color: #2c5a34; display: flex; flex-direction: column; gap: 12px"><div><h2>Tu factura está en camino</h2><p style="margin: 5px 0 0; font-size: 15px; line-height: 1.45">Recepción ya tiene tus datos. Te llega a {{mail}} al cerrar tu cuenta.</p></div><button type="button" class="sec" style="border-color: transparent" onClick="{{ask}}">Ver o corregir mis datos</button></div></sc-if>
+<div class="card" style="background: #e3edf8; display: flex; align-items: center; justify-content: space-between; gap: 12px"><div><p class="mut" style="color: #3b5068">Wi-Fi · Mirador</p><strong style="font-size: 20px">cabana2027</strong></div><button type="button" class="sec" style="border-color: transparent; color: #234a77">Copiar clave</button></div>
+</div></section></sc-if>
+<sc-if value="{{isForm}}" hint-placeholder-val="{{false}}"><main style="padding: 14px 20px 24px; display: flex; flex-direction: column; gap: 18px"><button type="button" onClick="{{home}}" style="align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; color: #0c605a; font-size: 16px; font-weight: 600; cursor: pointer">Volver</button><div><h1 style="margin: 0 0 6px; font-size: 26px; letter-spacing: -.02em">Datos para tu factura</h1><p class="mut" style="font-size: 15px">Cabaña Dunas, del 11 al 14 de febrero</p></div>
+<sc-if value="{{known}}" hint-placeholder-val="{{false}}"><section style="display: flex; flex-direction: column; gap: 18px"><div class="card" style="display: flex; flex-direction: column; gap: 14px"><div><p class="mut">La última vez facturaste a</p><h2 style="margin-top: 4px">Universidad Ejemplo</h2><p class="mut" style="margin-top: 4px">RFC terminado en TM6</p></div><button type="button" class="pri" onClick="{{send}}">Usar estos datos</button><button type="button" class="sec" onClick="{{other}}">Escribir otros</button></div><p class="mut">La mandamos a laura@ejemplo.mx, el correo de tu reserva. Para cambiarlo, elige «Escribir otros».</p></section></sc-if>
+<sc-if value="{{typing}}" hint-placeholder-val="{{true}}"><section style="display: flex; flex-direction: column; gap: 18px"><div role="group" aria-label="A nombre de quién" style="display: flex; gap: 8px"><sc-for list="{{kinds}}" as="k" hint-placeholder-count="3"><button type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="flex: 1 1 0; min-height: 48px; border: 1px solid {{k.line}}; border-radius: 14px; background: {{k.bg}}; color: {{k.ink}}; font-size: 15px; font-weight: 600; cursor: pointer">{{k.label}}</button></sc-for></div>
+<sc-if value="{{abroad}}" hint-placeholder-val="{{false}}"><label>País donde vives<select class="in" value="{{country}}" onChange="{{setCountry}}"><option value="">Elige tu país</option><option>Argentina</option><option>Brasil</option><option>Colombia</option><option>España</option><option>Estados Unidos</option></select></label></sc-if>
+<label>{{idLabel}}<input class="in" value="{{id}}" onChange="{{setId}}" autocomplete="off"><span class="hint" role="status">{{idHelp}}</span></label>
+<label>{{nameLabel}}<input class="in" value="{{name}}" onChange="{{setName}}" autocomplete="off"><span class="hint">{{nameHelp}}</span></label>
+<sc-if value="{{local}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-direction: column; gap: 18px"><label>Régimen fiscal<select class="in"><sc-for list="{{regimes}}" as="o" hint-placeholder-count="3"><option>{{o}}</option></sc-for></select></label><label>Código postal<input class="in" value="{{cp}}" onChange="{{setCp}}" inputmode="numeric" maxlength="5"><span class="hint">El de tu Constancia de Situación Fiscal</span></label></div></sc-if>
+<label>Correo para recibirla<input class="in" type="email" value="{{mail}}" onChange="{{setMail}}"><span class="hint">{{mailHelp}}</span></label>
+<button type="button" class="pri" disabled="{{blocked}}" onClick="{{send}}">Enviar mis datos</button><p class="mut">Solo los usa Cabañas El Mirador para tus facturas.</p></section></sc-if></main></sc-if>
+<sc-if value="{{isSent}}" hint-placeholder-val="{{false}}"><main style="padding: 34px 20px 24px; display: flex; flex-direction: column; gap: 18px"><svg aria-hidden="true" width="68" height="68" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#cfe3cd"></circle><path d="M19 33l9 9 18-20" fill="none" stroke="#2c5a34" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path></svg><div><h1 style="margin: 0 0 6px; font-size: 26px; letter-spacing: -.02em">Ya tenemos tus datos</h1><p class="mut" style="font-size: 16px">Recepción los revisa y te manda la factura al cerrar tu cuenta.</p></div><div class="card" style="display: flex; flex-direction: column; gap: 12px"><div class="ln"><span class="mut">A nombre de</span><strong style="text-align: right">{{who}}</strong></div><div class="ln sep"><span class="mut">{{idLabel}}</span><strong>{{idShown}}</strong></div><div class="ln sep"><span class="mut">Correo</span><strong style="text-align: right; overflow-wrap: anywhere">{{mail}}</strong></div></div><button type="button" class="pri" onClick="{{home}}">Volver a Inicio</button><button type="button" class="sec" onClick="{{other}}">Corregir mis datos</button><p class="mut">Puedes corregirlos hasta que salga la factura.</p></main></sc-if>
+<nav aria-label="Portal del huésped" style="margin-top: auto; border-top: 1px solid #dfe6ea; background: #fff; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 10px 12px"><button type="button" onClick="{{home}}" aria-current="page" style="min-height: 58px; border: 0; border-radius: 16px; background: #dcebea; color: #0c605a; font-size: 14px; font-weight: 600">Inicio</button><button type="button" style="min-height: 58px; border: 0; border-radius: 16px; background: transparent; color: #51606d; font-size: 14px; font-weight: 600">Pedir</button><button type="button" style="min-height: 58px; border: 0; border-radius: 16px; background: transparent; color: #51606d; font-size: 14px; font-weight: 600">Recepción</button></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1020}}'>
+const START = [{ id: '', name: 'Laura Soto', cp: '' }, { id: '', name: '', cp: '' }, { id: '', name: 'Laura Soto', cp: '' }];
+const REG = [['605 · Sueldos y salarios', '612 · Actividad empresarial', '626 · RESICO'], ['601 · General de Ley', '603 · Sin fines de lucro', '626 · RESICO'], []];
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { view: 'home', kind: 0, known: false, done: false, used: false, mail: 'laura@ejemplo.mx', country: '', ...START[0], ...{"view":"form"} }; }
+renderVals() {
+const s = this.state, abroad = s.kind === 2, len = s.kind ? 12 : 13, clean = s.id.toUpperCase().replace(/[^A-Z0-9Ñ&]/g, '');
+const idOk = abroad ? clean.length > 4 : clean.length === len && /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(clean);
+const on = key => e => this.setState({ [key]: e.target.value }), ok = idOk && s.name.trim() && /.+@.+\..+/.test(s.mail) && (abroad ? !!s.country : /^\d{5}$/.test(s.cp));
+return {
+isHome: s.view === 'home', isForm: s.view === 'form', isSent: s.view === 'sent', isExpired: s.view === 'expired', mailHelp: s.link ? 'Ahí te llega la factura' : 'Es el de tu reserva; puedes cambiarlo', pending: !s.done, done: s.done, known: s.known, typing: !s.known, abroad, local: !abroad,
+home: () => this.setState({ view: 'home' }), ask: () => this.setState({ view: 'form' }), other: () => this.setState({ view: 'form', known: false, used: false }),
+send: () => this.setState({ view: 'sent', done: true, used: s.known }),
+kinds: ['Persona', 'Empresa', 'Vivo fuera'].map((label, i) => ({ label, on: s.kind === i ? 'true' : 'false', bg: s.kind === i ? '#dcebea' : '#ffffff', line: s.kind === i ? '#0f766e' : '#b9c7cc', ink: s.kind === i ? '#0c605a' : '#1c2733', pick: () => this.setState({ kind: i, ...START[i], ...(s.link ? { name: '' } : {}) }) })),
+idLabel: abroad ? 'Pasaporte' : 'RFC', nameLabel: s.kind === 1 ? 'Razón social, sin S.A. de C.V.' : 'Nombre completo', nameHelp: s.kind === 1 ? 'Como aparece en su constancia' : s.link ? 'Como aparece en tu constancia' : 'Lo tomamos de tu reserva; revísalo',
+idHelp: idOk ? 'Está bien escrito' : clean ? 'Revísalo, no parece completo' : abroad ? 'Como aparece en tu documento' : len + ' letras y números',
+id: s.id, name: s.name, cp: s.cp, mail: s.mail, country: s.country, regimes: REG[s.kind], setId: on('id'), setName: on('name'), setCp: on('cp'), setMail: on('mail'), setCountry: on('country'), blocked: !ok,
+who: s.used ? 'Universidad Ejemplo' : s.name, idShown: s.used ? 'Terminado en TM6' : clean
+};
+}
+}
+</script>
+</body>
+</html>
