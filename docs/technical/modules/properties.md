@@ -384,3 +384,13 @@ En `Assert.Equal(AppliedFields.Partial, AppliedFields.CurrencyState);`:
 
 La moneda viaja en el modelo de la reserva pero no cambia el
 formato, que sigue fijado a es-MX en Money.Culture.
+
+## Impuesto de hospedaje · 30 de diciembre de 2026
+
+Lo decide cada negocio, porque depende de su país y su estado. `Property.LodgingTaxMode` y `LodgingTaxPercent`:
+
+- **No lo cobro** (`none`): porcentaje 0.
+- **Ya va dentro del precio** (`included`): el huésped paga lo mismo; se separa en la factura.
+- **Se suma al precio** (`added`): aparece como línea propia en la cotización, la reserva y el simulador.
+
+Es un porcentaje. Un cobro fijo por noche o por persona, como el de algunos municipios, no está hecho. Los eventos privados tampoco lo suman: llevan un solo impuesto que se escribe en cada uno. Migración `LodgingTax`, que deja a todos en «No lo cobro».

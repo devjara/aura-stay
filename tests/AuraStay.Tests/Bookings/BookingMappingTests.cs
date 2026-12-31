@@ -171,14 +171,12 @@ public class BookingMappingTests
         var row = CreateBookingRow(nights: 3, ratePerNight: 1_000m, taxRate: 0.16m);
 
         row.TaxAmount = 100m;
-        row.TotalAmount = row.SubtotalAmount + 100m;
 
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
         var diff = BookingMapping.Reconcile(model, row);
 
         Assert.NotNull(diff);
-        Assert.Contains("impuesto", diff);
-        Assert.Contains("total", diff);
+        Assert.StartsWith("total", diff);
     }
 
     /// <summary>
@@ -403,6 +401,23 @@ public class BookingMappingTests
         Assert.Equal(last, l);
     }
 
+
+    /// <summary>
+    /// Subir el impuesto del negocio no toca lo que ya se reservó, ni en pantalla.
+    /// </summary>
+    [Fact]
+    public void A_stored_booking_keeps_its_taxes_when_the_rate_changes()
+    {
+        var row = CreateBookingRow(nights: 3, ratePerNight: 1_800m, taxRate: 0.16m, addons: [("Cena", 500m, 1)]);
+        row.LodgingTaxAmount = 162m;
+        row.TotalAmount += 162m;
+
+        var model = BookingMapping.ToModel(row, promo: null, taxRate: 0.21m);
+
+        Assert.Null(BookingMapping.Reconcile(model, row));
+        Assert.Equal((944m, 162m, 7006m), (model.Taxes, model.LodgingTax, model.Total));
+        Assert.Equal((0.16m, 0.03m), (Math.Round(model.TaxRate, 4), Math.Round(model.LodgingTaxRate, 4)));
+    }
 
     private static PromoSnapshot CreatePromoSnapshot(string code, decimal percent) =>
         new(code, D.DiscountType.Percentage, percent);

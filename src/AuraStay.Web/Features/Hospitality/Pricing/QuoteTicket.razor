@@ -41,6 +41,17 @@
                 <span>+@Money.FormatExact(Quote.Taxes)</span>
             </li>
 
+            @if (Quote.LodgingTax > 0m)
+            {
+                <li class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">
+                        Impuesto de hospedaje
+                        <span class="fs-11">(@Settings.LodgingTaxPercent.ToString("0.##", Money.Culture)%)</span>
+                    </span>
+                    <span>+@Money.FormatExact(Quote.LodgingTax)</span>
+                </li>
+            }
+
             <li><hr class="my-3" /></li>
 
             <li class="d-flex justify-content-between align-items-center">

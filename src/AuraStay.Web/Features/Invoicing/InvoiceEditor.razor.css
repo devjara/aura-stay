@@ -1,0 +1,23 @@
+.invoice-editor { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 1rem; align-items: start; font-size: 14px; }
+.invoice-editor > .card { padding: 1.35rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
+.invoice-editor aside { position: sticky; top: 8.5rem; }
+.invoice-editor__from { color: var(--text-muted); }
+.invoice-editor h2 { font-size: 20px; font-weight: 600; margin: .25rem 0 1.25rem; }
+.invoice-editor fieldset + fieldset { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--tariff-card-border); }
+.invoice-editor legend { font-size: 16px; font-weight: 600; margin-bottom: .75rem; }
+.invoice-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.invoice-choice { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; padding: .5rem .9rem; border: 1.5px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); color: var(--default-text-color); font-weight: 500; }
+.invoice-choice:hover { background: color-mix(in srgb, var(--primary-color) 6%, var(--custom-white)); }
+.invoice-choice[aria-pressed="true"] { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, var(--custom-white)); font-weight: 600; }
+.invoice-choice:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; }
+.invoice-hint { margin: 1rem 0 0; color: var(--text-muted); line-height: 1.6; }
+.invoice-warning { display: block; margin-top: .35rem; color: #8f4312; font-size: 13px; }
+.invoice-waiting { padding: 1.25rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
+.invoice-waiting__total { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.invoice-waiting p { margin: .5rem 0 0; color: var(--text-muted); }
+.invoice-prepare { width: 100%; min-height: 44px; }
+@media (max-width: 991.98px) {
+    .invoice-editor { grid-template-columns: minmax(0, 1fr); }
+    .invoice-editor aside { position: static; }
+}
+[data-theme-mode="dark"] .invoice-warning { color: #f5b478; }

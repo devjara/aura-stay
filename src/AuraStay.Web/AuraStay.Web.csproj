@@ -47,6 +47,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AuraStay.Invoicing\AuraStay.Invoicing.csproj" />
     <ProjectReference Include="..\AuraStay.Modules.Contracts\AuraStay.Modules.Contracts.csproj" />
   </ItemGroup>
 

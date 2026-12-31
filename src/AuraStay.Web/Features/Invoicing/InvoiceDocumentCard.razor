@@ -1,0 +1,49 @@
+<section class="card custom-card invoice-doc" aria-label="@Document.Name">
+    <header class="invoice-doc__head">
+        <strong>@Document.Name</strong>
+        <span class="invoice-chip" data-state="@State">@StateLabel</span>
+    </header>
+    <div class="invoice-doc__to">
+        <CountryFlag Country="@(Document.Recipient.ForeignCountry ?? Country)" Width="27" />
+        <div>
+            <strong>@Document.Recipient.Name</strong>
+            <span>@Document.Recipient.TaxId@(Document.Recipient.ForeignTaxId is { } own ? $" · {own}" : "")</span>
+            <span>@Get("UiRegime") @Document.Recipient.Regime · @Get("UiUse") @Document.Recipient.Use · @Get("UiPostalCode") @Document.Recipient.PostalCode</span>
+        </div>
+    </div>
+    <dl>
+        @foreach (var line in Document.Lines)
+        {
+            <div><dt>@line.Description</dt><dd>@Money.FormatExact(line.Net, Currency)</dd></div>
+        }
+        <div class="invoice-doc__sub"><dt>@Get("UiNet")</dt><dd>@Money.FormatExact(Document.Net, Currency)</dd></div>
+        <div class="invoice-doc__sub"><dt>@Get("UiVat")</dt><dd>@Money.FormatExact(Document.Vat, Currency)</dd></div>
+        @if (Document.LodgingTax > 0m)
+        {
+            <div class="invoice-doc__sub"><dt>@Get("UiLodgingTax")</dt><dd>@Money.FormatExact(Document.LodgingTax, Currency)</dd></div>
+        }
+        <div class="invoice-doc__total"><dt>@Get("UiTotal")</dt><dd>@Money.FormatExact(Document.Total, Currency)</dd></div>
+    </dl>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceDocument Document { get; set; } = null!;
+
+    /// <summary>El país del negocio.</summary>
+    [Parameter, EditorRequired] public string Country { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Currency { get; set; } = "";
+
+    /// <summary>Sin estado es la vista previa.</summary>
+    [Parameter] public InvoiceStatus? Status { get; set; }
+
+    private string State => Status switch { InvoiceStatus.Prepared => "ok", _ => "off" };
+
+    private string StateLabel => Status switch
+    {
+        InvoiceStatus.Prepared => Get("UiPreparedOne"),
+        InvoiceStatus.Discarded => Get("UiDiscarded"),
+        InvoiceStatus.Cancelled => Get("UiCancelled"),
+        _ => Get("UiPreview")
+    };
+}

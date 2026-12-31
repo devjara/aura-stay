@@ -1,0 +1,22 @@
+.seal { padding: 1.35rem; font-size: 14px; border-color: var(--tariff-card-border); border-radius: .85rem; }
+.seal header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; margin-bottom: .35rem; }
+.seal h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.seal p { color: var(--text-muted); line-height: 1.6; }
+.seal-chip { font-size: 13px; font-weight: 600; padding: .25rem .65rem; border-radius: 999px; background: #fdeee2; color: #8f4312; }
+.seal-chip[data-state="ok"] { background: #e2f3ea; color: #1a6b47; }
+.seal-file { display: flex; align-items: center; gap: .65rem; min-height: 46px; padding: .6rem .9rem; border: 1.5px dashed var(--default-border); border-radius: .65rem; cursor: pointer; overflow: hidden; }
+.seal-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seal-file:hover { background: color-mix(in srgb, var(--primary-color) 6%, var(--custom-white)); }
+.seal-file:focus-within { outline: 3px solid var(--primary-color); outline-offset: 2px; }
+.seal fieldset:disabled .seal-file { opacity: .65; cursor: default; }
+.seal .seal-privacy { display: flex; gap: .65rem; margin: 1rem 0; padding: .85rem 1rem; border-radius: .75rem; background: #e3f1fa; color: #005c80; }
+.seal .seal-warning { padding: .75rem 1rem; border-radius: .75rem; background: #fdeee2; color: #8f4312; }
+.seal dl { display: grid; gap: .6rem; margin: 0 0 1rem; }
+.seal dl > div { display: flex; justify-content: space-between; gap: 1rem; }
+.seal dt { font-weight: 400; color: var(--text-muted); }
+.seal dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; text-align: end; }
+.seal footer { display: flex; justify-content: flex-end; }
+.seal footer .btn { min-height: 42px; }
+[data-theme-mode="dark"] .seal-chip, [data-theme-mode="dark"] .seal .seal-warning { background: rgba(245, 180, 120, .16); color: #f5b478; }
+[data-theme-mode="dark"] .seal-chip[data-state="ok"] { background: rgba(140, 220, 178, .16); color: #8cdcb2; }
+[data-theme-mode="dark"] .seal .seal-privacy { background: rgba(150, 205, 240, .14); color: #96cdf0; }

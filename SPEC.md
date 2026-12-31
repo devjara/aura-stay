@@ -24,7 +24,7 @@
 - **PROHIBIDO EN V1 (Postergado a V2 como módulos cobrables):**
   - NO construir Channel Manager XML / API directa con OTAs.
   - NO construir POS de restaurante, comandas a cocina, recetas, mermas ni inventario de insumos.
-  - NO construir facturación electrónica (CFDI / VeriFactu) ni contabilidad general.
+  - NO construir contabilidad general. (La facturación electrónica dejó de estar aquí el 30 de diciembre de 2026: empieza por México, ver `docs/technical/modules/invoicing.md`.)
 
 ---
 

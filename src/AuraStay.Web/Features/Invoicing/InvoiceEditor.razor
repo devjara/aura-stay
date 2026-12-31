@@ -1,0 +1,209 @@
+@inject ILogger<InvoiceEditor> Log
+
+<div class="invoice-editor">
+    <section class="card custom-card" aria-labelledby="invoice-editor-title">
+        <span class="invoice-editor__from">@Account.Label · @Account.Name</span>
+        <h2 id="invoice-editor-title">@(Title ?? Get("UiInvoiceAccount"))</h2>
+
+        <fieldset disabled="@_busy">
+            <legend>@Get("UiWhereLives")</legend>
+            <div class="invoice-choices">
+                @foreach (var iso in CountryFlags.Featured)
+                {
+                    <button type="button" class="invoice-choice" @key="iso" aria-pressed="@Pressed(_country == iso)" @onclick="() => PickCountry(iso)">
+                        <CountryFlag Country="@iso" />@PhoneCountries.Find(iso).Name
+                    </button>
+                }
+                <button type="button" class="invoice-choice" aria-pressed="@Pressed(IsOther)" @onclick="@(() => PickCountry(""))"><CountryFlag Country="@null" />@Get("UiOtherCountry")</button>
+            </div>
+            @if (IsOther)
+            {
+                <label class="form-label mt-3" for="invoice-country">@Get("UiWhichCountry")</label>
+                <select id="invoice-country" class="form-select" value="@_country" @onchange="e => _country = e.Value?.ToString() ?? string.Empty">
+                    <option value="">@Get("UiChoose")</option>
+                    @foreach (var country in PhoneCountries.All.Where(c => c.Iso != PhoneCountries.OtherIso && !CountryFlags.Featured.Contains(c.Iso)))
+                    {
+                        <option value="@country.Iso" @key="country.Iso">@country.Name</option>
+                    }
+                </select>
+            }
+        </fieldset>
+
+        <fieldset disabled="@_busy">
+            <legend>@Get("UiWhoFor")</legend>
+            <div class="invoice-choices">
+                <button type="button" class="invoice-choice" aria-pressed="@Pressed(_kind == PartyKind.Person)" @onclick="() => PickKind(PartyKind.Person)">@Get("UiPerson")</button>
+                <button type="button" class="invoice-choice" aria-pressed="@Pressed(_kind == PartyKind.Company)" @onclick="() => PickKind(PartyKind.Company)">@Get("UiCompany")</button>
+            </div>
+
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <label class="form-label" for="invoice-tax-id">@TaxIdLabel</label>
+                    <input id="invoice-tax-id" class="text-uppercase @Css(InvoiceField.TaxId, _taxId)" maxlength="40" autocomplete="off" value="@_taxId"
+                           @oninput="e => _taxId = Text(e)" @onblur="LeaveTaxId" />
+                    <FieldProblem State="_state" Field="@nameof(InvoiceField.TaxId)" Problem="@Problem(InvoiceField.TaxId)" />
+                    @if (Warning is { } warning) { <span class="invoice-warning" role="status">@warning</span> }
+                </div>
+                @if (!IsPublic)
+                {
+                    <div class="col-md-6">
+                        <label class="form-label" for="invoice-name">@Get("UiName")</label>
+                        <input id="invoice-name" class="@Css(InvoiceField.Name, _name)" maxlength="254" autocomplete="off" value="@_name"
+                               @oninput="e => _name = Text(e)" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
+                        <FieldProblem State="_state" Field="@nameof(InvoiceField.Name)" Problem="@Problem(InvoiceField.Name)" />
+                    </div>
+                }
+                @if (!IsAbroad && !IsPublic)
+                {
+                    <div class="col-md-6">
+                        <label class="form-label" for="invoice-regime">@Get("UiRegime")</label>
+                        <select id="invoice-regime" class="@Css(InvoiceField.Regime, _regime, "form-select")" value="@_regime" @onchange="PickRegime"
+                                @onblur="@(() => _state.Touch(nameof(InvoiceField.Regime)))">
+                            <option value="">@Get("UiChoose")</option>
+                            @foreach (var option in Rules.RegimesFor(_kind)) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
+                        </select>
+                        <FieldProblem State="_state" Field="@nameof(InvoiceField.Regime)" Problem="@Problem(InvoiceField.Regime)" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="invoice-postal-code">@Get("UiPostalCode")</label>
+                        <input id="invoice-postal-code" class="@Css(InvoiceField.PostalCode, _postalCode)" maxlength="5" inputmode="numeric" autocomplete="off" value="@_postalCode"
+                               @oninput="e => _postalCode = Text(e)" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
+                        <FieldProblem State="_state" Field="@nameof(InvoiceField.PostalCode)" Problem="@Problem(InvoiceField.PostalCode)" />
+                    </div>
+                    @if (_regime.Length > 0)
+                    {
+                        <div class="col-md-3">
+                            <label class="form-label" for="invoice-use">@Get("UiUse")</label>
+                            <select id="invoice-use" class="form-select" value="@_use" @onchange="e => _use = Text(e)">
+                                @foreach (var option in Rules.UsesFor(_regime)) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
+                            </select>
+                        </div>
+                    }
+                }
+            </div>
+            <p class="invoice-hint">@Get(IsAbroad ? "UiHintAbroad" : IsPublic ? "UiHintPublic" : "UiHintLocal")</p>
+        </fieldset>
+    </section>
+
+    <aside aria-label="@Get("UiPreviewTitle")">
+        @if (Plan.Documents is [var document, ..])
+        {
+            <InvoiceDocumentCard Document="document" Country="@Billing.Country" Currency="@Account.Currency" />
+        }
+        else
+        {
+            <div class="card custom-card invoice-waiting">
+                <strong>@Get("UiPreviewTitle")</strong>
+                <span class="invoice-waiting__total">@Money.FormatExact(Account.Total, Account.Currency)</span>
+                <p>@Plan.Problems[0].Message</p>
+            </div>
+        }
+        @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
+        <button type="button" class="btn btn-primary invoice-prepare" disabled="@(_busy || !Plan.IsReady)" @onclick="PrepareAsync">@(_busy ? Get("UiPreparing") : ActionLabel ?? Get("UiPrepare"))</button>
+    </aside>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceAccount Account { get; set; } = null!;
+    [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? ActionLabel { get; set; }
+
+    /// <summary>La factura que se corrige: sus datos salen ya escritos.</summary>
+    [Parameter] public InvoiceView? Original { get; set; }
+
+    /// <summary>Guarda. La operación es la misma si se repite el clic.</summary>
+    [Parameter, EditorRequired] public Func<Guid, InvoiceCustomer, Task> Submit { get; set; } = null!;
+
+    private readonly Guid _command = Guid.CreateVersion7();
+    private readonly FieldState _state = new();
+    private string _country = "", _taxId = "", _name = "", _regime = "", _use = "", _postalCode = "";
+    private PartyKind _kind;
+    private string? _error;
+    private bool _busy;
+
+    private ICountryInvoicing Rules => Billing.Rules!;
+    private bool IsOther => !CountryFlags.Featured.Contains(_country);
+    private bool IsAbroad => _country != Billing.Country;
+    private bool IsPublic => !IsAbroad && _kind == PartyKind.Person && string.IsNullOrWhiteSpace(_taxId);
+
+    private string TaxIdLabel =>
+        IsAbroad ? Get(_kind == PartyKind.Company ? "UiForeignTaxId" : "UiPassport")
+        : _kind == PartyKind.Person ? Get("UiOptional", Rules.TaxIdName) : Rules.TaxIdName;
+
+    private InvoiceCustomer Customer => new()
+    {
+        Kind = _kind, Residence = _country, TaxId = _taxId, Name = _name, Regime = _regime, Use = _use.Length > 0 ? _use : null, PostalCode = _postalCode
+    };
+
+    private InvoicePlan Plan => Rules.Plan(new InvoiceRequest(Billing.Issuer, Customer, Account.Charges));
+
+    protected override void OnInitialized()
+    {
+        _country = Billing.Country;
+        Reset();
+        if (Original is not { } original) return;
+        var to = original.Document.Recipient;
+        _kind = original.CustomerKind;
+        _country = to.ForeignCountry ?? Billing.Country;
+        if (to.ForeignTaxId is null && Rules.IsGeneric(to.TaxId)) return;
+        (_taxId, _name, _regime, _use, _postalCode) = (to.ForeignTaxId ?? to.TaxId, to.Name, to.Regime, to.Use, to.PostalCode);
+    }
+
+    private void LeaveTaxId()
+    {
+        _taxId = _taxId.Trim().ToUpperInvariant();
+        _state.Touch(nameof(InvoiceField.TaxId));
+    }
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private string? Problem(InvoiceField field) => Plan.Problems.FirstOrDefault(p => p.Field == field)?.Message;
+
+    private string? Warning => Plan.Warnings.FirstOrDefault()?.Message;
+
+    private string Css(InvoiceField field, string value, string control = "form-control") =>
+        _state.Css(field.ToString(), Problem(field), value.Trim().Length > 0, control);
+
+    private void PickCountry(string iso)
+    {
+        if (iso == _country) return;
+        _country = iso;
+        Reset();
+    }
+
+    private void PickKind(PartyKind kind)
+    {
+        if (kind == _kind) return;
+        _kind = kind;
+        Reset();
+    }
+
+    private void Reset()
+    {
+        (_taxId, _name, _regime, _use, _postalCode, _error) = ("", "", "", "", "", null);
+        if (_kind == PartyKind.Person && Account.Name != Get("UiNoName")) _name = Account.Name;
+        _state.Clear();
+    }
+
+    private void PickRegime(ChangeEventArgs e)
+    {
+        _regime = Text(e);
+        _use = Rules.UsesFor(_regime)[0].Code;
+    }
+
+    private async Task PrepareAsync()
+    {
+        if (_busy || !Plan.IsReady) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Submit(_command, Customer);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
+        finally { _busy = false; }
+    }
+}

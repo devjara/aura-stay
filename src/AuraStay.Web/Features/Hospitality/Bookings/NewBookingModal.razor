@@ -537,6 +537,13 @@
                                                     <span class="text-muted">Impuestos</span>
                                                     <span>@Money.FormatExact(_quote.Taxes, _currency)</span>
                                                 </li>
+                                                @if (_quote.LodgingTax > 0)
+                                                {
+                                                    <li class="d-flex justify-content-between mb-2">
+                                                        <span class="text-muted">Impuesto de hospedaje (@((_lodgingTaxRate * 100).ToString("0.##", Money.Culture))%)</span>
+                                                        <span>@Money.FormatExact(_quote.LodgingTax, _currency)</span>
+                                                    </li>
+                                                }
                                                 <li><hr class="my-2" /></li>
                                                 <li class="d-flex justify-content-between fw-semibold fs-15 nb-quote-total">
                                                     <span>Total</span>
@@ -643,6 +650,7 @@
     private PricingQuote _quote = PricingQuote.Empty;
     private IReadOnlyList<AuraStay.Web.Features.Hospitality.RateRules.Models.RateRule>? _rateRules;
     private decimal _taxRate = 0.16m;
+    private decimal _lodgingTaxRate;
     private string _currency = "MXN";
 
     private LongStayPolicy _longStay = LongStayPolicy.None;
@@ -1051,7 +1059,8 @@
                 SelectedAddons(),
                 ResolvedCoupon?.Percent ?? 0m,
                 _taxRate,
-                _longStay);
+                _longStay,
+                _lodgingTaxRate);
 
         if (_draft.RegisterDeposit && _quote.IsValid)
             _draft.DepositAmount = Math.Round(_quote.Total * DepositRate, 2);
@@ -1131,7 +1140,7 @@
             Addons = SelectedAddons()
         }
 
-        .WithQuote(_quote, ResolvedCoupon, _taxRate);
+        .WithQuote(_quote, ResolvedCoupon, _taxRate, _lodgingTaxRate);
 
         var deposit = _draft.RegisterDeposit && _draft.DepositAmount > 0
             ? new BookingDeposit(_draft.DepositAmount, _draft.DepositMethod, _depositCommand)
@@ -1248,6 +1257,7 @@
             _rateRules = inputs.Rules;
             _currency = AuraStay.Web.Common.Input.CurrencyFormatting.Code(inputs.Currency);
             _taxRate = inputs.TaxRate;
+            _lodgingTaxRate = inputs.LodgingTaxRate;
             _longStay = inputs.LongStay;
             _pricingFailure = null;
         }

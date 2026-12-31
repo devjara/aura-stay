@@ -1,0 +1,25 @@
+.billing { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 1rem; align-items: start; font-size: 14px; }
+.billing-column { display: grid; gap: 1rem; align-content: start; }
+.billing legend { font-size: 14px; font-weight: 600; margin-bottom: .55rem; }
+.billing-options { display: grid; gap: .5rem; }
+.billing-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; padding: .75rem 1rem; border: 1.5px solid var(--default-border); border-radius: .75rem; cursor: pointer; }
+.billing-option:has(input:checked) { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, var(--custom-white)); }
+.billing-option strong { font-weight: 600; }
+.billing-option small { display: block; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.billing-period { max-width: 16rem; }
+.billing-column > .card { margin: 0; }
+.billing-column > .card { padding: 1.35rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
+.billing h2 { display: flex; align-items: center; gap: .65rem; font-size: 18px; font-weight: 600; margin: 0 0 .35rem; }
+.billing h3 { font-size: 16px; font-weight: 600; margin: 1.5rem 0 .35rem; }
+.billing p { color: var(--text-muted); line-height: 1.6; }
+.billing footer { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: .85rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--tariff-card-border); }
+.billing footer span { color: var(--text-muted); }
+.billing footer .btn { min-height: 42px; }
+.billing ol { list-style: none; counter-reset: step; display: grid; gap: 1rem; padding: 0; margin: 1rem 0 1.25rem; }
+.billing li { counter-increment: step; display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: .75rem; }
+.billing li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #eef2f6; color: #475569; font-weight: 600; }
+.billing li[data-done]::before { content: "✓"; background: #e2f3ea; color: #1a6b47; }
+.billing li span { color: var(--text-muted); line-height: 1.5; }
+@media (max-width: 991.98px) { .billing { grid-template-columns: minmax(0, 1fr); } }
+[data-theme-mode="dark"] .billing li::before { background: rgba(148, 163, 184, .18); color: #cbd5e1; }
+[data-theme-mode="dark"] .billing li[data-done]::before { background: rgba(140, 220, 178, .16); color: #8cdcb2; }

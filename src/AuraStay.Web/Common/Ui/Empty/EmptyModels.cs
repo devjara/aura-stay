@@ -58,7 +58,8 @@ public enum EmptyArt
     Media,
     Sections,
     Unplugged,
-    VenueClosed
+    VenueClosed,
+    Invoicing
 }
 
 /// <summary>Lo que cada situación y cada módulo traen de serie.</summary>

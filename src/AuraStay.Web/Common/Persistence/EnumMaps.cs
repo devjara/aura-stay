@@ -24,6 +24,46 @@ public static class EnumMaps
         (Domain.BookingSource.AirbnbIcal, "airbnb_ical"),
         (Domain.BookingSource.Manual, "manual"));
 
+    public static readonly ValueConverter<InvoiceStatus, string> InvoiceStatus = For(
+        (Domain.InvoiceStatus.Prepared, "prepared"),
+        (Domain.InvoiceStatus.Discarded, "discarded"),
+        (Domain.InvoiceStatus.Cancelled, "cancelled"));
+
+    public static readonly ValueConverter<InvoiceType, string> InvoiceType = For(
+        (Domain.InvoiceType.Invoice, "invoice"),
+        (Domain.InvoiceType.Global, "global"),
+        (Domain.InvoiceType.CreditNote, "credit_note"));
+
+    public static readonly ValueConverter<EventInvoicing, string> EventInvoicing = For(
+        (Domain.EventInvoicing.AtEnd, "at_end"),
+        (Domain.EventInvoicing.PerPayment, "per_payment"),
+        (Domain.EventInvoicing.Never, "never"));
+
+    public static readonly ValueConverter<InvoicePeriod, string> InvoicePeriod = For(
+        (Domain.InvoicePeriod.Day, "day"),
+        (Domain.InvoicePeriod.Week, "week"),
+        (Domain.InvoicePeriod.Month, "month"));
+
+    public static readonly ValueConverter<AuraStay.Invoicing.CancelReason, string> InvoiceCancelReason = For(
+        (AuraStay.Invoicing.CancelReason.Replaced, "replaced"),
+        (AuraStay.Invoicing.CancelReason.Duplicate, "duplicate"),
+        (AuraStay.Invoicing.CancelReason.NotDone, "not_done"),
+        (AuraStay.Invoicing.CancelReason.SplitFromGlobal, "split_from_global"));
+
+    public static readonly ValueConverter<AuraStay.Invoicing.PartyKind, string> InvoicePartyKind = For(
+        (AuraStay.Invoicing.PartyKind.Person, "person"),
+        (AuraStay.Invoicing.PartyKind.Company, "company"));
+
+    public static readonly ValueConverter<AuraStay.Invoicing.ChargeKind, string> InvoiceChargeKind = For(
+        (AuraStay.Invoicing.ChargeKind.Lodging, "lodging"),
+        (AuraStay.Invoicing.ChargeKind.Restaurant, "restaurant"),
+        (AuraStay.Invoicing.ChargeKind.Other, "other"));
+
+    public static readonly ValueConverter<LodgingTaxMode, string> LodgingTaxMode = For(
+        (Domain.LodgingTaxMode.None, "none"),
+        (Domain.LodgingTaxMode.Included, "included"),
+        (Domain.LodgingTaxMode.Added, "added"));
+
     public static readonly ValueConverter<BlockKind, string> BlockKind = For(
         (Domain.BlockKind.Maintenance, "maintenance"),
         (Domain.BlockKind.DeepCleaning, "deep_clean"),

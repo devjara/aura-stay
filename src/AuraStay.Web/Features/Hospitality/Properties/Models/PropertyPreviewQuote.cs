@@ -13,7 +13,8 @@ public sealed record PropertyPreviewQuote(PricingQuote Breakdown, decimal Deposi
         var start = new DateOnly(2030, 1, 1);
         var quote = BookingQuoteEngine.Quote(
             [], "Alojamiento de ejemplo", NightlyRate, start, start.AddDays(nights), [],
-            0m, settings.TaxRate, new LongStayPolicy(settings.LongStayMinNights, settings.LongStayPercent));
+            0m, settings.TaxRate, new LongStayPolicy(settings.LongStayMinNights, settings.LongStayPercent),
+            settings.AddedLodgingTaxRate);
         var deposit = settings.DepositFor(quote.Total);
         return new(quote, deposit, quote.Total - deposit);
     }

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sellos y timbres</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.main:disabled{background:#cbd5e1;border-color:#cbd5e1;color:#475569;cursor:default}
+.in{font:inherit;font-size:15px;min-height:44px;box-sizing:border-box;width:100%;border:1.5px solid #cbd5e1;border-radius:12px;padding:8px 12px;background:#fff;color:#1e293b}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:12px 14px;text-align:left;vertical-align:middle}
+.t thead th{font-size:12px;color:#475569;background:#f6f8fa;font-weight:600}
+.t tbody th{font-weight:600}
+.t tbody th,.t tbody td{border-top:1px solid #e8edf2}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+.muted{color:#475569;font-size:14px;line-height:1.55;margin:0}
+h1{margin:0;font-size:28px;letter-spacing:-.01em}h2{margin:0;font-size:18px}
+.pad{padding:22px;display:flex;flex-direction:column;gap:14px}
+label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;justify-content:space-between;gap:16px;font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #64748b">Propiedad, pestaña Facturación · datos de ejemplo</span><h1>Sellos y timbres</h1><p class="muted">El hotel factura con sus propios sellos y paga por timbre usado.</p></header>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section class="card pad" style="flex: 3 1 560px; min-width: 0">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2>Sello digital del hotel (CSD)</h2><span style="font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: {{chipBg}}; color: {{chipInk}}">{{chip}}</span></div>
+<p class="muted">Son los dos archivos que el hotel descargó del SAT. No es la e.firma.</p>
+<div style="display: {{form}}; flex-wrap: wrap; gap: 14px">
+<label style="flex: 1 1 240px">Certificado (.cer)<input class="in" type="text" readonly value="Elegir archivo"></label>
+<label style="flex: 1 1 240px">Llave privada (.key)<input class="in" type="text" readonly value="Elegir archivo"></label>
+<label style="flex: 1 1 100%">Contraseña de la llave<input class="in" type="password" autocomplete="off"></label>
+</div>
+<div style="display: {{saved}}; flex-direction: column; gap: 10px"><div class="row"><span class="muted">RFC del sello</span><strong>EKU9003173C9</strong></div><div class="row"><span class="muted">Vence</span><strong>18 de mayo de 2028</strong></div><div class="row"><span class="muted">Lo cargó</span><strong>Dueño, 30 dic 2026</strong></div></div>
+<p style="margin: 0; padding: 12px 14px; border-radius: 12px; background: #e3f1fa; color: #005c80; font-size: 14px; line-height: 1.55">Pasan cifrados al proveedor de timbrado, que los custodia para firmar. AuraStay no guarda ni los archivos ni la contraseña.</p>
+<div style="display: flex; justify-content: flex-end"><button type="button" class="btn {{btnClass}}" onClick="{{flip}}">{{btn}}</button></div>
+</section>
+<div style="flex: 2 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section class="card pad"><h2>Timbres</h2><strong class="num" style="font-size: 32px">{{left}}</strong><p class="muted">{{leftNote}}</p>
+<div class="row"><span class="muted">Usados este mes</span><strong class="num">{{used}}</strong></div>
+<p class="muted">Cada factura, factura global o nota de crédito gasta uno. AuraStay avisa cuando queden 50.</p></section>
+<section class="card pad"><h2>Facturación real</h2><p class="muted">{{live}}</p><button type="button" class="btn" disabled style="color: #475569; background: #f1f5f9; cursor: default">Encender facturación</button><p class="muted">Solo la enciende el dueño, y pide confirmación.</p></section>
+</div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+const paint = on => ({ on, bg: on ? '#d9eeeb' : '#ffffff', ink: on ? '#0b5a54' : '#334155', line: on ? '#48a69b' : '#cbd5e1' });
+const m = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { ok: false }; }
+renderVals() { const ok = this.state.ok; return { chip: ok ? 'Cargado' : 'Falta cargarlo', chipBg: ok ? '#e2f3ea' : '#fdeee2', chipInk: ok ? '#1a6b47' : '#8f4312', form: ok ? 'none' : 'flex', saved: ok ? 'flex' : 'none', btn: ok ? 'Cambiar sellos' : 'Cargar sellos', btnClass: ok ? '' : 'main', left: ok ? '482' : '0', leftNote: ok ? 'timbres disponibles' : 'Aparecen al cargar los sellos.', used: ok ? '18' : '0', live: ok ? 'Falta una factura de prueba y el visto bueno del contador.' : 'Primero carga los sellos del hotel.', flip: () => this.setState({ ok: !ok }) }; }
+}
+</script>
+</body>
+</html>

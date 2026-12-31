@@ -1,0 +1,411 @@
+using System.Security.Claims;
+using AuraStay.Invoicing;
+using AuraStay.Tests.Support.Database;
+using AuraStay.Tests.Support.Fixtures;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Invoicing.Models;
+using AuraStay.Web.Features.Invoicing.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+using E = AuraStay.Web.Common.Persistence.Entities;
+
+namespace AuraStay.Tests.Invoicing;
+
+/// <summary>
+/// De una cuenta pagada a su factura de prueba, contra SQL Server.
+/// </summary>
+[Collection(SqlCollection.Name)]
+public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLifetime
+{
+    private static readonly InvoiceCustomer Abroad = new() { Residence = "BR", TaxId = "X1234567", Name = "Huésped de Brasil" };
+
+    private Guid _booking;
+
+    public async Task InitializeAsync()
+    {
+        _booking = (await TestStays.CheckedInAsync(database, BookingStatus.CheckedOut)).Id;
+        await ChangeStayAsync(b => (b.SubtotalAmount, b.TaxAmount, b.TotalAmount, b.PaidAmount) = (4000m, 640m, 4640m, 4640m));
+        await Service().SaveBillingAsync(new BillingProfile("MX", "eku-900317 3c9", " Escuela Kemper Urgate ", "601", "42501", new InvoiceRates(0m, 0m)));
+    }
+
+    public async Task DisposeAsync()
+    {
+        await using var db = database.CreateContext();
+        await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteUpdateAsync(s => s.SetProperty(i => i.OriginalInvoiceId, i => i.Type == InvoiceType.CreditNote ? i.OriginalInvoiceId : null));
+        await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property && i.Type == InvoiceType.CreditNote).ExecuteDeleteAsync();
+        await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
+        await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking && p.RefundsPaymentId != null).ExecuteDeleteAsync();
+        await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking).ExecuteDeleteAsync();
+        await db.PropertyBilling.IgnoreQueryFilters().Where(b => b.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
+        await TestStays.RetireAsync(database);
+    }
+
+    [Fact]
+    public async Task Billing_is_saved_clean_and_keeps_the_rates_of_the_property()
+    {
+        var billing = await Service().BillingAsync();
+
+        Assert.Equal(("EKU9003173C9", "ESCUELA KEMPER URGATE", 16m, true), (billing.TaxId, billing.Name, billing.Rates.Vat, billing.IsReady));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { TaxId = "EKU" }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { Country = "BR" }));
+        Assert.Equal(billing, await Service().BillingAsync());
+    }
+
+    [Fact]
+    public async Task A_paid_stay_is_invoiced_once_even_with_many_clicks()
+    {
+        var draft = await DraftAsync();
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() => Service().PrepareAsync(draft))));
+
+        Assert.All(results, r => Assert.Equal(draft.Command, r.Id));
+        Assert.Equal((4000m, 640m, 4640m), (results[0].Document.Net, results[0].Document.Vat, results[0].Document.Total));
+        Assert.Equal(("XEXX010101000", "BR", "X1234567"),
+            (results[0].Document.Recipient.TaxId, results[0].Document.Recipient.ForeignCountry, results[0].Document.Recipient.ForeignTaxId));
+
+        var board = await Service().BoardAsync();
+        Assert.DoesNotContain(board.Accounts, a => a.Id == _booking);
+        Assert.Single(board.Prepared, i => i.Id == draft.Command);
+    }
+
+    [Fact]
+    public async Task Two_people_cannot_invoice_the_same_account()
+    {
+        var draft = await DraftAsync();
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        {
+            try { await Service().PrepareAsync(draft with { Command = Guid.CreateVersion7() }); return true; }
+            catch (InvalidOperationException) { return false; }
+        })));
+
+        Assert.Single(results, saved => saved);
+    }
+
+    [Fact]
+    public async Task Discarding_gives_the_account_back()
+    {
+        var saved = await Service().PrepareAsync(await DraftAsync());
+
+        await Service().DiscardAsync(saved.Id);
+        await Service().DiscardAsync(saved.Id);
+
+        var board = await Service().BoardAsync();
+        Assert.Contains(board.Accounts, a => a.Id == _booking);
+        Assert.Equal(InvoiceStatus.Discarded, board.Invoices.Single(i => i.Id == saved.Id).Status);
+        Assert.NotEqual(saved.Id, (await Service().PrepareAsync(await DraftAsync())).Id);
+    }
+
+    [Fact]
+    public async Task An_account_that_changed_or_still_owes_is_not_invoiced()
+    {
+        var draft = await DraftAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareAsync(draft with { Total = 1m }));
+
+        await ChangeStayAsync(b => b.PaidAmount = 4000m);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareAsync(draft));
+
+        await ChangeStayAsync(b => (b.PaidAmount, b.Status) = (4640m, BookingStatus.CheckedIn));
+        Assert.DoesNotContain((await Service().BoardAsync()).Accounts, a => a.Id == _booking);
+    }
+
+    [Fact]
+    public async Task An_account_in_another_currency_is_not_invoiced()
+    {
+        await ChangeStayAsync(b => b.Currency = "USD");
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () => await Service().PrepareAsync(await DraftAsync()));
+        Assert.Contains("USD", error.Message);
+    }
+
+    /// <summary>
+    /// La mesa cobrada en el restaurante entra; con una devolución deja de ofrecerse.
+    /// </summary>
+    [Fact]
+    public async Task A_paid_table_is_offered_until_it_is_refunded()
+    {
+        var (table, check, paid) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        await using var db = database.CreateContext();
+        var venue = await db.Restaurants.IgnoreQueryFilters().FirstAsync(r => r.PropertyId == SeedIds.Property);
+        db.RestaurantReservations.Add(new E.RestaurantReservation
+        {
+            Id = table, RestaurantId = venue.Id, GuestName = "Laura Soto", PartySize = 2,
+            ReservationDate = new DateOnly(2031, 5, 5), TimeSlot = new TimeOnly(14, 0), Status = TableStatus.Released, CreatedAtUtc = DateTime.UtcNow
+        });
+        db.TableChecks.Add(new E.TableCheck
+        {
+            Id = check, PropertyId = SeedIds.Property, RestaurantReservationId = table, Code = $"T-{check:N}"[..12], Label = "Mesa completa", Total = 580m,
+            Billing = TableCheckBilling.Pos, PaymentId = null, CreatedAtUtc = DateTime.UtcNow, ClosedAtUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        db.Payments.Add(Move(paid, PaymentType.Full, null));
+        await db.SaveChangesAsync();
+        await db.TableChecks.IgnoreQueryFilters().Where(c => c.Id == check).ExecuteUpdateAsync(s => s.SetProperty(c => c.PaymentId, paid));
+
+        try
+        {
+            var account = (await Service().BoardAsync()).Accounts.Single(a => a.Id == check);
+            Assert.Equal((InvoiceSource.Table, 580m, "Laura Soto"), (account.Source, account.Total, account.Name));
+
+            var saved = await Service().PrepareAsync(new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.Table, check, 580m, new InvoiceCustomer { Residence = "MX" }));
+            Assert.Equal((500m, 80m, "XAXX010101000"), (saved.Document.Net, saved.Document.Vat, saved.Document.Recipient.TaxId));
+            await Service().DiscardAsync(saved.Id);
+
+            db.Payments.Add(Move(Guid.CreateVersion7(), PaymentType.Refund, paid));
+            await db.SaveChangesAsync();
+            Assert.DoesNotContain((await Service().BoardAsync()).Accounts, a => a.Id == check);
+        }
+        finally
+        {
+            await db.Invoices.IgnoreQueryFilters().Where(i => i.TableCheckId == check).ExecuteDeleteAsync();
+            await db.TableChecks.IgnoreQueryFilters().Where(c => c.Id == check).ExecuteUpdateAsync(s => s.SetProperty(c => c.PaymentId, (Guid?)null));
+            await db.Payments.IgnoreQueryFilters().Where(p => p.TableCheckId == check && p.RefundsPaymentId != null).ExecuteDeleteAsync();
+            await db.Payments.IgnoreQueryFilters().Where(p => p.TableCheckId == check).ExecuteDeleteAsync();
+            await db.TableChecks.IgnoreQueryFilters().Where(c => c.Id == check).ExecuteDeleteAsync();
+            await db.RestaurantReservations.IgnoreQueryFilters().Where(r => r.Id == table).ExecuteDeleteAsync();
+        }
+
+        E.Payment Move(Guid id, PaymentType type, Guid? refunds) => new()
+        {
+            Id = id, PropertyId = SeedIds.Property, TableCheckId = check, Provider = PaymentProvider.PosTerminal, PaymentType = type, Amount = 580m,
+            Currency = "MXN", Status = PaymentStatus.Succeeded, RefundsPaymentId = refunds, PaidAtUtc = DateTime.UtcNow
+        };
+    }
+
+    /// <summary>
+    /// Corregir un dato no cambia los importes, y la cuenta nunca queda con dos facturas vigentes.
+    /// </summary>
+    [Fact]
+    public async Task Replacing_cancels_the_old_one_and_keeps_the_amounts()
+    {
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        var command = Guid.CreateVersion7();
+        var fixedOnes = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => Corrections().ReplaceAsync(command, saved.Id, Abroad with { Name = "Nombre Corregido" }))));
+
+        Assert.All(fixedOnes, i => Assert.Equal((command, "NOMBRE CORREGIDO", 4000m, 640m), (i.Id, i.Document.Recipient.Name, i.Document.Net, i.Document.Vat)));
+        var board = await Service().BoardAsync();
+        Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.Replaced), Of(board, saved.Id));
+        Assert.Equal(command, Assert.Single(board.Prepared).Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, Abroad));
+    }
+
+    /// <summary>Repetida: la cuenta vuelve. Si la venta no se hizo, no vuelve.</summary>
+    [Theory]
+    [InlineData(CancelReason.Duplicate, true)]
+    [InlineData(CancelReason.NotDone, false)]
+    public async Task Cancelling_gives_the_account_back_only_if_the_sale_was_real(CancelReason reason, bool offered)
+    {
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        await Corrections().CancelAsync(saved.Id, reason);
+        await Corrections().CancelAsync(saved.Id, reason);
+
+        var board = await Service().BoardAsync();
+        Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)reason), Of(board, saved.Id));
+        Assert.Equal(offered, board.Accounts.Any(a => a.Id == _booking));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CancelAsync(saved.Id, CancelReason.Replaced));
+    }
+
+    /// <summary>
+    /// Solo cuenta lo devuelto después de facturar, una vez cada reembolso, y con la nota viva la factura no se cancela.
+    /// </summary>
+    [Fact]
+    public async Task A_refund_becomes_one_credit_note()
+    {
+        await RefundAsync(300m, DateTime.UtcNow.AddDays(-1));
+        var first = await Service().PrepareAsync(await DraftAsync());
+        var refund = await RefundAsync(1160m, DateTime.UtcNow.AddSeconds(1));
+        var saved = await Corrections().ReplaceAsync(Guid.CreateVersion7(), first.Id, Abroad with { Name = "Nombre Corregido" });
+
+        Assert.Equal(refund, Assert.Single(await Corrections().RefundsAsync(saved.Id)).Id);
+        var note = await Corrections().CreditAsync(Guid.CreateVersion7(), saved.Id, refund);
+
+        Assert.Equal((InvoiceType.CreditNote, 1000m, 160m, 1160m), (note.Type, note.Document.Net, note.Document.Vat, note.Document.Total));
+        Assert.Empty(await Corrections().RefundsAsync(saved.Id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CreditAsync(Guid.CreateVersion7(), saved.Id, refund));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CancelAsync(saved.Id, CancelReason.Duplicate));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().DiscardAsync(saved.Id));
+
+        await Service().DiscardAsync(note.Id);
+        await Corrections().CancelAsync(saved.Id, CancelReason.Duplicate);
+    }
+
+    [Fact]
+    public async Task A_sale_leaves_the_global_when_its_customer_asks()
+    {
+        var other = (await TestStays.CheckedInAsync(database, BookingStatus.CheckedOut)).Id;
+        await ChangeStayAsync(b => (b.SubtotalAmount, b.TaxAmount, b.TotalAmount, b.PaidAmount) = (1000m, 160m, 1160m, 1160m), other);
+        var sales = (await Service().BoardAsync()).Accounts.Where(a => a.Id == _booking || a.Id == other).ToList();
+        var draft = new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Day, sales[0].ClosedOn, [.. sales.Select(a => a.Ref)], 5800m);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareGlobalAsync(draft with { Total = 1m }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareGlobalAsync(draft with { From = sales[0].ClosedOn.AddDays(1) }));
+        var global = await Service().PrepareGlobalAsync(draft);
+        Assert.Equal(global.Id, (await Service().PrepareGlobalAsync(draft)).Id);
+        Assert.Equal((InvoiceType.Global, "XAXX010101000", 2, 5000m, 800m), (global.Type, global.Document.Recipient.TaxId, global.Sales.Count, global.Document.Net, global.Document.Vat));
+        Assert.DoesNotContain((await Service().BoardAsync()).Accounts, a => a.Id == _booking || a.Id == other);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareAsync(new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.Stay, other, 1160m, Abroad)));
+
+        var own = await Corrections().SplitAsync(Guid.CreateVersion7(), global.Id, new InvoiceRef(InvoiceSource.Stay, other), Abroad);
+
+        var board = await Service().BoardAsync();
+        Assert.Equal((InvoiceType.Invoice, "X1234567", 1160m), (own.Type, own.Document.Recipient.ForeignTaxId, own.Document.Total));
+        Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.SplitFromGlobal), Of(board, global.Id));
+        Assert.Equal(_booking, Assert.Single(Assert.Single(board.Prepared, i => i.Type == InvoiceType.Global).Sales).Ref.Id);
+    }
+
+    /// <summary>
+    /// Cada negocio decide cómo factura sus eventos, y el que empezó pago por pago termina así.
+    /// </summary>
+    [Fact]
+    public async Task Events_follow_the_rule_of_the_business()
+    {
+        var (inquiry, first, second) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        await using var db = database.CreateContext();
+        db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
+        {
+            Id = inquiry, PropertyId = SeedIds.Property, EventType = PrivateEventType.Other, CustomTypeName = "Prueba", Title = "Evento de facturas", ClientName = "Laura Soto",
+            ClientEmail = "laura@example.com", DesiredDate = DateOnly.FromDateTime(DateTime.Now).AddDays(-2), EstimatedGuests = 10, Status = InquiryStatus.Confirmed,
+            VenueFee = 10000m, TaxRatePercent = 16m, CreatedAtUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        db.Payments.AddRange(Pay(first, 5000m), Pay(second, 6600m));
+        await db.SaveChangesAsync();
+
+        try
+        {
+            async Task<IReadOnlyList<InvoiceAccount>> OfferedAsync() => [.. (await Service().BoardAsync()).Accounts.Where(a => a.Id == inquiry || a.InquiryId == inquiry)];
+            async Task RuleAsync(EventInvoicing rule) => await Service().SaveBillingAsync(await Service().BillingAsync() with { Events = rule });
+
+            var whole = Assert.Single(await OfferedAsync());
+            Assert.Equal((InvoiceSource.Event, 11600m), (whole.Source, whole.Total));
+
+            await RuleAsync(EventInvoicing.Never);
+            Assert.Empty(await OfferedAsync());
+
+            await RuleAsync(EventInvoicing.PerPayment);
+            Assert.Equal([5000m, 6600m], (await OfferedAsync()).Select(a => a.Total).Order());
+            var saved = await Service().PrepareAsync(new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.EventPayment, first, 5000m, Abroad));
+            Assert.Equal(5000m, saved.Document.Total);
+
+            await RuleAsync(EventInvoicing.AtEnd);
+            var left = Assert.Single(await OfferedAsync());
+            Assert.Equal((InvoiceSource.EventPayment, second), (left.Source, left.Id));
+            await Service().DiscardAsync(saved.Id);
+
+            whole = Assert.Single(await OfferedAsync());
+            var full = await Service().PrepareAsync(new InvoiceDraft(Guid.CreateVersion7(), whole.Source, whole.Id, whole.Total, Abroad));
+            Assert.Equal((10000m, 1600m), (full.Document.Net, full.Document.Vat));
+            Assert.Empty(await OfferedAsync());
+        }
+        finally
+        {
+            await db.Invoices.IgnoreQueryFilters().Where(i => i.InquiryId == inquiry).ExecuteDeleteAsync();
+            await db.Payments.IgnoreQueryFilters().Where(p => p.InquiryId == inquiry).ExecuteDeleteAsync();
+            await db.PrivateEventInquiries.IgnoreQueryFilters().Where(i => i.Id == inquiry).ExecuteDeleteAsync();
+        }
+
+        E.Payment Pay(Guid id, decimal amount) => new()
+        {
+            Id = id, PropertyId = SeedIds.Property, InquiryId = inquiry, Provider = PaymentProvider.PosTerminal, PaymentType = PaymentType.Deposit, Amount = amount,
+            Currency = "MXN", Status = PaymentStatus.Succeeded, PaidAtUtc = DateTime.UtcNow
+        };
+    }
+
+    /// <summary>Se guarda de quién es y cuándo vence. Los archivos se borran de la memoria.</summary>
+    [Fact]
+    public async Task Checking_the_seal_keeps_no_secrets()
+    {
+        var (certificate, key, password) = TestSeal.Create("EKU9003173C9");
+        await Service().CheckSealAsync(certificate, key, password);
+
+        Assert.All(key.Concat(certificate), b => Assert.Equal(0, b));
+        var billing = await Service().BillingAsync();
+        Assert.True(billing.IsSealed);
+        Assert.Equal("EKU9003173C9", billing.Seal!.TaxId);
+
+        var (stranger, strangerKey, strangerPassword) = TestSeal.Create("URE180429TM6");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().CheckSealAsync(stranger, strangerKey, strangerPassword));
+        Assert.True((await Service().BillingAsync()).IsSealed);
+    }
+
+    /// <summary>El servidor no se fía de que la pantalla esconda los botones.</summary>
+    [Fact]
+    public async Task Without_a_session_nothing_is_saved()
+    {
+        var anonymous = Service(signedIn: false);
+        var draft = await DraftAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.PrepareAsync(draft));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.DiscardAsync(draft.Command));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.CheckSealAsync([1], [1], "x"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.PrepareGlobalAsync(new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Day, default, [], 0m)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections(signedIn: false).CancelAsync(draft.Command, CancelReason.Duplicate));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await anonymous.SaveBillingAsync(await Service().BillingAsync()));
+    }
+
+    private async Task<InvoiceDraft> DraftAsync()
+    {
+        var account = (await Service().BoardAsync()).Accounts.Single(a => a.Id == _booking);
+        return new InvoiceDraft(Guid.CreateVersion7(), account.Source, account.Id, account.Total, Abroad);
+    }
+
+    private static (InvoiceStatus, CancelReason?) Of(InvoiceBoard board, Guid id) => board.Invoices.Where(i => i.Id == id).Select(i => (i.Status, i.CancelReason)).Single();
+
+    /// <summary>Un cobro de la estancia y su devolución, sin tocar el saldo de la reserva.</summary>
+    private async Task<Guid> RefundAsync(decimal amount, DateTime at)
+    {
+        var (paid, refund) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        await using var db = database.CreateContext();
+        db.Payments.Add(Move(paid, PaymentType.Full, null));
+        await db.SaveChangesAsync();
+        db.Payments.Add(Move(refund, PaymentType.Refund, paid));
+        await db.SaveChangesAsync();
+        return refund;
+
+        E.Payment Move(Guid id, PaymentType type, Guid? refunds) => new()
+        {
+            Id = id, PropertyId = SeedIds.Property, BookingId = _booking, Provider = PaymentProvider.PosTerminal, PaymentType = type, Amount = amount,
+            Currency = "MXN", Status = PaymentStatus.Succeeded, RefundsPaymentId = refunds, PaidAtUtc = at
+        };
+    }
+
+    private async Task ChangeStayAsync(Action<E.Booking> change, Guid? id = null)
+    {
+        await using var db = database.CreateContext();
+        change(await db.Bookings.IgnoreQueryFilters().SingleAsync(b => b.Id == (id ?? _booking)));
+        await db.SaveChangesAsync();
+    }
+
+    private InvoiceService Service(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
+
+    private InvoiceCorrections Corrections(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
+
+    private InvoicingAccess Access(bool signedIn)
+    {
+        var user = new ClaimsPrincipal(signedIn
+            ? new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, SeedIds.Management.ToString()), new Claim(ClaimTypes.Role, nameof(UserRole.Admin))], "test")
+            : new ClaimsIdentity());
+        var principal = new PrincipalAccessor(new FixedHttp { HttpContext = new DefaultHttpContext { User = user } },
+            new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
+        var scopes = new ServiceCollection().AddScoped(_ => database.CreateContext()).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+
+        return new InvoicingAccess(new Tenant(), new SessionUser(principal), principal,
+            new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance));
+    }
+
+    /// <summary>
+    /// El de serie comparte el contexto entre instancias, y aquí hay varias sesiones en la misma prueba.
+    /// </summary>
+    private sealed class FixedHttp : IHttpContextAccessor
+    {
+        public HttpContext? HttpContext { get; set; }
+    }
+
+    private sealed class Tenant : ITenantContext
+    {
+        public Guid? PropertyId => SeedIds.Property;
+        public bool IsSuperAdmin => false;
+    }
+}

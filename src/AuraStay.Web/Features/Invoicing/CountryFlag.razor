@@ -1,0 +1,8 @@
+<svg class="country-flag" aria-hidden="true" width="@Width" height="@(Width * 2 / 3)" viewBox="0 0 30 20">
+    @foreach (var (path, fill) in CountryFlags.For(Country)) { <path d="@path" fill="@fill"></path> }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string? Country { get; set; }
+    [Parameter] public int Width { get; set; } = 24;
+}

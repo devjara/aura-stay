@@ -150,7 +150,8 @@ public static class BookingMapping
             CouponPercent = CouponPercent(promo, row),
             LongStayPercent = OtherDiscountPercent(promo, row),
 
-            TaxRate = taxRate,
+            TaxRate = StoredRate(row.TaxAmount, row.SubtotalAmount - row.DiscountAmount + row.AddonsAmount, taxRate),
+            LodgingTaxRate = StoredRate(row.LodgingTaxAmount, row.SubtotalAmount - row.DiscountAmount, 0m),
 
             Payments = [.. row.Payments
                 .Where(p => p.Status == D.PaymentStatus.Succeeded && p.PaymentType != D.PaymentType.Refund)
@@ -194,6 +195,12 @@ public static class BookingMapping
         return resto > 0m ? resto : 0m;
     }
 
+    /// <summary>
+    /// La tasa con la que se guardó la reserva, que no cambia aunque el negocio cambie la suya.
+    /// </summary>
+    private static decimal StoredRate(decimal amount, decimal taxed, decimal current) =>
+        taxed > 0m ? amount / taxed : current;
+
     private static decimal DerivedPercent(E.Booking row) =>
         row.SubtotalAmount > 0m && row.DiscountAmount > 0m
             ? row.DiscountAmount / row.SubtotalAmount * 100m
@@ -222,6 +229,7 @@ public static class BookingMapping
         Check("extras", model.AddonsTotal, row.AddonsAmount);
         Check("descuento", model.DiscountAmount, row.DiscountAmount);
         Check("impuesto", model.Taxes, row.TaxAmount);
+        Check("impuesto de hospedaje", model.LodgingTax, row.LodgingTaxAmount);
         Check("total", model.Total, row.TotalAmount);
         Check("cobrado", model.Paid, row.PaidAmount);
 

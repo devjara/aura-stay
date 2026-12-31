@@ -85,7 +85,8 @@ public static class PricingSimulator
             engineAddons,
             verdict == CouponVerdict.Applied && coupon is not null ? coupon.Percent : 0m,
             settings.TaxRate,
-            longStay);
+            longStay,
+            settings.LodgingTaxPercent / 100m);
 
         return new QuoteBreakdown
         {
@@ -97,6 +98,7 @@ public static class PricingSimulator
             Discount = quote.Discount,
             LongStayPercent = quote.LongStayPercent,
             Taxes = quote.Taxes,
+            LodgingTax = quote.LodgingTax,
             Deposit = Math.Round(quote.Total * settings.DepositRate, 2)
         };
     }

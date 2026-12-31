@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Modules;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Persistence.Entities;
@@ -86,6 +87,8 @@ public sealed class PropertyService
             CheckInTime = row.CheckInTime,
             CheckOutTime = row.CheckOutTime,
             TaxRatePercent = row.TaxRatePercent,
+            LodgingTaxMode = row.LodgingTaxMode,
+            LodgingTaxPercent = row.LodgingTaxPercent,
             DepositPercent = row.DepositPercent,
             LongStayMinNights = row.LongStayMinNights,
             LongStayPercent = row.LongStayPercent,
@@ -121,7 +124,9 @@ public sealed class PropertyService
         var timesChanged = row.CheckInTime != draft.CheckInTime
                         || row.CheckOutTime != draft.CheckOutTime;
 
-        var taxChanged = row.TaxRatePercent != draft.TaxRatePercent;
+        var taxChanged = row.TaxRatePercent != draft.TaxRatePercent
+                      || row.LodgingTaxMode != draft.LodgingTaxMode
+                      || row.LodgingTaxPercent != draft.LodgingTaxPercent;
         var longStayChanged = row.LongStayMinNights != draft.LongStayMinNights
                            || row.LongStayPercent != draft.LongStayPercent;
 
@@ -146,6 +151,8 @@ public sealed class PropertyService
         row.CheckInTime = draft.CheckInTime;
         row.CheckOutTime = draft.CheckOutTime;
         row.TaxRatePercent = draft.TaxRatePercent;
+        row.LodgingTaxMode = draft.LodgingTaxMode;
+        row.LodgingTaxPercent = draft.LodgingTaxPercent;
         row.DepositPercent = draft.DepositPercent;
         row.LongStayMinNights = draft.LongStayMinNights;
         row.LongStayPercent = draft.LongStayPercent;
@@ -173,7 +180,8 @@ public sealed class PropertyService
             _modules.Invalidate(propertyId);
 
         if (taxChanged)
-            _log.LogInformation("Impuesto de la propiedad: {Tax}%.", draft.TaxRatePercent);
+            _log.LogInformation("Impuesto de la propiedad: {Tax}%. Impuesto de hospedaje: {Mode}, {LodgingTax}%.",
+                draft.TaxRatePercent, draft.LodgingTaxMode, draft.LodgingTaxPercent);
 
         if (longStayChanged)
         {
@@ -271,6 +279,9 @@ public sealed class PropertyService
         if (draft.TaxRatePercent is < 0m or > 100m)
             return "El impuesto va entre 0 y 100.";
 
+        if (LodgingTaxProblem(draft.LodgingTaxMode, draft.LodgingTaxPercent) is { } lodgingTaxProblem)
+            return lodgingTaxProblem;
+
         if (draft.DepositPercent is < 0m or > 100m)
             return "El anticipo va entre 0 y 100.";
 
@@ -288,6 +299,14 @@ public sealed class PropertyService
 
         return null;
     }
+
+    /// <summary>Por qué no sirve el impuesto de hospedaje, o <c>null</c> si está bien.</summary>
+    public static string? LodgingTaxProblem(LodgingTaxMode mode, decimal percent) => mode switch
+    {
+        LodgingTaxMode.None => percent == 0m ? null : "Si no cobras impuesto de hospedaje, su porcentaje es 0.",
+        LodgingTaxMode.Included or LodgingTaxMode.Added => percent is > 0m and <= 100m ? null : "Escribe el porcentaje del impuesto de hospedaje, mayor que 0 y hasta 100.",
+        _ => "Elige cómo cobras el impuesto de hospedaje."
+    };
 
     private static bool IsUsableWhatsApp(string? number) =>
         !string.IsNullOrWhiteSpace(number) && number.Count(char.IsDigit) >= 8;
@@ -310,7 +329,9 @@ public sealed record PropertyDraft(
     int LongStayMinNights = 7,
     decimal LongStayPercent = 8m,
     bool OwnWebsite = false,
-    string? WebsiteUrl = null);
+    string? WebsiteUrl = null,
+    LodgingTaxMode LodgingTaxMode = LodgingTaxMode.None,
+    decimal LodgingTaxPercent = 0m);
 
 /// <summary>Resultado de guardar: los ajustes, o por qué no pudo ser.</summary>
 public sealed record PropertyResult(bool Ok, string? Error, PropertySettings? Settings)

@@ -30,6 +30,9 @@ public sealed record PricingQuote(
 
     /// <summary>El porcentaje por estancia larga que entró en <see cref="Discount"/>; 0 si no aplicó.</summary>
     public decimal LongStayPercent { get; init; }
+
+    /// <summary>El impuesto de hospedaje que se suma al precio; 0 si no hay o ya va incluido.</summary>
+    public decimal LodgingTax { get; init; }
 }
 
 /// <summary>
@@ -100,10 +103,11 @@ public static class BookingQuoteEngine
         IReadOnlyList<BookingAddon> addons,
         decimal couponPercent,
         decimal taxRate,
-        LongStayPolicy longStay) =>
+        LongStayPolicy longStay,
+        decimal lodgingTaxRate = 0m) =>
         unit is null
             ? PricingQuote.Empty
-            : Quote(rules, unit.Name, unit.BaseRate, checkIn, checkOut, addons, couponPercent, taxRate, longStay);
+            : Quote(rules, unit.Name, unit.BaseRate, checkIn, checkOut, addons, couponPercent, taxRate, longStay, lodgingTaxRate);
 
     /// <summary>
     /// La cotización, con la unidad dada por nombre y tarifa base.
@@ -117,7 +121,8 @@ public static class BookingQuoteEngine
         IReadOnlyList<BookingAddon> addons,
         decimal couponPercent,
         decimal taxRate,
-        LongStayPolicy longStay)
+        LongStayPolicy longStay,
+        decimal lodgingTaxRate = 0m)
     {
         if (string.IsNullOrWhiteSpace(unitName) || checkIn is null || checkOut is null)
             return PricingQuote.Empty;
@@ -135,6 +140,7 @@ public static class BookingQuoteEngine
         var addonsTotal = addons.Sum(a => a.Total);
         var taxableBase = roomSubtotal - discount + addonsTotal;
         var taxes = Math.Round(taxableBase * taxRate, 2);
+        var lodgingTax = Math.Round((roomSubtotal - discount) * lodgingTaxRate, 2);
 
         return new PricingQuote(
             lines.Count,
@@ -143,8 +149,9 @@ public static class BookingQuoteEngine
             addonsTotal,
             discount,
             taxes,
-            taxableBase + taxes)
+            taxableBase + taxes + lodgingTax)
         {
+            LodgingTax = lodgingTax,
             NightRates = lines,
             LongStayPercent = longStayPercent
         };

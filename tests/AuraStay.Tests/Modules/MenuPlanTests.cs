@@ -111,8 +111,8 @@ public sealed class MenuPlanTests
         var plan = PlanFor(ModuleAccess.Bookings, ModuleAccess.Pricing, ModuleAccess.Properties, ModuleAccess.Units, ModuleAccess.Supplies,
             ModuleAccess.Payments, ModuleAccess.Reports, ModuleAccess.Luggage, ModuleAccess.LostProperty, ModuleAccess.Notifications);
 
-        Assert.Equal(20, plan.Screens.Count);
-        Assert.Equal(["Hospedaje", "Operación", "Módulos", "Configuración"], plan.Tabs.Select(t => t.Name));
+        Assert.Equal(22, plan.Screens.Count);
+        Assert.Equal(["Hospedaje", "Operación", "Módulos", "Facturación", "Configuración"], plan.Tabs.Select(t => t.Name));
         Assert.All(plan.Tabs, t => Assert.Equal("/index", t.Groups[0].Screens[0].Path));
         Assert.Equal("Operación", plan.TabOf(plan.Find("/operation/payments")).Name);
     }
@@ -125,8 +125,19 @@ public sealed class MenuPlanTests
     {
         var plan = PlanFor([.. ModuleAccess.Keys]);
 
-        Assert.Equal(["Hospedaje", "Operación", "Módulos", "Restaurante", "Configuración"], plan.Tabs.Select(t => t.Name));
+        Assert.Equal(["Hospedaje", "Operación", "Módulos", "Restaurante", "Facturación", "Configuración"], plan.Tabs.Select(t => t.Name));
         Assert.All(plan.Tabs, t => Assert.InRange(t.Count, 2, MenuPlan.SingleBandLimit));
+    }
+
+    /// <summary>
+    /// Facturas va con el permiso de Pagos y los datos fiscales con el de Propiedad: cada quien ve solo lo suyo.
+    /// </summary>
+    [Theory]
+    [InlineData(ModuleAccess.Payments, "/invoicing/invoices")]
+    [InlineData(ModuleAccess.Properties, "/invoicing/settings")]
+    public void Invoicing_shows_only_what_the_profile_can_open(string module, string path)
+    {
+        Assert.Equal(path, Assert.Single(PlanFor(module).Groups, g => g.Name == "Facturación").Screens.Single().Path);
     }
 
     /// <summary>

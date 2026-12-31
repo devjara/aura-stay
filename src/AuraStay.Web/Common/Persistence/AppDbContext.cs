@@ -61,6 +61,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ManualBlock> ManualBlocks => Set<ManualBlock>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<IcalFeed> IcalFeeds => Set<IcalFeed>();
+    public DbSet<PropertyBilling> PropertyBilling => Set<PropertyBilling>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLineRow> InvoiceLines => Set<InvoiceLineRow>();
 
     public DbSet<CmsPage> CmsPages => Set<CmsPage>();
     public DbSet<CmsBlock> CmsBlocks => Set<CmsBlock>();
@@ -194,6 +197,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
         b.Entity<WebhookSubscription>().HasQueryFilter(x =>
             _tenant.IsSuperAdmin || x.Endpoint!.PropertyId == _tenant.PropertyId);
+
+        b.Entity<PropertyBilling>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<Invoice>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<InvoiceLineRow>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.Invoice!.PropertyId == _tenant.PropertyId);
 
         b.Entity<LuggageTag>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<WristbandAssignment>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

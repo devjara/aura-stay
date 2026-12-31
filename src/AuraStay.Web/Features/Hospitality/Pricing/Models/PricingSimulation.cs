@@ -16,6 +16,9 @@ public sealed record EngineSettings(
 
     public decimal TaxRate => TaxPercent / 100m;
 
+    /// <summary>El impuesto de hospedaje que se suma al precio; 0 si no hay o ya va incluido.</summary>
+    public decimal LodgingTaxPercent { get; init; }
+
     public decimal DepositRate => DepositPercent / 100m;
 
     /// <summary>El resto que se cobra al llegar.</summary>
@@ -168,7 +171,9 @@ public sealed record QuoteBreakdown
 
     public decimal Taxes { get; init; }
 
-    public decimal Total => TaxableBase + Taxes;
+    public decimal LodgingTax { get; init; }
+
+    public decimal Total => TaxableBase + Taxes + LodgingTax;
 
     public decimal Deposit { get; init; }
 

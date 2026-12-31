@@ -1,4 +1,6 @@
+using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Hospitality.Properties.Models;
+using AuraStay.Web.Features.Hospitality.Properties.Services;
 using Xunit;
 
 namespace AuraStay.Tests.Properties;
@@ -38,6 +40,28 @@ public class PropertyPreviewQuoteTests
         Assert.Equal(4482.24m, result.Deposit);
         Assert.Equal(10458.56m, result.Balance);
     }
+
+    /// <summary>El incluido no cambia lo que paga el huésped; el que se suma va solo sobre el hospedaje ya descontado.</summary>
+    [Theory]
+    [InlineData(LodgingTaxMode.None, 0, 0, 14940.80)]
+    [InlineData(LodgingTaxMode.Included, 3, 0, 14940.80)]
+    [InlineData(LodgingTaxMode.Added, 3, 386.40, 15327.20)]
+    public void The_lodging_tax_only_raises_the_price_when_it_is_added(LodgingTaxMode mode, double percent, double tax, double total)
+    {
+        var result = PropertyPreviewQuote.Create(Settings with { LodgingTaxMode = mode, LodgingTaxPercent = (decimal)percent }, true);
+        Assert.Equal((decimal)tax, result.Breakdown.LodgingTax);
+        Assert.Equal((decimal)total, result.Breakdown.Total);
+        Assert.Equal(result.Breakdown.Total, result.Deposit + result.Balance);
+    }
+
+    [Theory]
+    [InlineData(LodgingTaxMode.None, 0, true)]
+    [InlineData(LodgingTaxMode.None, 3, false)]
+    [InlineData(LodgingTaxMode.Included, 0, false)]
+    [InlineData(LodgingTaxMode.Added, 3, true)]
+    [InlineData(LodgingTaxMode.Added, 101, false)]
+    public void The_lodging_tax_needs_a_rate_only_when_it_is_charged(LodgingTaxMode mode, double percent, bool valid) =>
+        Assert.Equal(valid, PropertyService.LodgingTaxProblem(mode, (decimal)percent) is null);
 
     [Fact]
     public void Disabling_the_discount_preserves_the_selected_duration()

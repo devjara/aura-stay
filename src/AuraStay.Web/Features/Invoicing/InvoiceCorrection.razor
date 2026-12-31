@@ -1,0 +1,181 @@
+@inject InvoiceCorrections Store
+@inject ILogger<InvoiceCorrection> Log
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+
+@if (_customer is { } account)
+{
+    <button type="button" class="btn btn-light correction-back" @onclick="() => _customer = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBackToOptions")</button>
+    <InvoiceEditor @key="account.Id" Account="account" Billing="Billing" Original="@(_choice == Choice.Replace ? Invoice : null)" Submit="SubmitCustomerAsync"
+                   Title="@Get(_choice == Choice.Replace ? "UiReplaceTitle" : "UiSplitTitle")" ActionLabel="@(_choice == Choice.Replace ? Get("UiWrongDataGo") : null)" />
+}
+else
+{
+    <div class="correction">
+        <section class="card custom-card" aria-labelledby="correction-title">
+            <div class="correction-from">
+                <div><strong>@Invoice.Document.Recipient.Name</strong><span>@Invoice.AccountLabel</span></div>
+                <strong class="correction-total">@Money.FormatExact(Invoice.Document.Total, Invoice.Currency)</strong>
+            </div>
+            <h2 id="correction-title">@Get("UiCorrectTitle")</h2>
+            <div class="correction-options">
+                @foreach (var option in Options)
+                {
+                    <button type="button" class="correction-option" @key="option.Choice" aria-pressed="@(_choice == option.Choice ? "true" : "false")" disabled="@(_busy || !option.Enabled)" @onclick="() => Pick(option.Choice)">
+                        <strong>@option.Label</strong><span>@option.Note</span>
+                    </button>
+                }
+            </div>
+
+            @if (_choice == Choice.Refund && _refunds is { Count: > 0 } refunds)
+            {
+                <label class="form-label mt-3" for="correction-refund">@Get("UiWhichRefund")</label>
+                <select id="correction-refund" class="form-select" disabled="@_busy" value="@_refund" @onchange="PickRefund">
+                    @foreach (var refund in refunds)
+                    {
+                        <option value="@refund.Id" @key="refund.Id">@Get("UiRefundOption", Money.FormatExact(refund.Amount, Invoice.Currency), refund.On.ToString("d MMM yyyy", Money.Culture), refund.Label)</option>
+                    }
+                </select>
+            }
+            else if (_choice == Choice.Split)
+            {
+                <label class="form-label mt-3" for="correction-sale">@Get("UiWhichSale")</label>
+                <select id="correction-sale" class="form-select" value="@_sale" @onchange="e => _sale = int.TryParse(e.Value?.ToString(), out var index) ? index : 0">
+                    @for (var i = 0; i < Invoice.Sales.Count; i++)
+                    {
+                        <option value="@i" @key="i">@Invoice.Sales[i].Label · @Invoice.Sales[i].Name · @Money.FormatExact(Invoice.Sales[i].Total, Invoice.Currency)</option>
+                    }
+                </select>
+            }
+        </section>
+
+        <aside class="card custom-card" aria-labelledby="correction-next">
+            <h2 id="correction-next">@Get("UiCorrectNext")</h2>
+            <ol>@foreach (var step in Steps) { <li @key="step">@step</li> }</ol>
+            @if (_choice != Choice.Refund) { <p class="correction-note">@Get("UiMayWait", Rules.Authority)</p> }
+            <div class="correction-code"><span>@Get("UiCorrectSat", Rules.Authority)</span><strong>@Code</strong></div>
+            @if (_error is not null) { <div class="alert alert-danger mb-0" role="alert">@_error</div> }
+            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="GoAsync">@(_busy ? Get("UiWorking") : Go)</button>
+        </aside>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public InvoiceView Invoice { get; set; } = null!;
+    [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
+
+    /// <summary>Terminó. Lleva la factura nueva, si salió una.</summary>
+    [Parameter] public EventCallback<InvoiceView?> OnDone { get; set; }
+
+    private enum Choice { Replace, Duplicate, NotDone, Refund, Split }
+
+    private readonly Guid _command = Guid.CreateVersion7();
+    private IReadOnlyList<InvoiceRefund>? _refunds;
+    private InvoiceAccount? _customer;
+    private Choice _choice;
+    private Guid _refund;
+    private int _sale;
+    private string? _error;
+    private bool _busy;
+
+    private ICountryInvoicing Rules => Billing.Rules!;
+    private bool IsGlobal => Invoice.Type == InvoiceType.Global;
+
+    private IEnumerable<(Choice Choice, string Label, string Note, bool Enabled)> Options
+    {
+        get
+        {
+            if (IsGlobal) yield return (Choice.Split, Get("UiSplit"), Get("UiSplitNote"), true);
+            else yield return (Choice.Replace, Get("UiWrongData"), Get("UiWrongDataNote"), true);
+            yield return (Choice.Duplicate, Get("UiDuplicate"), Get("UiDuplicateNote"), true);
+            yield return (Choice.NotDone, Get("UiNotDone"), Get("UiNotDoneNote"), true);
+            yield return (Choice.Refund, Get("UiRefunded"), Get(_refunds is { Count: 0 } ? "UiRefundedNone" : "UiRefundedNote"), _refunds is { Count: > 0 });
+        }
+    }
+
+    private string[] Steps => (_choice switch
+    {
+        Choice.Replace => Get("UiWrongDataSteps"),
+        Choice.Duplicate => Get("UiDuplicateSteps"),
+        Choice.NotDone => Get("UiNotDoneSteps"),
+        Choice.Split => Get("UiSplitSteps"),
+        _ => Get("UiRefundedSteps", Money.FormatExact(_refunds?.FirstOrDefault(r => r.Id == _refund)?.Amount ?? 0m, Invoice.Currency))
+    }).Split('|');
+
+    private string Go => Get(_choice switch
+    {
+        Choice.Replace => "UiWrongDataGo", Choice.Refund => "UiRefundedGo", Choice.Split => "UiSplitGo", _ => "UiCancelGo"
+    });
+
+    private string Code => _choice switch
+    {
+        Choice.Refund => Get("UiCreditNote"),
+        Choice.Replace => Get("UiReasonCode", Rules.CancelCode(CancelReason.Replaced)),
+        Choice.Duplicate => Get("UiReasonCode", Rules.CancelCode(CancelReason.Duplicate)),
+        Choice.NotDone => Get("UiReasonCode", Rules.CancelCode(CancelReason.NotDone)),
+        _ => Get("UiReasonCode", Rules.CancelCode(CancelReason.SplitFromGlobal))
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _choice = IsGlobal ? Choice.Split : Choice.Replace;
+        try
+        {
+            _refunds = await Store.RefundsAsync(Invoice.Id);
+            _refund = _refunds.FirstOrDefault()?.Id ?? Guid.Empty;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
+    }
+
+    private void Pick(Choice choice) => (_choice, _error) = (choice, null);
+
+    private void PickRefund(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id)) _refund = id;
+    }
+
+    private async Task GoAsync()
+    {
+        if (_busy) return;
+        if (_choice == Choice.Replace)
+        {
+            _customer = new InvoiceAccount(InvoiceSource.Stay, Invoice.Id, Invoice.AccountName, Invoice.AccountLabel, DateOnly.FromDateTime(Invoice.CreatedAt), Invoice.Currency,
+                [.. Invoice.Document.Lines.Select(l => new InvoiceCharge(l.Kind, l.Description, l.Total) { Settled = l })]);
+            return;
+        }
+        if (_choice == Choice.Split)
+        {
+            var sale = Invoice.Sales[_sale];
+            _customer = new InvoiceAccount(sale.Ref.Source, sale.Ref.Id, sale.Name, sale.Label, DateOnly.FromDateTime(Invoice.CreatedAt), Invoice.Currency, sale.Charges);
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (_choice == Choice.Refund)
+            {
+                var note = await Store.CreditAsync(_command, Invoice.Id, _refund);
+                Toasts.Success(Get("UiCreditToast"));
+                await OnDone.InvokeAsync(note);
+            }
+            else
+            {
+                await Store.CancelAsync(Invoice.Id, _choice == Choice.Duplicate ? CancelReason.Duplicate : CancelReason.NotDone);
+                Toasts.Success(Get("UiCancelledToast"));
+                await OnDone.InvokeAsync(null);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task SubmitCustomerAsync(Guid command, InvoiceCustomer customer)
+    {
+        var saved = _choice == Choice.Replace
+            ? await Store.ReplaceAsync(command, Invoice.Id, customer)
+            : await Store.SplitAsync(command, Invoice.Id, Invoice.Sales[_sale].Ref, customer);
+        Toasts.Success(Get("UiPreparedToast", Rules.Authority));
+        await OnDone.InvokeAsync(saved);
+    }
+}

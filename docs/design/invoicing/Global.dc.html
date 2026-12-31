@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Factura global</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.main:disabled{background:#cbd5e1;border-color:#cbd5e1;color:#475569;cursor:default}
+.in{font:inherit;font-size:15px;min-height:44px;box-sizing:border-box;width:100%;border:1.5px solid #cbd5e1;border-radius:12px;padding:8px 12px;background:#fff;color:#1e293b}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:12px 14px;text-align:left;vertical-align:middle}
+.t thead th{font-size:12px;color:#475569;background:#f6f8fa;font-weight:600}
+.t tbody th{font-weight:600}
+.t tbody th,.t tbody td{border-top:1px solid #e8edf2}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+.muted{color:#475569;font-size:14px;line-height:1.55;margin:0}
+h1{margin:0;font-size:28px;letter-spacing:-.01em}h2{margin:0;font-size:18px}
+.pad{padding:22px;display:flex;flex-direction:column;gap:14px}
+label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;justify-content:space-between;gap:16px;font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #64748b">Pagos y cortes, pestaña Facturas · datos de ejemplo</span><h1>Factura global</h1><p class="muted">Junta las ventas pagadas que nadie pidió facturar, a nombre de «Público en general».</p></header>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section class="card pad" style="flex: 3 1 600px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px"><h2>Ventas del periodo</h2><div role="group" aria-label="Periodo" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{periods}}" as="p" hint-placeholder-count="3"><button type="button" class="btn" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="background: {{p.bg}}; color: {{p.ink}}; border-color: {{p.line}}">{{p.label}}</button></sc-for></div></div>
+<p class="muted">{{when}} Quita las que un cliente vaya a pedir aparte.</p>
+<div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{rows}}" as="r" hint-placeholder-count="3"><button type="button" class="btn" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="display: flex; align-items: center; gap: 14px; text-align: left; padding: 12px 16px; background: {{r.bg}}; border-color: {{r.line}}; color: #1e293b"><span aria-hidden="true" style="width: 22px; color: #0b5a54">{{r.mark}}</span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong>{{r.label}}</strong><span style="font-weight: 400; font-size: 13px; color: #475569">{{r.note}}</span></span><strong class="num">{{r.total}}</strong></button></sc-for></div>
+</section>
+<section class="card pad" style="flex: 2 1 340px; min-width: 0"><h2>Así saldrá</h2><div style="padding: 14px; border-radius: 12px; background: #f8f6f1; display: flex; flex-direction: column; gap: 3px; font-size: 14px"><strong>PUBLICO EN GENERAL</strong><span class="muted">XAXX010101000 · Uso S01</span><span class="muted">{{period}}</span></div>
+<div class="row"><span>{{count}}</span><span class="num">{{net}}</span></div><div class="row"><span class="muted">IVA</span><span class="num">{{vat}}</span></div><div class="row" style="border-top: 1px solid #e8edf2; padding-top: 12px; font-size: 18px"><strong>Total</strong><strong class="num">{{total}}</strong></div>
+<button type="button" class="btn main" disabled="{{none}}">Emitir factura global</button><p class="muted">Gasta un timbre. Cada venta va en su propio renglón.</p></section></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+const paint = on => ({ on, bg: on ? '#d9eeeb' : '#ffffff', ink: on ? '#0b5a54' : '#334155', line: on ? '#48a69b' : '#cbd5e1' });
+const m = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { p: 'Mes', off: {} }; }
+renderVals() { const s = this.state, data = [['Restaurante, mesa 3', 'Pagada el 28 dic', 500], ['Restaurante, mesa 5', 'Pagada el 29 dic', 1000], ['Reserva de Cabaña 2', 'Salida el 29 dic', 4000]]; const on = data.filter((_, i) => !s.off[i]), net = on.reduce((t, x) => t + x[2], 0);
+const text = { 'Día': 'Diaria, 29 de diciembre de 2026.', 'Semana': 'Semanal, del 28 de diciembre al 3 de enero.', 'Mes': 'Mensual, diciembre de 2026.' };
+return { periods: Object.keys(text).map(label => ({ label, ...paint(s.p === label), pick: () => this.setState({ p: label }) })), when: text[s.p], period: text[s.p], rows: data.map(([label, note, n], i) => ({ label, note, total: m(n * 1.16), ...paint(!s.off[i]), mark: s.off[i] ? '' : '✓', pick: () => this.setState({ off: { ...s.off, [i]: !s.off[i] } }) })), count: on.length === 1 ? '1 venta' : on.length + ' ventas', net: m(net), vat: m(net * .16), total: m(net * 1.16), none: on.length === 0 }; }
+}
+</script>
+</body>
+</html>
