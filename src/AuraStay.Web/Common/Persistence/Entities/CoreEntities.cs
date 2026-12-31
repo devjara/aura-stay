@@ -536,6 +536,12 @@ public class Booking
     /// <summary>El impuesto de hospedaje que se sumó al precio. Con el incluido es <c>0</c>.</summary>
     public decimal LodgingTaxAmount { get; set; }
 
+    /// <summary>La tasa de <see cref="TaxAmount"/> al reservar, en por ciento. <c>null</c> = reserva vieja de la que no se pudo saber.</summary>
+    public decimal? TaxRatePercent { get; set; }
+
+    /// <summary>La tasa de <see cref="LodgingTaxAmount"/> al reservar, en por ciento.</summary>
+    public decimal? LodgingTaxPercent { get; set; }
+
     /// <summary>
     /// Los pedidos de servicio entregados con cargo a la estancia.
     /// </summary>

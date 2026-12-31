@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 31 de diciembre de 2026 · apartado 221, contratos de la DLL de facturación.
+**Última actualización:** 31 de diciembre de 2026 · apartado 222, impuestos con base y tasa.
 **Base integrada:** `develop` hasta el PR #74: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/invoicing-contracts`, apartado 221, PR #75 a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 3041 pruebas correctas en local (31 de diciembre), con el apartado 221.
-**Dónde empezar:** «Sigue» del apartado 221, «Para retomar el 31 de diciembre» del 220 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Trabajo en curso:** `feature/invoicing-contracts`, apartado 221, PR #75 a `develop`; encima, `feature/invoicing-taxes`, apartado 222, sin PR. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 3046 pruebas correctas en local (31 de diciembre), con el apartado 222.
+**Dónde empezar:** «Sigue» del apartado 222, «Para retomar el 31 de diciembre» del 220 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -165,7 +165,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 28 de diciembre de 2026 | 194 · Bitácora al día y pendientes en una sola lista · 195 · Resumen del día y noches vacías hacia n8n · 196 · n8n conectado, validación de webhooks e historial de envíos · 197 · Buzón de pruebas y diseño nuevo de los correos al huésped · 2653 pruebas | PR #53 y #54; el 197, integrado el día 29 desde `feature/test-inbox` |
 | 29 de diciembre de 2026 | 198 – 212 · Avisos hacia n8n, limpieza de cabañas, Caja y Reportes, Restaurante y Servicio, solicitudes de eventos, avisos de cocina, responsables y participantes · 2847 pruebas | PR #55 (apartado 197) a #65; el 212 entra con el #66 |
 | 30 de diciembre de 2026 | 213 – 220 · Formularios homologados, mesas ilustradas, portal del huésped, reservar mesa y Facturación para México en modo de prueba · 3033 pruebas | PR #66 a #74, fusionadas |
-| 31 de diciembre de 2026 | 221 · Contratos de la DLL de facturación · 3041 pruebas | `feature/invoicing-contracts` |
+| 31 de diciembre de 2026 | 221 · Contratos de la DLL de facturación · 3041 pruebas | PR #75 |
+| 31 de diciembre de 2026 | 222 · Impuestos con base y tasa · 3046 pruebas | `feature/invoicing-taxes` |
 
 ---
 
@@ -12175,3 +12176,17 @@ El usuario trajo una lista de investigación sobre el PAC, el motor del CFDI y l
 - **Añadido por el usuario:** el **enlace para que el cliente llene sus datos de facturación**. Va en el segundo paso, con maqueta.
 - **Preguntas de la contadora ya respaldadas por la regla:** la 5 (extranjeros), la 7 (cancelaciones), la 8 (propinas) y la 9 (PUE y PPD). Falta que las confirme.
 - **Sin anotar desde el 30 de diciembre:** si llegó el resumen del día de n8n y si los flujos siguen publicados.
+
+## 222. Impuestos con base y tasa · Claude · 31 de diciembre de 2026
+
+Primer paso del camino a la emisión real, en `feature/invoicing-taxes`, encima del PR #75. **No cambia ninguna pantalla.**
+
+- **Renglón:** cada impuesto guarda tipo, base, tasa e importe en `core.InvoiceLineTaxes`. Un país con otros impuestos no necesita columnas nuevas.
+- **Reserva:** guarda las tasas con las que se cobró. Antes se deducían del importe redondeado.
+- **Reservas ya guardadas:** la migración usa la tasa del negocio si reproduce el importe; si no, un porcentaje entero; si ninguna cuadra, la deja vacía. Las 178 de la base de desarrollo cuadran con el 16 %.
+- **Nota de crédito:** un renglón por cada tasa de IVA. Antes las mezclaba.
+- **Corregido:** con IVA al 0 % e impuesto de hospedaje, el redondeo podía dejar un centavo de IVA.
+
+**Comprobado:** 3046 pruebas correctas, con la migración subida y deshecha con datos dentro. **Sin aplicar a la base de desarrollo:** retira dos columnas que el servicio de DEV todavía lee, y el despliegue la aplica solo. **Sin probar:** las pantallas en el navegador.
+
+**Sigue:** la maqueta del segundo paso, con forma de pago, PUE, PPD, anticipos y el enlace para que el cliente llene sus datos.

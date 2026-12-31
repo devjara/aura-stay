@@ -140,8 +140,7 @@ public class InvoiceLineRow
     public ChargeKind Kind { get; set; }
     public string Description { get; set; } = "";
     public decimal NetAmount { get; set; }
-    public decimal VatAmount { get; set; }
-    public decimal LodgingTaxAmount { get; set; }
+    public List<InvoiceLineTax> Taxes { get; set; } = [];
 
     /// <summary>De qué venta es el renglón. Solo en la factura global.</summary>
     public Guid? BookingId { get; set; }
@@ -153,4 +152,16 @@ public class InvoiceLineRow
     public string? AccountLabel { get; set; }
 
     public Invoice? Invoice { get; set; }
+}
+
+/// <summary>Un impuesto de un renglón, con la tasa que se aplicó ese día.</summary>
+public class InvoiceLineTax
+{
+    public TaxKind Kind { get; set; }
+
+    /// <summary>En por ciento, ej. <c>16</c>.</summary>
+    public decimal Rate { get; set; }
+
+    public decimal BaseAmount { get; set; }
+    public decimal Amount { get; set; }
 }

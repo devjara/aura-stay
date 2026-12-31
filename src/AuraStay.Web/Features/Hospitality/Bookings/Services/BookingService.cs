@@ -503,6 +503,8 @@ public sealed class BookingService : IBookingStore
             DiscountAmount = draft.DiscountAmount,
             TaxAmount = draft.Taxes,
             LodgingTaxAmount = draft.LodgingTax,
+            TaxRatePercent = draft.TaxRate * 100m,
+            LodgingTaxPercent = draft.LodgingTaxRate * 100m,
             TotalAmount = draft.Total,
 
             PaidAmount = 0m,

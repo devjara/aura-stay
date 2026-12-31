@@ -71,7 +71,15 @@ Los que nombran a la autoridad o a sus documentos llevan el país al final (`UiH
 
 ### `InvoiceCharge.Paid`
 
-Es lo que pagó el cliente, con impuestos. El país lo separa en base e impuestos. Así la factura suma siempre lo cobrado: el redondeo cae en el IVA y nunca en el total.
+Es lo que pagó el cliente, con impuestos. El país lo separa en base e impuestos. Así la factura suma siempre lo cobrado: el redondeo cae en el IVA y nunca en el total. A tasa 0 cae en la base, para que no aparezca un centavo de IVA.
+
+### `InvoiceTax`
+
+Cada renglón lleva la lista de sus impuestos con tipo, base, tasa e importe; el XML del CFDI pide los cuatro. Con un país nuevo se añade un `TaxKind`, no una columna. `Merge` suma los del mismo tipo y tasa y nunca mezcla dos tasas.
+
+A tasa 0 el IVA también se escribe, con importe 0. **Exento no es lo mismo que tasa 0** y todavía no se distingue.
+
+**Para el XML:** con impuesto de hospedaje, el IVA puede quedar a poco más de un centavo de base por tasa, porque absorbe dos redondeos. El SAT revisa ese margen en cada concepto; hay que comprobarlo al armar el archivo y, si hace falta, usar más decimales en la base.
 
 ### `InvoiceCustomer.Residence`
 
@@ -112,7 +120,7 @@ Solo devuelve RFC, número y vencimiento. `CheckSealAsync` borra los archivos de
 
 ### `CreditNote()`
 
-Reparte lo devuelto entre base e impuestos en la misma proporción que la factura original.
+Reparte lo devuelto entre base e impuestos en la misma proporción que la factura original, con un renglón por cada tasa de IVA. El impuesto de hospedaje conserva su propia base, que solo es el hospedaje.
 
 ### `SatCatalog`
 
@@ -131,7 +139,7 @@ La pantalla ofrece los 19 mientras el RFC no esté completo; después, solo los 
 
 No hay un permiso propio de Facturación en la matriz.
 
-Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections`, `InvoiceParts` e `InvoiceAddendas`.
+Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections`, `InvoiceParts`, `InvoiceAddendas` e `InvoiceLineTaxes`, que añade `core.InvoiceLineTaxes`.
 
 ### «Primero, los datos de tu negocio»
 
@@ -176,7 +184,7 @@ Junta las ventas de un periodo a nombre de «PUBLICO EN GENERAL», con un rengl�
 
 ### `InvoiceCharges.ForStay()`
 
-El hospedaje y los extras usan las tasas con las que se cobró la reserva; restaurante y servicios, las de hoy, porque su precio ya lleva el IVA y no guardan tasa. El hospedaje es lo que queda del total, así que los cargos siempre suman lo cobrado.
+El hospedaje y los extras usan las tasas con las que se cobró la reserva, que se guardan en ella. Solo si una reserva vieja no la tiene se deduce del importe, y en cuentas pequeñas el redondeo engaña: $1.60 de $10.03 parece 15.95 %. El impuesto de hospedaje **incluido** no se guarda en la reserva: se usa el ajuste de hoy; restaurante y servicios, las de hoy, porque su precio ya lleva el IVA y no guardan tasa. El hospedaje es lo que queda del total, así que los cargos siempre suman lo cobrado.
 
 ### `Invoice.Part`
 
@@ -216,7 +224,7 @@ Lista del usuario revisada el 31 de diciembre de 2026 contra la Resolución Misc
 
 ### Orden aprobado
 
-1. **Impuestos con base y tasa.** Cada impuesto del renglón guarda su base, su tasa y su importe. Lleva migración.
+1. **Impuestos con base y tasa.** Hecho el 31 de diciembre de 2026: ver `InvoiceTax`.
 2. **Datos del cliente y del pago.** Forma de pago, PUE, PPD y anticipos, y el **enlace para que el cliente llene sus datos de facturación**. Todo lleva maqueta antes de programar.
 3. **XML, sellado y validación local.**
 4. **PAC, cancelaciones reales y pruebas.**
@@ -279,5 +287,7 @@ No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y 
 ## Pruebas
 
 `InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `A_started_country_invoices_nothing` y `A_country_with_other_pieces_needs_no_change_in_the_services` usan un país inventado: uno empezado, y uno que separa la cuenta en dos y no tiene sello, global ni adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+
+`Upgrading_recovers_the_rate_of_each_tax` sube y deshace la migración `InvoiceLineTaxes` con datos dentro.
 
 `tests/AuraStay.Tests/Invoicing/MexicoInvoicingTests.cs`. El RFC `EKU9003173C9` es el de pruebas del SAT.

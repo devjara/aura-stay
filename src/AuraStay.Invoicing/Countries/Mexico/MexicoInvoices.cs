@@ -54,7 +54,7 @@ internal sealed class MexicoInvoices : IInvoiceRules
     public InvoiceDocument CreditNote(InvoiceDocument original, decimal amount, string description)
     {
         var use = original.Recipient.Use == SatCatalog.NoTaxEffect ? SatCatalog.NoTaxEffect : SatCatalog.Returns;
-        return new InvoiceDocument(original.Name, original.Recipient with { Use = use }, [MexicoTaxes.Refund(original, amount, description)]);
+        return new InvoiceDocument(original.Name, original.Recipient with { Use = use }, MexicoTaxes.Refund(original, amount, description));
     }
 
     public string CancelCode(CancelReason reason) => reason switch

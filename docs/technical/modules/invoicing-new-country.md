@@ -41,7 +41,7 @@ México está hecho. Los demás países se terminan cuando un cliente de ahí co
 
 ## Lo que todavía es de México y habrá que revisar
 
-- **Tres importes por renglón:** base, IVA e impuesto de hospedaje. Un país con más impuestos necesita más columnas.
+- **Impuestos por renglón:** una lista con tipo, base, tasa e importe. Un impuesto nuevo es un `TaxKind` más y su texto en `EnumMaps`. Los totales de la factura (`core.Invoices`) y la vista solo separan IVA e impuesto de hospedaje: con un tercero hay que ampliarlos.
 - **Dos decimales.** Chile, Colombia y Paraguay suelen cobrar sin centavos.
 - **Una moneda por país.** Uruguay y Perú cobran también en dólares.
 - **Los cuatro motivos de cancelación** son los del SAT; `CancelCode` traduce la clave, no agrega motivos. Donde una factura no se cancela, sino que se anula con nota de crédito, cambia la pantalla Corregir.

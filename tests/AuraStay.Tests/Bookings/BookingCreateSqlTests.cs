@@ -520,6 +520,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
             await using var check = database.CreateContext();
             var row = await check.Bookings.IgnoreQueryFilters().SingleAsync(b => b.Id == created.Id);
             Assert.Equal((3_600m, 576m, 108m, 4_284m), (row.SubtotalAmount, row.TaxAmount, row.LodgingTaxAmount, row.TotalAmount));
+            Assert.Equal((16m, 3m), (row.TaxRatePercent, row.LodgingTaxPercent));
         });
     }
 

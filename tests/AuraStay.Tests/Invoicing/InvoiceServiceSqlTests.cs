@@ -364,6 +364,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         var note = await Corrections().CreditAsync(Guid.CreateVersion7(), saved.Id, refund);
 
         Assert.Equal((InvoiceType.CreditNote, 1000m, 160m, 1160m), (note.Type, note.Document.Net, note.Document.Vat, note.Document.Total));
+        Assert.Equal([new InvoiceTax(TaxKind.Vat, 1000m, 16m, 160m)], (await Service().BoardAsync()).Prepared.Single(i => i.Id == note.Id).Document.Taxes);
         Assert.Empty(await Corrections().RefundsAsync(saved.Id));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CreditAsync(Guid.CreateVersion7(), saved.Id, refund));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CancelAsync(saved.Id, CancelReason.Duplicate));
@@ -394,7 +395,9 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         var board = await Service().BoardAsync();
         Assert.Equal((InvoiceType.Invoice, "X1234567", 1160m), (own.Type, own.Document.Recipient.ForeignTaxId, own.Document.Total));
         Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.SplitFromGlobal), Of(board, global.Id));
-        Assert.Equal(_booking, Assert.Single(Assert.Single(board.Prepared, i => i.Type == InvoiceType.Global).Sales).Ref.Id);
+        var rest = Assert.Single(board.Prepared, i => i.Type == InvoiceType.Global);
+        Assert.Equal(_booking, Assert.Single(rest.Sales).Ref.Id);
+        Assert.Equal([new InvoiceTax(TaxKind.Vat, 4000m, 16m, 640m)], rest.Document.Taxes);
     }
 
     /// <summary>
@@ -567,7 +570,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         public InvoicePlan Plan(InvoiceRequest request)
         {
             var half = request.Charges.Sum(c => c.Paid) / 2m;
-            var document = new InvoiceDocument("Prueba", new InvoiceRecipient("1", "CLIENTE", "", "", ""), [new InvoiceLine(ChargeKind.Other, "Mitad", half, 0m, 0m)]);
+            var document = new InvoiceDocument("Prueba", new InvoiceRecipient("1", "CLIENTE", "", "", ""), [new InvoiceLine(ChargeKind.Other, "Mitad", half, [])]);
             return new InvoicePlan([document, document], []);
         }
 

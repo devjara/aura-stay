@@ -17,9 +17,17 @@ public enum CancelReason
 }
 
 /// <summary>Un cargo ya separado en base e impuestos.</summary>
-public sealed record InvoiceLine(ChargeKind Kind, string Description, decimal Net, decimal Vat, decimal LodgingTax)
+public sealed record InvoiceLine(ChargeKind Kind, string Description, decimal Net, IReadOnlyList<InvoiceTax> Taxes)
 {
-    public decimal Total => Net + Vat + LodgingTax;
+    public decimal Vat => Of(TaxKind.Vat);
+    public decimal LodgingTax => Of(TaxKind.LodgingTax);
+    public decimal Total => Net + Taxes.Sum(t => t.Amount);
+
+    /// <summary>Varios renglones en uno, con los impuestos de cada tasa por separado.</summary>
+    public static InvoiceLine Combine(ChargeKind kind, string description, IReadOnlyList<InvoiceLine> lines) =>
+        new(kind, description, lines.Sum(l => l.Net), InvoiceTax.Merge(lines.SelectMany(l => l.Taxes)));
+
+    private decimal Of(TaxKind kind) => Taxes.Where(t => t.Kind == kind).Sum(t => t.Amount);
 }
 
 /// <summary>El receptor tal como va escrito en el documento.</summary>
@@ -38,4 +46,7 @@ public sealed record InvoiceDocument(string Name, InvoiceRecipient Recipient, IR
     public decimal Vat => Lines.Sum(l => l.Vat);
     public decimal LodgingTax => Lines.Sum(l => l.LodgingTax);
     public decimal Total => Lines.Sum(l => l.Total);
+
+    /// <summary>Los impuestos del documento, uno por tipo y tasa.</summary>
+    public IReadOnlyList<InvoiceTax> Taxes => InvoiceTax.Merge(Lines.SelectMany(l => l.Taxes));
 }

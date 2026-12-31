@@ -1,3 +1,4 @@
+using AuraStay.Invoicing.Models;
 using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Domain;
@@ -127,6 +128,53 @@ public sealed class InstallationSetupSqlTests : IAsyncLifetime
         Assert.Equal("AUR", upgraded.BookingCodeLetters);
         Assert.True(upgraded.BookingCodeWithYear);
         Assert.Equal(500m, (await read.Bookings.IgnoreQueryFilters().SingleAsync()).PaidAmount);
+    }
+
+    /// <summary>
+    /// Cada reserva recupera la tasa con la que se cobró, aunque el negocio ya la haya cambiado, y las facturas conservan sus importes al subir y al deshacer.
+    /// </summary>
+    [Fact]
+    public async Task Upgrading_recovers_the_rate_of_each_tax()
+    {
+        var invoice = Guid.CreateVersion7();
+        await using (var db = CreateContext())
+        {
+            await InstallationSetup.RunAsync(db, "Cabañas El Mirador", "admin@mirador.test", TimeProvider.System);
+            var property = await db.Properties.SingleAsync();
+            var category = new Category { Id = Guid.CreateVersion7(), PropertyId = property.Id, Name = "Cabaña" };
+            var unit = new Unit { Id = Guid.CreateVersion7(), PropertyId = property.Id, UnitCategoryId = category.Id, Name = "Uno", Slug = "uno", MaxAdults = 2 };
+            db.AddRange(category, unit);
+            foreach (var (code, net, vat, lodgingTax) in new[] { ("A", 10.03m, 1.60m, 0.30m), ("B", 1000m, 80m, 0m), ("C", 1000m, 123.45m, 0m) })
+                db.Add(new Booking
+                {
+                    Id = Guid.CreateVersion7(), PropertyId = property.Id, UnitId = unit.Id, BookingCode = code, CheckIn = new(2026, 1, 1), CheckOut = new(2026, 1, 2),
+                    Adults = 1, Currency = "MXN", SubtotalAmount = net, TaxAmount = vat, LodgingTaxAmount = lodgingTax, TotalAmount = net + vat + lodgingTax
+                });
+            db.Add(new Invoice
+            {
+                Id = invoice, PropertyId = property.Id, Type = InvoiceType.Global, Status = InvoiceStatus.Prepared, Period = InvoicePeriod.Day, PeriodFrom = new(2026, 1, 1), PeriodTo = new(2026, 1, 1),
+                Country = "MX", Currency = "MXN", NetAmount = 10.03m, VatAmount = 1.60m, LodgingTaxAmount = 0.30m, TotalAmount = 11.93m, CreatedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+
+            await db.GetService<IMigrator>().MigrateAsync("InvoiceAddendas");
+            await db.Database.ExecuteSqlAsync($"INSERT INTO core.InvoiceLines (InvoiceId, Position, Kind, Description, NetAmount, VatAmount, LodgingTaxAmount) VALUES ({invoice}, 0, 'lodging', 'Hospedaje', 10.03, 1.60, 0.30)");
+        }
+
+        await using (var db = CreateContext())
+        {
+            await db.Database.MigrateAsync();
+            var rates = await db.Bookings.IgnoreQueryFilters().AsNoTracking().OrderBy(b => b.BookingCode).Select(b => new { b.TaxRatePercent, b.LodgingTaxPercent }).ToListAsync();
+            Assert.Equal([(16m, 3m), (8m, 0m), (null, 0m)], rates.Select(r => (r.TaxRatePercent, r.LodgingTaxPercent)));
+
+            var line = await db.InvoiceLines.IgnoreQueryFilters().AsNoTracking().SingleAsync();
+            Assert.Equal([(TaxKind.LodgingTax, 3m, 10.03m, 0.30m), (TaxKind.Vat, 16m, 10.03m, 1.60m)],
+                line.Taxes.OrderByDescending(t => t.Kind).Select(t => (t.Kind, t.Rate, t.BaseAmount, t.Amount)));
+
+            await db.GetService<IMigrator>().MigrateAsync("InvoiceAddendas");
+            Assert.Equal(1.90m, await db.Database.SqlQuery<decimal>($"SELECT VatAmount + LodgingTaxAmount AS Value FROM core.InvoiceLines").SingleAsync());
+            await db.Database.MigrateAsync();
+        }
     }
 
     /// <summary>
