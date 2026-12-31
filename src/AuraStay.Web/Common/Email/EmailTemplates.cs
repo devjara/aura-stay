@@ -28,6 +28,7 @@ public static class EmailTemplates
     public const string StaffInvitationKind = "staff.invitation";
     public const string PasswordResetKind = "auth.password_reset";
     public const string InvoiceDataKind = "invoicing.customer_data";
+    public const string InvoicePdfKind = "invoicing.custom_pdf";
 
     /// <summary>Escapa el marcado y deja los acentos y la eñe tal cual.</summary>
     private static readonly HtmlEncoder Html = HtmlEncoder.Create(UnicodeRanges.All);
@@ -76,6 +77,16 @@ public static class EmailTemplates
         ],
         action: ("Escribir mis datos", link),
         note: $"El enlace sirve hasta el {lastDay.ToString("d 'de' MMMM", System.Globalization.CultureInfo.GetCultureInfo("es-MX"))} o hasta que salga tu factura. Si no la pediste, ignora este correo.");
+
+    /// <summary>Un negocio nos pide su propio PDF de factura.</summary>
+    public static EmailContent InvoicePdf(EmailBrand brand, string notes, string? link) => Build(
+        brand,
+        subject: $"PDF personalizado para {brand.PropertyName}",
+        preheader: "Un cliente pide su propio diseño de factura.",
+        heading: "Solicitud de PDF personalizado",
+        paragraphs: [$"{brand.PropertyName} pide su propio PDF para las facturas.", notes],
+        action: link is null ? null : ("Abrir su panel", link),
+        note: "La solicitud también quedó guardada en Datos de facturación.");
 
     /// <summary>
     /// Un aviso del panel por correo para quien, por su perfil, ve el módulo del tema. Sin enlace si la instalación no tiene dirección pública.

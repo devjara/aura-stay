@@ -604,6 +604,8 @@ Migración `InvoiceParts`: `Invoices.Part` (`int`, 1 por defecto) numera los doc
 
 Migración `InvoiceAddendas`: `core.InvoiceAddendas` guarda las empresas que piden datos extra, una por identificador fiscal y propiedad, con sus datos en JSON (`Fields`). `Invoices.Extras` (JSON) conserva los que llevó cada factura.
 
+Migración `InvoicePdfRequest`: `PropertyBilling` añade el PDF propio que pide el negocio: `PdfRequestNotes`, cuándo y quién.
+
 Migración `InvoiceLineTaxes`: `core.InvoiceLineTaxes` guarda los impuestos de cada renglón (`Kind`: `vat` o `lodging_tax`; `Rate`, `BaseAmount`, `Amount`), con clave renglón, tipo y tasa, y se borra con él. Sustituye a `InvoiceLines.VatAmount` y `LodgingTaxAmount`, cuyos importes traslada. También añade las tasas de `Bookings`: toma la del negocio si reproduce el importe, si no un porcentaje entero, y si ninguna cuadra queda `NULL`.
 
 Migración `InvoicePayment`: `Invoices.PaymentForm` y `PaymentMethod` guardan las claves oficiales de cómo se pagó, vacías en las anteriores, y `PaymentCard` (`credit` o `debit`) lo que se contestó sobre la tarjeta.

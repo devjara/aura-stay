@@ -28,6 +28,7 @@ México está hecho. Los demás países se terminan cuando un cliente de ahí co
    | `Catalog.PostalCodeLength` | `0`; no se pide |
    | `Seal` | `null`; no sale la tarjeta del sello |
    | `Global` | `null`; no sale la factura global |
+   | `File` | `null`; no sale la vista previa en Datos extra por cliente |
    | `Invoices.HasAddenda` | `false`; la pestaña avisa de que ahí no hay |
 
    Para dejarlo solo **empezado**, `Invoices` va en `null`: se puede registrar y no factura nada.

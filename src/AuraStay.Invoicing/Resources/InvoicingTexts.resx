@@ -307,9 +307,6 @@
   <data name="UiAddendaField" xml:space="preserve"><value>Dato</value></data>
   <data name="UiAddendaFieldHint" xml:space="preserve"><value>Ej. Orden de compra</value></data>
   <data name="UiAddendaFieldRemove" xml:space="preserve"><value>Quitar el dato {0}</value></data>
-  <data name="UiAddendaFieldAdd" xml:space="preserve"><value>Agregar dato</value></data>
-  <data name="UiAddendaAsk" xml:space="preserve"><value>Preguntar en cada factura</value></data>
-  <data name="UiAddendaFixed" xml:space="preserve"><value>Siempre el mismo</value></data>
   <data name="UiAddendaValue" xml:space="preserve"><value>Valor</value></data>
   <data name="UiAddendaSave" xml:space="preserve"><value>Guardar empresa</value></data>
   <data name="UiAddendaSaved" xml:space="preserve"><value>Empresa guardada. Sus próximas facturas pedirán estos datos.</value></data>
@@ -320,9 +317,6 @@
   <data name="UiAddendaLeaveText" xml:space="preserve"><value>Si cambias de empresa ahora, se pierden.</value></data>
   <data name="UiAddendaLeaveGo" xml:space="preserve"><value>Salir sin guardar</value></data>
   <data name="UiAddendaPreview" xml:space="preserve"><value>Así saldrá en su factura</value></data>
-  <data name="UiAddendaPreviewText" xml:space="preserve"><value>Al escribir su {0}, la factura pide lo que falte.</value></data>
-  <data name="UiAddendaAsked" xml:space="preserve"><value>Se pregunta</value></data>
-  <data name="UiAddendaOwnFile" xml:space="preserve"><value>¿La empresa mandó una guía técnica con su propio formato? Ese archivo lo prepara AuraStay aparte.</value></data>
   <data name="UiAddendaOne" xml:space="preserve"><value>1 dato extra</value></data>
   <data name="UiAddendaMany" xml:space="preserve"><value>{0} datos extra</value></data>
   <data name="UiExtrasTitle" xml:space="preserve"><value>Datos que pide la empresa</value></data>
@@ -443,4 +437,43 @@
   <data name="ErrDataExpired" xml:space="preserve"><value>Este enlace o tu estancia ya no están abiertos. Escribe a recepción.</value></data>
   <data name="ErrDataPast" xml:space="preserve"><value>No encontramos tu factura anterior. Escribe tus datos.</value></data>
   <data name="ErrDataSave" xml:space="preserve"><value>No pudimos guardar tus datos. Inténtalo de nuevo.</value></data>
+  <data name="UiSampleStay" xml:space="preserve"><value>Hospedaje, 2 noches</value></data>
+  <data name="UiAddendaAskedFile" xml:space="preserve"><value>(se pregunta al facturar)</value></data>
+  <data name="UiAddendaAskedLong" xml:space="preserve"><value>Se pregunta al facturar</value></data>
+  <data name="UiAddendaEmptyValue" xml:space="preserve"><value>Deja el valor vacío si cambia en cada factura: te lo preguntamos al facturar.</value></data>
+  <data name="UiAddendaCommon" xml:space="preserve"><value>Orden de compra|Número de proveedor|Centro de costos|Número de contrato</value></data>
+  <data name="UiAddendaOther" xml:space="preserve"><value>Otro dato</value></data>
+  <data name="UiFormatPdf" xml:space="preserve"><value>PDF</value></data>
+  <data name="UiFormatXml" xml:space="preserve"><value>XML</value></data>
+  <data name="UiPreviewFormat" xml:space="preserve"><value>Formato de la vista previa</value></data>
+  <data name="UiPreviewBig" xml:space="preserve"><value>Ver en grande</value></data>
+  <data name="UiPreviewSample" xml:space="preserve"><value>Venta de ejemplo</value></data>
+  <data name="UiPreviewNoValue" xml:space="preserve"><value>Vista previa, sin validez fiscal</value></data>
+  <data name="UiPreviewStamp" xml:space="preserve"><value>El código QR, el folio fiscal y los sellos salen al timbrar.</value></data>
+  <data name="UiPreviewCustomer" xml:space="preserve"><value>Cliente</value></data>
+  <data name="UiFileUnsigned" xml:space="preserve"><value>Vista previa, sin timbrar</value></data>
+  <data name="UiFileFiscal_MX" xml:space="preserve"><value>Factura para el SAT</value></data>
+  <data name="UiFileExtra" xml:space="preserve"><value>Adenda: lo que pide {0}</value></data>
+  <data name="UiFileNote_MX" xml:space="preserve"><value>La adenda no la revisa el SAT ni cambia el importe. Si la empresa mandó su propia guía técnica, preparamos su formato aparte.</value></data>
+  <data name="UiPdfDesign" xml:space="preserve"><value>Diseño del PDF</value></data>
+  <data name="UiPdfPlain" xml:space="preserve"><value>Sencillo</value></data>
+  <data name="UiPdfCustom" xml:space="preserve"><value>Ejemplo personalizado</value></data>
+  <data name="UiPdfCustomNote" xml:space="preserve"><value>Es un ejemplo con tu portada, tu logo y tu color. El tuyo lo hacemos como lo pidas.</value></data>
+  <data name="UiPdfAsk" xml:space="preserve"><value>Solicitar PDF personalizado</value></data>
+  <data name="UiPdfAskAgain" xml:space="preserve"><value>Cambiar solicitud</value></data>
+  <data name="UiPdfAsked" xml:space="preserve"><value>PDF personalizado solicitado el {0}.</value></data>
+  <data name="UiPdfNotes" xml:space="preserve"><value>¿Cómo lo quieres?</value></data>
+  <data name="UiPdfNotesHint" xml:space="preserve"><value>Ej. El logo a la derecha, los colores del hotel y la cuenta bancaria al pie.</value></data>
+  <data name="UiPdfNotesHelp" xml:space="preserve"><value>Cuéntanos qué debe llevar. Mientras tanto, tus facturas salen con el diseño sencillo.</value></data>
+  <data name="UiPdfSend" xml:space="preserve"><value>Enviar solicitud</value></data>
+  <data name="UiPdfSent" xml:space="preserve"><value>Solicitud guardada.</value></data>
+  <data name="ErrPdfNotes" xml:space="preserve"><value>Cuéntanos cómo quieres tu PDF.</value></data>
+  <data name="UiAddendaShow" xml:space="preserve"><value>Qué ver</value></data>
+  <data name="UiAddendaShowEdit" xml:space="preserve"><value>Datos</value></data>
+  <data name="UiAddendaShowPreview" xml:space="preserve"><value>Vista previa</value></data>
+  <data name="UiPdfPlainNote" xml:space="preserve"><value>¿Quieres tu propio diseño? Lo hacemos como lo pidas.</value></data>
+  <data name="UiAddendaAsked" xml:space="preserve"><value>Se pregunta</value></data>
+  <data name="UiPdfDate" xml:space="preserve"><value>Fecha</value></data>
+  <data name="UiPdfConcept" xml:space="preserve"><value>Concepto</value></data>
+  <data name="UiPdfAmount" xml:space="preserve"><value>Importe</value></data>
 </root>

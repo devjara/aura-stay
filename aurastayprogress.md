@@ -12213,7 +12213,7 @@ El usuario aprobó la maqueta del segundo paso, ya en una sola pestaña, con dos
 
 ## 224. El cliente pide su factura · Claude · 31 de diciembre de 2026
 
-El usuario aprobó la maqueta y pidió programarla. Está en `feature/invoicing-guest-data`, sin subir, con los datos del huésped ya en un commit. El PR #77 quedó fusionado en `develop`.
+El usuario aprobó la maqueta y pidió programarla. Está en `develop` con el PR #78. El PR #77 quedó fusionado en `develop`.
 
 - **Portal:** tarjeta «¿Necesitas factura?». Si ya se le facturó, ofrece usar esos datos.
 - **Enlace:** recepción lo manda por WhatsApp o correo, o lo copia. Abre el mismo formulario, sin PIN ni cuenta.
@@ -12226,5 +12226,20 @@ El usuario aprobó la maqueta y pidió programarla. Está en `feature/invoicing-
 **Probado en el navegador:** el enlace de una cuenta del restaurante con errores y corregido, el portal de «Mariana Prueba» y los dos en Facturas. Quedaron esos datos de prueba, y la cabaña Dunas tiene un PIN nuevo. **Pruebas:** la suite completa pasa; las del cliente corren sin propiedad en sesión, como un visitante. **Falta ver:** el envío real por correo y por WhatsApp, «Usar estos datos», el enlace vencido y un celular de verdad.
 
 **Corregido, visto por el usuario en iOS y Android:** al abrir el teclado, el PIN y el chat del portal se salían de la pantalla. Ahora el portal sigue la parte visible. Probado solo con un teclado simulado; falta el teléfono.
+
+**Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
+
+## 225. Vista previa de la factura y PDF personalizado · Claude · 31 de diciembre de 2026
+
+El usuario aprobó la maqueta y pidió además un ejemplo de PDF personalizado y un botón para solicitarlo. Está en `feature/invoice-preview`, con su PR a `develop`.
+
+- **Datos extra por cliente:** cada dato en un renglón; sin valor, se pregunta al facturar. Los más comunes se agregan de un toque.
+- **Vista previa** en PDF y XML mientras se escribe, y en grande los dos juntos. El XML va en estilo consola, con la adenda en un bloque aparte.
+- **PDF personalizado:** un ejemplo con la portada, el logo, el color y el pie del ticket del negocio, y la solicitud, que se guarda y nos llega por correo.
+- **Migración `InvoicePdfRequest`:** tres columnas en `core.PropertyBilling`, ya aplicada a `AuraStay`.
+
+**Comprobado:** 3119 pruebas correctas. En el navegador, en escritorio, y en tamaño celular con una simulación. **Falta ver:** el envío de la solicitud en pantalla (lo cubren las pruebas) y un negocio con logo.
+
+**Depende del usuario:** a qué correo nos llegan las solicitudes (`Email:SupportAddress`).
 
 **Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.

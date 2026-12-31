@@ -26,7 +26,7 @@ Todavía no se manda nada al SAT ni al cliente.
 - **País del hotel:** decide las reglas. Si todavía no están hechas, se guarda el país y la pantalla lo avisa.
 - **Negocio:** RFC, razón social, régimen y código postal.
 - **Reglas:** cómo se facturan los eventos (todo al final, cada pago o nunca) y cada cuánto se junta la factura global.
-- **Datos extra por cliente:** pestaña para las empresas que piden datos suyos, como la orden de compra (adendas). Al facturarles, no se puede preparar sin ellos.
+- **Datos extra por cliente:** pestaña para las empresas que piden datos suyos, como la orden de compra (adendas). Al facturarles, no se puede preparar sin ellos. Al lado se ve cómo saldría su factura en PDF y en XML, con un ejemplo de PDF personalizado y un botón para pedirnos el suyo.
 - **Sello digital:** se comprueba y se olvida; no se guardan los archivos ni la contraseña.
 
 Los impuestos se cambian en Hospedaje › Propiedad.

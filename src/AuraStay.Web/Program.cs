@@ -215,6 +215,7 @@ builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Requests.Services.Cus
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.BillingService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoiceAddendas>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoicePdfRequests>();
 builder.Services.AddScoped<TwoPinVerifier>();
 
 builder.Services.AddScoped<CashShiftStore>();

@@ -1,0 +1,45 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+@inject InvoicePdfRequests Requests
+@inject ILogger<PdfRequestDialog> Log
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+
+<AppDialog Id="pdf-request" Title="@Get("UiPdfAsk")" OnClose="CloseAsync">
+    <div class="modal-body">
+        <label class="form-label" for="pdf-request-notes">@Get("UiPdfNotes")</label>
+        <textarea id="pdf-request-notes" class="form-control" rows="5" maxlength="@InvoicePdfRequests.MaxNotes" placeholder="@Get("UiPdfNotesHint")" disabled="@_busy" @bind="_notes" @bind:event="oninput"></textarea>
+        <p class="text-muted mt-2 mb-0">@Get("UiPdfNotesHelp")</p>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-light" disabled="@_busy" @onclick="CloseAsync">@Get("UiAddendaCancel")</button>
+        <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_notes))" @onclick="SendAsync">@Get(_busy ? "UiSaving" : "UiPdfSend")</button>
+    </div>
+</AppDialog>
+
+@code {
+    private string _notes = "";
+    private bool _busy;
+
+    /// <summary>Lo que ya se había pedido, para cambiarlo.</summary>
+    [Parameter] public InvoicePdfRequest? Request { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSent { get; set; }
+
+    protected override void OnInitialized() => _notes = Request?.Notes ?? "";
+
+    private Task CloseAsync() => _busy ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SendAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Requests.SendAsync(_notes);
+            Toasts.Success(Get("UiPdfSent"));
+            await OnSent.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
+        finally { _busy = false; }
+    }
+}

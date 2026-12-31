@@ -20,4 +20,7 @@ public interface ICountryInvoicing
 
     /// <summary>La factura que junta las ventas sin cliente.</summary>
     IGlobalInvoiceRules? Global { get; }
+
+    /// <summary>El archivo oficial, para enseñarlo antes de emitir. <c>null</c> si todavía no se sabe armar.</summary>
+    IInvoiceFileRules? File { get; }
 }

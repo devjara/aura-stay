@@ -36,4 +36,10 @@ Aprobada por el usuario el 31 de diciembre de 2026. Datos de ejemplo.
 - `FacturaDatos.dc.html` y `FacturaListo.dc.html`: el formulario, con el nombre y el correo de la reserva, y la confirmación.
 - `SolicitudRecibida.dc.html` y `SolicitudPedir.dc.html`: lo que ve recepción en Facturas, incluido quien sigue hospedado, y cómo pide los datos con un enlace.
 
+### Datos extra con vista previa
+
+Aprobada por el usuario el 31 de diciembre de 2026: `ExtraPdf.dc.html`, `ExtraXml.dc.html` (estilo consola, con la adenda aparte), `ExtraGrande.dc.html` y `ExtraCelular.dc.html`. El ejemplo de PDF personalizado y su botón los pidió después y no están en la maqueta. En el celular quedaron dos botones, «Datos» y «Vista previa», en vez de tres.
+
+### Cambios de la solicitud
+
 Cambios que pidió el usuario el mismo día: el enlace (`Cliente`, `ClienteListo` y `ClienteVencido`) usa **la misma vista que el portal**, sin PIN y sin nombre ni correo escritos; y al cliente **ya no se le pregunta para qué usará la factura**. El uso depende del régimen: AuraStay pone G03 si lo admite y S01 si no, y recepción puede cambiarlo.

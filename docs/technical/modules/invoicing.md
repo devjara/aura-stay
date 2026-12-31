@@ -36,7 +36,7 @@ Decididos con el usuario el 31 de diciembre de 2026. Un patrón entra cuando res
 | Patrón | Dónde | Por qué |
 | --- | --- | --- |
 | Estrategia | `ICountryInvoicing` | Los servicios no cambian con el país |
-| Composición de piezas | `TaxIds`, `Catalog`, `Invoices`, `Seal`, `Global` | Un país solo escribe lo que tiene. Lo que no existe es `null`, y no puede haber un «sí tiene» que falle al usarse |
+| Composición de piezas | `TaxIds`, `Catalog`, `Invoices`, `Seal`, `Global`, `File` | Un país solo escribe lo que tiene. Lo que no existe es `null`, y no puede haber un «sí tiene» que falle al usarse |
 | Lista inyectable | `IInvoicingCountries` | Las pruebas usan un país inventado |
 | Objeto de valor | `Rfc` | Si existe, está bien escrito y limpio |
 
@@ -283,6 +283,26 @@ Pestaña de Datos de facturación, aprobada con maqueta el 30 de diciembre de 20
 - **No son fiscales:** no cambian importes ni pasan por las reglas del país.
 - **Solo donde existen:** `HasAddenda` de cada país. Un cliente que vive fuera no tiene.
 - **Falta el archivo:** todavía no se escribe el nodo `Addenda` del XML. Depende del proveedor y, si la empresa tiene formato propio, de su guía técnica. No está confirmado que la API de Facturama las admita.
+
+**Un valor vacío se pregunta.** Desde el 31 de diciembre de 2026 ya no se elige entre «preguntar» y «siempre el mismo»: `Clean` guarda como `null` lo que llega en blanco. Los datos de siempre (`UiAddendaCommon`) se agregan de un toque.
+
+### Vista previa: `IInvoiceFileRules`, `InvoicePreview`
+
+Aprobada con maqueta el 31 de diciembre de 2026 (`docs/design/invoicing/payment/Extra*.dc.html`). Enseña la factura de una venta de ejemplo, con los datos y las tasas del negocio, mientras se escribe.
+
+- **`MexicoFile`** arma el CFDI con `XElement` y lo devuelve por renglones (`InvoiceFileLine`), así los caracteres salen escapados como en el archivo. Es la base del paso 3; faltan sello, certificado, folio, los espacios de nombres y la validación. `Sample` admite datos a medio escribir, por eso no pasa por `Plan`.
+- **Impuesto de hospedaje:** va en el complemento de impuestos locales (`implocal`). **Falta confirmarlo con el proveedor**, igual que las claves de producto de `Concept`.
+- **`<Dato nombre valor>`** dentro de `Addenda` es un formato nuestro, no uno oficial.
+- **`InvoiceFileView`:** estilo consola, lo pidió el usuario. La adenda lleva fondo y título propios para que el encargado no la confunda.
+- **`InvoicePaper`:** es HTML, no un PDF. El archivo PDF se hará con el timbrado. No lleva el importe con letra.
+
+### PDF personalizado: `InvoicePdfRequests`
+
+Lo pidió el usuario el 31 de diciembre de 2026, porque la mayoría de los clientes quiere el suyo. «Ejemplo personalizado» (`InvoicePaperCustom`) usa la portada, el logo, el color y el pie del ticket de Apariencia, o las iniciales si no hay logo, y no se puede elegir para facturar: solo enseña cómo podría quedar.
+
+- «Solicitar PDF personalizado» guarda lo que quiere el negocio en `core.PropertyBilling` (`PdfRequestNotes`) y nos escribe a `Email:SupportAddress`. Pedirlo otra vez cambia lo anterior.
+- **Sin esa dirección no llega correo:** queda guardado y un aviso en el log.
+- El correo va después de guardar: si falla, la solicitud no se pierde.
 
 ### `CountryFlags`
 

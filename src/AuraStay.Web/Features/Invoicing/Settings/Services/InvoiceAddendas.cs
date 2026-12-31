@@ -62,7 +62,7 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
     {
         TaxId = BillingRows.Compact(draft.TaxId),
         Name = InputSanitizer.Text(draft.Name) ?? "",
-        Fields = [.. draft.Fields.Select(f => new InvoiceExtra(InputSanitizer.Text(f.Label) ?? "", f.Value is null ? null : InputSanitizer.Text(f.Value) ?? ""))]
+        Fields = [.. draft.Fields.Select(f => new InvoiceExtra(InputSanitizer.Text(f.Label) ?? "", InputSanitizer.Text(f.Value) is { Length: > 0 } value ? value : null))]
     };
 
     /// <summary>Lo primero que le falta a la empresa para guardarse, o nada.</summary>
@@ -74,7 +74,7 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
             return InvoicingTexts.Get("ErrAddendaName");
         if (draft.Fields.Count is 0 or > MaxFields)
             return InvoicingTexts.Get("ErrAddendaFields", MaxFields);
-        if (draft.Fields.Any(f => string.IsNullOrWhiteSpace(f.Label) || f.Value is { } value && string.IsNullOrWhiteSpace(value)))
+        if (draft.Fields.Any(f => string.IsNullOrWhiteSpace(f.Label)))
             return InvoicingTexts.Get("ErrAddendaBlank");
         if (draft.Fields.DistinctBy(f => f.Label.Trim(), StringComparer.CurrentCultureIgnoreCase).Count() != draft.Fields.Count)
             return InvoicingTexts.Get("ErrAddendaRepeated");

@@ -25,6 +25,12 @@ public class PropertyBilling
     public DateTime? SealExpiresAtUtc { get; set; }
     public DateTime? SealCheckedAtUtc { get; set; }
     public Guid? SealCheckedByUserId { get; set; }
+
+    /// <summary>Cómo quiere el negocio su propio PDF. <c>null</c> si no lo ha pedido.</summary>
+    public string? PdfRequestNotes { get; set; }
+
+    public DateTime? PdfRequestedAtUtc { get; set; }
+    public Guid? PdfRequestedByUserId { get; set; }
     public Guid? UpdatedByUserId { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 }

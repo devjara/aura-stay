@@ -1204,6 +1204,7 @@ body:has(.access-modal) { overflow: hidden; }
 /* Diálogos nativos: foco contenido, Escape y estética del modal de Bootstrap. */
 .app-dialog { width: min(540px, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--default-border); border-radius: .5rem; background: var(--custom-white); color: var(--default-text-color); box-shadow: 0 1rem 3rem rgba(0,0,0,.2); }
 .app-dialog.app-dialog-lg { width: min(820px, calc(100vw - 2rem)); }
+.app-dialog.app-dialog-wide { width: min(1360px, calc(100vw - 2rem)); }
 .app-dialog::backdrop { background: rgba(0,0,0,.5); }
 .app-dialog .modal-content { border: 0; background: var(--custom-white); }
 .app-dialog .modal-header, .app-dialog .modal-body, .app-dialog .modal-footer { padding: 1rem; }

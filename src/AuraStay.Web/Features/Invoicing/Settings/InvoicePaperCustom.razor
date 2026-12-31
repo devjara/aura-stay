@@ -1,0 +1,101 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+
+<article class="paper" style="--paper-brand: @BrandRules.ReadableShade(Brand.Color ?? BrandRules.AuraStayColor)" aria-label="@Get("UiPreviewNoValue")">
+    <header class="paper__cover">
+        <img class="paper__photo" src="@Brand.LoginCoverUrl" alt="" />
+        <div class="paper__brand">
+            @if ((Brand.WideLogoUrl ?? Brand.SquareLogoUrl) is { } logo)
+            {
+                <span class="paper__logo"><img src="@logo" alt="" /></span>
+            }
+            else
+            {
+                <span class="paper__logo paper__logo--letters" aria-hidden="true">@Initials(PropertyName)</span>
+            }
+            <div>
+                <strong>@PropertyName</strong>
+                <span>@InvoicePaper.Join(Issuer.Name, Issuer.TaxId)</span>
+                <span>@InvoicePaper.Join(InvoicePaper.Labeled("UiRegime", Issuer.Regime), InvoicePaper.Labeled("UiPostalCode", Issuer.PostalCode))</span>
+            </div>
+        </div>
+        <span class="paper__kind">@Document.Name</span>
+    </header>
+    <dl class="paper__glance">
+        <div><dt><i class="ti ti-calendar" aria-hidden="true"></i>@Get("UiPdfDate")</dt><dd>@DateTime.Now.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentUICulture)</dd></div>
+        @if (Document.Payment is { } payment)
+        {
+            <div><dt><i class="ti ti-credit-card" aria-hidden="true"></i>@Get("UiPaymentForm")</dt><dd>@Get($"PaymentForm{payment.Form}_{Country}")</dd></div>
+        }
+        <div class="paper__due"><dt>@Get("UiTotal")</dt><dd>@Money.FormatExact(Document.Total, Currency)</dd></div>
+    </dl>
+    <div class="paper__inside">
+        <section class="paper__to">
+            <h3>@Get("UiPreviewCustomer")</h3>
+            <strong>@(To.Name.Length > 0 ? To.Name : "—")</strong>
+            <span>@InvoicePaper.Join(To.TaxId.Length > 0 ? To.TaxId : "—", InvoicePaper.Labeled("UiRegime", To.Regime), InvoicePaper.Labeled("UiUse", To.Use))</span>
+        </section>
+        <table class="paper__lines">
+            <thead><tr><th scope="col">@Get("UiPdfConcept")</th><th scope="col">@Get("UiPdfAmount")</th></tr></thead>
+            <tbody>
+                @foreach (var line in Document.Lines)
+                {
+                    <tr><td>@line.Description</td><td>@Money.FormatExact(line.Net, Currency)</td></tr>
+                }
+            </tbody>
+        </table>
+        <div class="paper__close">
+            <div class="paper__proof">
+                <span class="paper__qr" aria-hidden="true"><i class="ti ti-qrcode"></i></span>
+                <div>
+                    <strong>@Get("UiPreviewNoValue")</strong>
+                    <span>@Get("UiPreviewStamp")</span>
+                </div>
+            </div>
+            <dl class="paper__sums">
+                <div><dt>@Get("UiNet")</dt><dd>@Money.FormatExact(Document.Net, Currency)</dd></div>
+                <div><dt>@Get("UiVat")</dt><dd>@Money.FormatExact(Document.Vat, Currency)</dd></div>
+                @if (Document.LodgingTax > 0m)
+                {
+                    <div><dt>@Get("UiLodgingTax")</dt><dd>@Money.FormatExact(Document.LodgingTax, Currency)</dd></div>
+                }
+                <div class="paper__total"><dt>@Get("UiTotal")</dt><dd>@Money.FormatExact(Document.Total, Currency)</dd></div>
+            </dl>
+        </div>
+        @if (Extras.Count > 0)
+        {
+            <section class="paper__extras">
+                <h3>@Get("UiExtrasTitle")</h3>
+                <dl>
+                    @foreach (var extra in Extras)
+                    {
+                        <div><dt>@extra.Label</dt><dd data-asked="@(extra.Value is null ? "" : null)">@(extra.Value ?? Get("UiAddendaAskedLong"))</dd></div>
+                    }
+                </dl>
+            </section>
+        }
+    </div>
+    <footer class="paper__bye">
+        <strong>@Brand.Settings.TicketFooter</strong>
+        @if (!string.IsNullOrWhiteSpace(Brand.Settings.TicketContact))
+        {
+            <span>@Brand.Settings.TicketContact</span>
+        }
+    </footer>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string PropertyName { get; set; } = "";
+    [Parameter, EditorRequired] public InvoiceIssuer Issuer { get; set; } = null!;
+    [Parameter, EditorRequired] public InvoiceDocument Document { get; set; } = null!;
+    [Parameter, EditorRequired] public string Country { get; set; } = "";
+    [Parameter, EditorRequired] public string Currency { get; set; } = "";
+    [Parameter, EditorRequired] public BrandSnapshot Brand { get; set; } = null!;
+    [Parameter] public IReadOnlyList<InvoiceExtra> Extras { get; set; } = [];
+
+    private InvoiceRecipient To => Document.Recipient;
+
+    /// <summary>Las iniciales del negocio, mientras no suba su logo.</summary>
+    private static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpper(word[0])));
+}

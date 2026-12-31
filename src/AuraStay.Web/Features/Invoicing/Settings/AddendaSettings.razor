@@ -27,91 +27,89 @@ else
     }
     else
     {
-        <div class="addenda">
-            <section class="card custom-card" aria-labelledby="addenda-clients">
-                <h2 id="addenda-clients">@Get("UiAddendaClients")</h2>
-                <div class="addenda-list">
-                    @foreach (var client in _all)
-                    {
-                        <button type="button" class="addenda-client" @key="client.Id" aria-pressed="@Pressed(_draft?.Id == client.Id)" disabled="@_busy" @onclick="() => Leave(client)">
-                            <strong>@client.Name</strong><small>@CountOf(client)</small>
-                        </button>
-                    }
-                    @if (_draft is { } fresh && _saved is null)
-                    {
-                        <button type="button" class="addenda-client" aria-pressed="true"><strong>@(fresh.Name.Length > 0 ? fresh.Name : Get("UiAddendaNew"))</strong><small>@Get("UiDirty")</small></button>
-                    }
-                </div>
-                <button type="button" class="btn btn-light" disabled="@(!_canEdit || _busy || IsNew)" @onclick="() => Leave(null)"><i class="ti ti-plus me-1" aria-hidden="true"></i>@Get("UiAddendaAdd")</button>
-                <p>@Get("UiAddendaOthers")</p>
-            </section>
-
-            @if (_draft is { } draft)
-            {
-                <section class="card custom-card" aria-labelledby="addenda-title">
-                    <h2 id="addenda-title">@(draft.Name.Length > 0 ? Get("UiAddendaAsks", draft.Name) : Get("UiAddendaNew"))</h2>
-                    <fieldset disabled="@(!_canEdit || _busy)">
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-5">
-                                <label class="form-label" for="addenda-tax-id">@rules.TaxIds.Name</label>
-                                <FiscalInput id="addenda-tax-id" class="form-control" Typing="rules.TaxIds.Typing" Value="@draft.TaxId" ValueChanged="value => _draft = draft with { TaxId = value }" />
-                            </div>
-                            <div class="col-md-7">
-                                <label class="form-label" for="addenda-name">@Get("UiName")</label>
-                                <input id="addenda-name" class="form-control" maxlength="254" autocomplete="off" @bind:get="draft.Name" @bind:set="@(value => _draft = draft with { Name = value ?? "" })" @bind:event="oninput" />
-                            </div>
-                        </div>
-                        <div class="addenda-fields">
-                            @for (var i = 0; i < draft.Fields.Count; i++)
-                            {
-                                var (index, field) = (i, draft.Fields[i]);
-                                <div class="addenda-field" @key="index">
-                                    <div class="addenda-field__name">
-                                        <label class="form-label" for="@($"addenda-label-{index}")">@Get("UiAddendaField")</label>
-                                        <input id="@($"addenda-label-{index}")" class="form-control" maxlength="@InvoiceAddendas.MaxLabel" autocomplete="off" placeholder="@Get("UiAddendaFieldHint")" @bind:get="field.Label" @bind:set="@(value => Change(index, field with { Label = value ?? "" }))" @bind:event="oninput" />
-                                    </div>
-                                    <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiAddendaFieldRemove", field.Label)" disabled="@(draft.Fields.Count == 1)" @onclick="() => _draft = draft with { Fields = [.. draft.Fields.Where((_, at) => at != index)] }"><i class="ti ti-trash" aria-hidden="true"></i></button>
-                                    <div class="category-pills__row addenda-choices" role="group" aria-label="@field.Label">
-                                        <button type="button" class="category-pill" aria-pressed="@Pressed(field.Value is null)" @onclick="() => Change(index, field with { Value = null })">@Get("UiAddendaAsk")</button>
-                                        <button type="button" class="category-pill" aria-pressed="@Pressed(field.Value is not null)" @onclick="@(() => Change(index, field with { Value = field.Value ?? "" }))">@Get("UiAddendaFixed")</button>
-                                    </div>
-                                    @if (field.Value is not null)
-                                    {
-                                        <div class="addenda-field__value">
-                                            <label class="form-label" for="@($"addenda-value-{index}")">@Get("UiAddendaValue")</label>
-                                            <input id="@($"addenda-value-{index}")" class="form-control" maxlength="@InvoiceAddendas.MaxValue" autocomplete="off" @bind:get="field.Value" @bind:set="@(value => Change(index, field with { Value = value ?? "" }))" @bind:event="oninput" />
-                                        </div>
-                                    }
-                                </div>
-                            }
-                        </div>
-                        <button type="button" class="btn btn-light mt-3" disabled="@(draft.Fields.Count >= InvoiceAddendas.MaxFields)" @onclick="@(() => _draft = draft with { Fields = [.. draft.Fields, new("", null)] })"><i class="ti ti-plus me-1" aria-hidden="true"></i>@Get("UiAddendaFieldAdd")</button>
-                    </fieldset>
-                    <footer>
-                        <span role="status">@(IsDirty ? InvoiceAddendas.Problem(InvoiceAddendas.Clean(draft), rules.TaxIds) ?? Get("UiDirty") : Get("UiUpToDate"))</span>
-                        @if (IsNew)
+        <div class="category-pills__row addenda-show" role="group" aria-label="@Get("UiAddendaShow")">
+            <button type="button" class="category-pill" aria-pressed="@Pressed(!_previewing)" @onclick="() => _previewing = false">@Get("UiAddendaShowEdit")</button>
+            <button type="button" class="category-pill" aria-pressed="@Pressed(_previewing)" @onclick="() => _previewing = true">@Get("UiAddendaShowPreview")</button>
+        </div>
+        <div class="addenda" data-show="@(_previewing ? "preview" : "edit")">
+            <div class="addenda-edit">
+                <section class="card custom-card" aria-labelledby="addenda-clients">
+                    <header>
+                        <h2 id="addenda-clients">@Get("UiAddendaClients")</h2>
+                        <button type="button" class="btn btn-light" disabled="@(!_canEdit || _busy || IsNew)" @onclick="() => Leave(null)"><i class="ti ti-plus me-1" aria-hidden="true"></i>@Get("UiAddendaAdd")</button>
+                    </header>
+                    <div class="addenda-list">
+                        @foreach (var client in _all)
                         {
-                            <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => Open(_all.FirstOrDefault())">@Get("UiAddendaCancel")</button>
+                            <button type="button" class="addenda-client" @key="client.Id" aria-pressed="@Pressed(_draft?.Id == client.Id)" disabled="@_busy" @onclick="() => Leave(client)">
+                                <strong>@client.Name</strong><small>@CountOf(client)</small>
+                            </button>
                         }
-                        else
+                        @if (_draft is { } fresh && _saved is null)
                         {
-                            <button type="button" class="btn btn-danger-light" disabled="@(!_canEdit || _busy)" @onclick="@(() => _asking = Asking.Remove)">@Get("UiAddendaRemove")</button>
+                            <button type="button" class="addenda-client" aria-pressed="true"><strong>@(fresh.Name.Length > 0 ? fresh.Name : Get("UiAddendaNew"))</strong><small>@Get("UiDirty")</small></button>
                         }
-                        <button type="button" class="btn btn-primary" disabled="@(!_canEdit || _busy || !IsDirty || InvoiceAddendas.Problem(InvoiceAddendas.Clean(draft), rules.TaxIds) is not null)" @onclick="SaveAsync">@Get(_busy ? "UiSaving" : "UiAddendaSave")</button>
-                    </footer>
+                    </div>
+                    <p>@Get("UiAddendaOthers")</p>
                 </section>
 
-                <aside class="card custom-card" aria-labelledby="addenda-preview">
-                    <h2 id="addenda-preview">@Get("UiAddendaPreview")</h2>
-                    <p>@Get("UiAddendaPreviewText", rules.TaxIds.Name)</p>
-                    <dl>
-                        @foreach (var field in draft.Fields.Where(f => f.Label.Trim().Length > 0))
-                        {
-                            <div><dt>@field.Label</dt><dd data-asked="@(field.Value is null ? "" : null)">@(field.Value is { } value ? value : Get("UiAddendaAsked"))</dd></div>
-                        }
-                    </dl>
-                    <p>@Get("UiAddendaOwnFile")</p>
-                </aside>
+                @if (_draft is { } draft)
+                {
+                    <section class="card custom-card" aria-labelledby="addenda-title">
+                        <h2 id="addenda-title">@(draft.Name.Length > 0 ? Get("UiAddendaAsks", draft.Name) : Get("UiAddendaNew"))</h2>
+                        <fieldset disabled="@(!_canEdit || _busy)">
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-5">
+                                    <label class="form-label" for="addenda-tax-id">@rules.TaxIds.Name</label>
+                                    <FiscalInput id="addenda-tax-id" class="form-control" Typing="rules.TaxIds.Typing" Value="@draft.TaxId" ValueChanged="value => _draft = draft with { TaxId = value }" />
+                                </div>
+                                <div class="col-md-7">
+                                    <label class="form-label" for="addenda-name">@Get("UiName")</label>
+                                    <input id="addenda-name" class="form-control" maxlength="254" autocomplete="off" @bind:get="draft.Name" @bind:set="@(value => _draft = draft with { Name = value ?? "" })" @bind:event="oninput" />
+                                </div>
+                            </div>
+                            <div class="addenda-fields">
+                                <div class="addenda-field" aria-hidden="true"><span class="form-label">@Get("UiAddendaField")</span><span class="form-label">@Get("UiAddendaValue")</span></div>
+                                @for (var i = 0; i < draft.Fields.Count; i++)
+                                {
+                                    var (index, field) = (i, draft.Fields[i]);
+                                    <div class="addenda-field" @key="index">
+                                        <input class="form-control" maxlength="@InvoiceAddendas.MaxLabel" autocomplete="off" aria-label="@($"{Get("UiAddendaField")} {index + 1}")" placeholder="@Get("UiAddendaFieldHint")" @bind:get="field.Label" @bind:set="@(value => Change(index, field with { Label = value ?? "" }))" @bind:event="oninput" />
+                                        <input class="form-control addenda-value" maxlength="@InvoiceAddendas.MaxValue" autocomplete="off" aria-label="@($"{Get("UiAddendaValue")} {index + 1}")" placeholder="@Get("UiAddendaAsked")" @bind:get="field.Value" @bind:set="@(value => Change(index, field with { Value = string.IsNullOrEmpty(value) ? null : value }))" @bind:event="oninput" />
+                                        <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiAddendaFieldRemove", field.Label)" disabled="@(draft.Fields.Count == 1)" @onclick="() => _draft = draft with { Fields = [.. draft.Fields.Where((_, at) => at != index)] }"><i class="ti ti-trash" aria-hidden="true"></i></button>
+                                    </div>
+                                }
+                            </div>
+                            <p class="addenda-hint">@Get("UiAddendaEmptyValue")</p>
+                            @if (draft.Fields.Count < InvoiceAddendas.MaxFields)
+                            {
+                                <div class="category-pills__row">
+                                    @foreach (var label in Common.Where(l => !draft.Fields.Any(f => string.Equals(f.Label.Trim(), l, StringComparison.CurrentCultureIgnoreCase))))
+                                    {
+                                        <button type="button" class="category-pill" @key="label" @onclick="() => AddField(label)">+ @label</button>
+                                    }
+                                    <button type="button" class="category-pill" @onclick="@(() => AddField(""))">+ @Get("UiAddendaOther")</button>
+                                </div>
+                            }
+                        </fieldset>
+                        <footer>
+                            <span role="status">@(IsDirty ? InvoiceAddendas.Problem(InvoiceAddendas.Clean(draft), rules.TaxIds) ?? Get("UiDirty") : Get("UiUpToDate"))</span>
+                            @if (IsNew)
+                            {
+                                <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => Open(_all.FirstOrDefault())">@Get("UiAddendaCancel")</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-danger-light" disabled="@(!_canEdit || _busy)" @onclick="@(() => _asking = Asking.Remove)">@Get("UiAddendaRemove")</button>
+                            }
+                            <button type="button" class="btn btn-primary" disabled="@(!_canEdit || _busy || !IsDirty || InvoiceAddendas.Problem(InvoiceAddendas.Clean(draft), rules.TaxIds) is not null)" @onclick="SaveAsync">@Get(_busy ? "UiSaving" : "UiAddendaSave")</button>
+                        </footer>
+                    </section>
+                }
+            </div>
+            @if (_draft is { } shown && rules.File is { } file)
+            {
+                <InvoicePreview Billing="_billing" Rules="file" Draft="shown" CanEdit="_canEdit" />
             }
         </div>
     }
@@ -129,7 +127,10 @@ else
     private Addenda? _saved, _draft, _next;
     private LoadFailure? _failure;
     private Asking _asking;
-    private bool _canEdit, _busy;
+    private bool _canEdit, _busy, _previewing;
+
+    /// <summary>Los datos que más se piden, para agregarlos de un toque.</summary>
+    private static string[] Common => Get("UiAddendaCommon").Split('|');
 
     private bool IsNew => _draft is not null && _saved is null;
 
@@ -169,6 +170,15 @@ else
 
     private void Change(int index, InvoiceExtra field) => _draft = _draft! with { Fields = [.. _draft.Fields.Select((f, at) => at == index ? field : f)] };
 
+    /// <summary>Agrega un dato. Aprovecha un renglón que siga en blanco.</summary>
+    private void AddField(string label)
+    {
+        var draft = _draft!;
+        var blank = label.Length > 0 ? draft.Fields.ToList().FindIndex(f => f.Label.Trim().Length == 0 && f.Value is null) : -1;
+        if (blank >= 0) Change(blank, new(label, null));
+        else _draft = draft with { Fields = [.. draft.Fields, new(label, null)] };
+    }
+
     private async Task ConfirmAsync()
     {
         var asked = _asking;
@@ -194,8 +204,6 @@ else
     }
 
     private static string CountOf(Addenda client) => client.Fields.Count == 1 ? Get("UiAddendaOne") : Get("UiAddendaMany", client.Fields.Count);
-
-    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
 
     private static string Pressed(bool on) => on ? "true" : "false";
 }

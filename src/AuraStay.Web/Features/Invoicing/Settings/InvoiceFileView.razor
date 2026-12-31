@@ -1,0 +1,26 @@
+<div class="file" role="region" aria-label="@Get("UiFormatXml")" tabindex="0">
+    <div class="file__bar"><span>factura.xml</span><span>@Get("UiFileUnsigned")</span></div>
+    <p class="file__mark">@Get($"UiFileFiscal_{Country}")</p>
+    <ol>
+        @for (var i = 0; i < Lines.Count; i++)
+        {
+            var (number, line) = (i + 1, Lines[i]);
+            if (line.IsExtra && (i == 0 || !Lines[i - 1].IsExtra))
+            {
+                <li class="file__mark file__mark--extra">@Get("UiFileExtra", Company)</li>
+            }
+            <li class="@(line.IsExtra ? "is-extra" : null)" value="@number">
+                <span class="file__no" aria-hidden="true">@number</span>
+                <code style="padding-left: @(line.Depth)rem"><span class="file__tag">@line.Open</span>@foreach (var value in line.Values) {<span class="file__key">@($" {value.Name}=")</span><span class="@(value.IsAsked ? "file__value is-asked" : "file__value")">@value.Quoted</span>}<span class="file__tag">@line.Close</span></code>
+            </li>
+        }
+    </ol>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<InvoiceFileLine> Lines { get; set; } = [];
+    [Parameter, EditorRequired] public string Country { get; set; } = "";
+
+    /// <summary>La empresa que pide los datos.</summary>
+    [Parameter, EditorRequired] public string Company { get; set; } = "";
+}
