@@ -11,7 +11,7 @@
                 @foreach (var iso in CountryFlags.Featured)
                 {
                     <button type="button" class="invoice-choice" @key="iso" aria-pressed="@Pressed(_country == iso)" @onclick="() => PickCountry(iso)">
-                        <CountryFlag Country="@iso" />@PhoneCountries.Find(iso).Name
+                        <CountryFlag Country="@iso" />@HotelCountries.NameOf(iso)
                     </button>
                 }
                 <button type="button" class="invoice-choice" aria-pressed="@Pressed(IsOther)" @onclick="@(() => PickCountry(""))"><CountryFlag Country="@null" />@Get("UiOtherCountry")</button>
@@ -21,9 +21,9 @@
                 <label class="form-label mt-3" for="invoice-country">@Get("UiWhichCountry")</label>
                 <select id="invoice-country" class="form-select" value="@_country" @onchange="e => _country = e.Value?.ToString() ?? string.Empty">
                     <option value="">@Get("UiChoose")</option>
-                    @foreach (var country in PhoneCountries.All.Where(c => c.Iso != PhoneCountries.OtherIso && !CountryFlags.Featured.Contains(c.Iso)))
+                    @foreach (var (iso, name) in HotelCountries.Residences.Where(c => !CountryFlags.Featured.Contains(c.Iso)))
                     {
-                        <option value="@country.Iso" @key="country.Iso">@country.Name</option>
+                        <option value="@iso" @key="iso">@name</option>
                     }
                 </select>
             }
@@ -55,40 +55,50 @@
                 }
                 @if (!IsAbroad && !IsPublic)
                 {
+                    @if (Rules.RegimesFor(_kind) is { Count: > 0 } regimes)
+                    {
                     <div class="col-md-6">
                         <label class="form-label" for="invoice-regime">@Get("UiRegime")</label>
                         <select id="invoice-regime" class="@Css(InvoiceField.Regime, _regime, "form-select")" value="@_regime" @onchange="PickRegime"
                                 @onblur="@(() => _state.Touch(nameof(InvoiceField.Regime)))">
                             <option value="">@Get("UiChoose")</option>
-                            @foreach (var option in Rules.RegimesFor(_kind)) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
+                            @foreach (var option in regimes) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
                         </select>
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.Regime)" Problem="@Problem(InvoiceField.Regime)" />
                     </div>
+                    }
+                    @if (Rules.PostalCodeLength > 0)
+                    {
                     <div class="col-md-3">
                         <label class="form-label" for="invoice-postal-code">@Get("UiPostalCode")</label>
-                        <input id="invoice-postal-code" class="@Css(InvoiceField.PostalCode, _postalCode)" maxlength="5" inputmode="numeric" autocomplete="off" value="@_postalCode"
+                        <input id="invoice-postal-code" class="@Css(InvoiceField.PostalCode, _postalCode)" maxlength="@Rules.PostalCodeLength" inputmode="numeric" autocomplete="off" value="@_postalCode"
                                @oninput="e => _postalCode = Text(e)" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.PostalCode)" Problem="@Problem(InvoiceField.PostalCode)" />
                     </div>
-                    @if (_regime.Length > 0)
+                    }
+                    @if (Rules.UsesFor(_regime) is { Count: > 0 } uses && _regime.Length > 0)
                     {
                         <div class="col-md-3">
                             <label class="form-label" for="invoice-use">@Get("UiUse")</label>
                             <select id="invoice-use" class="form-select" value="@_use" @onchange="e => _use = Text(e)">
-                                @foreach (var option in Rules.UsesFor(_regime)) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
+                                @foreach (var option in uses) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
                             </select>
                         </div>
                     }
                 }
             </div>
-            <p class="invoice-hint">@Get(IsAbroad ? "UiHintAbroad" : IsPublic ? "UiHintPublic" : "UiHintLocal")</p>
+            <p class="invoice-hint">@Rules.Text(IsAbroad ? "UiHintAbroad" : IsPublic ? "UiHintPublic" : "UiHintLocal")</p>
         </fieldset>
     </section>
 
     <aside aria-label="@Get("UiPreviewTitle")">
-        @if (Plan.Documents is [var document, ..])
+        @if (Plan.Documents is { Count: > 0 } documents)
         {
-            <InvoiceDocumentCard Document="document" Country="@Billing.Country" Currency="@Account.Currency" />
+            @if (documents.Count > 1) { <p class="invoice-hint">@Get("UiDocumentsMany", documents.Count)</p> }
+            @foreach (var document in documents)
+            {
+                <InvoiceDocumentCard Document="document" Country="@Billing.Country" Currency="@Account.Currency" />
+            }
         }
         else
         {
@@ -191,7 +201,7 @@
     private void PickRegime(ChangeEventArgs e)
     {
         _regime = Text(e);
-        _use = Rules.UsesFor(_regime)[0].Code;
+        _use = Rules.UsesFor(_regime).FirstOrDefault()?.Code ?? "";
     }
 
     private async Task PrepareAsync()

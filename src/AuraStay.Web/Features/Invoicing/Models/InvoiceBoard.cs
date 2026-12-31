@@ -50,6 +50,13 @@ public sealed record InvoiceView(Guid Id, InvoiceStatus Status, string AccountNa
     DateTime CreatedAt, DateTime? DiscardedAt, InvoiceDocument Document)
 {
     public InvoiceType Type { get; init; }
+
+    /// <summary>El país con cuyas reglas se preparó.</summary>
+    public string Country { get; init; } = "";
+
+    /// <summary>De qué cuenta es, si es una factura suelta.</summary>
+    public InvoiceRef? Account { get; init; }
+
     public PartyKind CustomerKind { get; init; }
     public CancelReason? CancelReason { get; init; }
     public DateTime? CancelledAt { get; init; }
@@ -74,6 +81,10 @@ public sealed record InvoiceBoard(BillingProfile Billing, IReadOnlyList<InvoiceA
     public const int Days = 90;
 
     public IEnumerable<InvoiceView> Prepared => Invoices.Where(i => i.Status == InvoiceStatus.Prepared);
+
+    /// <summary>Todos los documentos vigentes de su cuenta: hay países que la separan en varios.</summary>
+    public IReadOnlyList<InvoiceView> Together(InvoiceView invoice) =>
+        invoice is { Status: InvoiceStatus.Prepared, Account: { } account } && Prepared.Where(i => i.Account == account).ToList() is { Count: > 0 } all ? all : [invoice];
 }
 
 /// <summary>Lo que se teclea para preparar una factura.</summary>

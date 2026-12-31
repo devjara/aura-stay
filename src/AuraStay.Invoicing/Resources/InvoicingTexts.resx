@@ -46,11 +46,10 @@
   <data name="UiBilling" xml:space="preserve"><value>Facturación</value></data>
   <data name="UiInvoicesSubtitle" xml:space="preserve"><value>Cuentas de hospedaje, restaurante y eventos por facturar, y las facturas preparadas.</value></data>
   <data name="UiBillingSubtitle" xml:space="preserve"><value>Los datos fiscales de tu negocio, tus reglas y tu sello digital.</value></data>
-  <data name="UiTestBanner" xml:space="preserve"><value>Todavía es de prueba: nada de lo que prepares aquí se manda al {0} ni al cliente.</value></data>
-  <data name="UiPlace" xml:space="preserve"><value>Tu negocio está en {0}. Autoriza {1}.</value></data>
+  <data name="UiTestBanner_MX" xml:space="preserve"><value>Todavía es de prueba: nada de lo que prepares aquí se manda al SAT ni al cliente.</value></data>
   <data name="UiBillingLink" xml:space="preserve"><value>Datos de facturación</value></data>
   <data name="UiSetupTitle" xml:space="preserve"><value>Primero, los datos de tu negocio</value></data>
-  <data name="UiSetupText" xml:space="preserve"><value>Completa tu RFC, razón social, régimen y código postal para preparar la primera factura.</value></data>
+  <data name="UiSetupText_MX" xml:space="preserve"><value>Completa tu RFC, razón social, régimen y código postal para preparar la primera factura.</value></data>
   <data name="UiSummary" xml:space="preserve"><value>Resumen de facturas</value></data>
   <data name="UiToInvoice" xml:space="preserve"><value>Por facturar</value></data>
   <data name="UiPrepared" xml:space="preserve"><value>Preparadas</value></data>
@@ -59,7 +58,7 @@
   <data name="UiAll" xml:space="preserve"><value>Todas</value></data>
   <data name="UiWindow" xml:space="preserve"><value>Últimos {0} días</value></data>
   <data name="UiToInvoiceCaption" xml:space="preserve"><value>Cuentas cerradas y pagadas</value></data>
-  <data name="UiPreparedCaption" xml:space="preserve"><value>De prueba, sin mandar al {0}</value></data>
+  <data name="UiPreparedCaption_MX" xml:space="preserve"><value>De prueba, sin mandar al SAT</value></data>
   <data name="UiSearch" xml:space="preserve"><value>Cliente, reserva o cuenta</value></data>
   <data name="UiFilter" xml:space="preserve"><value>Qué mostrar</value></data>
   <data name="UiCustomer" xml:space="preserve"><value>Cliente</value></data>
@@ -99,9 +98,9 @@
   <data name="UiPostalCode" xml:space="preserve"><value>Código postal</value></data>
   <data name="UiUse" xml:space="preserve"><value>Uso</value></data>
   <data name="UiChoose" xml:space="preserve"><value>Elige…</value></data>
-  <data name="UiHintLocal" xml:space="preserve"><value>El nombre, el régimen y el código postal deben ser iguales a los de su constancia del SAT.</value></data>
-  <data name="UiHintPublic" xml:space="preserve"><value>Sin RFC, la factura sale a «Público en general».</value></data>
-  <data name="UiHintAbroad" xml:space="preserve"><value>No necesita RFC: AuraStay pone el genérico para extranjeros. Paga los mismos impuestos que un cliente de México.</value></data>
+  <data name="UiHintLocal_MX" xml:space="preserve"><value>El nombre, el régimen y el código postal deben ser iguales a los de su constancia del SAT.</value></data>
+  <data name="UiHintPublic_MX" xml:space="preserve"><value>Sin RFC, la factura sale a «Público en general».</value></data>
+  <data name="UiHintAbroad_MX" xml:space="preserve"><value>No necesita RFC: AuraStay pone el genérico para extranjeros. Paga los mismos impuestos que un cliente de México.</value></data>
   <data name="UiPreviewTitle" xml:space="preserve"><value>Así saldrá</value></data>
   <data name="UiPreview" xml:space="preserve"><value>Vista previa</value></data>
   <data name="UiVat" xml:space="preserve"><value>IVA</value></data>
@@ -109,18 +108,17 @@
   <data name="UiNet" xml:space="preserve"><value>Subtotal</value></data>
   <data name="UiPrepare" xml:space="preserve"><value>Preparar factura de prueba</value></data>
   <data name="UiPreparing" xml:space="preserve"><value>Preparando…</value></data>
-  <data name="UiPreparedToast" xml:space="preserve"><value>Factura de prueba preparada. No se mandó al {0}.</value></data>
+  <data name="UiPreparedToast_MX" xml:space="preserve"><value>Factura de prueba preparada. No se mandó al SAT.</value></data>
   <data name="UiDiscardedToast" xml:space="preserve"><value>Factura descartada. La cuenta vuelve a «Por facturar».</value></data>
   <data name="UiForeign" xml:space="preserve"><value>{0} · {1}</value></data>
-  <data name="UiOneCountry" xml:space="preserve"><value>Por ahora AuraStay factura en México. Los demás países se irán sumando.</value></data>
   <data name="UiBusinessIn" xml:space="preserve"><value>Tu negocio en {0}</value></data>
-  <data name="UiIssuerHelp" xml:space="preserve"><value>Cópialos de tu Constancia de Situación Fiscal.</value></data>
+  <data name="UiIssuerHelp_MX" xml:space="preserve"><value>Cópialos de tu Constancia de Situación Fiscal.</value></data>
   <data name="UiBusinessPostalCode" xml:space="preserve"><value>Código postal del negocio</value></data>
   <data name="UiStepsTitle" xml:space="preserve"><value>Antes de emitir la primera</value></data>
   <data name="UiStepData" xml:space="preserve"><value>Datos del negocio</value></data>
   <data name="UiStepDataDone" xml:space="preserve"><value>Completos</value></data>
   <data name="UiStepDataMissing" xml:space="preserve"><value>Faltan datos</value></data>
-  <data name="UiStepSeal" xml:space="preserve"><value>Sello digital (CSD) del SAT</value></data>
+  <data name="UiStepSeal_MX" xml:space="preserve"><value>Sello digital (CSD) del SAT</value></data>
   <data name="UiStepSealText" xml:space="preserve"><value>Comprueba que sea el correcto y no esté vencido.</value></data>
   <data name="UiStepTest" xml:space="preserve"><value>Factura de prueba</value></data>
   <data name="UiStepTestText" xml:space="preserve"><value>Ya puedes prepararla en Facturas. Para emitir de verdad falta elegir proveedor.</value></data>
@@ -159,7 +157,7 @@
   <data name="UiGlobalLabel" xml:space="preserve"><value>Ventas del {0} al {1}</value></data>
   <data name="UiGlobalLabelDay" xml:space="preserve"><value>Ventas del {0}</value></data>
   <data name="UiGlobalTitle" xml:space="preserve"><value>Ventas del periodo</value></data>
-  <data name="UiGlobalText" xml:space="preserve"><value>Quita las que un cliente vaya a pedir aparte. Las demás salen a «Público en general».</value></data>
+  <data name="UiGlobalText_MX" xml:space="preserve"><value>Quita las que un cliente vaya a pedir aparte. Las demás salen a «Público en general».</value></data>
   <data name="UiGlobalOpen" xml:space="preserve"><value>El periodo todavía no termina: las ventas que falten no entrarán.</value></data>
   <data name="UiPeriod" xml:space="preserve"><value>Periodo</value></data>
   <data name="UiPeriodDay" xml:space="preserve"><value>Día</value></data>
@@ -178,10 +176,10 @@
   <data name="UiCorrect" xml:space="preserve"><value>Corregir</value></data>
   <data name="UiCorrectTitle" xml:space="preserve"><value>¿Qué pasó?</value></data>
   <data name="UiCorrectNext" xml:space="preserve"><value>Esto va a pasar</value></data>
-  <data name="UiCorrectSat" xml:space="preserve"><value>En el {0}</value></data>
+  <data name="UiCorrectSat_MX" xml:space="preserve"><value>En el SAT</value></data>
   <data name="UiReasonCode" xml:space="preserve"><value>Motivo {0}</value></data>
   <data name="UiWrongData" xml:space="preserve"><value>Un dato salió mal</value></data>
-  <data name="UiWrongDataNote" xml:space="preserve"><value>RFC, nombre, régimen o uso</value></data>
+  <data name="UiWrongDataNote_MX" xml:space="preserve"><value>RFC, nombre, régimen o uso</value></data>
   <data name="UiWrongDataSteps" xml:space="preserve"><value>Corriges el dato.|Sale una factura nueva por el mismo importe, ligada a la anterior.|Se cancela la anterior.</value></data>
   <data name="UiWrongDataGo" xml:space="preserve"><value>Corregir y sustituir</value></data>
   <data name="UiDuplicate" xml:space="preserve"><value>Está repetida o no le tocaba</value></data>
@@ -204,7 +202,7 @@
   <data name="UiSplitSteps" xml:space="preserve"><value>Se cancela esta factura global.|Sale la factura del cliente.|La global se rehace sin esa venta.</value></data>
   <data name="UiSplitGo" xml:space="preserve"><value>Continuar con el cliente</value></data>
   <data name="UiWhichSale" xml:space="preserve"><value>¿Cuál venta?</value></data>
-  <data name="UiMayWait" xml:space="preserve"><value>Con el proveedor conectado, el {0} puede pedir la aceptación del cliente.</value></data>
+  <data name="UiMayWait_MX" xml:space="preserve"><value>Con el proveedor conectado, el SAT puede pedir la aceptación del cliente.</value></data>
   <data name="UiReplaceTitle" xml:space="preserve"><value>Corregir los datos</value></data>
   <data name="UiSplitTitle" xml:space="preserve"><value>Factura del cliente</value></data>
   <data name="UiWorking" xml:space="preserve"><value>Guardando…</value></data>
@@ -227,10 +225,10 @@
   <data name="UiEventsNever" xml:space="preserve"><value>No facturarlos aquí</value></data>
   <data name="UiEventsNeverHelp" xml:space="preserve"><value>Los eventos no aparecen en Facturas.</value></data>
   <data name="UiGlobalRule" xml:space="preserve"><value>Cada cuánto juntas la factura global</value></data>
-  <data name="UiSealTitle" xml:space="preserve"><value>Sello digital del hotel (CSD)</value></data>
-  <data name="UiSealText" xml:space="preserve"><value>Son los dos archivos que el hotel descargó del SAT. No es la e.firma.</value></data>
-  <data name="UiSealCertificate" xml:space="preserve"><value>Certificado (.cer)</value></data>
-  <data name="UiSealKey" xml:space="preserve"><value>Llave privada (.key)</value></data>
+  <data name="UiSealTitle_MX" xml:space="preserve"><value>Sello digital del hotel (CSD)</value></data>
+  <data name="UiSealText_MX" xml:space="preserve"><value>Son los dos archivos que el hotel descargó del SAT. No es la e.firma.</value></data>
+  <data name="UiSealCertificate_MX" xml:space="preserve"><value>Certificado (.cer)</value></data>
+  <data name="UiSealKey_MX" xml:space="preserve"><value>Llave privada (.key)</value></data>
   <data name="UiSealPassword" xml:space="preserve"><value>Contraseña de la llave</value></data>
   <data name="UiSealPick" xml:space="preserve"><value>Elegir archivo</value></data>
   <data name="UiSealPrivacy" xml:space="preserve"><value>AuraStay los lee para comprobarlos y los olvida: no guarda los archivos ni la contraseña. Al conectar el proveedor habrá que cargarlos otra vez para mandárselos.</value></data>
@@ -240,11 +238,11 @@
   <data name="UiSealReady" xml:space="preserve"><value>Comprobado</value></data>
   <data name="UiSealMissing" xml:space="preserve"><value>Falta comprobarlo</value></data>
   <data name="UiSealStale" xml:space="preserve"><value>Ya no sirve</value></data>
-  <data name="UiSealOwner" xml:space="preserve"><value>RFC del sello</value></data>
+  <data name="UiSealOwner_MX" xml:space="preserve"><value>RFC del sello</value></data>
   <data name="UiSealSerial" xml:space="preserve"><value>Número de serie</value></data>
   <data name="UiSealExpires" xml:space="preserve"><value>Vence</value></data>
   <data name="UiSealCheckedOn" xml:space="preserve"><value>Se comprobó</value></data>
-  <data name="UiSealStaleText" xml:space="preserve"><value>Venció o es de otro RFC. Comprueba el sello vigente.</value></data>
+  <data name="UiSealStaleText_MX" xml:space="preserve"><value>Venció o es de otro RFC. Comprueba el sello vigente.</value></data>
   <data name="UiSealFirst" xml:space="preserve"><value>Primero guarda los datos del negocio.</value></data>
   <data name="UiSealToast" xml:space="preserve"><value>El sello sirve. No se guardaron los archivos.</value></data>
   <data name="UiStampsTitle" xml:space="preserve"><value>Timbres</value></data>
@@ -266,4 +264,11 @@
   <data name="SealExpired" xml:space="preserve"><value>El sello está vencido o todavía no empieza a valer.</value></data>
   <data name="SealPasswordInvalid" xml:space="preserve"><value>La contraseña no abre la llave. Revisa la contraseña y el archivo .key.</value></data>
   <data name="SealKeyMismatch" xml:space="preserve"><value>La llave no es la de este certificado.</value></data>
+  <data name="UiHotelCountry" xml:space="preserve"><value>País donde factura tu hotel</value></data>
+  <data name="UiHotelCountryHelp" xml:space="preserve"><value>Decide las reglas y los documentos. Dónde vive cada cliente se elige en su factura.</value></data>
+  <data name="UiCountryLater" xml:space="preserve"><value>Facturación para {0}, por preparar</value></data>
+  <data name="UiCountryLaterText" xml:space="preserve"><value>AuraStay todavía no tiene las reglas fiscales de este país. Avísanos y las preparamos contigo; mientras, todo lo demás funciona igual.</value></data>
+  <data name="UiSaveCountry" xml:space="preserve"><value>Guardar país</value></data>
+  <data name="ErrCountryInUse" xml:space="preserve"><value>Ya hay facturas preparadas con las reglas del país anterior. Descártalas antes de cambiarlo.</value></data>
+  <data name="UiDocumentsMany" xml:space="preserve"><value>Salen {0} documentos de esta cuenta.</value></data>
 </root>

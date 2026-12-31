@@ -49,6 +49,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.Property(x => x.AccountName).HasMaxLength(200).IsRequired();
         b.Property(x => x.AccountLabel).HasMaxLength(300).IsRequired();
         b.Property(x => x.Country).HasMaxLength(2).IsFixedLength().IsRequired();
+        b.Property(x => x.Part).HasDefaultValue(1);
         b.Property(x => x.DocumentName).HasMaxLength(60).IsRequired();
         b.Property(x => x.IssuerTaxId).HasMaxLength(20).IsRequired();
         b.Property(x => x.IssuerName).HasMaxLength(254).IsRequired();
@@ -71,10 +72,10 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.Property(x => x.DiscardedAtUtc).HasColumnType("datetime2(3)");
 
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
-        b.HasIndex(x => x.BookingId).IsUnique().HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");
-        b.HasIndex(x => x.TableCheckId).IsUnique().HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared'");
-        b.HasIndex(x => x.PaymentId).IsUnique().HasFilter("[PaymentId] IS NOT NULL AND [Status] = 'prepared'");
-        b.HasIndex(x => x.InquiryId).IsUnique().HasFilter("[InquiryId] IS NOT NULL AND [PaymentId] IS NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => new { x.BookingId, x.Part }).IsUnique().HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => new { x.TableCheckId, x.Part }).IsUnique().HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => new { x.PaymentId, x.Part }).IsUnique().HasFilter("[PaymentId] IS NOT NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => new { x.InquiryId, x.Part }).IsUnique().HasFilter("[InquiryId] IS NOT NULL AND [PaymentId] IS NULL AND [Status] = 'prepared'");
         b.HasIndex(x => x.OriginalInvoiceId);
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);

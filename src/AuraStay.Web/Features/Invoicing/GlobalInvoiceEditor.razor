@@ -25,7 +25,7 @@
         else
         {
             <div class="global-help">
-                <p>@Get("UiGlobalText")</p>
+                <p>@Billing.Rules!.Text("UiGlobalText")</p>
                 <button type="button" class="btn btn-light" disabled="@_busy" @onclick="ToggleAll">@Get(Chosen.Count == Sales.Count ? "UiNoSales" : "UiAllSales")</button>
             </div>
             <ul class="global-sales">

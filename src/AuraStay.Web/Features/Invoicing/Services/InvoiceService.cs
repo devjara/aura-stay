@@ -27,11 +27,14 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         return await InvoiceRows.BillingAsync(db, access.Property(), ct);
     }
 
-    /// <summary>Guarda los datos y las reglas del negocio. Las tasas no: se cambian en Propiedad.</summary>
+    /// <summary>
+    /// Guarda los datos y las reglas del negocio. Las tasas no: se cambian en Propiedad. De un país sin reglas solo guarda cuál es.
+    /// </summary>
     public async Task SaveBillingAsync(BillingProfile draft, CancellationToken ct = default)
     {
         var propertyId = await BillingEditorAsync();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
         var current = await InvoiceRows.BillingAsync(db, propertyId, ct);
         var clean = draft with
         {
@@ -41,9 +44,11 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
             Rates = current.Rates
         };
 
-        if (clean.Rules is not { } rules || !Enum.IsDefined(clean.Events) || !Enum.IsDefined(clean.GlobalPeriod))
+        if (!HotelCountries.Has(clean.Country) || !Enum.IsDefined(clean.Events) || !Enum.IsDefined(clean.GlobalPeriod))
             throw Refused("ErrCountry");
-        if (rules.CheckIssuer(clean.Issuer).FirstOrDefault() is { } problem)
+        if (clean.Country != current.Country && await db.Invoices.AnyAsync(i => i.Status == InvoiceStatus.Prepared && i.Country != clean.Country, ct))
+            throw Refused("ErrCountryInUse");
+        if (clean.Problems.FirstOrDefault() is { } problem)
             throw new InvalidOperationException(problem.Message);
         if (clean.Name.Length > InvoiceRows.MaxName)
             throw Refused("ErrTooLong");
@@ -52,10 +57,15 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         if (row is null)
             db.PropertyBilling.Add(row = new E.PropertyBilling { PropertyId = propertyId });
 
-        (row.Country, row.TaxId, row.LegalName, row.Regime, row.PostalCode) = (rules.Country, clean.TaxId, clean.Name, clean.Regime, clean.PostalCode);
-        (row.Events, row.GlobalPeriod) = (clean.Events, clean.GlobalPeriod);
+        row.Country = clean.Country;
+        if (clean.Rules is not null)
+        {
+            (row.TaxId, row.LegalName, row.Regime, row.PostalCode) = (clean.TaxId, clean.Name, clean.Regime, clean.PostalCode);
+            (row.Events, row.GlobalPeriod) = (clean.Events, clean.GlobalPeriod);
+        }
         (row.UpdatedByUserId, row.UpdatedAtUtc) = (access.UserId, DateTime.UtcNow);
         await db.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
     }
 
     /// <summary>
@@ -68,6 +78,8 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
             var propertyId = await BillingEditorAsync();
             await using var db = await dbFactory.CreateDbContextAsync(ct);
             var billing = await InvoiceRows.ReadyBillingAsync(db, propertyId, ct);
+            if (!billing.Rules!.HasSeal)
+                throw Refused("ErrCountry");
             if (certificate.Length is 0 or > MaxSealFile || privateKey.Length is 0 or > MaxSealFile)
                 throw Refused("ErrSealSize");
 
@@ -100,7 +112,9 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         return new InvoiceBoard(billing, accounts, [.. rows.Select(InvoiceRows.View)], await access.AllowsAsync(ModuleAccess.Payments));
     }
 
-    /// <summary>Guarda una factura de prueba. Repetir la misma operación devuelve la que ya estaba.</summary>
+    /// <summary>
+    /// Guarda la factura de prueba de una cuenta, en los documentos que pida el país, y devuelve el primero. Repetir la operación devuelve el que ya estaba.
+    /// </summary>
     public async Task<InvoiceView> PrepareAsync(InvoiceDraft draft, CancellationToken ct = default)
     {
         var propertyId = await access.EditorAsync();
@@ -118,13 +132,20 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
             throw Refused("ErrChanged");
 
         var customer = InvoiceRows.Clean(draft.Customer);
-        var row = InvoiceRows.New(draft.Command, propertyId, InvoiceType.Invoice, billing, InvoiceRows.Plan(billing, customer, found.Charges),
-            customer.Kind, found.Currency, found.Name, found.Label, access.UserId);
-        InvoiceRows.Assign(row, account, found.InquiryId);
-        db.Invoices.Add(row);
+        List<E.Invoice> rows = [];
+        foreach (var document in InvoiceRows.PlanAll(billing, customer, found.Charges))
+        {
+            var row = InvoiceRows.New(rows.Count == 0 ? draft.Command : Guid.CreateVersion7(), propertyId, InvoiceType.Invoice, billing, document,
+                customer.Kind, found.Currency, found.Name, found.Label, access.UserId);
+            InvoiceRows.Assign(row, account, found.InquiryId);
+            row.Part = rows.Count + 1;
+            rows.Add(row);
+        }
+
+        db.Invoices.AddRange(rows);
         await db.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
-        return InvoiceRows.View(row);
+        return InvoiceRows.View(rows[0]);
     }
 
     /// <summary>Junta en una sola factura las ventas elegidas de un periodo, cada una en su renglón.</summary>
@@ -139,6 +160,8 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
             return repeated.Type == InvoiceType.Global ? InvoiceRows.View(repeated) : throw Refused("ErrTaken");
 
         var billing = await InvoiceRows.ReadyBillingAsync(db, propertyId, ct);
+        if (!billing.Rules!.HasGlobalInvoice)
+            throw Refused("ErrReason");
         var wanted = draft.Accounts.ToHashSet();
         var sales = (await InvoiceAccounts.ListAsync(db, billing, Since, null, ct))
             .Where(a => wanted.Contains(a.Ref) && a.ClosedOn >= from && a.ClosedOn <= to).OrderBy(a => a.ClosedOn).ThenBy(a => a.Label, StringComparer.Ordinal).ToList();
@@ -162,21 +185,20 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         return InvoiceRows.View(row);
     }
 
-    /// <summary>Descarta una factura de prueba. La cuenta vuelve a «Por facturar».</summary>
+    /// <summary>Descarta una factura de prueba, con todos los documentos de su cuenta, que vuelve a «Por facturar».</summary>
     public async Task DiscardAsync(Guid id, CancellationToken ct = default)
     {
         var propertyId = await access.EditorAsync();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
-        await InvoiceCorrections.CheckCreditsAsync(db, id, ct);
-        var changed = await db.Invoices.Where(i => i.Id == id && i.Status == InvoiceStatus.Prepared)
+        var invoice = await FindAsync(db, id, ct) ?? throw Refused("ErrMissing");
+        var ids = (await InvoiceRows.TogetherAsync(db, invoice, ct)).Select(i => i.Id).ToList();
+        await InvoiceCorrections.CheckCreditsAsync(db, ids, ct);
+        await db.Invoices.Where(i => ids.Contains(i.Id) && i.Status == InvoiceStatus.Prepared)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(i => i.Status, InvoiceStatus.Discarded)
                 .SetProperty(i => i.DiscardedByUserId, access.UserId)
                 .SetProperty(i => i.DiscardedAtUtc, DateTime.UtcNow), ct);
-
-        if (changed == 0 && !await db.Invoices.AnyAsync(i => i.Id == id, ct))
-            throw Refused("ErrMissing");
         await turn.CommitAsync(ct);
     }
 
@@ -197,7 +219,7 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         return await CanEditBillingAsync() ? propertyId : throw Refused("ErrBillingDenied");
     }
 
-    private static string Compact(string? value) => new([.. (value ?? "").ToUpperInvariant().Where(c => !char.IsWhiteSpace(c) && c != '-')]);
+    private static string Compact(string? value) => new([.. (value ?? "").ToUpperInvariant().Where(c => char.IsLetterOrDigit(c) || c == '&')]);
 
     private static string Upper(string? value) => (InputSanitizer.Text(value) ?? "").ToUpperInvariant();
 }

@@ -10,7 +10,22 @@ Una sola DLL, sin base de datos ni pantallas, con una carpeta por país. `ICount
 
 **Por qué una DLL y no una por país:** cada cliente tiene su contenedor con la misma versión de AuraStay, y el país es un dato de su propiedad. Con una DLL por país habría que armar una entrega distinta para cada uno. Separarlas solo compensa si un país lo mantiene otro equipo o se actualiza a otro ritmo, y el contrato ya lo permite.
 
-**Un país nuevo** es una clase que implementa el contrato, sus textos y sus pruebas. Mientras no esté en `InvoicingCountries` no se ofrece.
+**México completo y los demás a medias.** Lo decidió el usuario el 30 de diciembre de 2026: un país se termina cuando un cliente de ahí contrata. Los pasos están en [`invoicing-new-country.md`](invoicing-new-country.md).
+
+### El país del hotel
+
+`PropertyBilling.Country` decide las reglas; la residencia del huésped, solo los datos que se le piden. Se elige en Datos de facturación, entre los de `HotelCountries`. No sale de `PhoneCountries` porque esa lista es la del teléfono y no tiene Uruguay ni Ecuador.
+
+- **Sin reglas todavía:** se guarda solo el país, las pantallas lo avisan y no se prepara nada. Los datos fiscales anteriores no se borran.
+- **No se cambia de país** con facturas preparadas: se corregirían con las reglas equivocadas.
+
+### Lo que cada país enciende o apaga
+
+`RegimesFor` y `UsesFor` vacíos, `PostalCodeLength` en cero, `HasSeal` y `HasGlobalInvoice`. La pantalla no pregunta «¿es México?» en ningún sitio.
+
+### Textos por país
+
+Los que nombran a la autoridad o a sus documentos llevan el país al final (`UiHintLocal_MX`) y se piden con `rules.Text("UiHintLocal")`. No hay texto de respaldo a propósito: enseñar el de México en otro país sería peor que fallar en las pruebas.
 
 ### `InvoiceCharge.Paid`
 
@@ -62,7 +77,7 @@ La pantalla ofrece los 19 mientras el RFC no esté completo; después, solo los 
 
 No hay un permiso propio de Facturación en la matriz.
 
-Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing` e `InvoiceCorrections`.
+Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections` e `InvoiceParts`.
 
 ### «Primero, los datos de tu negocio»
 
@@ -109,6 +124,10 @@ Junta las ventas de un periodo a nombre de «PUBLICO EN GENERAL», con un rengl�
 
 El hospedaje y los extras usan las tasas con las que se cobró la reserva; restaurante y servicios, las de hoy, porque su precio ya lleva el IVA y no guardan tasa. El hospedaje es lo que queda del total, así que los cargos siempre suman lo cobrado.
 
+### `Invoice.Part`
+
+Hay países que separan una cuenta en varios documentos, como hospedaje y restaurante. Cada uno es una fila con su número, y los índices únicos son por cuenta y número. Se ven, se descartan y se cancelan juntos; sustituir cambia solo uno. México usa siempre el 1.
+
 ### `CountryFlags`
 
 Son las de la maqueta aprobada, dibujadas en SVG: Windows no pinta las banderas de los emojis.
@@ -143,6 +162,6 @@ Sin adoptar nada todavía: no hay cuenta ni código que hable con ellos.
 
 ## Pruebas
 
-`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos; como ningún país los separa todavía, el segundo documento se copia a mano. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
 
 `tests/AuraStay.Tests/Invoicing/MexicoInvoicingTests.cs`. El RFC `EKU9003173C9` es el de pruebas del SAT.

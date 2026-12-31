@@ -8,7 +8,7 @@
         <div>
             <strong>@Document.Recipient.Name</strong>
             <span>@Document.Recipient.TaxId@(Document.Recipient.ForeignTaxId is { } own ? $" · {own}" : "")</span>
-            <span>@Get("UiRegime") @Document.Recipient.Regime · @Get("UiUse") @Document.Recipient.Use · @Get("UiPostalCode") @Document.Recipient.PostalCode</span>
+            <span>@string.Join(" · ", Details)</span>
         </div>
     </div>
     <dl>
@@ -36,6 +36,9 @@
 
     /// <summary>Sin estado es la vista previa.</summary>
     [Parameter] public InvoiceStatus? Status { get; set; }
+
+    private IEnumerable<string> Details => new[] { ("UiRegime", Document.Recipient.Regime), ("UiUse", Document.Recipient.Use), ("UiPostalCode", Document.Recipient.PostalCode) }
+        .Where(d => d.Item2.Length > 0).Select(d => $"{Get(d.Item1)} {d.Item2}");
 
     private string State => Status switch { InvoiceStatus.Prepared => "ok", _ => "off" };
 

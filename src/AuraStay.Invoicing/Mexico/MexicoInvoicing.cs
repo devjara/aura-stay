@@ -8,9 +8,11 @@ public sealed partial class MexicoInvoicing : ICountryInvoicing
     private const string PublicName = "PUBLICO EN GENERAL";
 
     public string Country => "MX";
-    public string Authority => "SAT";
     public string Currency => "MXN";
     public string TaxIdName => "RFC";
+    public int PostalCodeLength => 5;
+    public bool HasSeal => true;
+    public bool HasGlobalInvoice => true;
 
     public TaxIdCheck CheckTaxId(string? taxId) => Rfc.Check(taxId);
 

@@ -4,18 +4,18 @@
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 
 <section class="card custom-card seal" aria-labelledby="seal-title">
-    <header><h2 id="seal-title">@Get("UiSealTitle")</h2><span class="seal-chip" data-state="@(Billing.IsSealed ? "ok" : "todo")">@Get(Billing.IsSealed ? "UiSealReady" : Billing.Seal is null ? "UiSealMissing" : "UiSealStale")</span></header>
-    <p>@Get("UiSealText")</p>
+    <header><h2 id="seal-title">@Billing.Rules!.Text("UiSealTitle")</h2><span class="seal-chip" data-state="@(Billing.IsSealed ? "ok" : "todo")">@Get(Billing.IsSealed ? "UiSealReady" : Billing.Seal is null ? "UiSealMissing" : "UiSealStale")</span></header>
+    <p>@Billing.Rules!.Text("UiSealText")</p>
 
     @if (Billing.Seal is { } seal && !_changing)
     {
         <dl>
-            <div><dt>@Get("UiSealOwner")</dt><dd>@seal.TaxId</dd></div>
+            <div><dt>@Billing.Rules!.Text("UiSealOwner")</dt><dd>@seal.TaxId</dd></div>
             <div><dt>@Get("UiSealSerial")</dt><dd>@seal.Serial</dd></div>
             <div><dt>@Get("UiSealExpires")</dt><dd>@Day(seal.ExpiresAt)</dd></div>
             <div><dt>@Get("UiSealCheckedOn")</dt><dd>@Day(seal.CheckedAt)</dd></div>
         </dl>
-        @if (!Billing.IsSealed) { <p class="seal-warning">@Get("UiSealStaleText")</p> }
+        @if (!Billing.IsSealed) { <p class="seal-warning">@Billing.Rules!.Text("UiSealStaleText")</p> }
         <footer><button type="button" class="btn btn-light" disabled="@(!CanEdit)" @onclick="() => _changing = true">@Get("UiSealChange")</button></footer>
     }
     else
@@ -23,12 +23,12 @@
         <fieldset disabled="@(!CanEdit || _busy || !Billing.IsReady)">
             <div class="row g-3">
                 <div class="col-md-6">
-                    <span class="form-label d-block">@Get("UiSealCertificate")</span>
-                    <label class="seal-file"><InputFile class="visually-hidden" accept=".cer" aria-label="@Get("UiSealCertificate")" OnChange="e => _certificate = e.File" /><i class="ti ti-certificate" aria-hidden="true"></i><span>@(_certificate?.Name ?? Get("UiSealPick"))</span></label>
+                    <span class="form-label d-block">@Billing.Rules!.Text("UiSealCertificate")</span>
+                    <label class="seal-file"><InputFile class="visually-hidden" accept=".cer" aria-label="@Billing.Rules!.Text("UiSealCertificate")" OnChange="e => _certificate = e.File" /><i class="ti ti-certificate" aria-hidden="true"></i><span>@(_certificate?.Name ?? Get("UiSealPick"))</span></label>
                 </div>
                 <div class="col-md-6">
-                    <span class="form-label d-block">@Get("UiSealKey")</span>
-                    <label class="seal-file"><InputFile class="visually-hidden" accept=".key" aria-label="@Get("UiSealKey")" OnChange="e => _key = e.File" /><i class="ti ti-key" aria-hidden="true"></i><span>@(_key?.Name ?? Get("UiSealPick"))</span></label>
+                    <span class="form-label d-block">@Billing.Rules!.Text("UiSealKey")</span>
+                    <label class="seal-file"><InputFile class="visually-hidden" accept=".key" aria-label="@Billing.Rules!.Text("UiSealKey")" OnChange="e => _key = e.File" /><i class="ti ti-key" aria-hidden="true"></i><span>@(_key?.Name ?? Get("UiSealPick"))</span></label>
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="seal-password">@Get("UiSealPassword")</label>

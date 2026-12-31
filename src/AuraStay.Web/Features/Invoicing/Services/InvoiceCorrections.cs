@@ -22,7 +22,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         return [.. (await PendingRefundsAsync(db, invoice, ct)).Select(r => new InvoiceRefund(r.Payment.Id, r.Payment.Amount, InvoiceRows.Local(r.Payment.PaidAtUtc), r.Label))];
     }
 
-    /// <summary>Cancela sin sustituir. Si la venta no se hizo, la cuenta deja de ofrecerse.</summary>
+    /// <summary>Cancela sin sustituir todos los documentos de la cuenta. Si la venta no se hizo, la cuenta deja de ofrecerse.</summary>
     public async Task CancelAsync(Guid id, CancelReason reason, CancellationToken ct = default)
     {
         if (reason is not (CancelReason.Duplicate or CancelReason.NotDone))
@@ -35,7 +35,8 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (invoice.Status == InvoiceStatus.Cancelled && invoice.CancelReason == reason)
             return;
 
-        await CancelRowAsync(db, invoice, reason, ct);
+        foreach (var document in await InvoiceRows.TogetherAsync(db, invoice, ct))
+            await CancelRowAsync(db, document, reason, ct);
         await turn.CommitAsync(ct);
     }
 
@@ -60,7 +61,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         var row = InvoiceRows.New(command, propertyId, InvoiceType.Invoice, billing, document, clean.Kind, invoice.Currency.Trim(),
             invoice.AccountName, invoice.AccountLabel, access.UserId);
         InvoiceRows.Assign(row, InvoiceRows.RefOf(invoice), invoice.InquiryId);
-        row.OriginalInvoiceId = invoice.Id;
+        (row.OriginalInvoiceId, row.Part) = (invoice.Id, invoice.Part);
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
@@ -142,9 +143,9 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
     }
 
     /// <summary>Con una nota de crédito viva, una factura no se puede cancelar.</summary>
-    internal static async Task CheckCreditsAsync(AppDbContext db, Guid id, CancellationToken ct)
+    internal static async Task CheckCreditsAsync(AppDbContext db, IReadOnlyList<Guid> ids, CancellationToken ct)
     {
-        if (await db.Invoices.AnyAsync(i => i.OriginalInvoiceId == id && i.Type == InvoiceType.CreditNote && i.Status == InvoiceStatus.Prepared, ct))
+        if (await db.Invoices.AnyAsync(i => i.OriginalInvoiceId != null && ids.Contains(i.OriginalInvoiceId.Value) && i.Type == InvoiceType.CreditNote && i.Status == InvoiceStatus.Prepared, ct))
             throw Refused("ErrHasCredit");
     }
 
@@ -153,7 +154,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (invoice.Status != InvoiceStatus.Prepared || invoice.Type == InvoiceType.CreditNote)
             throw Refused("ErrNotLive");
 
-        await CheckCreditsAsync(db, invoice.Id, ct);
+        await CheckCreditsAsync(db, [invoice.Id], ct);
         await db.Invoices.Where(i => i.Id == invoice.Id).ExecuteUpdateAsync(set => set
             .SetProperty(i => i.Status, InvoiceStatus.Cancelled)
             .SetProperty(i => i.CancelReason, reason)

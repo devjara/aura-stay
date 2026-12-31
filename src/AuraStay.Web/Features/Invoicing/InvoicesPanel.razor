@@ -31,27 +31,33 @@ else if (_viewing is { } invoice)
     <button type="button" class="btn btn-light invoice-back" @onclick="() => _viewing = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBack")</button>
     <div class="invoice-single">
         <p>@invoice.AccountLabel · @invoice.AccountName</p>
-        <InvoiceDocumentCard Document="invoice.Document" Country="@board.Billing.Country" Currency="@invoice.Currency" Status="invoice.Status" />
+        @foreach (var document in board.Together(invoice))
+        {
+            <InvoiceDocumentCard @key="document.Id" Document="document.Document" Country="@document.Country" Currency="@document.Currency" Status="document.Status" />
+        }
     </div>
 }
 else
 {
-    <div class="invoice-notice">
-        <span><i class="ti ti-flask" aria-hidden="true"></i>@Get("UiTestBanner", Authority)</span>
-        <AuthorizeView Policy="@ModuleAccess.ViewProperties"><a href="/invoicing/settings">@Get("UiBillingLink")</a></AuthorizeView>
-    </div>
+    @if (board.Billing.Rules is { } country)
+    {
+        <div class="invoice-notice">
+            <span><i class="ti ti-flask" aria-hidden="true"></i>@country.Text("UiTestBanner")</span>
+            <AuthorizeView Policy="@ModuleAccess.ViewProperties"><a href="/invoicing/settings">@Get("UiBillingLink")</a></AuthorizeView>
+        </div>
+    }
 
     <KpiGrid Label="@Get("UiSummary")">
         <KpiCard Label="@Get("UiToInvoice")" Icon="ti ti-file-invoice" Tone="@(board.Accounts.Count > 0 ? KpiTone.Orange : KpiTone.Neutral)" Value="@board.Accounts.Count.ToString()"
                  Period="@Get("UiWindow", InvoiceBoard.Days)" Caption="@Get("UiToInvoiceCaption")" Details="@Totals(board.Accounts.Select(a => (a.Currency, a.Total)))" />
         <KpiCard Label="@Get("UiPrepared")" Icon="ti ti-file-check" Tone="@(board.Prepared.Any() ? KpiTone.Success : KpiTone.Neutral)" Value="@board.Prepared.Count().ToString()"
-                 Period="@Get("UiWindow", InvoiceBoard.Days)" Caption="@Get("UiPreparedCaption", Authority)" Details="@Totals(board.Prepared.Select(i => (i.Currency, i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total)))" />
+                 Period="@Get("UiWindow", InvoiceBoard.Days)" Caption="@board.Billing.Rules?.Text("UiPreparedCaption")" Details="@Totals(board.Prepared.Select(i => (i.Currency, i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total)))" />
     </KpiGrid>
 
     @if (!board.Billing.IsReady)
     {
         <div class="card custom-card">
-            <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Invoicing" ActionIcon="ti ti-arrow-right" Title="@Get("UiSetupTitle")" Text="@Get("UiSetupText")" Action="@Get("UiBillingLink")" Href="/invoicing/settings" Policy="@ModuleAccess.ViewProperties" />
+            <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Invoicing" ActionIcon="ti ti-arrow-right" Title="@(board.Billing.Rules is null ? Get("UiCountryLater", HotelCountries.NameOf(board.Billing.Country)) : Get("UiSetupTitle"))" Text="@(board.Billing.Rules?.Text("UiSetupText") ?? Get("UiCountryLaterText"))" Action="@Get("UiBillingLink")" Href="/invoicing/settings" Policy="@ModuleAccess.ViewProperties" />
         </div>
     }
 
@@ -63,9 +69,9 @@ else
                     <button type="button" class="invoice-filter" @key="value" aria-pressed="@(_filter == value ? "true" : "false")" @onclick="() => PickFilter(value)">@label</button>
                 }
             </div>
-            @if (board.CanEdit)
+            @if (board is { CanEdit: true, Billing: { IsReady: true, Rules.HasGlobalInvoice: true } })
             {
-                <button type="button" class="btn btn-light invoice-global" disabled="@(!board.Billing.IsReady || board.Accounts.Count == 0)" @onclick="() => _joining = true"><i class="ti ti-files me-1" aria-hidden="true"></i>@Get("UiGlobalInvoice")</button>
+                <button type="button" class="btn btn-light invoice-global" disabled="@(board.Accounts.Count == 0)" @onclick="() => _joining = true"><i class="ti ti-files me-1" aria-hidden="true"></i>@Get("UiGlobalInvoice")</button>
             }
             <div class="invoice-search"><SearchField Placeholder="@Get("UiSearch")" AriaLabel="@Get("UiSearch")" Value="@_search" ValueChanged="Search" /></div>
         </div>
@@ -150,7 +156,6 @@ else
 
     private static IReadOnlyList<string> Columns => [Get("UiCustomer"), Get("UiOrigin"), Get("UiDocument"), Get("UiTotal"), Get("UiState"), Get("UiActions")];
     private static IReadOnlyList<(Shown Value, string Label)> Filters => [(Shown.All, Get("UiAll")), (Shown.Pending, Get("UiToInvoice")), (Shown.Prepared, Get("UiPrepared"))];
-    private string Authority => _board?.Billing.Rules?.Authority ?? "";
     private PageSlice<Row> Slice => PageSlice<Row>.Of(_rows, _page, PageSize);
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -177,10 +182,10 @@ else
     }
 
     private Row PendingRow(InvoiceAccount a) => new(a.Id, a.Name, "", null, a.Label, "—", a.Total, a.Currency, "todo", Get("UiPending"),
-        CanInvoice(a) ? Get("UiClosedOn", Day(a.ClosedOn.ToDateTime(TimeOnly.MinValue))) : Get("ErrCurrency", a.Currency, _board!.Billing.Rules?.Currency), a, null);
+        _board!.Billing.Rules is null || CanInvoice(a) ? Get("UiClosedOn", Day(a.ClosedOn.ToDateTime(TimeOnly.MinValue))) : Get("ErrCurrency", a.Currency, _board.Billing.Rules.Currency), a, null);
 
     private Row SavedRow(InvoiceView i) => new(i.Id, i.Document.Recipient.Name, i.Document.Recipient.ForeignTaxId ?? i.Document.Recipient.TaxId,
-        i.Document.Recipient.ForeignCountry ?? _board!.Billing.Country, i.AccountLabel,
+        i.Document.Recipient.ForeignCountry ?? i.Country, i.AccountLabel,
         i.Type switch { InvoiceType.Global => Get("UiGlobalInvoice"), InvoiceType.CreditNote => Get("UiCreditNote"), _ => i.Document.Name },
         i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total, i.Currency,
         i.Status == InvoiceStatus.Prepared ? "ok" : "off", Get(i.Status switch { InvoiceStatus.Prepared => "UiPreparedOne", InvoiceStatus.Cancelled => "UiCancelled", _ => "UiDiscarded" }),
@@ -224,7 +229,7 @@ else
 
     private async Task PreparedAsync(InvoiceView saved)
     {
-        Toasts.Success(Get("UiPreparedToast", Authority));
+        Toasts.Success(_board!.Billing.Rules!.Text("UiPreparedToast"));
         (_editing, _joining, _viewing) = (null, false, saved);
         await LoadAsync();
         StateHasChanged();

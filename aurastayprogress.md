@@ -12071,4 +12071,21 @@ En `feature/invoicing-mexico`, desde `develop` tras el PR #70. Decidió empezar 
 
 **Decidido:** pago por timbre y con los sellos de cada hotel. El candidato y sus dudas están en `docs/technical/modules/invoicing.md`. Las tres pantallas nuevas (sellos y timbres, factura global y corregir) se aprobaron para modo de prueba. El modo oscuro de Facturas quedó corregido.
 
-**Sigue:** las adendas y el equivalente para clientes de Perú y de Brasil, pedidos por el usuario; elegir proveedor y, después, timbrar de verdad. iCal queda al último.
+**Sigue:** las adendas (los demás países, en el apartado 218); elegir proveedor y, después, timbrar de verdad. iCal queda al último.
+
+## 218. Facturación lista para otros países · Claude · 30 de diciembre de 2026
+
+En `feature/invoicing-countries`, desde `develop` tras integrar el PR #71. El usuario aclaró que Perú, Brasil, Uruguay o Argentina eran ejemplos: **México se deja completo y los demás a medias**, y cada uno se termina cuando un cliente de ahí contrata.
+
+- **País del hotel** en Datos de facturación. Antes se suponía México. Uno sin reglas se guarda y se avisa, sin facturar nada.
+- **Cada país dice qué pide:** régimen, uso, código postal, sello y factura global se apagan si no existen ahí.
+- **Textos por país**, con una prueba que dice cuáles faltan.
+- **Varios documentos por cuenta** (migración `InvoiceParts`, aplicada en la base de desarrollo).
+- **Guía para agregar un país**, con lo que se puede prometer: `docs/technical/modules/invoicing-new-country.md`.
+- **Clientes de más países:** al facturar en México ya se puede elegir a quien vive en Uruguay, Ecuador y otros que faltaban.
+
+**Comprobado:** la suite completa, 3024 pruebas correctas. En el navegador, con datos de prueba que se borraron: elegir Uruguay, guardarlo, el aviso en Facturas y la vista previa de México. **Sin probar:** celular, modo oscuro y portugués de lo nuevo, y un país real que separe la cuenta en varios documentos.
+
+**Adendas:** maqueta hecha (`docs/design/invoicing/Adendas.dc.html`), pendiente de que el usuario la apruebe.
+
+**Sigue:** programar las adendas cuando se aprueben; elegir proveedor y timbrar de verdad. iCal queda al último.

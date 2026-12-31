@@ -139,7 +139,7 @@ public sealed class MexicoInvoicingTests
     [Fact]
     public void Only_finished_countries_are_offered()
     {
-        Assert.Equal("SAT", InvoicingCountries.Find("mx")?.Authority);
+        Assert.Equal("RFC", InvoicingCountries.Find("mx")?.TaxIdName);
         Assert.Null(InvoicingCountries.Find("BR"));
         Assert.Null(InvoicingCountries.Find(null));
     }
@@ -191,7 +191,20 @@ public sealed class InvoicingTextsTests
             .Distinct().ToList();
 
         Assert.True(used.Count > 50);
-        Assert.Empty(used.Except(Texts("").Keys));
+        Assert.Empty(used.Except(Texts("").Keys.Select(k => k.EndsWith("_MX") ? k[..^3] : k)));
+    }
+
+    /// <summary>Lo que dice un país lo tiene que decir cada uno: si falta, la pantalla se cae al abrirla ahí.</summary>
+    [Fact]
+    public void Every_country_has_its_own_texts()
+    {
+        var keys = Texts("").Keys.ToHashSet();
+        var own = keys.Where(k => k.Contains('_')).Select(k => k[..^3]).Distinct().ToList();
+
+        Assert.NotEmpty(own);
+        foreach (var rules in InvoicingCountries.All)
+            Assert.Empty(own.Where(k => (rules.HasSeal || !k.Contains("Seal")) && (rules.HasGlobalInvoice || !k.Contains("Global")))
+                .Select(k => $"{k}_{rules.Country}").Except(keys));
     }
 
     /// <summary>
