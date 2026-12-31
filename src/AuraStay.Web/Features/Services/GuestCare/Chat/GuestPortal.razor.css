@@ -1,4 +1,4 @@
-.guest-portal { --guest-accent: #0f766e; --guest-deep: color-mix(in srgb, var(--guest-accent) 82%, #000); --guest-tint: color-mix(in srgb, var(--guest-accent) 14%, #fff); --guest-ink: #1c2733; --guest-muted: #51606d; --guest-line: #dfe6ea; position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: 480px; height: var(--guest-height, 100dvh); min-height: 320px; margin: 0 auto; overflow: hidden; background: #f4f6f7; color: var(--guest-ink); font: 15px/1.45 var(--default-font-family, "Space Grotesk"), system-ui, sans-serif; }
+.guest-portal { --guest-accent: #0f766e; --guest-deep: color-mix(in srgb, var(--guest-accent) 82%, #000); --guest-tint: color-mix(in srgb, var(--guest-accent) 14%, #fff); --guest-ink: #1c2733; --guest-muted: #51606d; --guest-line: #dfe6ea; position: fixed; top: var(--guest-top, 0px); right: 0; left: 0; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: 480px; height: var(--guest-height, 100dvh); margin: 0 auto; overflow: hidden; background: #f4f6f7; color: var(--guest-ink); font: 15px/1.45 var(--default-font-family, "Space Grotesk"), system-ui, sans-serif; }
 .guest-portal ::deep *, .guest-portal ::deep *::before, .guest-portal ::deep *::after { box-sizing: border-box; }
 .guest-portal ::deep :is(button, input, textarea) { font-family: inherit; }
 .guest-portal ::deep button { cursor: pointer; touch-action: manipulation; }
@@ -93,8 +93,9 @@
 .guest-quick button { flex-shrink: 0; min-height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--guest-tint); color: var(--guest-deep); font-size: 15px; font-weight: 500; }
 
 .guest-bottom { flex-shrink: 0; border-top: 1px solid var(--guest-line); background: #fff; padding-bottom: env(safe-area-inset-bottom); }
-.has-keyboard .guest-bottom { display: none; }
+.has-keyboard :is(.guest-bottom, .guest-quick) { display: none; }
 .guest-cart { justify-content: space-between; width: calc(100% - 32px); margin: 12px 16px 4px; font-size: 16px; }
+.guest-invoice { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: max(14px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); }
 .guest-bottom nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 10px 10px; }
 .guest-bottom nav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; border: 0; border-radius: 16px; background: transparent; color: var(--guest-muted); font-size: 14px; font-weight: 600; }
 .guest-bottom nav i { font-size: 24px; line-height: 1; }
@@ -102,7 +103,7 @@
 .guest-count { position: absolute; top: 5px; left: calc(50% + 8px); min-width: 20px; padding: 0 5px; border-radius: 10px; background: #b3401f; color: #fff; font-size: 13px; line-height: 20px; text-align: center; }
 .guest-count.is-dot { top: 8px; min-width: 11px; height: 11px; padding: 0; }
 
-.guest-sheet { width: min(100%, 480px); max-width: 480px; max-height: 90dvh; margin: auto auto 0; padding: 22px 18px max(24px, env(safe-area-inset-bottom)); border: 0; border-radius: 26px 26px 0 0; background: #fff; color: var(--guest-ink); overflow-y: auto; }
+.guest-sheet { width: min(100%, 480px); max-width: 480px; max-height: calc(var(--guest-height, 100dvh) * .9); inset-block: 0 var(--guest-bottom, 0px); margin: auto auto 0; padding: 22px 18px max(24px, env(safe-area-inset-bottom)); border: 0; border-radius: 26px 26px 0 0; background: #fff; color: var(--guest-ink); overflow-y: auto; }
 .guest-sheet::backdrop { background: rgba(20, 34, 42, .5); }
 .guest-sheet header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .guest-sheet h2 { font-size: 22px; font-weight: 700; }

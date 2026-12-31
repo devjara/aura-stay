@@ -25,7 +25,7 @@ public static class StaffEmailRules
         "daily.summary" => ModuleAccess.Bookings,
         "nights.empty" or "local.events" => ModuleAccess.Pricing,
         _ when eventKey.StartsWith("guestcare.", StringComparison.Ordinal) => ModuleAccess.Bookings,
-        _ when eventKey.StartsWith("payment.", StringComparison.Ordinal) => ModuleAccess.Payments,
+        _ when eventKey.StartsWith("payment.", StringComparison.Ordinal) || eventKey.StartsWith("invoicing.", StringComparison.Ordinal) => ModuleAccess.Payments,
         _ when eventKey.StartsWith("ical.", StringComparison.Ordinal) => ModuleAccess.Ical,
         _ when eventKey.StartsWith("events.", StringComparison.Ordinal) => ModuleAccess.Events,
         TableAlerts.OrderSent => ModuleAccess.Kitchen,

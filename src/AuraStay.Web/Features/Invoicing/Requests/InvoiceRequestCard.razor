@@ -1,0 +1,79 @@
+@inject CustomerRequestService Requests
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject ILogger<InvoiceRequestCard> Log
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+
+<section class="request-card" aria-label="@Get("UiAskTitle")">
+    <div class="request-card__total"><span>@Get("UiTotal")</span><strong>@Money.FormatExact(Account.Total, Account.Currency)</strong></div>
+    @if (Link is { } link && !_again)
+    {
+        <div class="alert alert-light border py-2 fs-12 mb-0" role="status"><i class="ti ti-send me-1" aria-hidden="true"></i>@Get(link.Channel switch { InvoiceLinkChannel.WhatsApp => "UiAskedWhatsApp", InvoiceLinkChannel.Email => "UiAskedEmail", _ => "UiAskedCopied" }, DataWhen.Describe(link.SentAt)) @Get("UiAskedWait")</div>
+        <button type="button" class="btn btn-primary-light" disabled="@_busy" @onclick="() => _again = true"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiAskAgain")</button>
+        <button type="button" class="btn btn-light" disabled="@_busy" @onclick="OnWrite">@Get("UiAskWrite")</button>
+        <button type="button" class="btn btn-danger-light" disabled="@_busy" @onclick="CancelAsync">@Get("UiAskCancel")</button>
+        <p>@Get("UiAskExpires", DataWhen.Day(DateOnly.FromDateTime(link.ExpiresAt.AddSeconds(-1))))</p>
+    }
+    else
+    {
+        <div><h3>@Get("UiAskTitle")</h3><p>@Get("UiAskText")</p></div>
+        <a class="btn btn-success-light @(_busy ? "disabled" : null)" href="@WhatsAppUrl" target="_blank" rel="noopener" @onclick="() => SendAsync(InvoiceLinkChannel.WhatsApp)"><i class="ti ti-brand-whatsapp me-1" aria-hidden="true"></i>@Get("UiAskWhatsApp")</a>
+        <button type="button" class="btn btn-primary-light" disabled="@(_busy || Account.Email.Length == 0)" @onclick="() => SendAsync(InvoiceLinkChannel.Email)"><i class="ti ti-mail me-1" aria-hidden="true"></i>@Get("UiAskEmail")</button>
+        @if (Account.Email.Length == 0) { <p>@Get("ErrDataNoEmail")</p> }
+        <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => SendAsync(InvoiceLinkChannel.Copied)"><i class="ti ti-copy me-1" aria-hidden="true"></i>@Get("UiAskCopy")</button>
+        <button type="button" class="btn btn-light request-card__write" disabled="@_busy" @onclick="OnWrite">@Get("UiAskWrite")</button>
+        <p>@Get("UiAskExpires", DataWhen.Day(LastDay))</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceAccount Account { get; set; } = default!;
+    [Parameter, EditorRequired] public string Business { get; set; } = "";
+
+    /// <summary>Recepción prefiere escribir los datos.</summary>
+    [Parameter] public EventCallback OnWrite { get; set; }
+
+    /// <summary>Se mandó o se anuló: hay que volver a leer la cuenta.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string _token = "";
+    private bool _again, _busy;
+
+    private DataLink? Link => Account.Request?.Link;
+    private DateOnly LastDay => CustomerDataRows.LastDay(Account.ClosedOn, DateOnly.FromDateTime(DateTime.Now));
+    private string Url => Nav.ToAbsoluteUri(CustomerDataRows.PathFor(_token)).ToString();
+    private string WhatsAppUrl => $"https://wa.me/{Account.WhatsApp}?text={Uri.EscapeDataString(Get("UiAskMessage", Business, Account.Place, Url))}";
+
+    protected override void OnInitialized() => _token = Link?.Token ?? CustomerDataRows.NewToken();
+
+    private async Task SendAsync(InvoiceLinkChannel channel)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Requests.SendAsync(Account.Ref, _token, channel);
+            if (channel == InvoiceLinkChannel.Copied && !await Js.InvokeAsync<bool>("auraStayCopyText", Url)) Toasts.Error(Get("UiAskCopyFailed"));
+            else if (channel != InvoiceLinkChannel.WhatsApp) Toasts.Success(Get(channel == InvoiceLinkChannel.Email ? "UiAskEmailDone" : "UiAskCopyDone"));
+            _again = false;
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
+        finally { _busy = false; }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Requests.CancelAsync(Account.Ref);
+            _token = CustomerDataRows.NewToken();
+            Toasts.Success(Get("UiAskCancelDone"));
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
+        finally { _busy = false; }
+    }
+}

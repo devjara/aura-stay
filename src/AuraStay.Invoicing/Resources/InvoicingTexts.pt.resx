@@ -354,4 +354,93 @@
   <data name="PaymentMethodPUE_MX" xml:space="preserve"><value>PUE · Pagamento único</value></data>
   <data name="PaymentMethodPPD_MX" xml:space="preserve"><value>PPD · Parcelado</value></data>
   <data name="UiPaymentNote_MX" xml:space="preserve"><value>Com várias formas de pagamento, a nota leva a de maior valor.</value></data>
+  <data name="UiRequested" xml:space="preserve"><value>Pediram nota fiscal</value></data>
+  <data name="UiStaying" xml:space="preserve"><value>Em estadia</value></data>
+  <data name="UiOwes" xml:space="preserve"><value>A receber</value></data>
+  <data name="UiLeavesOn" xml:space="preserve"><value>Sai em {0}</value></data>
+  <data name="UiLeftOn" xml:space="preserve"><value>Saiu em {0}</value></data>
+  <data name="UiCustomerData" xml:space="preserve"><value>Dados do cliente</value></data>
+  <data name="UiDataComplete" xml:space="preserve"><value>Completos</value></data>
+  <data name="UiDataFromCustomer" xml:space="preserve"><value>Do cliente</value></data>
+  <data name="UiDataFromLast" xml:space="preserve"><value>Da última nota fiscal</value></data>
+  <data name="UiDataWaiting" xml:space="preserve"><value>Aguardando</value></data>
+  <data name="UiDataLinkSent" xml:space="preserve"><value>Link enviado</value></data>
+  <data name="UiDataNone" xml:space="preserve"><value>Sem pedir</value></data>
+  <data name="UiDataNoneNote" xml:space="preserve"><value>Faltam os dados</value></data>
+  <data name="UiViewData" xml:space="preserve"><value>Ver dados</value></data>
+  <data name="UiSentPortal" xml:space="preserve"><value>Enviados pelo cliente no portal, {0}.</value></data>
+  <data name="UiSentLink" xml:space="preserve"><value>Enviados pelo cliente pelo link, {0}.</value></data>
+  <data name="UiWhenToday" xml:space="preserve"><value>hoje às {0}</value></data>
+  <data name="UiWhenYesterday" xml:space="preserve"><value>ontem às {0}</value></data>
+  <data name="UiWhenDay" xml:space="preserve"><value>em {0} às {1}</value></data>
+  <data name="UiGuestStaying" xml:space="preserve"><value>Continua hospedado. Você poderá faturar ao fechar a conta, com todo o consumo.</value></data>
+  <data name="UiGuestOwes" xml:space="preserve"><value>Falta pagar {0}. Você poderá faturar quando estiver paga.</value></data>
+  <data name="UiGuestUse" xml:space="preserve"><value>Uso (definido pelo AuraStay)</value></data>
+  <data name="UiAskTitle" xml:space="preserve"><value>Faltam os dados fiscais</value></data>
+  <data name="UiAskText" xml:space="preserve"><value>Envie um link para o cliente preencher, sem conta nem senha. Ele só verá de onde é a conta, as datas e o total.</value></data>
+  <data name="UiAskWhatsApp" xml:space="preserve"><value>Pedir por WhatsApp</value></data>
+  <data name="UiAskEmail" xml:space="preserve"><value>Pedir por e-mail</value></data>
+  <data name="UiAskCopy" xml:space="preserve"><value>Copiar link</value></data>
+  <data name="UiAskWrite" xml:space="preserve"><value>Eu mesmo preencho</value></data>
+  <data name="UiAskExpires" xml:space="preserve"><value>O link vale até {0} ou até a emissão da nota fiscal.</value></data>
+  <data name="UiAskMessage" xml:space="preserve"><value>Olá, somos {0}. Para preparar a nota fiscal de {1}, preencha aqui os seus dados fiscais: {2}</value></data>
+  <data name="UiAskedWhatsApp" xml:space="preserve"><value>Link enviado por WhatsApp, {0}.</value></data>
+  <data name="UiAskedEmail" xml:space="preserve"><value>Link enviado por e-mail, {0}.</value></data>
+  <data name="UiAskedCopied" xml:space="preserve"><value>Link copiado, {0}.</value></data>
+  <data name="UiAskedWait" xml:space="preserve"><value>Avisaremos quando for preenchido.</value></data>
+  <data name="UiAskAgain" xml:space="preserve"><value>Enviar de novo</value></data>
+  <data name="UiAskCancel" xml:space="preserve"><value>Anular link</value></data>
+  <data name="UiAskCancelDone" xml:space="preserve"><value>O link não vale mais.</value></data>
+  <data name="UiAskEmailDone" xml:space="preserve"><value>E-mail a caminho.</value></data>
+  <data name="UiAskCopyDone" xml:space="preserve"><value>Link copiado.</value></data>
+  <data name="UiAskCopyFailed" xml:space="preserve"><value>Não foi possível copiar. Tente de novo.</value></data>
+  <data name="UiDayMonth" xml:space="preserve"><value>d 'de' MMMM</value></data>
+  <data name="UiDataOneDay" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="UiDataDays" xml:space="preserve"><value>{0}, de {1} a {2}</value></data>
+  <data name="UiDataTitle" xml:space="preserve"><value>Dados para a sua nota fiscal</value></data>
+  <data name="UiDataTotal" xml:space="preserve"><value>Total da sua conta</value></data>
+  <data name="UiDataBack" xml:space="preserve"><value>Voltar</value></data>
+  <data name="UiDataAbroad" xml:space="preserve"><value>Moro fora</value></data>
+  <data name="UiDataCountry" xml:space="preserve"><value>País onde mora</value></data>
+  <data name="UiDataPassport" xml:space="preserve"><value>Passaporte</value></data>
+  <data name="UiDataPassportHelp" xml:space="preserve"><value>Como aparece no seu documento</value></data>
+  <data name="UiDataCompanyName" xml:space="preserve"><value>Razão social, sem o tipo de sociedade</value></data>
+  <data name="UiDataFullName" xml:space="preserve"><value>Nome completo</value></data>
+  <data name="UiDataNameKnown" xml:space="preserve"><value>Veio da sua reserva; confira</value></data>
+  <data name="UiDataNameHelp" xml:space="preserve"><value>Como aparece no seu comprovante</value></data>
+  <data name="UiDataMailLabel" xml:space="preserve"><value>E-mail para receber</value></data>
+  <data name="UiDataMailKnown" xml:space="preserve"><value>É o da sua reserva; você pode mudar</value></data>
+  <data name="UiDataMailHelp" xml:space="preserve"><value>A nota fiscal chega nele</value></data>
+  <data name="UiDataSend" xml:space="preserve"><value>Enviar meus dados</value></data>
+  <data name="UiDataSending" xml:space="preserve"><value>Enviando…</value></data>
+  <data name="UiDataPrivacy" xml:space="preserve"><value>Só {0} usa esses dados, para as suas notas fiscais.</value></data>
+  <data name="UiDataPast" xml:space="preserve"><value>Na última vez a nota foi para</value></data>
+  <data name="UiDataTail" xml:space="preserve"><value>Terminado em {0}</value></data>
+  <data name="UiDataUse" xml:space="preserve"><value>Usar estes dados</value></data>
+  <data name="UiDataOther" xml:space="preserve"><value>Digitar outros</value></data>
+  <data name="UiDataPastMail" xml:space="preserve"><value>Enviamos para {0}, o e-mail da sua reserva. Para mudar, escolha «Digitar outros».</value></data>
+  <data name="UiDataSentTitle" xml:space="preserve"><value>Já temos os seus dados</value></data>
+  <data name="UiDataSentText" xml:space="preserve"><value>A recepção confere e envia a nota fiscal ao fechar a sua conta.</value></data>
+  <data name="UiDataSentTextLink" xml:space="preserve"><value>A recepção confere e envia a nota fiscal.</value></data>
+  <data name="UiDataTo" xml:space="preserve"><value>Em nome de</value></data>
+  <data name="UiDataMail" xml:space="preserve"><value>E-mail</value></data>
+  <data name="UiDataHome" xml:space="preserve"><value>Voltar ao início</value></data>
+  <data name="UiDataFix" xml:space="preserve"><value>Corrigir meus dados</value></data>
+  <data name="UiDataFixNote" xml:space="preserve"><value>Você pode corrigir até a emissão da nota fiscal.</value></data>
+  <data name="UiLinkExpired" xml:space="preserve"><value>Este link já venceu</value></data>
+  <data name="UiLinkGone" xml:space="preserve"><value>Este link não está disponível</value></data>
+  <data name="UiLinkExpiredText" xml:space="preserve"><value>Peça um novo se ainda precisar da nota fiscal.</value></data>
+  <data name="UiLinkWhatsApp" xml:space="preserve"><value>Escrever por WhatsApp</value></data>
+  <data name="UiLinkCall" xml:space="preserve"><value>Ligar para a recepção</value></data>
+  <data name="UiDataIdPerson_MX" xml:space="preserve"><value>13 letras e números</value></data>
+  <data name="UiDataIdCompany_MX" xml:space="preserve"><value>12 letras e números</value></data>
+  <data name="UiDataPostalHelp_MX" xml:space="preserve"><value>O da sua Constancia de Situación Fiscal</value></data>
+  <data name="ErrDataCountry" xml:space="preserve"><value>Escolha o país onde mora.</value></data>
+  <data name="ErrDataTaxId" xml:space="preserve"><value>Digite o seu {0}.</value></data>
+  <data name="ErrDataLink" xml:space="preserve"><value>Esse link não é válido. Abra a conta de novo.</value></data>
+  <data name="ErrDataPublicUrl" xml:space="preserve"><value>Falta o endereço público do AuraStay para enviar links por e-mail.</value></data>
+  <data name="ErrDataNoEmail" xml:space="preserve"><value>Este cliente não deixou e-mail.</value></data>
+  <data name="ErrDataExpired" xml:space="preserve"><value>Este link ou a sua estadia não estão mais abertos. Fale com a recepção.</value></data>
+  <data name="ErrDataPast" xml:space="preserve"><value>Não encontramos a nota fiscal anterior. Digite os seus dados.</value></data>
+  <data name="ErrDataSave" xml:space="preserve"><value>Não foi possível salvar os seus dados. Tente de novo.</value></data>
 </root>

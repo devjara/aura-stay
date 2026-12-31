@@ -1,0 +1,42 @@
+@page "/invoice-data/{Token}"
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@layout AuraStay.Web.Features.Services.GuestCare.Chat.GuestLayout
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@rendermode InteractiveServer
+@inject CustomerDataService Data
+@inject BrandingCache BrandCache
+
+<PageTitle>@Get("UiDataTitle")@(_link is { PropertyName: { Length: > 0 } business } ? $" · {business}" : "")</PageTitle>
+<HeadContent><meta name="robots" content="noindex, nofollow" /></HeadContent>
+
+<main class="invoice-link" style="@BrandStyle">
+    @if (_link is { } known) { <strong class="invoice-link__brand">@known.PropertyName</strong> }
+    @if (_link is { Form: { } form } link)
+    {
+        <InvoiceDataForm Form="form" Business="@link.PropertyName" Subtitle="@DataDates.Describe(link.Place, link.StartsOn, link.EndsOn)" Total="link.Total" Currency="@link.Currency" IsLink="true" IsSent="link.IsSent"
+                         Submit="(customer, email) => Data.SendAsync(Token, customer!, email ?? string.Empty)" />
+    }
+    else
+    {
+        <svg aria-hidden="true" width="68" height="68" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#ffe7cf" /><path d="M32 17v16l10 7" fill="none" stroke="#7a3d06" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        <div><h1>@Get(_link is null ? "UiLinkGone" : "UiLinkExpired")</h1><p>@Get("UiLinkExpiredText")</p></div>
+        @if (_link?.WhatsApp is { } number) { <a class="is-main" href="@($"https://wa.me/{number}")" target="_blank" rel="noopener">@Get("UiLinkWhatsApp")</a> }
+        @if (PortalPhones.Reception(_brand.Settings.Phones) is { } reception && PortalPhones.Dial(reception.Number) is { } dial) { <a href="@dial">@Get("UiLinkCall")</a> }
+    }
+</main>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+
+    private LinkView? _link;
+    private BrandSnapshot _brand = BrandSnapshot.None with { Settings = BrandDefaults.Settings with { Phones = [] } };
+
+    private string BrandStyle => _brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --guest-accent: {BrandRules.ReadableShade(_brand.Color!)};" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _link = await Data.OpenAsync(Token);
+        if (_link is { } link) _brand = await BrandCache.ForAsync(link.PropertyId);
+    }
+}

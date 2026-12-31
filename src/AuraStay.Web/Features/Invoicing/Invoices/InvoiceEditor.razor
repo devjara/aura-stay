@@ -3,7 +3,14 @@
 <div class="invoice-editor">
     <section aria-label="@(Title ?? Get("UiInvoiceAccount"))">
         @if (Title is not null) { <h3>@Title</h3> }
-        @if (Account.Email.Length > 0) { <p class="text-muted fs-12 mb-3"><i class="ti ti-mail me-1" aria-hidden="true"></i>@Account.Email</p> }
+        @if (Email.Length > 0) { <p class="text-muted fs-12 mb-3"><i class="ti ti-mail me-1" aria-hidden="true"></i>@Email</p> }
+        @if (_received is { } received)
+        {
+            <div class="alert alert-light border d-flex align-items-center justify-content-between gap-2 py-2 fs-12" role="status">
+                <span><i class="ti ti-user-check me-1" aria-hidden="true"></i>@WaitingGuestCard.SentBy(received)</span>
+                <button type="button" class="btn btn-sm btn-light text-nowrap" disabled="@_busy" @onclick="StartOver">@Get("UiOtherCustomer")</button>
+            </div>
+        }
         @if (_past is { } past)
         {
             <div class="alert alert-light border d-flex align-items-center justify-content-between gap-2 py-2 fs-12" role="status">
@@ -163,9 +170,15 @@
     /// <summary>De qué factura salieron los datos, mientras no se cambie de cliente.</summary>
     private PastCustomer? _past;
 
+    /// <summary>Lo que mandó el cliente, mientras no se cambie de datos.</summary>
+    private ReceivedData? _received;
+
     private CardKind? _card;
     private string? _error;
     private bool _busy;
+
+    /// <summary>A dónde pidió que le llegue, o el correo de su cuenta.</summary>
+    private string Email => Account.Request?.Received?.Email ?? Account.Email;
 
     private ICountryInvoicing Rules => Billing.Rules!;
     private bool IsOther => !CountryFlags.Featured.Contains(_country);
@@ -208,6 +221,14 @@
         Reset();
         if (Original is not { } original)
         {
+            if (Account.Request?.Received is { } received)
+            {
+                var sent = received.Customer;
+                (_received, _kind, _country) = (received, sent.Kind, sent.Residence);
+                (_taxId, _name, _regime, _postalCode) = (sent.TaxId ?? "", sent.Name ?? "", sent.Regime ?? "", sent.PostalCode ?? "");
+                _use = Rules.Catalog.UsesFor(_regime).FirstOrDefault()?.Code ?? "";
+                return;
+            }
             if (Account.Past is not { } past) return;
             var known = past.Customer;
             (_past, _kind, _country) = (past, known.Kind, known.Residence);
@@ -261,7 +282,7 @@
 
     private void Reset()
     {
-        (_taxId, _name, _regime, _use, _postalCode, _error, _past) = ("", "", "", "", "", null, null);
+        (_taxId, _name, _regime, _use, _postalCode, _error, _past, _received) = ("", "", "", "", "", null, null, null);
         if (_kind == PartyKind.Person && Account.Name != Get("UiNoName")) _name = Account.Name;
         _state.Clear();
     }

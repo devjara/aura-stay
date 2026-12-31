@@ -10,10 +10,13 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 #### `RouteAuthorizationTests.Only_the_known_pages_are_anonymous()`
 
-En `Assert.Equal(["Error401", "GuestPortal", "Login", "PublicMenuPage"], anonymous);`:
+En `Assert.Equal(["Error401", "GuestPortal", "InvoiceDataPage", "Login", "PublicMenuPage", "SetPassword"], anonymous);`:
 
 PublicMenuPage es la carta que abre el QR de la mesa: solo lectura,
 un restaurante activo y sus platillos disponibles hoy.
+
+InvoiceDataPage es el enlace para que un cliente escriba sus datos fiscales: la protege
+un token de 32 bytes al azar y nunca enseña los datos que ya se mandaron.
 
 ### [`tests/Common/RowActionsTests.cs`](../../tests/AuraStay.Tests/Common/RowActionsTests.cs)
 

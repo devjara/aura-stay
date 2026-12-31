@@ -49,11 +49,11 @@ else
 
         @if (_rows.Count == 0)
         {
-            @if (board.Accounts.Count + board.Invoices.Count == 0)
+            @if (board.Accounts.Count + board.Invoices.Count + board.Guests.Count == 0)
             {
                 <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Payments" Title="@Get("UiEmptyTitle")" Text="@Get("UiEmptyText")" />
             }
-            else if (shown.Accounts.Count + shown.Invoices.Count == 0)
+            else if (shown.Accounts.Count + shown.Invoices.Count + shown.Guests.Count == 0)
             {
                 <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Sales" Title="@Get("UiRangeNone")" Text="@Get("UiRangeNoneText")" Action="@Get("UiRangeAll", InvoiceBoard.Days)" OnAction="() => Apply(_filter with { From = InvoiceBoard.Oldest(Today), To = Today })" />
             }
@@ -79,8 +79,9 @@ else
                                 </td>
                                 <td>@row.Label</td>
                                 @if (!IsOpen) { <td>@row.Document</td> }
+                                <td>@if (DataOf(row) is var (css, icon, text, note)) { <span class="badge @css"><i class="@icon me-1" aria-hidden="true"></i>@text</span><span class="d-block text-muted fs-11 mt-1">@note</span> } else { <span class="text-muted">—</span> }</td>
                                 <td class="text-end fw-semibold">@Money.FormatExact(row.Total, row.Currency)</td>
-                                <td><InvoiceStatePill Status="row.Status" /><span class="d-block text-muted fs-11 mt-1">@row.Note</span></td>
+                                <td><InvoiceStatePill Status="row.Status" Staying="row.Guest?.IsStaying" /><span class="d-block text-muted fs-11 mt-1">@row.Note</span></td>
                                 <td class="text-end"><RowActions MenuLabel="@($"{Get("UiActions")}: {row.Label}")" Actions="[ActionFor(row)]" /></td>
                             </tr>
                         }
@@ -102,8 +103,22 @@ else
         <InvoiceSidePanel @key="@("one")" Title="@account.Name" Subtitle="@account.Label" Position="Position" Count="Walk.Count" OnMove="Move" OnClose="Close">
             <Status><InvoiceStatePill /></Status>
             <ChildContent>
+                @if (Asks(account))
+                {
+                    <InvoiceRequestCard @key="account.Id" Account="account" Business="@board.Billing.PropertyName" OnWrite="() => _writing = true" OnChanged="LoadAsync" />
+                }
+                else
+                {
                 <InvoiceEditor @key="account.Id" Account="account" Billing="board.Billing" Addendas="board.Addendas" Submit="(command, customer, card) => PrepareAsync(account, command, customer, card)" />
+                }
             </ChildContent>
+        </InvoiceSidePanel>
+    }
+    else if (Waiting is { } guest)
+    {
+        <InvoiceSidePanel @key="@("one")" Title="@guest.Name" Subtitle="@guest.Label" Position="Position" Count="Walk.Count" OnMove="Move" OnClose="Close">
+            <Status><InvoiceStatePill Staying="guest.IsStaying" /></Status>
+            <ChildContent><WaitingGuestCard Guest="guest" Billing="board.Billing" /></ChildContent>
         </InvoiceSidePanel>
     }
     else if (Selected is { } invoice)
@@ -149,7 +164,7 @@ else
 
     /// <summary>Un renglón de la lista: una cuenta por facturar o una factura.</summary>
     private sealed record Row(Guid Id, string Name, string TaxId, string? Country, string Label, string Document, decimal Total, string Currency,
-        InvoiceStatus? Status, string Note, InvoiceAccount? Account, InvoiceView? Invoice);
+        InvoiceStatus? Status, string Note, InvoiceAccount? Account, InvoiceView? Invoice, WaitingGuest? Guest = null);
 
     private InvoiceBoard? _board;
 
@@ -167,20 +182,25 @@ else
     private Guid? _next;
 
     private bool _joining, _correcting;
+
+    /// <summary>Recepción prefirió escribir los datos de la cuenta abierta.</summary>
+    private bool _writing;
+
     private int _page = 1;
     private bool _busy;
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
     private string RangeLabel => $"{Day(_filter.From.ToDateTime(TimeOnly.MinValue))} – {Day(_filter.To.ToDateTime(TimeOnly.MinValue))}";
 
-    private static IReadOnlyList<string> Columns => [Get("UiCustomer"), Get("UiOrigin"), Get("UiDocument"), Get("UiTotal"), Get("UiState"), Get("UiActions")];
+    private static IReadOnlyList<string> Columns => [Get("UiCustomer"), Get("UiOrigin"), Get("UiDocument"), Get("UiCustomerData"), Get("UiTotal"), Get("UiState"), Get("UiActions")];
 
     /// <summary>Con el panel abierto hay menos sitio.</summary>
     private IEnumerable<string> ShownColumns => IsOpen ? Columns.Where(c => c != Get("UiDocument")) : Columns;
 
     private InvoiceAccount? Pending => _board?.Accounts.FirstOrDefault(a => a.Id == _selected);
     private InvoiceView? Selected => _board?.Invoices.FirstOrDefault(i => i.Id == _selected);
-    private bool IsOpen => _joining || Pending is not null || Selected is not null;
+    private WaitingGuest? Waiting => _board?.Guests.FirstOrDefault(g => g.BookingId == _selected);
+    private bool IsOpen => _joining || Pending is not null || Waiting is not null || Selected is not null;
 
     /// <summary>Los renglones que se pueden abrir, en el orden de la lista.</summary>
     private IReadOnlyList<Row> Walk => [.. _rows.Where(r => r.Account is not { } account || CanOpen(account))];
@@ -205,15 +225,32 @@ else
     {
         if (_board?.Between(_filter.From, _filter.To) is not { } board) return;
         _shown = board;
-        IEnumerable<Row> pending = _filter.Show == InvoiceShow.Prepared ? [] : board.Accounts.Select(PendingRow);
-        IEnumerable<Row> saved = _filter.Show == InvoiceShow.Pending ? [] : board.Invoices.Where(i => _filter.Show == InvoiceShow.All || i.Status == InvoiceStatus.Prepared).Select(SavedRow);
+        IEnumerable<Row> pending = _filter.Show == InvoiceShow.Prepared ? [] : board.Accounts.Where(a => _filter.Show != InvoiceShow.Requested || a.Request is not null).Select(PendingRow);
+        IEnumerable<Row> guests = _filter.Show is InvoiceShow.All or InvoiceShow.Requested ? board.Guests.Select(GuestRow) : [];
+        IEnumerable<Row> saved = _filter.Show is InvoiceShow.Pending or InvoiceShow.Requested ? [] : board.Invoices.Where(i => _filter.Show == InvoiceShow.All || i.Status == InvoiceStatus.Prepared).Select(SavedRow);
         var search = _filter.Search?.Trim() ?? "";
-        _rows = [.. pending.Concat(saved).Where(r => search.Length == 0 || $"{r.Name} {r.TaxId} {r.Label}".Contains(search, StringComparison.CurrentCultureIgnoreCase))];
+        _rows = [.. guests.Concat(pending).Concat(saved).Where(r => search.Length == 0 || $"{r.Name} {r.TaxId} {r.Label}".Contains(search, StringComparison.CurrentCultureIgnoreCase))];
         _page = Slice.Page;
     }
 
     private Row PendingRow(InvoiceAccount a) => new(a.Id, a.Name, "", null, a.Label, "—", a.Total, a.Currency, null,
         _board!.Billing.Rules is null || CanInvoice(a) ? Get("UiClosedOn", Day(a.ClosedOn.ToDateTime(TimeOnly.MinValue))) : Get("ErrCurrency", a.Currency, _board.Billing.Rules.Currency), a, null);
+
+    private static Row GuestRow(WaitingGuest g) => new(g.BookingId, g.Name, "", null, g.Label, "—", g.Total, g.Currency, null,
+        Get(g.IsStaying ? "UiLeavesOn" : "UiLeftOn", Day(g.CheckOut.ToDateTime(TimeOnly.MinValue))), null, null, g);
+
+    /// <summary>Qué se sabe de los datos fiscales de una cuenta sin factura.</summary>
+    private static (string Css, string Icon, string Text, string Note)? DataOf(Row row) => row switch
+    {
+        { Guest: not null } or { Account.Request.Received: not null } => ("bg-success-transparent", "ti ti-user-check", Get("UiDataComplete"), Get("UiDataFromCustomer")),
+        { Account.Request.Link: not null } => ("bg-info-transparent", "ti ti-send", Get("UiDataWaiting"), Get("UiDataLinkSent")),
+        { Account.Past: not null } => ("bg-success-transparent", "ti ti-history", Get("UiDataComplete"), Get("UiDataFromLast")),
+        { Account: not null } => ("bg-light text-muted", "ti ti-user-question", Get("UiDataNone"), Get("UiDataNoneNote")),
+        _ => null
+    };
+
+    /// <summary>Si a esa cuenta le faltan datos y toca pedirlos antes de abrir el formulario.</summary>
+    private bool Asks(InvoiceAccount account) => !_writing && account.Request?.Received is null && (account.Request?.Link is not null || account.Past is null);
 
     private Row SavedRow(InvoiceView i) => new(i.Id, i.Document.Recipient.Name, i.Document.Recipient.ForeignTaxId ?? i.Document.Recipient.TaxId,
         i.Document.Recipient.ForeignCountry ?? i.Country, i.AccountLabel,
@@ -225,7 +262,7 @@ else
 
     private RowAction ActionFor(Row row) => row.Account is { } account
         ? new(Get("UiInvoice"), "ti ti-file-invoice", ActionTone.Positive, () => OpenAsync(row.Id), Disabled: !CanOpen(account), AriaLabel: $"{Get("UiInvoice")}: {row.Label}")
-        : new(Get("UiView"), "ti ti-eye", ActionTone.View, () => OpenAsync(row.Id), AriaLabel: $"{Get("UiView")}: {row.Label}");
+        : new(Get(row.Guest is null ? "UiView" : "UiViewData"), "ti ti-eye", ActionTone.View, () => OpenAsync(row.Id), AriaLabel: $"{Get("UiView")}: {row.Label}");
 
     /// <summary>El botón vive en otro componente, así que hay que pedir que se repinte.</summary>
     private Task OpenAsync(Guid id)
@@ -267,7 +304,7 @@ else
     private void Open(Guid id)
     {
         if (_busy) return;
-        (_selected, _next, _joining, _correcting) = (id, null, false, false);
+        (_selected, _next, _joining, _correcting, _writing) = (id, null, false, false, false);
     }
 
     private void Join()

@@ -1,6 +1,7 @@
 using AuraStay.Invoicing;
 using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Events.Leads.Models;
 using AuraStay.Web.Features.Invoicing.Invoices.Models;
@@ -39,12 +40,17 @@ internal static class InvoiceAccounts
                     First = g != null ? g.FirstName : "",
                     Last = g != null ? g.LastName : "",
                     Email = g != null ? g.Email : "",
+                    Phone = g != null ? g.PhoneNational : null,
+                    PhoneCountry = g != null ? g.PhoneCountryCode : null,
                     Meals = db.TableChecks.Where(c => c.Billing == TableCheckBilling.Room && c.ClosedAtUtc != null && c.Reservation!.BookingId == b.Id).Sum(c => (decimal?)c.Total) ?? 0m
                 }).ToListAsync(ct);
 
             accounts.AddRange(stays.Select(s => new InvoiceAccount(InvoiceSource.Stay, s.Booking.Id, NameOf($"{s.First} {s.Last}"),
                 InvoicingTexts.Get("UiFromStay", s.Booking.BookingCode, s.Unit), s.Booking.CheckOut, s.Booking.Currency.Trim(),
-                InvoiceCharges.ForStay(s.Booking, s.Meals, billing.Rates, billing.LodgingTaxIncluded ? billing.Rates.LodgingTax : 0m)) { Email = s.Email.Trim() }));
+                InvoiceCharges.ForStay(s.Booking, s.Meals, billing.Rates, billing.LodgingTaxIncluded ? billing.Rates.LodgingTax : 0m))
+            {
+                Email = s.Email.Trim(), WhatsApp = InputSanitizer.PhoneForWhatsApp(s.Phone, PhoneCountries.Find(s.PhoneCountry)), Place = s.Unit, StartsOn = s.Booking.CheckIn
+            }));
         }
 
         if (only is null or { Source: InvoiceSource.Table })
@@ -59,11 +65,14 @@ internal static class InvoiceAccounts
                     && !db.Payments.Any(x => x.RefundsPaymentId == p.Id && x.Status == PaymentStatus.Succeeded)
                     && !db.Invoices.Any(i => i.TableCheckId == c.Id && (i.Status == InvoiceStatus.Prepared || i.CancelReason == CancelReason.NotDone))
                     && !db.InvoiceLines.Any(l => l.TableCheckId == c.Id && (l.Invoice!.Status == InvoiceStatus.Prepared || l.Invoice.CancelReason == CancelReason.NotDone))
-                select new { c.Id, c.Code, c.Total, c.ClosedAtUtc, p.Currency, t.GuestName, t.GuestEmail, Venue = r.Name }).ToListAsync(ct);
+                select new { c.Id, c.Code, c.Total, c.ClosedAtUtc, p.Currency, t.GuestName, t.GuestEmail, t.GuestPhone, Venue = r.Name }).ToListAsync(ct);
 
             accounts.AddRange(tables.Select(t => new InvoiceAccount(InvoiceSource.Table, t.Id, NameOf(t.GuestName),
                 InvoicingTexts.Get("UiFromTable", t.Venue, t.Code), DateOnly.FromDateTime(BillingRows.Local(t.ClosedAtUtc!.Value)),
-                t.Currency.Trim(), [new InvoiceCharge(ChargeKind.Restaurant, InvoicingTexts.Get("UiChargeRestaurant"), t.Total)]) { Email = t.GuestEmail?.Trim() ?? "" }));
+                t.Currency.Trim(), [new InvoiceCharge(ChargeKind.Restaurant, InvoicingTexts.Get("UiChargeRestaurant"), t.Total)])
+            {
+                Email = t.GuestEmail?.Trim() ?? "", WhatsApp = InputSanitizer.PhoneForWhatsApp(t.GuestPhone), Place = t.Venue
+            }));
         }
 
         if (only is null or { Source: InvoiceSource.Event or InvoiceSource.EventPayment })
@@ -89,7 +98,7 @@ internal static class InvoiceAccounts
                 : db.PrivateEventInquiries.Where(i => paid.Any(p => p.Id == one.Id && p.InquiryId == i.Id))
             : db.PrivateEventInquiries.Where(i => paid.Any(p => p.InquiryId == i.Id && p.PaidAtUtc >= since));
         var events = await candidates.AsNoTracking().Where(i => i.Status == InquiryStatus.Confirmed)
-            .Select(i => new { i.Id, i.Title, i.ClientName, i.ClientEmail, i.DesiredDate, i.VenueFee, i.TaxRatePercent, Lodging = i.Units.Sum(u => (decimal?)u.StayAmount) ?? 0m }).ToListAsync(ct);
+            .Select(i => new { i.Id, i.Title, i.ClientName, i.ClientEmail, i.ClientPhone, i.DesiredDate, i.VenueFee, i.TaxRatePercent, Lodging = i.Units.Sum(u => (decimal?)u.StayAmount) ?? 0m }).ToListAsync(ct);
         if (events.Count == 0)
             return [];
 
@@ -119,7 +128,7 @@ internal static class InvoiceAccounts
                         && (only is null ? p.PaidAtUtc >= since : p.Id == only.Value.Id))
                     .Select(p => new InvoiceAccount(InvoiceSource.EventPayment, p.Id, NameOf(e.ClientName),
                         InvoicingTexts.Get("UiFromEventPayment", e.Title), DateOnly.FromDateTime(BillingRows.Local(p.PaidAtUtc)), p.Currency.Trim(),
-                        InvoiceCharges.ForEvent(p.Amount, net, e.Lodging, e.TaxRatePercent, billing)) { InquiryId = e.Id, Email = e.ClientEmail.Trim() }));
+                        InvoiceCharges.ForEvent(p.Amount, net, e.Lodging, e.TaxRatePercent, billing)) { InquiryId = e.Id, Email = e.ClientEmail.Trim(), WhatsApp = InputSanitizer.PhoneForWhatsApp(e.ClientPhone), Place = e.Title }));
                 continue;
             }
 
@@ -129,7 +138,7 @@ internal static class InvoiceAccounts
 
             var last = DateOnly.FromDateTime(BillingRows.Local(own[^1].PaidAtUtc));
             accounts.Add(new InvoiceAccount(InvoiceSource.Event, e.Id, NameOf(e.ClientName), label, last > e.DesiredDate ? last : e.DesiredDate,
-                own[0].Currency.Trim(), InvoiceCharges.ForEvent(total, net, e.Lodging, e.TaxRatePercent, billing)) { Email = e.ClientEmail.Trim() });
+                own[0].Currency.Trim(), InvoiceCharges.ForEvent(total, net, e.Lodging, e.TaxRatePercent, billing)) { Email = e.ClientEmail.Trim(), WhatsApp = InputSanitizer.PhoneForWhatsApp(e.ClientPhone), Place = e.Title });
         }
 
         return accounts;

@@ -210,6 +210,8 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddSingleton<AuraStay.Invoicing.Contracts.IInvoicingCountries>(AuraStay.Invoicing.Countries.InvoicingCountries.BuiltIn);
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Invoices.Services.InvoiceService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Invoices.Services.InvoiceCorrections>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Requests.Services.CustomerRequestService>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Requests.Services.CustomerDataService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.BillingService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoiceAddendas>();
@@ -359,6 +361,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<GuestCareChatService>();
             builder.Services.AddScoped<GuestPortalService>();
             builder.Services.AddScoped<PortalTableService>();
+            builder.Services.AddScoped<PortalInvoiceService>();
 
             builder.Services.AddScoped<GuestCareAlertService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Services.GuestCare.Services.GuestOrderStore>();

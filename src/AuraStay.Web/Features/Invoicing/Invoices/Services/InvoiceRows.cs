@@ -156,7 +156,7 @@ internal static class InvoiceRows
 
     private static string Day(DateOnly day) => day.ToString("d MMM yyyy", Hospitality.Bookings.Models.Money.Culture);
 
-    private static InvoiceRef RefOf(Guid? booking, Guid? table, Guid? inquiry, Guid? payment) =>
+    internal static InvoiceRef RefOf(Guid? booking, Guid? table, Guid? inquiry, Guid? payment) =>
         booking is { } b ? new(InvoiceSource.Stay, b)
         : table is { } t ? new(InvoiceSource.Table, t)
         : payment is { } p ? new(InvoiceSource.EventPayment, p)

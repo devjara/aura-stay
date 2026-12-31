@@ -54,6 +54,15 @@ public static class EnumMaps
         (AuraStay.Invoicing.Models.PartyKind.Person, "person"),
         (AuraStay.Invoicing.Models.PartyKind.Company, "company"));
 
+    public static readonly ValueConverter<Domain.InvoiceLinkChannel, string> InvoiceLinkChannel = For(
+        (Domain.InvoiceLinkChannel.WhatsApp, "whatsapp"),
+        (Domain.InvoiceLinkChannel.Email, "email"),
+        (Domain.InvoiceLinkChannel.Copied, "copied"));
+
+    public static readonly ValueConverter<Domain.InvoiceDataOrigin, string> InvoiceDataOrigin = For(
+        (Domain.InvoiceDataOrigin.Portal, "portal"),
+        (Domain.InvoiceDataOrigin.Link, "link"));
+
     public static readonly ValueConverter<AuraStay.Invoicing.Models.CardKind, string> InvoiceCardKind = For(
         (AuraStay.Invoicing.Models.CardKind.Credit, "credit"),
         (AuraStay.Invoicing.Models.CardKind.Debit, "debit"));

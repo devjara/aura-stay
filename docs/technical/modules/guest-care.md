@@ -371,7 +371,8 @@ El límite de errores del portal, el equivalente de `SectionErrorBoundary` del p
 - **Color:** `--guest-accent` es el del negocio, oscurecido con `ReadableShade` para que el blanco se lea. Los tonos claros salen de él con `color-mix`.
 - **Tonos de categoría:** el portal los fija en claro. Los globales cambian con el tema oscuro del panel, y el portal no tiene tema oscuro.
 - **Fondo del chat:** el mismo dibujo que la conversación de recepción (`hospitality-chat-pattern.svg`).
-- **`has-keyboard`** (`guest-portal.js`): con el teclado abierto se esconde la barra de abajo para dejar sitio a la conversación.
+- **`has-keyboard`** (`guest-portal.js`): con el teclado abierto se esconden la barra de abajo y los mensajes rápidos para dejar sitio.
+- **El teclado del teléfono:** iOS y Android no achican la página, solo la parte visible, y la desplazan para enseñar el campo. El portal va fijo y sigue esa parte visible con `--guest-height`, `--guest-top` y `--guest-bottom`, que escribe `guest-portal.js`. Antes solo se achicaba y quedaba fuera de la vista. Van en `<html>` porque Blazor reescribe el `style` del portal. Con la página ampliada con los dedos no se toca nada.
 - **Copiar la clave del Wi-Fi:** sin HTTPS el navegador no da portapapeles; se usa la copia clásica. La clave también se puede seleccionar.
 
 #### `GuestPortal._unread`
@@ -417,6 +418,10 @@ Lo que dice Inicio, sin base ni pantalla, para poder probarlo.
 - **`PortalOrders.ForHome`:** los pedidos en curso y el último terminado hoy. Solo los del portal, como la conversación. Un pedido anulado después de entregarse no sale: es un ajuste de cobro.
 - **`PortalCategoryIcon`:** las categorías no guardan icono, así que se deduce del principio de las palabras del nombre. Si no reconoce ninguna, una mano con un corazón.
 - **Tarjetas:** Wi-Fi, categorías, restaurantes y teléfonos salen solo si el negocio los tiene.
+
+### `PortalInvoiceService.cs` y `GuestPortal.Invoice.cs` · 31 de diciembre de 2026
+
+«Necesito factura». La tarjeta solo sale si el negocio ya puede facturar. Se lee al entrar y al enviar, no en la recarga de cada 15 segundos: nadie más cambia esos datos durante la estancia. Si la lectura falla, el portal sigue sin la tarjeta. Las reglas están en [Facturación](invoicing.md), «Enlace de datos del cliente».
 
 ### `PortalTableService.cs`, `PortalTables.cs` y `GuestTableForm.razor` · 30 de diciembre de 2026
 

@@ -1,0 +1,6 @@
+.waiting-guest { display: grid; gap: 1rem; font-size: 14px; }
+.waiting-guest dl { display: grid; margin: 0; }
+.waiting-guest dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-top: 1px solid var(--tariff-card-border); }
+.waiting-guest dl > div:first-child { padding-top: 0; border-top: 0; }
+.waiting-guest dt { font-weight: 400; color: var(--text-muted); }
+.waiting-guest dd { margin: 0; font-weight: 600; text-align: end; overflow-wrap: anywhere; }

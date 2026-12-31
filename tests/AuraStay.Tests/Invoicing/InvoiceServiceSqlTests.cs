@@ -25,7 +25,7 @@ namespace AuraStay.Tests.Invoicing;
 /// De una cuenta pagada a su factura de prueba, contra SQL Server.
 /// </summary>
 [Collection(SqlCollection.Name)]
-public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLifetime
+public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLifetime
 {
     private static readonly InvoiceCustomer Abroad = new() { Residence = "BR", TaxId = "X1234567", Name = "Huésped de Brasil" };
 
@@ -47,6 +47,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteUpdateAsync(s => s.SetProperty(i => i.OriginalInvoiceId, i => i.Type == InvoiceType.CreditNote ? i.OriginalInvoiceId : null));
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property && i.Type == InvoiceType.CreditNote).ExecuteDeleteAsync();
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
+        await db.InvoiceCustomerData.IgnoreQueryFilters().Where(r => r.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking && p.RefundsPaymentId != null).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking || _paid.Contains(p.Id)).ExecuteDeleteAsync();
         await db.InvoiceAddendas.IgnoreQueryFilters().Where(a => a.PropertyId == SeedIds.Property).ExecuteDeleteAsync();

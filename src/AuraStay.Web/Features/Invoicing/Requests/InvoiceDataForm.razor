@@ -1,0 +1,198 @@
+@inject ILogger<InvoiceDataForm> Log
+
+<section class="data-form" aria-labelledby="data-title">
+    @if (_view == View.Sent)
+    {
+        <svg aria-hidden="true" width="68" height="68" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#cfe3cd" /><path d="M19 33l9 9 18-20" fill="none" stroke="#2c5a34" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        <header><h1 id="data-title">@Get("UiDataSentTitle")</h1><p>@Get(IsLink ? "UiDataSentTextLink" : "UiDataSentText")</p></header>
+        @if (_shown is { } shown)
+        {
+            <dl class="data-card">
+                <div><dt>@Get("UiDataTo")</dt><dd>@shown.Name</dd></div>
+                <div><dt>@TaxIdLabel</dt><dd>@(_typedNow ? _taxId : Get("UiDataTail", shown.TaxIdTail))</dd></div>
+                <div><dt>@Get("UiDataMail")</dt><dd>@shown.Email</dd></div>
+            </dl>
+        }
+        @if (OnBack.HasDelegate) { <button type="button" class="data-main" @onclick="OnBack">@Get("UiDataHome")</button> }
+        <button type="button" class="data-soft" @onclick="Correct">@Get("UiDataFix")</button>
+        <p>@Get("UiDataFixNote")</p>
+    }
+    else
+    {
+        @if (OnBack.HasDelegate) { <button type="button" class="data-back" disabled="@_busy" @onclick="OnBack">@Get("UiDataBack")</button> }
+        <header><h1 id="data-title">@Get("UiDataTitle")</h1><p>@Subtitle</p></header>
+        @if (Total is { } total) { <div class="data-card data-total"><span>@Get("UiDataTotal")</span><strong>@Money.FormatExact(total, Currency)</strong></div> }
+        @if (_view == View.Past && Past is { } past)
+        {
+            <div class="data-card data-past">
+                <div><p>@Get("UiDataPast")</p><h2>@past.Name</h2><p>@Form.Rules.TaxIds.Name @Get("UiDataTail", past.TaxIdTail).ToLowerInvariant()</p></div>
+                <button type="button" class="data-main" disabled="@_busy" @onclick="UsePastAsync">@Get(_busy ? "UiDataSending" : "UiDataUse")</button>
+                <button type="button" class="data-soft" disabled="@_busy" @onclick="() => _view = View.Typing">@Get("UiDataOther")</button>
+            </div>
+            <p>@Get("UiDataPastMail", past.Email)</p>
+            @if (_error is not null) { <div class="data-error" role="alert">@_error</div> }
+        }
+        else
+        {
+            <form @onsubmit="SendAsync" @onsubmit:preventDefault novalidate>
+                <div class="data-kinds" role="group" aria-label="@Get("UiWhoFor")">
+                    @foreach (var (who, label) in Whos) { <button type="button" @key="who" aria-pressed="@(_who == who ? "true" : "false")" disabled="@_busy" @onclick="() => Pick(who)">@label</button> }
+                </div>
+                @if (_who == Who.Abroad)
+                {
+                    <div>
+                        <label for="data-country">@Get("UiDataCountry")</label>
+                        <select id="data-country" class="data-in" disabled="@_busy" @bind="_country">
+                            <option value="">@Get("UiChoose")</option>
+                            @foreach (var (iso, name) in HotelCountries.Residences.Where(c => c.Iso != Form.Country)) { <option value="@iso" @key="iso">@name</option> }
+                        </select>
+                    </div>
+                }
+                <div>
+                    <label for="data-tax-id">@TaxIdLabel</label>
+                    <FiscalInput id="data-tax-id" class="data-in" @key="_who" Typing="@(_who == Who.Abroad ? FieldTyping.ForeignId : Form.Rules.TaxIds.Typing)" disabled="@_busy" aria-describedby="data-tax-id-help" @bind-Value="_taxId" @onblur="LeaveTaxId" />
+                    @Help("data-tax-id-help", InvoiceField.TaxId, _who == Who.Abroad ? Get("UiDataPassportHelp") : Form.Rules.Text(_who == Who.Company ? "UiDataIdCompany" : "UiDataIdPerson"))
+                </div>
+                <div>
+                    <label for="data-name">@Get(_who == Who.Company ? "UiDataCompanyName" : "UiDataFullName")</label>
+                    <input id="data-name" class="data-in" maxlength="254" autocomplete="@(_who == Who.Company ? "organization" : "name")" disabled="@_busy" aria-describedby="data-name-help" @bind="_name" @bind:event="oninput" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
+                    @Help("data-name-help", InvoiceField.Name, _who == Who.Abroad ? Get("UiDataPassportHelp") : Form.Name.Length > 0 && _name == Form.Name ? Get("UiDataNameKnown") : Get("UiDataNameHelp"))
+                </div>
+                @if (_who != Who.Abroad && Form.Rules.Catalog.RegimesFor(Kind) is { Count: > 0 } regimes)
+                {
+                    <div>
+                        <label for="data-regime">@Get("UiRegime")</label>
+                        <select id="data-regime" class="data-in" disabled="@_busy" aria-describedby="data-regime-help" @bind="_regime" @onblur="@(() => _state.Touch(nameof(InvoiceField.Regime)))">
+                            <option value="">@Get("UiChoose")</option>
+                            @foreach (var option in regimes) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
+                        </select>
+                        @Help("data-regime-help", InvoiceField.Regime, Get("UiDataNameHelp"))
+                    </div>
+                }
+                @if (_who != Who.Abroad && Form.Rules.Catalog.PostalCodeLength > 0)
+                {
+                    <div>
+                        <label for="data-postal-code">@Get("UiPostalCode")</label>
+                        <FiscalInput id="data-postal-code" class="data-in" Typing="FieldTyping.Digits(Form.Rules.Catalog.PostalCodeLength)" inputmode="numeric" disabled="@_busy" aria-describedby="data-postal-code-help" @bind-Value="_postalCode" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
+                        @Help("data-postal-code-help", InvoiceField.PostalCode, Form.Rules.Text("UiDataPostalHelp"))
+                    </div>
+                }
+                <div>
+                    <label for="data-email">@Get("UiDataMailLabel")</label>
+                    <input id="data-email" class="data-in" type="email" inputmode="email" autocomplete="email" maxlength="256" disabled="@_busy" aria-describedby="data-email-help" @bind="_email" @bind:event="oninput" @onblur="@(() => _state.Touch(EmailField))" />
+                    <small id="data-email-help" class="@(_state.Shows(EmailField, EmailProblem) ? "is-wrong" : null)">@(_state.Shows(EmailField, EmailProblem) ? EmailProblem : Get(Form.Email.Length > 0 && _email == Form.Email ? "UiDataMailKnown" : "UiDataMailHelp"))</small>
+                </div>
+                @if (_error is not null) { <div class="data-error" role="alert">@_error</div> }
+                <button type="submit" class="data-main" disabled="@(_busy || !CanSend)">@Get(_busy ? "UiDataSending" : "UiDataSend")</button>
+                <p>@Get("UiDataPrivacy", Business)</p>
+            </form>
+        }
+    }
+</section>
+
+@code {
+    private enum View { Typing, Past, Sent }
+
+    /// <summary>A nombre de quién va la factura.</summary>
+    private enum Who { Person, Company, Abroad }
+
+    private const string EmailField = "Email";
+
+    [Parameter, EditorRequired] public CustomerForm Form { get; set; } = default!;
+    [Parameter, EditorRequired] public string Business { get; set; } = "";
+
+    /// <summary>De qué es la factura: la cabaña o el restaurante, y sus fechas.</summary>
+    [Parameter] public string Subtitle { get; set; } = "";
+
+    [Parameter] public decimal? Total { get; set; }
+    [Parameter] public string Currency { get; set; } = "MXN";
+
+    /// <summary>Se abrió desde un enlace: no se enseña nada de lo que ya se mandó.</summary>
+    [Parameter] public bool IsLink { get; set; }
+
+    [Parameter] public bool IsSent { get; set; }
+    [Parameter] public SentData? Sent { get; set; }
+    [Parameter] public SentData? Past { get; set; }
+
+    /// <summary>Guarda. Sin cliente, los datos de su última factura.</summary>
+    [Parameter, EditorRequired] public Func<InvoiceCustomer?, string?, Task> Submit { get; set; } = default!;
+
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private readonly FieldState _state = new();
+    private View _view;
+    private Who _who;
+    private SentData? _shown;
+    private string _country = "", _taxId = "", _name = "", _regime = "", _postalCode = "", _email = "";
+    private string? _error;
+    private bool _busy, _typedNow;
+
+    private static IReadOnlyList<(Who Who, string Label)> Whos => [(Who.Person, Get("UiPerson")), (Who.Company, Get("UiCompany")), (Who.Abroad, Get("UiDataAbroad"))];
+
+    private PartyKind Kind => _who == Who.Company ? PartyKind.Company : PartyKind.Person;
+    private string TaxIdLabel => _who == Who.Abroad ? Get("UiDataPassport") : Form.Rules.TaxIds.Name;
+
+    private InvoiceCustomer Customer => new()
+    {
+        Kind = Kind, Residence = _who == Who.Abroad ? _country : Form.Country, TaxId = _taxId, Name = _name, Regime = _regime, PostalCode = _postalCode
+    };
+
+    private string? EmailProblem => FieldRules.Email(_email);
+
+    private bool CanSend => (_who != Who.Abroad || _country.Length > 0) && !CustomerDataRows.LacksTaxId(Customer) && EmailProblem is null
+        && CustomerDataRows.Problems(Form.Rules, Form.Issuer, Customer).Count == 0;
+
+    protected override void OnInitialized()
+    {
+        (_view, _shown) = (IsSent ? View.Sent : Past is not null ? View.Past : View.Typing, Sent);
+        (_name, _email) = (Form.Name, Form.Email);
+    }
+
+    private string? Problem(InvoiceField field) => field == InvoiceField.TaxId && CustomerDataRows.LacksTaxId(Customer)
+        ? Get("ErrDataTaxId", TaxIdLabel) : CustomerDataRows.Problems(Form.Rules, Form.Issuer, Customer).FirstOrDefault(p => p.Field == field)?.Message;
+
+    private RenderFragment Help(string id, InvoiceField field, string hint)
+    {
+        var problem = Problem(field);
+        var wrong = _state.Shows(field.ToString(), problem);
+        return @<small id="@id" class="@(wrong ? "is-wrong" : null)">@(wrong ? problem : hint)</small>;
+    }
+
+    private void LeaveTaxId()
+    {
+        _taxId = _taxId.Trim().ToUpperInvariant();
+        _state.Touch(nameof(InvoiceField.TaxId));
+    }
+
+    private void Pick(Who who)
+    {
+        if (who == _who) return;
+        (_who, _taxId, _name, _regime, _postalCode, _country, _error) = (who, "", who == Who.Company ? "" : Form.Name, "", "", "", null);
+        _state.Clear();
+    }
+
+    private void Correct() => (_view, _error) = (View.Typing, null);
+
+    private Task UsePastAsync() => RunAsync(null, null, Past, false);
+
+    private Task SendAsync() => CanSend
+        ? RunAsync(Customer, _email, new SentData(_name.Trim(), TaxIdMask.Tail(_taxId), _email.Trim()), true) : Task.CompletedTask;
+
+    private async Task RunAsync(InvoiceCustomer? customer, string? email, SentData? shown, bool typed)
+    {
+        if (_busy) return;
+        (_busy, _error) = (true, null);
+        try
+        {
+            await Submit(customer, email);
+            (_view, _shown, _typedNow) = (View.Sent, shown, typed);
+        }
+        catch (InvalidOperationException ex) when (ex.IsExplained()) { _error = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.LogWarning(ex, "No se pudieron guardar los datos fiscales de un cliente.");
+            _error = Get("ErrDataSave");
+        }
+        finally { _busy = false; }
+    }
+}

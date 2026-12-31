@@ -12210,3 +12210,21 @@ El usuario aprobó la maqueta del segundo paso, ya en una sola pestaña, con dos
 **Panel de facturas, aprobado y programado el mismo día:** Facturar, Ver, Corregir y la factura global se abren a la derecha de la lista, con flechas y «Siguiente por facturar». Probado en el navegador en escritorio; el tamaño celular, solo con una copia estática del panel. La lista abre en 30 días y se consulta por fechas, hasta 120, desde la misma barra de filtros que Reservas; badges, avisos, pestañas y acciones son los compartidos; al facturar a quien ya tiene factura, sus datos salen llenos (mismo correo y nombre), y el portal del huésped tendrá «Necesito factura», con maqueta pendiente; la factura global tiene un calendario aparte y dibujo propio cuando no hay ventas. Corregido: al escribir rápido se perdían letras en Facturar, Datos y Empresas. El mismo patrón (`value` con `@oninput`) sigue en otros módulos, como Eventos y Propiedad.
 
 **Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar; después la pestaña única y el enlace del cliente.
+
+## 224. El cliente pide su factura · Claude · 31 de diciembre de 2026
+
+El usuario aprobó la maqueta y pidió programarla. Está en `feature/invoicing-guest-data`, sin subir, con los datos del huésped ya en un commit. El PR #77 quedó fusionado en `develop`.
+
+- **Portal:** tarjeta «¿Necesitas factura?». Si ya se le facturó, ofrece usar esos datos.
+- **Enlace:** recepción lo manda por WhatsApp o correo, o lo copia. Abre el mismo formulario, sin PIN ni cuenta.
+- **Facturas:** columna «Datos del cliente», filtro «Pidieron factura», y quien ya mandó sus datos y sigue hospedado o debe. El formulario de facturar sale lleno.
+- **Aviso** al equipo cuando llegan los datos.
+- **Migración `InvoiceCustomerData`:** una tabla nueva, ya aplicada a `AuraStay`. No quita nada.
+
+**Dos cambios sobre la maqueta:** el enlace dura al menos tres días, porque a fin de mes nacía casi vencido; y con los datos recibidos se abre directo el formulario lleno, sin un resumen antes.
+
+**Probado en el navegador:** el enlace de una cuenta del restaurante con errores y corregido, el portal de «Mariana Prueba» y los dos en Facturas. Quedaron esos datos de prueba, y la cabaña Dunas tiene un PIN nuevo. **Pruebas:** la suite completa pasa; las del cliente corren sin propiedad en sesión, como un visitante. **Falta ver:** el envío real por correo y por WhatsApp, «Usar estos datos», el enlace vencido y un celular de verdad.
+
+**Corregido, visto por el usuario en iOS y Android:** al abrir el teclado, el PIN y el chat del portal se salían de la pantalla. Ahora el portal sigue la parte visible. Probado solo con un teclado simulado; falta el teléfono.
+
+**Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.

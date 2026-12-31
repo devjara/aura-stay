@@ -1,7 +1,7 @@
 namespace AuraStay.Web.Features.Invoicing.Invoices.Models;
 
 /// <summary>Qué renglones se ven en Facturas.</summary>
-public enum InvoiceShow { All, Pending, Prepared }
+public enum InvoiceShow { All, Requested, Pending, Prepared }
 
 /// <summary>Lo elegido en la barra de filtros de Facturas.</summary>
 public sealed record InvoiceFilter(DateOnly From, DateOnly To, InvoiceShow Show = InvoiceShow.All, string? Search = null)

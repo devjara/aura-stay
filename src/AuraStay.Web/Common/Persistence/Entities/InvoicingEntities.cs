@@ -122,6 +122,56 @@ public class Invoice
     public ICollection<InvoiceLineRow> Lines { get; set; } = [];
 }
 
+/// <summary>Los datos fiscales que un cliente mandó para una cuenta, o el enlace con que se le pidieron.</summary>
+public class InvoiceCustomerData
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid? BookingId { get; set; }
+    public Guid? TableCheckId { get; set; }
+    public Guid? InquiryId { get; set; }
+
+    /// <summary>El pago del evento, si se factura pago por pago.</summary>
+    public Guid? PaymentId { get; set; }
+
+    /// <summary>La parte secreta del enlace. <c>null</c> si no hay o se anuló.</summary>
+    public string? LinkToken { get; set; }
+
+    public InvoiceLinkChannel? LinkChannel { get; set; }
+    public DateTime? LinkSentAtUtc { get; set; }
+    public DateTime? LinkExpiresAtUtc { get; set; }
+    public Guid? LinkSentByUserId { get; set; }
+
+    /// <summary>Lo que se enseña de la cuenta: la cabaña, el restaurante o el evento.</summary>
+    public string Place { get; set; } = "";
+
+    public DateOnly? StartsOn { get; set; }
+    public DateOnly EndsOn { get; set; }
+
+    /// <summary>El total de la cuenta al mandar el enlace.</summary>
+    public decimal? TotalAmount { get; set; }
+
+    public string Currency { get; set; } = "MXN";
+
+    public PartyKind CustomerKind { get; set; }
+
+    /// <summary>ISO-2 del país donde vive el cliente.</summary>
+    public string Residence { get; set; } = "";
+
+    public string TaxId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Regime { get; set; } = "";
+    public string PostalCode { get; set; } = "";
+
+    /// <summary>A dónde quiere que le llegue la factura.</summary>
+    public string Email { get; set; } = "";
+
+    /// <summary>Cuándo mandó sus datos. <c>null</c> mientras se esperan.</summary>
+    public DateTime? ReceivedAtUtc { get; set; }
+
+    public InvoiceDataOrigin? Origin { get; set; }
+}
+
 /// <summary>Una empresa que pide datos suyos en la factura (adenda).</summary>
 public class InvoiceAddenda
 {

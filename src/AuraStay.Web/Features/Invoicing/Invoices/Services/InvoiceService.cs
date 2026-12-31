@@ -6,6 +6,7 @@ using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Invoicing.Invoices.Models;
+using AuraStay.Web.Features.Invoicing.Requests.Services;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Services;
 using Microsoft.EntityFrameworkCore;
@@ -25,13 +26,16 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
     public async Task<InvoiceBoard> BoardAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var billing = await BillingRows.BillingAsync(db, countries, access.Property(), ct);
-        var accounts = await PastCustomers.AddAsync(db, billing, await InvoiceAccounts.ListAsync(db, billing, Since, null, ct), ct);
+        var propertyId = access.Property();
+        var billing = await BillingRows.BillingAsync(db, countries, propertyId, ct);
+        var listed = await PastCustomers.AddAsync(db, billing, propertyId, await InvoiceAccounts.ListAsync(db, billing, Since, null, ct), ct);
+        var (accounts, guests) = await CustomerRequests.AddAsync(db, listed, DateOnly.FromDateTime(Since), ct);
         var rows = await db.Invoices.AsNoTracking().Include(i => i.Lines)
             .Where(i => i.CreatedAtUtc >= Since).OrderByDescending(i => i.CreatedAtUtc).ToListAsync(ct);
 
         return new InvoiceBoard(billing, accounts, [.. rows.Select(InvoiceRows.View)], await access.AllowsAsync(ModuleAccess.Payments))
         {
+            Guests = guests,
             Addendas = await InvoiceAddendas.ListAsync(db, ct)
         };
     }

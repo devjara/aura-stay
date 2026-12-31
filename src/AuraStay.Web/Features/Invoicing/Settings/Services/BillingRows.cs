@@ -16,14 +16,15 @@ internal static class BillingRows
 
     public static async Task<BillingProfile> BillingAsync(AppDbContext db, IInvoicingCountries countries, Guid propertyId, CancellationToken ct)
     {
-        var property = await db.Properties.AsNoTracking().Where(p => p.Id == propertyId)
-            .Select(p => new { p.TaxRatePercent, p.LodgingTaxMode, p.LodgingTaxPercent }).FirstOrDefaultAsync(ct) ?? throw Refused("ErrNoProperty");
-        var row = await db.PropertyBilling.AsNoTracking().FirstOrDefaultAsync(b => b.PropertyId == propertyId, ct)
+        var property = await db.Properties.IgnoreQueryFilters().AsNoTracking().Where(p => p.Id == propertyId)
+            .Select(p => new { p.Name, p.TaxRatePercent, p.LodgingTaxMode, p.LodgingTaxPercent }).FirstOrDefaultAsync(ct) ?? throw Refused("ErrNoProperty");
+        var row = await db.PropertyBilling.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(b => b.PropertyId == propertyId, ct)
             ?? new E.PropertyBilling { Country = countries.Default.Country };
         var rates = new InvoiceRates(property.TaxRatePercent, property.LodgingTaxMode == LodgingTaxMode.None ? 0m : property.LodgingTaxPercent);
 
         return new BillingProfile(row.Country, row.TaxId, row.LegalName, row.Regime, row.PostalCode, rates)
         {
+            PropertyName = property.Name,
             LodgingTaxIncluded = property.LodgingTaxMode == LodgingTaxMode.Included,
             Events = row.Events,
             GlobalPeriod = row.GlobalPeriod,

@@ -4,8 +4,12 @@
     /// <summary>Sin estado es una cuenta que todavía no se factura.</summary>
     [Parameter] public InvoiceStatus? Status { get; set; }
 
+    /// <summary>Quien mandó sus datos y todavía no se puede facturar: hospedado, o con saldo.</summary>
+    [Parameter] public bool? Staying { get; set; }
+
     private (string Css, string Icon, string Text) Look => Status switch
     {
+        null when Staying is { } staying => staying ? ("bg-purple-transparent", "ti ti-bed", "UiStaying") : ("bg-danger-transparent", "ti ti-cash", "UiOwes"),
         null => ("bg-warning-transparent", "ti ti-clock", "UiPending"),
         InvoiceStatus.Prepared => ("bg-success-transparent", "ti ti-circle-check", "UiPreparedOne"),
         InvoiceStatus.Cancelled => ("bg-danger-transparent", "ti ti-ban", "UiCancelled"),

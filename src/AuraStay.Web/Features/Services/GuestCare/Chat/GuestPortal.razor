@@ -49,9 +49,13 @@ else
     {
         <GuestTableForm @key="_tableForm" Session="_session" Venue="tableVenue" Days="PortalTableRules.Days(tableStay.Arrival, tableStay.Departure, Today)" Editing="_tableEditing" OnBack="CloseTableForm" OnSaved="TableSavedAsync" OnLargeGroup="AskLargeGroupAsync" />
     }
+    else if (_invoiceOpen && _invoice is { } invoice && _stay is { } billed)
+    {
+        <div class="guest-invoice"><AuraStay.Web.Features.Invoicing.Requests.InvoiceDataForm Form="invoice.Form" Business="@_unit!.PropertyName" Subtitle="@AuraStay.Web.Features.Invoicing.Requests.Models.DataDates.Describe(_session.UnitName, billed.Arrival, billed.Departure)" IsSent="invoice.Sent is not null" Sent="invoice.Sent" Past="invoice.Past" Submit="SendInvoiceAsync" OnBack="() => _invoiceOpen = false" /></div>
+    }
     else if (_tab == PortalTab.Home)
     {
-        <GuestPortalHome Brand="_brand" Unit="_unit!" Guest="@_session.GuestName" Stay="@(_stay is null ? null : PortalStay.Of(_stay, Today))" Orders="PortalOrders.ForHome(_orders, Today)" Categories="Categories" Venues="_venues" Tables="_tables" OnBook="BookTable" OnTable="ManageTable" Copied="_copied" OnSignOut="SignOutAsync" OnCopyKey="CopyWifiKeyAsync" OnPhones="OpenPhones" OnPick="OpenOrder" />
+        <GuestPortalHome Brand="_brand" Unit="_unit!" Guest="@_session.GuestName" Stay="@(_stay is null ? null : PortalStay.Of(_stay, Today))" Orders="PortalOrders.ForHome(_orders, Today)" Categories="Categories" Venues="_venues" Tables="_tables" OnBook="BookTable" OnTable="ManageTable" Invoice="_invoice" OnInvoice="OpenInvoice" Copied="_copied" OnSignOut="SignOutAsync" OnCopyKey="CopyWifiKeyAsync" OnPhones="OpenPhones" OnPick="OpenOrder" />
     }
     else if (_tab == PortalTab.Order)
     {
@@ -105,7 +109,7 @@ else
             </footer>
         </section>
     }
-    @if (_tableVenue is null) {
+    @if (_tableVenue is null && !_invoiceOpen) {
     <div class="guest-bottom">
         @if (_tab == PortalTab.Order && ItemCount > 0) { <button type="button" class="guest-primary guest-cart" @onclick="OpenOrderSheet"><span>Ver pedido (@ItemCount)</span><strong>@Price(CartTotal)</strong></button> }
         <nav aria-label="Portal del huésped">

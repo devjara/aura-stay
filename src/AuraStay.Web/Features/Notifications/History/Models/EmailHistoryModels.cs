@@ -89,6 +89,7 @@ public static class EmailHistoryLabels
         GuestEmailKinds.Test => "Prueba",
         EmailTemplates.StaffInvitationKind => "Invitación al equipo",
         EmailTemplates.PasswordResetKind => "Cambio de contraseña",
+        EmailTemplates.InvoiceDataKind => "Datos para factura",
         StaffAlertMailer.Kind => "Aviso al equipo",
         _ => GuestEmailKinds.All.FirstOrDefault(k => k.Kind == kind)?.Name ?? "Correo"
     };
