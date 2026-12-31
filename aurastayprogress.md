@@ -12231,7 +12231,7 @@ El usuario aprobó la maqueta y pidió programarla. Está en `develop` con el PR
 
 ## 225. Vista previa de la factura y PDF personalizado · Claude · 31 de diciembre de 2026
 
-El usuario aprobó la maqueta y pidió además un ejemplo de PDF personalizado y un botón para solicitarlo. Está en `feature/invoice-preview`, con su PR a `develop`.
+El usuario aprobó la maqueta y pidió además un ejemplo de PDF personalizado y un botón para solicitarlo. Está en `develop` con el PR #79.
 
 - **Datos extra por cliente:** cada dato en un renglón; sin valor, se pregunta al facturar. Los más comunes se agregan de un toque.
 - **Vista previa** en PDF y XML mientras se escribe, y en grande los dos juntos. El XML va en estilo consola, con la adenda en un bloque aparte.
@@ -12243,3 +12243,14 @@ El usuario aprobó la maqueta y pidió además un ejemplo de PDF personalizado y
 **Depende del usuario:** a qué correo nos llegan las solicitudes (`Email:SupportAddress`).
 
 **Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
+
+## 226. El sello, con los certificados de prueba del SAT · Claude · 31 de diciembre de 2026
+
+El usuario descargó el material de prueba del SAT en `docs/CSD`. Está en `feature/invoicing-seal-tests`, con su PR a `develop`.
+
+- **`SatSealTests`:** los 34 sellos se aceptan con su llave y su contraseña, también con Ñ o & en el RFC, y las 2 e.firmas se rechazan. También la contraseña mala, la llave de otro, el RFC de otro y el vencido.
+- **No hizo falta cambiar la aplicación.**
+- **La carpeta queda fuera de git.** En GitHub Actions estas pruebas se saltan.
+- **Ojo con las fechas:** estos sellos vencen en 2027, algunos en enero. La prueba usa una fecha fija y no se rompe, pero la pantalla sí los dará por vencidos.
+
+**Falta ver:** el sello completo en la pantalla. El certificado se cargó bien; la llave la tiene que elegir una persona, porque la automatización del navegador no carga archivos `.key`. El usuario lo hará en la siguiente rama, junto con el correo de las solicitudes de PDF.
