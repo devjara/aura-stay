@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 30 de diciembre de 2026 · apartado 216, reservar mesa desde el portal.
-**Base integrada:** `develop` hasta el PR #69, desplegado en DEV como `0.2.0-dev.281`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/guest-table-booking`, apartado 216, con el PR a `develop` abierto. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 2947 pruebas correctas en local (30 de diciembre), con el apartado 216.
-**Dónde empezar:** «Sigue» del apartado 216 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 30 de diciembre de 2026 · apartado 217, facturación para México.
+**Base integrada:** `develop` hasta el PR #70, desplegado en DEV como `0.2.0-dev.284`: paquete de observaciones del apartado 200, salvo lo que sigue pendiente. Nada a UAT ni a producción.
+**Trabajo en curso:** `feature/invoicing-mexico`, apartado 217, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 3021 pruebas correctas en local (30 de diciembre), con el apartado 217.
+**Dónde empezar:** «Sigue» del apartado 217 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -12046,3 +12046,29 @@ En `feature/guest-table-booking`, desde `develop` tras el PR #69. Maqueta aproba
 **Sin probar:** crear una mesa nueva pulsando el botón en el navegador, porque mandaría un aviso real a n8n; crear sí está cubierto por las pruebas contra SQL. Tampoco un teléfono real.
 
 **Sigue:** iCal.
+
+## 217. Facturación para México, en modo de prueba · Claude · 30 de diciembre de 2026
+
+En `feature/invoicing-mexico`, desde `develop` tras el PR #70. Decidió empezar por México, con una sola DLL por países, textos en `.resx` por etapas e impuesto de hospedaje configurable por negocio.
+
+- **`AuraStay.Invoicing`:** las reglas de México, sin base ni pantallas.
+- **Impuesto de hospedaje** en Propiedad: no lo cobro, incluido o se suma. De paso, cada reserva conserva el impuesto con el que se guardó.
+- **Sección propia en el menú**, entre Restaurante y Configuración, con Facturas y Datos de facturación. La pidió el usuario; antes eran pestañas de Pagos y de Propiedad.
+- **Datos de facturación:** RFC, razón social, régimen y código postal. Sin sellos ni contraseñas.
+- **RFC en mayúsculas** al escribirlo y **regímenes** cotejados con el SAT: los 19 que admite el CFDI 4.0, de los 26 de su página.
+- **Ilustración propia** en «Primero, los datos de tu negocio», para modo claro y oscuro.
+- **Facturas:** cuentas por facturar, vista previa según dónde vive el cliente, preparar, ver y descartar.
+- **Nada se emite:** falta elegir proveedor de timbrado.
+- **Reglas de tu negocio** (Datos de facturación): eventos al final, por pago o nunca, y la factura global por día, semana o mes. El usuario no tiene contador y quiere que AuraStay se adapte a cada negocio.
+- **Sello digital:** se comprueba y se olvida; solo se guardan RFC, número y vencimiento.
+- **Factura global** y **Corregir**: sustituir, cancelar, separar una venta de la global y nota de crédito.
+- Corregido el enlace «Datos de facturación», que salía también sin permiso.
+- Migraciones `LodgingTax`, `Invoicing` e `InvoiceCorrections`, aplicadas en la base de desarrollo.
+
+**Comprobado:** la suite completa, 3021 pruebas correctas. En el navegador, con datos de prueba que se borraron: guardar los datos fiscales, la vista previa, preparar, ver y descartar; la global, separar una venta, cancelar y sustituir, en claro y en oscuro.
+
+**Sin probar:** las pantallas de facturación en móvil; en el navegador, cargar un sello y la nota de crédito (solo en pruebas); un sello real del SAT; el impuesto de hospedaje en Nueva reserva, el detalle y Precios, solo en pruebas. Los catálogos del SAT hay que confirmarlos antes de timbrar.
+
+**Decidido:** pago por timbre y con los sellos de cada hotel. El candidato y sus dudas están en `docs/technical/modules/invoicing.md`. Las tres pantallas nuevas (sellos y timbres, factura global y corregir) se aprobaron para modo de prueba. El modo oscuro de Facturas quedó corregido.
+
+**Sigue:** las adendas y el equivalente para clientes de Perú y de Brasil, pedidos por el usuario; elegir proveedor y, después, timbrar de verdad. iCal queda al último.

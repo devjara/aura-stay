@@ -16,6 +16,9 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
             t.HasCheckConstraint("CK_Properties_BookingCodeLetters",
                 "LEN([BookingCodeLetters]) >= 2 AND [BookingCodeLetters] COLLATE Latin1_General_BIN2 NOT LIKE '%[^A-Z0-9]%'");
 
+            t.HasCheckConstraint("CK_Properties_LodgingTax",
+                "([LodgingTaxMode] = 'none' AND [LodgingTaxPercent] = 0) OR ([LodgingTaxMode] IN ('included', 'added') AND [LodgingTaxPercent] > 0 AND [LodgingTaxPercent] <= 100)");
+
             t.HasCheckConstraint("CK_Properties_BrandColor",
                 "[BrandColor] IS NULL OR [BrandColor] COLLATE Latin1_General_BIN2 LIKE '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'");
         });
@@ -32,6 +35,8 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
         b.Property(x => x.DefaultLanguage).HasMaxLength(2).IsFixedLength().IsRequired();
         b.Property(x => x.BookingCodeLetters).HasMaxLength(5).IsRequired();
         b.Property(x => x.TaxRatePercent).HasPrecision(5, 2);
+        b.Property(x => x.LodgingTaxMode).HasConversion(EnumMaps.LodgingTaxMode).HasMaxLength(10).IsRequired().HasDefaultValue(Domain.LodgingTaxMode.None);
+        b.Property(x => x.LodgingTaxPercent).HasPrecision(5, 2).HasDefaultValue(0m);
         b.Property(x => x.DepositPercent).HasPrecision(5, 2);
 
         b.Property(x => x.LongStayMinNights).HasDefaultValue(7).HasSentinel(-1);
@@ -533,6 +538,8 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         foreach (var money in new[] { "SubtotalAmount", "AddonsAmount", "DiscountAmount", "TaxAmount", "ServicesAmount", "TotalAmount", "PaidAmount" })
             b.Property(money).HasPrecision(12, 2);
 
+        b.Property(x => x.LodgingTaxAmount).HasPrecision(12, 2).HasDefaultValue(0m);
+
         b.Property(x => x.IcalLastSeenAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
@@ -553,6 +560,7 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
             t.HasCheckConstraint("CK_Bookings_Occupancy", "[Adults] >= 1 AND [Children] >= 0");
             t.HasCheckConstraint("CK_Bookings_Amounts",
                 "[SubtotalAmount] >= 0 AND [AddonsAmount] >= 0 AND [DiscountAmount] >= 0 AND [TaxAmount] >= 0 AND [ServicesAmount] >= 0 AND [TotalAmount] >= 0 AND [PaidAmount] >= 0");
+            t.HasCheckConstraint("CK_Bookings_LodgingTax", "[LodgingTaxAmount] >= 0");
         });
 
         b.HasOne<Property>()

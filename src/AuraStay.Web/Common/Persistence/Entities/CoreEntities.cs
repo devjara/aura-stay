@@ -31,6 +31,12 @@ public class Property
     /// <summary>Impuesto por defecto, ej. <c>16.00</c>. Fuente del <c>TaxAmount</c> de la reserva.</summary>
     public decimal TaxRatePercent { get; set; }
 
+    /// <summary>Si el negocio cobra impuesto de hospedaje, y si va dentro o encima del precio.</summary>
+    public LodgingTaxMode LodgingTaxMode { get; set; }
+
+    /// <summary>Impuesto de hospedaje en por ciento, ej. <c>3.00</c>. Solo sobre el hospedaje.</summary>
+    public decimal LodgingTaxPercent { get; set; }
+
     public decimal DepositPercent { get; set; }
 
     /// <summary>Desde cuántas noches aplica el descuento por estancia larga.</summary>
@@ -526,6 +532,9 @@ public class Booking
     public decimal AddonsAmount { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TaxAmount { get; set; }
+
+    /// <summary>El impuesto de hospedaje que se sumó al precio. Con el incluido es <c>0</c>.</summary>
+    public decimal LodgingTaxAmount { get; set; }
 
     /// <summary>
     /// Los pedidos de servicio entregados con cargo a la estancia.

@@ -16,7 +16,8 @@ public static class BookingPricing
         this Booking draft,
         PricingQuote quote,
         Coupon? coupon,
-        decimal taxRate) =>
+        decimal taxRate,
+        decimal lodgingTaxRate = 0m) =>
         draft with
         {
             RatePerNight = quote.RatePerNight,
@@ -31,6 +32,8 @@ public static class BookingPricing
 
             NightRates = quote.NightRates,
 
-            TaxRate = taxRate
+            TaxRate = taxRate,
+
+            LodgingTaxRate = lodgingTaxRate
         };
 }

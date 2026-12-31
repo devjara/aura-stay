@@ -3,6 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 WORKDIR /repo
 COPY global.json Directory.Build.props ./
 COPY src/AuraStay.Modules.Contracts/*.csproj src/AuraStay.Modules.Contracts/
+COPY src/AuraStay.Invoicing/*.csproj src/AuraStay.Invoicing/
 COPY src/AuraStay.Web/*.csproj src/AuraStay.Web/
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet restore src/AuraStay.Web/AuraStay.Web.csproj -r linux-musl-x64 -p:PublishReadyToRun=true

@@ -1,0 +1,133 @@
+@inject InvoiceService Store
+@inject ILogger<GlobalInvoiceEditor> Log
+
+<div class="global-editor">
+    <section class="card custom-card" aria-labelledby="global-title">
+        <header>
+            <h2 id="global-title">@Get("UiGlobalTitle")</h2>
+            <div class="global-choices" role="group" aria-label="@Get("UiPeriod")">
+                @foreach (var (period, label) in Periods)
+                {
+                    <button type="button" class="global-choice" @key="period" aria-pressed="@(_period == period ? "true" : "false")" disabled="@_busy" @onclick="() => Go(period, _day)">@label</button>
+                }
+            </div>
+        </header>
+        <div class="global-period">
+            <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiPeriodBack")" disabled="@(_busy || _from <= Oldest)" @onclick="() => Go(_period, _from.AddDays(-1))"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+            <strong aria-live="polite">@InvoiceRows.PeriodLabel(_from, _to)</strong>
+            <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiPeriodNext")" disabled="@(_busy || _to >= Today)" @onclick="() => Go(_period, _to.AddDays(1))"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+        </div>
+
+        @if (Sales.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.Notice" Icon="ti ti-receipt-off" Title="@Get("UiGlobalNone")" Text="@Get("UiGlobalNoneText")" />
+        }
+        else
+        {
+            <div class="global-help">
+                <p>@Get("UiGlobalText")</p>
+                <button type="button" class="btn btn-light" disabled="@_busy" @onclick="ToggleAll">@Get(Chosen.Count == Sales.Count ? "UiNoSales" : "UiAllSales")</button>
+            </div>
+            <ul class="global-sales">
+                @foreach (var sale in Sales)
+                {
+                    <li @key="sale.Ref">
+                        <label>
+                            <input type="checkbox" class="form-check-input" checked="@(!_left.Contains(sale.Ref))" disabled="@_busy" @onchange="() => Toggle(sale.Ref)" />
+                            <span><strong>@sale.Label</strong><small>@sale.Name · @Get("UiClosedOn", sale.ClosedOn.ToString("d MMM yyyy", Money.Culture))</small></span>
+                            <span class="global-amount">@Money.FormatExact(sale.Total, sale.Currency)</span>
+                        </label>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <aside aria-label="@Get("UiPreviewTitle")">
+        @if (Preview is { } preview)
+        {
+            <InvoiceDocumentCard Document="preview" Country="@Billing.Country" Currency="@Billing.Rules!.Currency" />
+        }
+        else
+        {
+            <div class="card custom-card global-waiting"><strong>@Get("UiPreviewTitle")</strong><p>@Get("UiGlobalPick")</p></div>
+        }
+        @if (_to >= Today && Sales.Count > 0) { <p class="global-open">@Get("UiGlobalOpen")</p> }
+        @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
+        <button type="button" class="btn btn-primary" disabled="@(_busy || Preview is null)" @onclick="PrepareAsync">@Get(_busy ? "UiPreparing" : "UiGlobalPrepare")</button>
+    </aside>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<InvoiceAccount> Accounts { get; set; } = [];
+    [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
+    [Parameter] public EventCallback<InvoiceView> OnPrepared { get; set; }
+
+    /// <summary>Las ventas cambiaron: hay que volver a leerlas.</summary>
+    [Parameter] public EventCallback OnStale { get; set; }
+
+    private readonly HashSet<InvoiceRef> _left = [];
+    private Guid _command = Guid.CreateVersion7();
+    private InvoicePeriod _period;
+    private DateOnly _day, _from, _to;
+    private string? _error;
+    private bool _busy;
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+    private static DateOnly Oldest => Today.AddDays(-InvoiceBoard.Days);
+    private static IReadOnlyList<(InvoicePeriod, string)> Periods => [(InvoicePeriod.Day, Get("UiPeriodDay")), (InvoicePeriod.Week, Get("UiPeriodWeek")), (InvoicePeriod.Month, Get("UiPeriodMonth"))];
+
+    private IReadOnlyList<InvoiceAccount> Sales => [.. Accounts.Where(a => a.ClosedOn >= _from && a.ClosedOn <= _to && a.Currency == Billing.Rules!.Currency)];
+    private IReadOnlyList<InvoiceAccount> Chosen => [.. Sales.Where(a => !_left.Contains(a.Ref))];
+
+    private InvoiceDocument? Preview
+    {
+        get
+        {
+            if (Chosen is not { Count: > 0 } chosen) return null;
+            var plan = Billing.Rules!.Plan(new InvoiceRequest(Billing.Issuer, new InvoiceCustomer { Residence = Billing.Country }, [.. chosen.SelectMany(a => a.Charges)]));
+            if (plan.Documents is not [var whole, ..]) return null;
+            var count = chosen.Count == 1 ? Get("UiSalesOne") : Get("UiSalesMany", chosen.Count);
+            return whole with { Lines = [new InvoiceLine(ChargeKind.Other, count, whole.Net, whole.Vat, whole.LodgingTax)] };
+        }
+    }
+
+    protected override void OnInitialized() => Go(Billing.GlobalPeriod, Today);
+
+    private void Go(InvoicePeriod period, DateOnly day)
+    {
+        (_period, _day, _error, _command) = (period, day > Today ? Today : day, null, Guid.CreateVersion7());
+        (_from, _to) = InvoicePeriods.Around(_period, _day);
+    }
+
+    private void Toggle(InvoiceRef sale)
+    {
+        if (!_left.Remove(sale)) _left.Add(sale);
+        _command = Guid.CreateVersion7();
+    }
+
+    private void ToggleAll()
+    {
+        var all = Chosen.Count == Sales.Count;
+        foreach (var sale in Sales)
+            if (all) _left.Add(sale.Ref); else _left.Remove(sale.Ref);
+        _command = Guid.CreateVersion7();
+    }
+
+    private async Task PrepareAsync()
+    {
+        if (_busy || Chosen is not { Count: > 0 } chosen) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await OnPrepared.InvokeAsync(await Store.PrepareGlobalAsync(new GlobalDraft(_command, _period, _from, [.. chosen.Select(a => a.Ref)], chosen.Sum(a => a.Total))));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = Log.ReportAction(ex);
+            await OnStale.InvokeAsync();
+        }
+        finally { _busy = false; }
+    }
+}

@@ -1,0 +1,131 @@
+using AuraStay.Invoicing;
+using AuraStay.Web.Common.Domain;
+
+namespace AuraStay.Web.Common.Persistence.Entities;
+
+/// <summary>Los datos fiscales del negocio. Sin certificados ni contraseñas.</summary>
+public class PropertyBilling
+{
+    public Guid PropertyId { get; set; }
+
+    /// <summary>ISO-2 del país donde factura.</summary>
+    public string Country { get; set; } = "MX";
+
+    public string TaxId { get; set; } = "";
+    public string LegalName { get; set; } = "";
+    public string Regime { get; set; } = "";
+    public string PostalCode { get; set; } = "";
+    public EventInvoicing Events { get; set; }
+    public InvoicePeriod GlobalPeriod { get; set; } = InvoicePeriod.Month;
+
+    /// <summary>De quién es el sello comprobado. <c>null</c> si no se ha comprobado ninguno.</summary>
+    public string? SealTaxId { get; set; }
+
+    public string? SealSerial { get; set; }
+    public DateTime? SealExpiresAtUtc { get; set; }
+    public DateTime? SealCheckedAtUtc { get; set; }
+    public Guid? SealCheckedByUserId { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
+/// <summary>
+/// Una factura tal como quedó: guarda sus datos e importes, y no cambia aunque cambien la cuenta o el negocio.
+/// </summary>
+public class Invoice
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    public InvoiceType Type { get; set; }
+
+    /// <summary>La estancia que factura.</summary>
+    public Guid? BookingId { get; set; }
+
+    /// <summary>La cuenta de mesa que factura.</summary>
+    public Guid? TableCheckId { get; set; }
+
+    /// <summary>El evento privado que factura.</summary>
+    public Guid? InquiryId { get; set; }
+
+    /// <summary>El pago del evento que factura, o el reembolso de una nota de crédito.</summary>
+    public Guid? PaymentId { get; set; }
+
+    /// <summary>La factura que sustituye o de la que resta.</summary>
+    public Guid? OriginalInvoiceId { get; set; }
+
+    /// <summary>El periodo que junta una factura global.</summary>
+    public InvoicePeriod? Period { get; set; }
+
+    public DateOnly? PeriodFrom { get; set; }
+    public DateOnly? PeriodTo { get; set; }
+
+    public InvoiceStatus Status { get; set; }
+
+    /// <summary>Quién aparece como cliente en la cuenta.</summary>
+    public string AccountName { get; set; } = "";
+
+    /// <summary>De dónde sale, ej. «Reserva AUR-2026-0042 · Cabaña Dunas».</summary>
+    public string AccountLabel { get; set; } = "";
+
+    public string Country { get; set; } = "";
+
+    /// <summary>Ej. <c>CFDI 4.0</c>.</summary>
+    public string DocumentName { get; set; } = "";
+
+    public string IssuerTaxId { get; set; } = "";
+    public string IssuerName { get; set; } = "";
+    public string IssuerRegime { get; set; } = "";
+    public string IssuerPostalCode { get; set; } = "";
+
+    public PartyKind CustomerKind { get; set; }
+    public string CustomerTaxId { get; set; } = "";
+    public string CustomerName { get; set; } = "";
+    public string CustomerRegime { get; set; } = "";
+    public string CustomerUse { get; set; } = "";
+    public string CustomerPostalCode { get; set; } = "";
+
+    /// <summary>ISO-2 del país donde vive, solo si no es el del negocio.</summary>
+    public string? ForeignCountry { get; set; }
+
+    public string? ForeignTaxId { get; set; }
+
+    public string Currency { get; set; } = "MXN";
+    public decimal NetAmount { get; set; }
+    public decimal VatAmount { get; set; }
+    public decimal LodgingTaxAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+
+    public Guid? CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public Guid? DiscardedByUserId { get; set; }
+    public DateTime? DiscardedAtUtc { get; set; }
+    public CancelReason? CancelReason { get; set; }
+    public Guid? CancelledByUserId { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
+
+    public ICollection<InvoiceLineRow> Lines { get; set; } = [];
+}
+
+/// <summary>Un renglón de la factura, ya separado en base e impuestos.</summary>
+public class InvoiceLineRow
+{
+    public Guid InvoiceId { get; set; }
+    public int Position { get; set; }
+    public ChargeKind Kind { get; set; }
+    public string Description { get; set; } = "";
+    public decimal NetAmount { get; set; }
+    public decimal VatAmount { get; set; }
+    public decimal LodgingTaxAmount { get; set; }
+
+    /// <summary>De qué venta es el renglón. Solo en la factura global.</summary>
+    public Guid? BookingId { get; set; }
+
+    public Guid? TableCheckId { get; set; }
+    public Guid? InquiryId { get; set; }
+    public Guid? PaymentId { get; set; }
+    public string? AccountName { get; set; }
+    public string? AccountLabel { get; set; }
+
+    public Invoice? Invoice { get; set; }
+}

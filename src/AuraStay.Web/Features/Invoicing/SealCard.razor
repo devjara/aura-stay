@@ -1,0 +1,89 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject InvoiceService Store
+@inject ILogger<SealCard> Log
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+
+<section class="card custom-card seal" aria-labelledby="seal-title">
+    <header><h2 id="seal-title">@Get("UiSealTitle")</h2><span class="seal-chip" data-state="@(Billing.IsSealed ? "ok" : "todo")">@Get(Billing.IsSealed ? "UiSealReady" : Billing.Seal is null ? "UiSealMissing" : "UiSealStale")</span></header>
+    <p>@Get("UiSealText")</p>
+
+    @if (Billing.Seal is { } seal && !_changing)
+    {
+        <dl>
+            <div><dt>@Get("UiSealOwner")</dt><dd>@seal.TaxId</dd></div>
+            <div><dt>@Get("UiSealSerial")</dt><dd>@seal.Serial</dd></div>
+            <div><dt>@Get("UiSealExpires")</dt><dd>@Day(seal.ExpiresAt)</dd></div>
+            <div><dt>@Get("UiSealCheckedOn")</dt><dd>@Day(seal.CheckedAt)</dd></div>
+        </dl>
+        @if (!Billing.IsSealed) { <p class="seal-warning">@Get("UiSealStaleText")</p> }
+        <footer><button type="button" class="btn btn-light" disabled="@(!CanEdit)" @onclick="() => _changing = true">@Get("UiSealChange")</button></footer>
+    }
+    else
+    {
+        <fieldset disabled="@(!CanEdit || _busy || !Billing.IsReady)">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <span class="form-label d-block">@Get("UiSealCertificate")</span>
+                    <label class="seal-file"><InputFile class="visually-hidden" accept=".cer" aria-label="@Get("UiSealCertificate")" OnChange="e => _certificate = e.File" /><i class="ti ti-certificate" aria-hidden="true"></i><span>@(_certificate?.Name ?? Get("UiSealPick"))</span></label>
+                </div>
+                <div class="col-md-6">
+                    <span class="form-label d-block">@Get("UiSealKey")</span>
+                    <label class="seal-file"><InputFile class="visually-hidden" accept=".key" aria-label="@Get("UiSealKey")" OnChange="e => _key = e.File" /><i class="ti ti-key" aria-hidden="true"></i><span>@(_key?.Name ?? Get("UiSealPick"))</span></label>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="seal-password">@Get("UiSealPassword")</label>
+                    <input id="seal-password" type="password" class="form-control" autocomplete="off" maxlength="256" @bind="_password" @bind:event="oninput" />
+                </div>
+            </div>
+        </fieldset>
+        <p class="seal-privacy"><i class="ti ti-shield-lock" aria-hidden="true"></i><span>@Get("UiSealPrivacy")</span></p>
+        @if (!Billing.IsReady) { <p>@Get("UiSealFirst")</p> }
+        @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
+        <footer><button type="button" class="btn btn-primary" disabled="@(!CanEdit || _busy || !Billing.IsReady || _certificate is null || _key is null || _password.Length == 0)" @onclick="CheckAsync">@Get(_busy ? "UiSealChecking" : "UiSealCheck")</button></footer>
+    }
+</section>
+
+@code {
+    /// <summary>Los datos ya guardados, no los que se están escribiendo.</summary>
+    [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
+
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback<BillingSeal> OnChecked { get; set; }
+
+    private IBrowserFile? _certificate, _key;
+    private string _password = "";
+    private string? _error;
+    private bool _busy, _changing;
+
+    private async Task CheckAsync()
+    {
+        if (_busy || _certificate is null || _key is null) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var seal = await Store.CheckSealAsync(await ReadAsync(_certificate), await ReadAsync(_key), _password);
+            _changing = false;
+            Toasts.Success(Get("UiSealToast"));
+            await OnChecked.InvokeAsync(seal);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
+        finally
+        {
+            (_password, _certificate, _key, _busy) = ("", null, null, false);
+        }
+    }
+
+    private static async Task<byte[]> ReadAsync(IBrowserFile file)
+    {
+        if (file.Size is 0 or > InvoiceService.MaxSealFile)
+            throw new InvalidOperationException(Get("ErrSealSize"));
+
+        await using var stream = file.OpenReadStream(InvoiceService.MaxSealFile);
+        var bytes = new byte[file.Size];
+        await stream.ReadExactlyAsync(bytes);
+        return bytes;
+    }
+
+    private static string Day(DateTime day) => day.ToString("d MMM yyyy", Money.Culture);
+}

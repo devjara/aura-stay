@@ -592,6 +592,14 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 
 **`tip`** es la propina de una cuenta de mesa: entra al corte de su turno de caja (efectivo o terminal) pero no es ingreso. El panel de inicio y Reportes la dejan fuera.
 
+### `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines` *(Facturación)*
+
+Migración `Invoicing`. `PropertyBilling` guarda los datos fiscales del negocio, una fila por propiedad, sin certificados ni contraseñas. `Invoices` es una foto de la factura: cuenta (`BookingId` **o** `TableCheckId`, `CK_Invoices_Owner`), emisor, cliente e importes, que deben sumar (`CK_Invoices_Amounts`). Índices únicos: una sola factura sin descartar por cuenta. `Status`: `prepared` o `discarded`. `InvoiceLines` son sus renglones (`Cascade`).
+
+Migración `InvoiceCorrections`. `PropertyBilling` añade `Events` (`at_end`, `per_payment`, `never`), `GlobalPeriod` (`day`, `week`, `month`) y lo público del sello: `SealTaxId`, `SealSerial`, `SealExpiresAtUtc`, quién lo comprobó y cuándo. `Invoices` añade `Type` (`invoice`, `global`, `credit_note`), el estado `cancelled` con su motivo, quién y cuándo, `OriginalInvoiceId` (la que corrige), `InquiryId` y `PaymentId` (eventos y reembolsos) y el periodo de la global. En la global, la cuenta de cada venta está en su renglón. Los índices únicos solo miran las preparadas, así que una cancelada libera la cuenta.
+
+La migración `LodgingTax` añade `Properties.LodgingTaxMode` (`none`, `included`, `added`), `Properties.LodgingTaxPercent` y `Bookings.LodgingTaxAmount`.
+
 ### `core.IcalFeeds` *(Sincronización OTAs)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|

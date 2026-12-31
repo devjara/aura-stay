@@ -54,6 +54,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 | Cupones | [coupons](modules/coupons.md) | [→](../modules/coupons.md) |
 | Bloqueos manuales | [manual-blocks](modules/manual-blocks.md) | [→](../modules/manual-blocks.md) |
 | Pagos y caja | [payments](modules/payments.md) | [→](../modules/payments.md) |
+| Facturación | [invoicing](modules/invoicing.md) | [→](../modules/invoicing.md) |
 | Sincronización iCal | [ical-sync](modules/ical-sync.md) | [→](../modules/ical-sync.md) |
 | Automatización con n8n | [automation](modules/automation.md) | — |
 | KPI y reportes | [reporting](modules/reporting.md) | [→](../modules/reporting.md) |

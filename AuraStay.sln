@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuraStay.Web", "src\AuraSta
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuraStay.Modules.Contracts", "src\AuraStay.Modules.Contracts\AuraStay.Modules.Contracts.csproj", "{9CED51C8-BD45-49BD-82F5-7CD55A5DD284}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuraStay.Invoicing", "src\AuraStay.Invoicing\AuraStay.Invoicing.csproj", "{9E79131A-FD45-4791-8E5E-BDB567CD05FA}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuraStay.Tests", "tests\AuraStay.Tests\AuraStay.Tests.csproj", "{06150F8F-25CA-43C9-900F-84B29E6A6F4E}"
 EndProject
 Global
@@ -27,6 +29,10 @@ Global
 		{9CED51C8-BD45-49BD-82F5-7CD55A5DD284}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9CED51C8-BD45-49BD-82F5-7CD55A5DD284}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9CED51C8-BD45-49BD-82F5-7CD55A5DD284}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9E79131A-FD45-4791-8E5E-BDB567CD05FA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9E79131A-FD45-4791-8E5E-BDB567CD05FA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9E79131A-FD45-4791-8E5E-BDB567CD05FA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9E79131A-FD45-4791-8E5E-BDB567CD05FA}.Release|Any CPU.Build.0 = Release|Any CPU
 		{06150F8F-25CA-43C9-900F-84B29E6A6F4E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{06150F8F-25CA-43C9-900F-84B29E6A6F4E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{06150F8F-25CA-43C9-900F-84B29E6A6F4E}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -38,6 +44,7 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{790C76E9-BB3C-4CAC-A664-1E55387E8C3F} = {F3B548FA-5CC9-432D-AFBE-AF6A932C7237}
 		{9CED51C8-BD45-49BD-82F5-7CD55A5DD284} = {F3B548FA-5CC9-432D-AFBE-AF6A932C7237}
+		{9E79131A-FD45-4791-8E5E-BDB567CD05FA} = {F3B548FA-5CC9-432D-AFBE-AF6A932C7237}
 		{06150F8F-25CA-43C9-900F-84B29E6A6F4E} = {02251436-956E-438B-9937-B5564DB89DF5}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution

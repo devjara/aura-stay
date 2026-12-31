@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Facturar una cuenta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.main:disabled{background:#cbd5e1;border-color:#cbd5e1;color:#475569;cursor:default}
+.in{font:inherit;font-size:15px;min-height:44px;box-sizing:border-box;width:100%;border:1.5px solid #cbd5e1;border-radius:12px;padding:8px 12px;background:#fff;color:#1e293b}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:12px 14px;text-align:left;vertical-align:middle}
+.t thead th{font-size:12px;color:#475569;background:#f6f8fa;font-weight:600}
+.t tbody th{font-weight:600}
+.t tbody th,.t tbody td{border-top:1px solid #e8edf2}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #64748b">Reserva de Cabaña 4 · 3 noches · pagada</span><h1 style="margin: 0; font-size: 28px; letter-spacing: -.01em">Facturar esta cuenta</h1></div>
+<a href="Main.dc.html" style="font-size: 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center">Volver a Facturas</a>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span style="font-size: 13px; color: #475569">Tu negocio está en</span><div role="group" aria-label="País del negocio" style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{countries}}" as="c" hint-placeholder-count="6"><button type="button" class="btn" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="display: inline-flex; align-items: center; gap: 9px; padding: 8px 14px 8px 11px; font-size: 14px; background: {{c.bg}}; color: {{c.ink}}; border-color: {{c.line}}"><svg aria-hidden="true" width="24" height="16" viewBox="0 0 30 20" style="flex: none; border-radius: 3px; box-shadow: 0 0 0 1px rgba(15,23,42,.18)"><path d="{{c.flag.d0}}" fill="{{c.flag.c0}}"></path><path d="{{c.flag.d1}}" fill="{{c.flag.c1}}"></path><path d="{{c.flag.d2}}" fill="{{c.flag.c2}}"></path><path d="{{c.flag.d3}}" fill="{{c.flag.c3}}"></path><path d="{{c.flag.d4}}" fill="{{c.flag.c4}}"></path></svg><span>{{c.label}}</span></button></sc-for></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section class="card" aria-labelledby="w-t" style="flex: 1 1 440px; min-width: 0; box-sizing: border-box; padding: 22px; display: flex; flex-direction: column; gap: 18px">
+<h2 id="w-t" style="margin: 0; font-size: 18px">¿Dónde vive el cliente?</h2>
+<div role="group" aria-label="País donde vive el cliente" style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{homes}}" as="c" hint-placeholder-count="7"><button type="button" class="btn" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="display: inline-flex; align-items: center; gap: 9px; padding: 8px 14px 8px 11px; font-size: 14px; background: {{c.bg}}; color: {{c.ink}}; border-color: {{c.line}}"><svg aria-hidden="true" width="24" height="16" viewBox="0 0 30 20" style="flex: none; border-radius: 3px; box-shadow: 0 0 0 1px rgba(15,23,42,.18)"><path d="{{c.flag.d0}}" fill="{{c.flag.c0}}"></path><path d="{{c.flag.d1}}" fill="{{c.flag.c1}}"></path><path d="{{c.flag.d2}}" fill="{{c.flag.c2}}"></path><path d="{{c.flag.d3}}" fill="{{c.flag.c3}}"></path><path d="{{c.flag.d4}}" fill="{{c.flag.c4}}"></path></svg><span>{{c.label}}</span></button></sc-for></div>
+<h2 style="margin: 4px 0 0; font-size: 18px">¿A nombre de quién?</h2>
+<div role="group" aria-label="Tipo de cliente" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{kinds}}" as="k" hint-placeholder-count="3"><button type="button" class="btn" onClick="{{k.pick}}" aria-pressed="{{k.on}}" style="flex: 1 1 110px; background: {{k.bg}}; color: {{k.ink}}; border-color: {{k.line}}">{{k.label}}</button></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="tax-id" style="font-size: 14px; font-weight: 600">{{idLabel}}</label><input id="tax-id" class="in" value="{{value}}" onChange="{{type}}" autocomplete="off" aria-describedby="tax-help" style="border-color: {{idLine}}"><span id="tax-help" role="status" style="font-size: 13px; color: {{idInk}}">{{idHelp}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="tax-name" style="font-size: 14px; font-weight: 600">Nombre o razón social</label><input id="tax-name" class="in" value="{{name}}" readonly></div>
+<sc-if value="{{fields}}" hint-placeholder-val="{{true}}"><sc-for list="{{fields}}" as="f" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-top: 1px solid #e8edf2; padding-top: 12px"><span style="color: #475569">{{f.label}}</span><span style="font-weight: 600; text-align: right">{{f.value}}</span></div></sc-for></sc-if>
+<div style="background: #e3f1fa; border-radius: 12px; padding: 12px 14px; font-size: 14px; color: #0b4a66">{{hint}}</div>
+</section>
+<section aria-labelledby="d-t" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<h2 id="d-t" style="margin: 0; font-size: 18px">{{docTitle}}</h2>
+<sc-for list="{{docs}}" as="d" hint-placeholder-count="2"><article class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px"><h3 style="margin: 0; font-size: 16px">{{d.name}}</h3><span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: {{d.bg}}; color: {{d.ink}}">{{d.state}}</span></div>
+<sc-for list="{{d.lines}}" as="l" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: {{l.ink}}"><span>{{l.label}}</span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">{{l.value}}</span></div></sc-for>
+<div style="display: flex; justify-content: space-between; border-top: 1px solid #e8edf2; padding-top: 10px; font-size: 16px; font-weight: 700"><span>Total</span><span style="font-variant-numeric: tabular-nums">{{d.total}}</span></div></article></sc-for>
+<div class="card" style="padding: 18px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: {{footBg}}"><div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 20px; font-variant-numeric: tabular-nums">{{grand}}</strong><span style="font-size: 13px; color: #475569">{{footNote}}</span></div><button type="button" class="btn main" onClick="{{send}}" disabled="{{blocked}}">{{sendLabel}}</button></div>
+</section>
+</div>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+
+const C = {
+MX:{name:'México',id:'RFC',val:'EKU9003173C9',who:'Escuela Ejemplo',auth:'SAT',cur:'$',code:'MXN',dec:2,lodge:5400,food:500,lt:.16,ft:.16,tax:'IVA 16 %',ftax:'IVA 16 %',extra:.03,extraName:'Impuesto de hospedaje 3 % (cambia por estado)',extraIds:'RFC genérico XEXX010101000',person:'RFC',pval:'',pwho:'Público en general',num:'UUID',place:'Zacatlán, Puebla'},
+BR:{name:'Brasil',id:'CNPJ',val:'12.ABC.345/01DE-35',who:'Empresa Exemplo Ltda.',auth:'Receita Federal',cur:'R$ ',code:'BRL',dec:2,lodge:1350,food:180,lt:0,ft:0,tax:'ISS incluido en la diaria',ftax:'ICMS incluido en el precio',extra:0,extraIds:'Pasaporte',person:'CPF',pval:'111.444.777-35',pwho:'Hóspede Exemplo',num:'Chave',place:'Gramado, RS'},
+AR:{name:'Argentina',id:'CUIT',val:'30-71234567-1',who:'Empresa Ejemplo S.A.',auth:'ARCA',cur:'$ ',code:'ARS',dec:0,lodge:240000,food:60000,lt:.21,ft:.21,tax:'IVA 21 %',ftax:'IVA 21 %',extra:0,extraIds:'Pasaporte',person:'DNI o CUIL',pval:'',pwho:'Consumidor final',num:'CAE',place:'Bariloche, Río Negro'},
+CO:{name:'Colombia',id:'NIT',val:'900.123.456-8',who:'Empresa Ejemplo S.A.S.',auth:'DIAN',cur:'$ ',code:'COP',dec:0,lodge:600000,food:90000,lt:.19,ft:.08,tax:'IVA 19 %',ftax:'Impuesto al consumo 8 %',extra:0,extraIds:'Pasaporte',person:'Cédula',pval:'',pwho:'Consumidor final',num:'CUFE',place:'Villa de Leyva, Boyacá'},
+CL:{name:'Chile',id:'RUT',val:'76.123.456-0',who:'Empresa Ejemplo SpA',auth:'SII',cur:'$ ',code:'CLP',dec:0,lodge:180000,food:30000,lt:.19,ft:.19,tax:'IVA 19 %',ftax:'IVA 19 %',extra:0,extraIds:'Pasaporte',person:'RUT',pval:'',pwho:'Consumidor final',num:'Folio',place:'Pucón, Araucanía'},
+PE:{name:'Perú',id:'RUC',val:'20123456786',who:'Empresa Ejemplo S.A.C.',auth:'SUNAT',cur:'S/ ',code:'PEN',dec:2,lodge:600,food:100,lt:.18,ft:.18,tax:'IGV 18 %',ftax:'IGV 18 %',extra:0,extraIds:'Pasaporte',person:'DNI',pval:'',pwho:'Cliente sin documento',num:'Número',place:'Urubamba, Cusco'}
+};
+const DOCS = {
+MX:{company:['CFDI 4.0'],person:['CFDI 4.0'],foreign:['CFDI 4.0']},
+BR:{company:['NFS-e','NFC-e o NF-e'],person:['NFS-e','NFC-e'],foreign:['NFS-e','NFC-e']},
+AR:{company:['Factura A'],person:['Factura B'],foreign:['Factura T','Factura B']},
+CO:{company:['Factura electrónica'],person:['Factura electrónica'],foreign:['Factura electrónica']},
+CL:{company:['Factura electrónica'],person:['Boleta electrónica'],foreign:['Factura de exportación','Boleta electrónica']},
+PE:{company:['Factura electrónica'],person:['Boleta de venta'],foreign:['Factura de exportación','Boleta de venta']}
+};
+const star = (x, y, q) => 'M' + [0,1,2,3,4,5,6,7,8,9].map(i => { const a = Math.PI * i / 5 - Math.PI / 2, z = i % 2 ? q * .4 : q; return (x + z * Math.cos(a)).toFixed(2) + ' ' + (y + z * Math.sin(a)).toFixed(2); }).join('L') + 'z';
+const disc = (x, y, q) => 'M' + (x - q) + ' ' + y + 'a' + q + ' ' + q + ' 0 1 0 ' + 2 * q + ' 0a' + q + ' ' + q + ' 0 1 0 -' + 2 * q + ' 0z';
+const FLAGS = {
+MX: [['M0 0h10v20H0z','#006847'],['M10 0h10v20H10z','#ffffff'],['M20 0h10v20H20z','#ce1126'],['M11.9 10.2a3.1 3.1 0 0 0 6.2 0h-.9a2.2 2.2 0 0 1-4.4 0z','#2f7d4f'],['M12.7 8.4c.7-1.4 1.7-2 2.7-1.9l1-.6.3 1c.8.7.9 2 .3 3.1l-1 1.7h-1.6l.2-1.3c-1.1.1-1.7-.8-1.9-2z','#8a5a2b']],
+BR: [['M0 0h30v20H0z','#009c3b'],['M15 2.2 27.3 10 15 17.8 2.7 10z','#ffdf00'],[disc(15, 10, 4.4),'#002776'],['M10.75 8.85c3-.55 6.2.35 8.5 2.45l-.4.95c-2.2-2-5.2-2.9-8.2-2.4z','#ffffff']],
+AR: [['M0 0h30v20H0z','#74acdf'],['M0 6.67h30v6.66H0z','#ffffff'],[[0,1,2,3,4,5,6,7].map(i => { const a = Math.PI * i / 4, p = (q, d) => (15 + q * Math.cos(a + d)).toFixed(2) + ' ' + (10 + q * Math.sin(a + d)).toFixed(2); return 'M' + p(1.4, -.4) + 'L' + p(2.9, 0) + 'L' + p(1.4, .4) + 'z'; }).join(''),'#e39a0b'],[disc(15, 10, 1.5),'#f6b40e']],
+CO: [['M0 0h30v10H0z','#fcd116'],['M0 10h30v5H0z','#003893'],['M0 15h30v5H0z','#ce1126']],
+CL: [['M0 0h30v10H0z','#ffffff'],['M0 10h30v10H0z','#d52b1e'],['M0 0h10v10H0z','#0039a6'],[star(5, 5, 2.7),'#ffffff']],
+PE: [['M0 0h10v20H0z','#d91023'],['M10 0h10v20H10z','#ffffff'],['M20 0h10v20H20z','#d91023']],
+XX: [['M0 0h30v20H0z','#dbeafe'],[disc(15, 10, 6.6),'#5b8fc7'],['M8.4 9.5h13.2v1H8.4zM14.5 3.4h1v13.2h-1z','#ffffff'],['M15 3.4c-4.8 3.6-4.8 9.6 0 13.2v-1.1c-3.4-3-3.4-8 0-11zM15 3.4c4.8 3.6 4.8 9.6 0 13.2v-1.1c3.4-3 3.4-8 0-11z','#ffffff']]
+};
+const flag = k => { const o = {}; [0,1,2,3,4].forEach(i => { const l = FLAGS[k][i] || ['M0 0', 'none']; o['d' + i] = l[0]; o['c' + i] = l[1]; }); return o; };
+const NAMES = { MX: 'México', BR: 'Brasil', AR: 'Argentina', CO: 'Colombia', CL: 'Chile', PE: 'Perú', XX: 'Otro país' };
+const paint = on => ({ on, bg: on ? '#d9eeeb' : '#ffffff', ink: on ? '#0b5a54' : '#475569', line: on ? '#48a69b' : '#cbd5e1' });
+const money = (c, n) => C[c].cur + n.toLocaleString(c === 'MX' || c === 'PE' ? 'en-US' : 'de-DE', { minimumFractionDigits: C[c].dec, maximumFractionDigits: C[c].dec });
+const chips = (self, key, cur) => Object.keys(C).map(k => ({ label: C[k].name, flag: flag(k), ...paint(k === cur), pick: () => self.setState({ [key]: k, home: null, value: null, done: false }) }));
+const mod11 = (s, w) => s.split('').reduce((t, ch, i) => t + (ch.charCodeAt(0) - 48) * w[i], 0);
+const CHECK = {
+RFC: v => { const s = v.toUpperCase().replace(/[^A-Z0-9Ñ&]/g, ''); if (!/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2}[0-9A]$/.test(s)) return false; const a = '0123456789ABCDEFGHIJKLMN&OPQRSTUVWXYZ Ñ', p = s.padStart(13, ' '); let t = 0; for (let i = 0; i < 12; i++) t += a.indexOf(p[i]) * (13 - i); const d = 11 - t % 11; return p[12] === (d === 11 ? '0' : d === 10 ? 'A' : String(d)); },
+CNPJ: v => { const s = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!/^[A-Z0-9]{12}\d{2}$/.test(s) || /^(.)\1+$/.test(s)) return false; const dv = x => { const r = mod11(x, x.length === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2]) % 11; return r < 2 ? 0 : 11 - r; }; const a = dv(s.slice(0, 12)); return s.slice(12) === '' + a + dv(s.slice(0, 12) + a); },
+CPF: v => { const s = v.replace(/\D/g, ''); if (s.length !== 11 || /^(\d)\1+$/.test(s)) return false; const dv = x => { let t = 0; for (let i = 0; i < x.length; i++) t += x[i] * (x.length + 1 - i); return t * 10 % 11 % 10; }; const a = dv(s.slice(0, 9)); return s.slice(9) === '' + a + dv(s.slice(0, 9) + a); },
+CUIT: v => { const s = v.replace(/\D/g, ''); if (s.length !== 11) return false; const d = 11 - mod11(s.slice(0, 10), [5,4,3,2,7,6,5,4,3,2]) % 11; return d !== 10 && +s[10] === (d === 11 ? 0 : d); },
+NIT: v => { const s = v.replace(/\D/g, ''); if (s.length !== 10) return false; const r = mod11(s.slice(0, 9), [41,37,29,23,19,17,13,7,3]) % 11; return +s[9] === (r < 2 ? r : 11 - r); },
+RUT: v => { const s = v.toUpperCase().replace(/[^0-9K]/g, ''); if (!/^\d{7,8}[0-9K]$/.test(s)) return false; const b = s.slice(0, -1).split('').reverse(); const d = 11 - b.reduce((t, n, i) => t + n * (2 + i % 6), 0) % 11; return s.slice(-1) === (d === 11 ? '0' : d === 10 ? 'K' : String(d)); },
+RUC: v => { const s = v.replace(/\D/g, ''); if (!/^(10|15|17|20)\d{9}$/.test(s)) return false; const d = 11 - mod11(s.slice(0, 10), [5,4,3,2,7,6,5,4,3,2]) % 11; return +s[10] === d % 10; }
+};
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { c: 'MX', home: 'BR', kind: 'person', value: null, done: false }; }
+renderVals() {
+const s = this.state, c = s.c, k = C[c], kind = s.kind, m = n => money(c, n);
+const home = s.home || c, abroad = home !== c, H = C[home], firm = kind === 'company';
+const idName = firm ? (H ? H.id : 'Identificación fiscal') : abroad ? 'Pasaporte' : k.person;
+const value = s.value ?? (firm ? (H ? H.val : 'EX-1234567') : abroad ? 'X1234567' : k.pval);
+const check = CHECK[idName], empty = !value.trim(), optional = !firm && !abroad;
+const ok = empty ? optional : check ? check(value) : value.trim().length > 4;
+const lodgeTax = abroad && ['AR', 'CO', 'CL', 'PE'].includes(c) ? 0 : k.lt;
+const line = (label, n, soft) => ({ label, value: typeof n === 'number' ? m(n) : n, ink: soft ? '#475569' : '#1e293b' });
+const L = [line('Hospedaje, 3 noches', k.lodge)], F = [line('Restaurante', k.food)];
+L.push(k.lt === 0 ? line(k.tax, 'sin cargo aparte', 1) : lodgeTax ? line(k.tax, k.lodge * lodgeTax, 1) : line('Hospedaje sin ' + k.tax.split(' ')[0] + ' por no residente', 0, 1));
+if (k.extra) L.push(line(k.extraName, k.lodge * k.extra, 1));
+F.push(k.ft === 0 ? line(k.ftax, 'sin cargo aparte', 1) : line(k.ftax, k.food * k.ft, 1));
+const lt = k.lodge * (1 + lodgeTax + k.extra), ft = k.food * (1 + k.ft), names = DOCS[c][abroad ? 'foreign' : kind];
+const st = s.done ? { state: 'Autorizada por ' + k.auth, bg: '#e2f3ea', ink: '#1a6b47' } : { state: 'Vista previa', bg: '#eef2f6', ink: '#475569' };
+if (s.done && c === 'BR') st.state = 'Autorizada';
+const docs = names.length === 1 ? [{ name: names[0], lines: [...L, ...F], total: m(lt + ft), ...st }] : [{ name: names[0] + ' · hospedaje', lines: L, total: m(lt), ...st }, { name: names[1] + ' · restaurante', lines: F, total: m(ft), ...st }];
+const hints = {
+MX: abroad ? 'No necesita RFC: AuraStay pone el genérico para extranjeros. Paga los mismos impuestos que un cliente de México.' : 'El nombre, el régimen y el código postal deben ser iguales a los de su constancia del SAT.',
+BR: abroad ? 'No necesita CPF ni CNPJ: va con su pasaporte y su país. Paga lo mismo que un cliente de Brasil.' : 'En Brasil salen dos documentos: el hospedaje es un servicio (ISS) y la venta aparte del restaurante es mercancía (ICMS). El desayuno incluido en la diaria va con el hospedaje.',
+AR: abroad ? 'La Factura T es para el hospedaje y el desayuno de quien vive fuera. El restaurante va en Factura B, con IVA.' : 'El sistema elige la A o la B según la condición del cliente frente al IVA.',
+CO: abroad ? 'Cuenta que no resida en Colombia, no su nacionalidad. Se guarda copia del pasaporte y de su condición migratoria.' : 'El hospedaje lleva IVA y el restaurante, impuesto al consumo.',
+CL: abroad ? 'El hospedaje va en factura de exportación y en moneda extranjera. Antes, el negocio debe inscribirse en el SII.' : 'Factura para empresas y boleta para personas.',
+PE: abroad ? 'El hospedaje a no domiciliados cuenta como exportación. El consumo aparte lleva IGV.' : 'Factura con RUC y boleta para personas. La tasa se ajusta si el negocio tiene una reducida.' };
+return { countries: chips(this, 'c', c), idLabel: idName + (optional ? ' (opcional)' : ''), value, name: firm ? (H ? H.who : 'Example Company') : abroad ? 'Huésped de ' + (H ? H.name : 'otro país') : k.pwho,
+homes: Object.keys(NAMES).map(q => ({ label: NAMES[q], flag: flag(q), ...paint(q === home), pick: () => this.setState({ home: q, value: null, done: false }) })),
+type: e => this.setState({ value: e.target.value, done: false }),
+idLine: ok ? (empty ? '#cbd5e1' : '#48a69b') : '#c0392b', idInk: ok ? '#1a6b47' : '#9b1c1c',
+idHelp: empty ? (optional ? 'Sin este dato, el comprobante sale sin nombre.' : 'Escribe el ' + idName + '.') : ok ? (check ? idName + ' bien escrito. Cambia un número y verás el aviso.' : 'Se revisa contra el registro del huésped.') : 'Este ' + idName + ' no es válido. Revisa que no falte ni sobre un número.',
+kinds: [['person', 'Persona'], ['company', 'Empresa']].map(([id, label]) => ({ label, on: kind === id, pick: () => this.setState({ kind: id, value: null, done: false }), bg: kind === id ? '#d9eeeb' : '#ffffff', ink: kind === id ? '#0b5a54' : '#475569', line: kind === id ? '#48a69b' : '#cbd5e1' })),
+fields: abroad ? [...(c === 'MX' ? [{ label: 'RFC que se usa', value: 'XEXX010101000' }] : []), { label: 'País en el documento', value: NAMES[home] }, ...(firm ? [{ label: 'Quién se hospeda', value: 'Pasaporte X1234567' }] : [])] : c === 'MX' && kind === 'company' ? [{ label: 'Régimen fiscal', value: '601 General' }, { label: 'Código postal', value: '42501' }, { label: 'Uso', value: 'G03 Gastos en general' }] : c === 'AR' && kind === 'company' ? [{ label: 'Condición frente al IVA', value: 'Responsable inscripto' }] : c === 'BR' && kind === 'company' ? [{ label: 'Municipio', value: 'Gramado, RS' }] : [],
+hint: hints[c], docTitle: (names.length === 1 ? 'Sale 1 documento' : 'Salen 2 documentos'), docs, grand: m(lt + ft),
+footNote: s.done ? 'Listo. Se envió por correo y quedó en el portal del huésped.' : ok ? 'Se manda a ' + (c === 'BR' ? 'la prefeitura o al estado, según el documento' : k.auth) + ' y al cliente.' : 'Falta corregir el ' + idName + '.',
+footBg: s.done ? '#e2f3ea' : '#ffffff', blocked: !ok || s.done, sendLabel: s.done ? 'Emitida' : names.length === 1 ? 'Emitir factura' : 'Emitir las dos', send: () => this.setState({ done: true }) };
+}
+}
+</script>
+</body>
+</html>

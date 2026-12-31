@@ -33,6 +33,9 @@ public static class DbLocks
     /// <summary>El reparto de propinas de una propiedad.</summary>
     public static string Tips(Guid propertyId) => $"tips:{propertyId:N}";
 
+    /// <summary>Las facturas de una propiedad.</summary>
+    public static string Invoicing(Guid propertyId) => $"invoicing:{propertyId:N}";
+
     /// <summary>Abre una transacción y toma el turno.</summary>
     public static async Task<IDbContextTransaction> BeginAsync(AppDbContext db, string resource, CancellationToken ct = default)
     {

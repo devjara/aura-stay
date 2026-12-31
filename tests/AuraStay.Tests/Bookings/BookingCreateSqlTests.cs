@@ -494,6 +494,35 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         Assert.Equal(6_000m, only.SubtotalAmount);
     }
 
+    /// <summary>
+    /// Con el impuesto de hospedaje encima del precio, una cotización vieja no se guarda y la nueva lo deja escrito.
+    /// </summary>
+    [Fact]
+    public async Task An_added_lodging_tax_is_quoted_and_saved()
+    {
+        var checkIn = FarAway(140);
+        var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(2), 1_800m);
+
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var stale = await DraftAsync(service, db, unit, checkIn, checkIn.AddDays(2));
+
+        await WithPropertyAsync(p => (p.LodgingTaxMode, p.LodgingTaxPercent) = (AuraStay.Web.Common.Domain.LodgingTaxMode.Added, 3m), async () =>
+        {
+            var error = await Assert.ThrowsAsync<QuoteOutdatedException>(() => service.CreateAsync(stale));
+            Assert.Equal(QuoteChange.TaxRate, error.Changes);
+
+            var inputs = await service.GetQuoteInputsAsync();
+            var quote = BookingQuoteEngine.Quote(inputs.Rules, unit, checkIn, checkIn.AddDays(2), [], 0m,
+                inputs.TaxRate, inputs.LongStay, inputs.LodgingTaxRate);
+            var created = await service.CreateAsync(stale.WithQuote(quote, null, inputs.TaxRate, inputs.LodgingTaxRate));
+
+            await using var check = database.CreateContext();
+            var row = await check.Bookings.IgnoreQueryFilters().SingleAsync(b => b.Id == created.Id);
+            Assert.Equal((3_600m, 576m, 108m, 4_284m), (row.SubtotalAmount, row.TaxAmount, row.LodgingTaxAmount, row.TotalAmount));
+        });
+    }
+
     /// <summary>Cambia la propiedad sembrada mientras dura la prueba, y la deja como estaba.</summary>
     private async Task WithPropertyAsync(Action<E.Property> change, Func<Task> body)
     {
@@ -516,6 +545,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
             var property = await restore.Properties.SingleAsync(p => p.Id == SeedIds.Property);
             property.TaxRatePercent = tax;
             property.LongStayPercent = longStay;
+            (property.LodgingTaxMode, property.LodgingTaxPercent) = (AuraStay.Web.Common.Domain.LodgingTaxMode.None, 0m);
             await restore.SaveChangesAsync();
         }
     }

@@ -1,0 +1,215 @@
+using System.Collections;
+using System.Globalization;
+using AuraStay.Invoicing;
+using AuraStay.Invoicing.Mexico;
+using Xunit;
+
+namespace AuraStay.Tests.Invoicing;
+
+public sealed class MexicoInvoicingTests
+{
+    private static readonly InvoiceIssuer Issuer =
+        new("EKU9003173C9", "Escuela Kemper Urgate", "601", "42501", new InvoiceRates(16m, 3m));
+
+    private static readonly InvoiceCustomer Company = new()
+    {
+        Kind = PartyKind.Company, Residence = "MX", TaxId = "eku-900317 3c9", Name = " Escuela  Kemper Urgate ",
+        Regime = "601", PostalCode = "42501"
+    };
+
+    private static InvoicePlan Plan(InvoiceCustomer customer, params InvoiceCharge[] charges) =>
+        new MexicoInvoicing().Plan(new InvoiceRequest(Issuer, customer,
+            charges.Length > 0 ? charges : [new(ChargeKind.Lodging, "Hospedaje, 3 noches", 6426m), new(ChargeKind.Restaurant, "Restaurante", 580m)]));
+
+    [Theory]
+    [InlineData("EKU9003173C9", TaxIdCheck.Valid)]
+    [InlineData("eku 900317-3c9", TaxIdCheck.Valid)]
+    [InlineData("XAXX010101000", TaxIdCheck.Valid)]
+    [InlineData("EKU9003173C8", TaxIdCheck.Doubtful)]
+    [InlineData("EKU9013173C9", TaxIdCheck.Invalid)]
+    [InlineData("EKU900317", TaxIdCheck.Invalid)]
+    [InlineData("", TaxIdCheck.Invalid)]
+    [InlineData(null, TaxIdCheck.Invalid)]
+    public void Rfc_is_checked_by_shape_date_and_digit(string? rfc, TaxIdCheck expected) =>
+        Assert.Equal(expected, Rfc.Check(rfc));
+
+    [Fact]
+    public void Company_invoice_splits_what_was_paid()
+    {
+        var plan = Plan(Company);
+
+        Assert.True(plan.IsReady);
+        var document = Assert.Single(plan.Documents);
+        Assert.Equal((5900m, 944m, 162m, 7006m), (document.Net, document.Vat, document.LodgingTax, document.Total));
+        Assert.Equal(new InvoiceRecipient("EKU9003173C9", "ESCUELA KEMPER URGATE", "601", "G03", "42501"), document.Recipient);
+        Assert.Equal(0m, document.Lines[1].LodgingTax);
+    }
+
+    /// <summary>La factura suma lo cobrado, y cada impuesto queda a un centavo de su tasa.</summary>
+    [Fact]
+    public void Total_always_matches_what_was_paid()
+    {
+        for (var cents = 1; cents <= 20_000; cents += 7)
+        {
+            var line = MexicoInvoicing.Split(new InvoiceCharge(ChargeKind.Lodging, "Hospedaje", cents / 100m), Issuer.Rates);
+            Assert.Equal(cents / 100m, line.Total);
+            Assert.InRange(line.Vat - line.Net * 0.16m, -0.015m, 0.015m);
+        }
+    }
+
+    /// <summary>Quien vive en Brasil o Argentina no necesita RFC y paga los mismos impuestos.</summary>
+    [Theory]
+    [InlineData("BR", PartyKind.Person, "X1234567")]
+    [InlineData("AR", PartyKind.Company, "30-71234567-1")]
+    public void Customer_living_abroad_uses_the_foreign_rfc(string country, PartyKind kind, string id)
+    {
+        var plan = Plan(new InvoiceCustomer { Kind = kind, Residence = country, TaxId = id, Name = "Cliente Ejemplo" });
+
+        var document = Assert.Single(plan.Documents);
+        Assert.Equal(new InvoiceRecipient(Rfc.Foreign, "CLIENTE EJEMPLO", "616", "S01", "42501") { ForeignCountry = country, ForeignTaxId = id }, document.Recipient);
+        Assert.Equal(7006m, document.Total);
+        Assert.Equal(944m, document.Vat);
+    }
+
+    [Fact]
+    public void Customer_living_abroad_needs_name_and_document()
+    {
+        var plan = Plan(new InvoiceCustomer { Residence = "BR" });
+        Assert.Empty(plan.Documents);
+        Assert.Equal([InvoiceField.Name, InvoiceField.TaxId], plan.Problems.Select(p => p.Field));
+    }
+
+    [Fact]
+    public void Person_without_rfc_goes_to_the_general_public()
+    {
+        var recipient = Assert.Single(Plan(new InvoiceCustomer { Residence = "MX" }).Documents).Recipient;
+        Assert.Equal(new InvoiceRecipient(Rfc.Public, "PUBLICO EN GENERAL", "616", "S01", "42501"), recipient);
+    }
+
+    /// <summary>Hay RFC reales cuyo dígito no cuadra: se avisa y decide el SAT.</summary>
+    [Fact]
+    public void Doubtful_rfc_warns_without_blocking()
+    {
+        var plan = Plan(Company with { TaxId = "EKU9003173C8" });
+        Assert.True(plan.IsReady);
+        Assert.Equal("RfcDoubtful", Assert.Single(plan.Warnings).Key);
+    }
+
+    [Theory]
+    [InlineData("Hotel Ejemplo S.A. de C.V.")]
+    [InlineData("Hotel Ejemplo, SA DE CV")]
+    [InlineData("Hotel Ejemplo S. de R.L. de C.V.")]
+    [InlineData("Hotel Ejemplo S.C.")]
+    public void Company_name_goes_without_its_legal_type(string name) =>
+        Assert.Equal("NameHasSuffix", Assert.Single(Plan(Company with { Name = name }).Problems).Key);
+
+    [Theory]
+    [InlineData("Casa Lisa")]
+    [InlineData("Grupo Basc")]
+    [InlineData("Operadora SACV")]
+    public void Name_that_only_looks_like_a_legal_type_is_accepted(string name) =>
+        Assert.True(Plan(Company with { Name = name }).IsReady);
+
+    [Fact]
+    public void Missing_data_is_reported_field_by_field()
+    {
+        var plan = Plan(new InvoiceCustomer { Kind = PartyKind.Company, Residence = "MX", TaxId = "ABC", PostalCode = "123" });
+        Assert.Equal([InvoiceField.TaxId, InvoiceField.Name, InvoiceField.Regime, InvoiceField.PostalCode], plan.Problems.Select(p => p.Field));
+    }
+
+    [Fact]
+    public void Person_regime_does_not_fit_a_company() =>
+        Assert.Equal("RegimeInvalid", Assert.Single(Plan(Company with { Regime = "612" }).Problems).Key);
+
+    [Fact]
+    public void Salaried_person_cannot_deduct_the_stay()
+    {
+        var person = new InvoiceCustomer { Residence = "MX", TaxId = "CUSC850516316", Name = "Cliente Ejemplo", Regime = "605", PostalCode = "10740" };
+        Assert.Equal("S01", Assert.Single(Plan(person).Documents).Recipient.Use);
+        Assert.Contains(Plan(person with { Use = "G03" }).Problems, p => p.Key == "UseInvalid");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-10)]
+    [InlineData(10.005)]
+    public void Charge_must_be_real_money(double paid) =>
+        Assert.Contains(Plan(Company, new InvoiceCharge(ChargeKind.Other, "Extra", (decimal)paid)).Problems, p => p.Key == "ChargesInvalid");
+
+    [Fact]
+    public void Only_finished_countries_are_offered()
+    {
+        Assert.Equal("SAT", InvoicingCountries.Find("mx")?.Authority);
+        Assert.Null(InvoicingCountries.Find("BR"));
+        Assert.Null(InvoicingCountries.Find(null));
+    }
+}
+
+public sealed class InvoicingTextsTests
+{
+    private static Dictionary<string, string> Texts(string culture) =>
+        InvoicingTexts.Resources.GetResourceSet(culture == "" ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(culture), true, false)!
+            .Cast<DictionaryEntry>().ToDictionary(e => (string)e.Key, e => (string)e.Value!);
+
+    /// <summary>Un idioma a medias mezclaría dos lenguas en la misma pantalla.</summary>
+    [Fact]
+    public void Every_language_has_the_same_texts()
+    {
+        var spanish = Texts("");
+        var portuguese = Texts("pt");
+        Assert.Equal(spanish.Keys.Order(), portuguese.Keys.Order());
+        Assert.All(portuguese.Values.Concat(spanish.Values), text => Assert.False(string.IsNullOrWhiteSpace(text)));
+    }
+
+    [Fact]
+    public void Problem_speaks_the_language_of_the_reader()
+    {
+        var before = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("pt-BR");
+            Assert.Equal("Escolha onde o cliente mora.", new InvoiceProblem(InvoiceField.Residence, "ResidenceMissing").Message);
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("Elige dónde vive el cliente.", new InvoiceProblem(InvoiceField.Residence, "ResidenceMissing").Message);
+        }
+        finally { CultureInfo.CurrentUICulture = before; }
+    }
+
+    /// <summary>
+    /// Un texto que falta solo se descubriría al abrir esa pantalla.
+    /// </summary>
+    [Fact]
+    public void Every_text_used_by_the_screens_exists()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "AuraStay.sln")))
+            root = Path.GetDirectoryName(root)!;
+
+        var folder = Path.Combine(root, "src", "AuraStay.Web", "Features", "Invoicing");
+        var used = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(f => f.EndsWith(".razor") || f.EndsWith(".cs"))
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "\"((?:Ui|Err)[A-Z][A-Za-z]+)\"").Select(m => m.Groups[1].Value))
+            .Distinct().ToList();
+
+        Assert.True(used.Count > 50);
+        Assert.Empty(used.Except(Texts("").Keys));
+    }
+
+    /// <summary>
+    /// Mientras el RFC no esté completo se ofrecen todos los regímenes; después, solo los que le tocan.
+    /// </summary>
+    [Theory]
+    [InlineData("", 19, true, true)]
+    [InlineData("eku9003173", 19, true, true)]
+    [InlineData("eku9003173c9", 8, true, false)]
+    [InlineData("CUSC850516316", 13, false, true)]
+    public void Regimes_follow_the_tax_id(string taxId, int count, bool company, bool person)
+    {
+        var rules = new MexicoInvoicing();
+        var codes = rules.RegimesFor(rules.KindOf(taxId)).Select(r => r.Code).ToList();
+        Assert.Equal((count, company, person), (codes.Count, codes.Contains("601"), codes.Contains("612")));
+    }
+
+    [Fact]
+    public void Every_regime_has_a_name() =>
+        Assert.All(SatCatalog.Regimes, r => Assert.NotEqual("", r.Name));
+}

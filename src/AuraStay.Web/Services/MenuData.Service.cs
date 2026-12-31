@@ -266,6 +266,22 @@ public class MenuDataService
             }
         ) { Module = ModuleAccess.Restaurant },
 
+        new MainMenuItems(menuTitle: "Facturación"),
+
+        new MainMenuItems(
+            type: "link",
+            title: "Facturas",
+            path: "/invoicing/invoices",
+            icon: "ti ti-file-invoice"
+        ) { Module = ModuleAccess.Payments, Hint = "Por facturar y preparadas" },
+
+        new MainMenuItems(
+            type: "link",
+            title: "Datos de facturación",
+            path: "/invoicing/settings",
+            icon: "ti ti-id-badge-2"
+        ) { Module = ModuleAccess.Properties, Hint = "Negocio, reglas y sello", ShortTitle = "Datos" },
+
         new MainMenuItems(menuTitle: "Configuración"),
 
         new MainMenuItems(

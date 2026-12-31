@@ -130,6 +130,9 @@ public sealed record Booking
     public decimal LongStayPercent { get; init; }
     public decimal TaxRate { get; init; } = 0.16m;
 
+    /// <summary>El impuesto de hospedaje que se suma al precio, en fracción.</summary>
+    public decimal LodgingTaxRate { get; init; }
+
     /// <summary>
     /// Las tarifas noche a noche con las que se cotizó el alta.
     /// </summary>
@@ -193,12 +196,15 @@ public sealed record Booking
 
     public decimal Taxes => Math.Round(TaxableBase * TaxRate, 2);
 
+    /// <summary>Solo sobre el alojamiento ya descontado, nunca sobre los extras.</summary>
+    public decimal LodgingTax => Math.Round((RoomSubtotal - DiscountAmount) * LodgingTaxRate, 2);
+
     /// <summary>
     /// Los pedidos de servicio entregados con cargo a la estancia.
     /// </summary>
     public decimal ServicesTotal { get; init; }
 
-    public decimal Total => TaxableBase + Taxes + ServicesTotal;
+    public decimal Total => TaxableBase + Taxes + LodgingTax + ServicesTotal;
 
     public decimal Paid => Payments.Sum(p => p.Amount);
 

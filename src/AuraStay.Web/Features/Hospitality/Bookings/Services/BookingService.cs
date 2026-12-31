@@ -502,6 +502,7 @@ public sealed class BookingService : IBookingStore
             AddonsAmount = draft.AddonsTotal,
             DiscountAmount = draft.DiscountAmount,
             TaxAmount = draft.Taxes,
+            LodgingTaxAmount = draft.LodgingTax,
             TotalAmount = draft.Total,
 
             PaidAmount = 0m,
@@ -835,7 +836,7 @@ public sealed class BookingService : IBookingStore
 
         var row = await db.Properties.AsNoTracking()
             .Where(p => p.Id == propertyId)
-            .Select(p => new { p.TaxRatePercent, p.LongStayMinNights, p.LongStayPercent, p.DefaultCurrency })
+            .Select(p => new { p.TaxRatePercent, p.LodgingTaxMode, p.LodgingTaxPercent, p.LongStayMinNights, p.LongStayPercent, p.DefaultCurrency })
             .FirstOrDefaultAsync(ct);
 
         return row is null
@@ -844,7 +845,10 @@ public sealed class BookingService : IBookingStore
                 rules,
                 row.TaxRatePercent / 100m,
                 new LongStayPolicy(row.LongStayMinNights, row.LongStayPercent))
-                { Currency = row.DefaultCurrency.Trim() };
+                {
+                    Currency = row.DefaultCurrency.Trim(),
+                    LodgingTaxRate = row.LodgingTaxMode == D.LodgingTaxMode.Added ? row.LodgingTaxPercent / 100m : 0m
+                };
     }
 
     /// <summary>
@@ -870,7 +874,7 @@ public sealed class BookingService : IBookingStore
         if (draft.LongStayPercent != inputs.LongStay.PercentFor(draft.Nights))
             changes |= QuoteChange.LongStay;
 
-        if (draft.TaxRate != inputs.TaxRate)
+        if (draft.TaxRate != inputs.TaxRate || draft.LodgingTaxRate != inputs.LodgingTaxRate)
             changes |= QuoteChange.TaxRate;
 
         if (changes != QuoteChange.None)

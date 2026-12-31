@@ -44,6 +44,15 @@ public sealed record PropertySettings
     /// <summary>Impuesto en por ciento, ej. <c>16.00</c>.</summary>
     public required decimal TaxRatePercent { get; init; }
 
+    public AuraStay.Web.Common.Domain.LodgingTaxMode LodgingTaxMode { get; init; }
+
+    /// <summary>Impuesto de hospedaje en por ciento. 0 si el negocio no lo cobra.</summary>
+    public decimal LodgingTaxPercent { get; init; }
+
+    /// <summary>La parte que se suma al precio, como factor.</summary>
+    public decimal AddedLodgingTaxRate =>
+        LodgingTaxMode == AuraStay.Web.Common.Domain.LodgingTaxMode.Added ? LodgingTaxPercent / 100m : 0m;
+
     /// <summary>Anticipo sugerido en por ciento, ej. <c>30.00</c>.</summary>
     public required decimal DepositPercent { get; init; }
 

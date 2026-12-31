@@ -1,0 +1,148 @@
+# Facturación · notas técnicas
+
+## Estado · 30 de diciembre de 2026
+
+Hechas las reglas de México, los datos fiscales, las reglas del negocio y la comprobación del sello (Datos de facturación), y Facturas con la factura global y las correcciones. Todo en modo de prueba. Falta el proveedor que timbra: **nada se emite todavía**.
+
+## `AuraStay.Invoicing`
+
+Una sola DLL, sin base de datos ni pantallas, con una carpeta por país. `ICountryInvoicing` es el contrato e `InvoicingCountries` la lista de los que están hechos.
+
+**Por qué una DLL y no una por país:** cada cliente tiene su contenedor con la misma versión de AuraStay, y el país es un dato de su propiedad. Con una DLL por país habría que armar una entrega distinta para cada uno. Separarlas solo compensa si un país lo mantiene otro equipo o se actualiza a otro ritmo, y el contrato ya lo permite.
+
+**Un país nuevo** es una clase que implementa el contrato, sus textos y sus pruebas. Mientras no esté en `InvoicingCountries` no se ofrece.
+
+### `InvoiceCharge.Paid`
+
+Es lo que pagó el cliente, con impuestos. El país lo separa en base e impuestos. Así la factura suma siempre lo cobrado: el redondeo cae en el IVA y nunca en el total.
+
+### `InvoiceCustomer.Residence`
+
+Dónde vive, no su nacionalidad. Un argentino que vive en México se factura como cliente de México.
+
+### `InvoiceRates.LodgingTax`
+
+Sale de Propiedad, donde cada negocio elige si lo cobra, si va incluido o si se suma. En los dos últimos casos la factura lo separa con la misma cuenta, porque parte de lo pagado.
+
+### `TaxIdCheck.Doubtful`
+
+El RFC tiene la forma y la fecha correctas y su dígito verificador no cuadra. Hay RFC reales así, de modo que se avisa y no se bloquea: decide el SAT.
+
+### `MexicoInvoicing`
+
+- Hospedaje y restaurante van en un solo CFDI 4.0. El impuesto de hospedaje se calcula solo sobre el hospedaje.
+- **Vive fuera:** RFC `XEXX010101000`, régimen 616, uso S01 y el código postal del negocio. Se guardan su país y su documento.
+- **Persona sin RFC:** `XAXX010101000`, «PUBLICO EN GENERAL».
+- **Empresa:** el nombre va sin «S.A. de C.V.» y en mayúsculas, como lo pide el CFDI 4.0.
+
+### `SealReader`
+
+Comprueba el sello (CSD) en memoria: que los archivos se lean, que la contraseña abra la llave, que la llave sea de ese certificado, que no sea la e.firma, que sea del RFC del negocio y que no esté vencido. La e.firma se distingue porque su certificado no trae sucursal (`OU`).
+
+Solo devuelve RFC, número y vencimiento. `CheckSealAsync` borra los archivos de la memoria al terminar y **nunca se guardan ni el certificado, ni la llave, ni la contraseña**. Por eso, al conectar el proveedor habrá que cargarlos otra vez. Probado con certificados inventados; falta uno real del SAT.
+
+### `CreditNote()`
+
+Reparte lo devuelto entre base e impuestos en la misma proporción que la factura original.
+
+### `SatCatalog`
+
+**Regímenes:** cotejados el 30 de diciembre de 2026. Los nombres son los de la [página del SAT](https://www.cloudb.sat.gob.mx/datos_fiscales/regimen). Esa página enlista 26; el catálogo `c_RegimenFiscal` del CFDI 4.0 (copia pública de phpcfdi) admite 19. No se ofrecen 602, 604, 609, 613, 617, 618 ni 619, porque el SAT rechazaría la factura.
+
+La pantalla ofrece los 19 mientras el RFC no esté completo; después, solo los de persona o los de empresa.
+
+**Usos:** escritos a mano. **Antes de timbrar de verdad** hay que cotejarlos.
+
+## Pantallas y tablas
+
+`Features/Invoicing`, con sección propia en el menú, entre Restaurante y Configuración. Lo pidió el usuario el 30 de diciembre de 2026; antes eran pestañas de Pagos y cortes y de Propiedad.
+
+- `/invoicing/invoices`: `Invoices.razor`, con el permiso de Pagos.
+- `/invoicing/settings`: `InvoicingSettings.razor`, con el de Propiedad.
+
+No hay un permiso propio de Facturación en la matriz.
+
+Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing` e `InvoiceCorrections`.
+
+### «Primero, los datos de tu negocio»
+
+Sale en Facturas mientras falten los datos fiscales, con el dibujo `EmptyArt.Invoicing`: el hotel, su hoja de datos y el sello. Va como `FirstUse` y sin «+», porque el botón lleva a completar datos y no crea nada.
+
+### Reglas del negocio
+
+El usuario no tiene contador y decidió que AuraStay se adapte a cada negocio. Donde caben varias formas de trabajar, es un ajuste y no una regla fija:
+
+- **Eventos privados** (`EventInvoicing`): todo al final, cada pago o no facturarlos aquí. Un evento que ya tiene una factura por pago termina así aunque se cambie el ajuste, para no facturar dos veces.
+- **Factura global** (`InvoicePeriod`): día, semana o mes. Es lo que se propone al abrirla; se puede cambiar en cada una.
+- **Impuestos:** en Propiedad › Alojamiento.
+
+Los cuatro motivos de cancelación no son un ajuste: los fija el SAT.
+
+### `InvoiceService`
+
+- **Qué cuentas salen:** estancias con salida y mesas cobradas en el restaurante, pagadas por completo, de los últimos 90 días y sin factura. Una estancia con saldo o todavía en casa no sale, porque su cuenta puede cambiar. Una mesa con devolución tampoco. Lo cargado a la habitación va en la factura de la estancia.
+- **Eventos:** según el ajuste del negocio, con el impuesto propio del evento.
+- **Una por cuenta:** se prepara con el turno `DbLocks.Invoicing`, uno por propiedad, y un índice único lo garantiza en la base. Repetir la misma operación devuelve la que ya estaba.
+- `PrepareAsync` rehace los cargos con lo que hay en la base; si el total cambió desde que se abrió la pantalla, se niega.
+- La factura guarda sus datos e importes: no cambia aunque después cambien la reserva o el negocio. Un reembolso posterior no la toca: para eso está la nota de crédito.
+- **Permisos:** preparar y descartar, edición de Pagos; los datos fiscales, edición de Propiedad.
+
+### Factura global: `PrepareGlobalAsync()`
+
+Junta las ventas de un periodo a nombre de «PUBLICO EN GENERAL», con un renglón por venta. Se pueden quitar las de quien vaya a pedir la suya. El servidor vuelve a comprobar que cada venta sea del periodo, siga libre y sume lo mismo.
+
+### `InvoiceCorrections`
+
+| Qué pasó | Qué hace | Motivo SAT |
+| --- | --- | --- |
+| Un dato salió mal | Prepara otra con los mismos importes, ligada, y cancela la anterior | 01 |
+| Está repetida | Cancela; la cuenta vuelve a «Por facturar» | 02 |
+| La venta no se hizo | Cancela; la cuenta no vuelve | 03 |
+| Un cliente de la global pidió la suya | Cancela la global, prepara la del cliente y rehace la global sin esa venta | 04 |
+| Se devolvió dinero | Nota de crédito ligada; la factura sigue vigente | — |
+
+- Cada reembolso admite una sola nota. Cuentan los posteriores a la primera factura de la cadena, sin propinas.
+- Con una nota de crédito vigente, la factura no se cancela ni se descarta.
+- Repetir la misma operación devuelve lo que ya se hizo.
+
+### `InvoiceCharges.ForStay()`
+
+El hospedaje y los extras usan las tasas con las que se cobró la reserva; restaurante y servicios, las de hoy, porque su precio ya lleva el IVA y no guardan tasa. El hospedaje es lo que queda del total, así que los cargos siempre suman lo cobrado.
+
+### `CountryFlags`
+
+Son las de la maqueta aprobada, dibujadas en SVG: Windows no pinta las banderas de los emojis.
+
+## Proveedor de timbrado
+
+Decidido por el usuario el 30 de diciembre de 2026: se paga por timbre y cada hotel factura con sus propios sellos (CSD), cargados desde AuraStay. El proveedor está por elegir.
+
+Candidato: Facturama, API Multiemisor. Según su documentación y su página de precios, consultadas ese día:
+
+- Sellos por RFC en `/api-lite/csds`, emisión en `/api-lite/4/cfdis`, factura global, nota de crédito relacionada y cancelación con los cuatro motivos.
+- $1,650 al año por el módulo de API y $0.50 por folio hasta 10,000, IVA incluido; los folios vencen al año.
+- **Riesgo:** la consulta de sellos devuelve la llave y la contraseña. Quien tenga la cuenta de AuraStay con el proveedor tendría los sellos de todos los hoteles. Hay que preguntarles si se puede desactivar.
+- **Sin confirmar:** el complemento de impuestos locales (hospedaje), dólares y la descarga del PDF.
+- Un reintento repite el mismo folio y la misma fecha, para no emitir dos veces.
+
+Sin adoptar nada todavía: no hay cuenta ni código que hable con ellos.
+
+## Textos
+
+`Resources/InvoicingTexts.resx` es el castellano, que también se usa si falta un idioma; `InvoicingTexts.pt.resx` es el portugués. Los nombres de los regímenes son oficiales y no se traducen. `InvoicingTextsTests` falla si a un idioma le falta un texto.
+
+## Por decidir
+
+- **Proveedor de timbrado (PAC).**
+- **Propinas:** no se facturan; quien arme los cargos debe dejarlas fuera.
+- **Antes de timbrar de verdad**, confirmar con el SAT o el proveedor:
+  - Si una factura suelta a «PUBLICO EN GENERAL» necesita los datos de factura global.
+  - El uso G02 de la nota de crédito.
+  - El tratamiento de los anticipos cuando se factura cada pago de un evento.
+  - La aceptación del cliente en las cancelaciones: hoy la pantalla solo lo avisa.
+
+## Pruebas
+
+`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+
+`tests/AuraStay.Tests/Invoicing/MexicoInvoicingTests.cs`. El RFC `EKU9003173C9` es el de pruebas del SAT.

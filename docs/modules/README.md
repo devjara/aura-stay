@@ -29,6 +29,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 | [Cupones promocionales](coupons.md) | `Features/Hospitality/Coupons` | Implementado; ver límites y dependencias del módulo |
 | [Bloqueos manuales](manual-blocks.md) | `Features/Hospitality/ManualBlocks` | Implementado; ver límites y dependencias del módulo |
 | [Pagos, reembolsos y caja](payments.md) | `Features/Hospitality/Payments` | Implementado; ver límites y dependencias del módulo |
+| [Facturación](invoicing.md) | `Features/Invoicing` | En modo de prueba, solo México; nada se emite |
 | [Sincronización iCal](ical-sync.md) | `Features/Hospitality/IcalSync` | Implementado; ver límites y dependencias del módulo |
 | [KPI, reportes y metas](reporting.md) | `Features/Hospitality/Reporting` | Implementado; ver límites y dependencias del módulo |
 | [Insumos, compras y conteos](supplies.md) | `Features/Hospitality/Supplies` | Implementado; ver límites y dependencias del módulo |

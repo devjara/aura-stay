@@ -1806,3 +1806,13 @@ Si se guardara una copia de la hora estándar en cada reserva, las dos se volver
 En `Assert.Equal(new TimeOnly(11, 0), model.EffectiveCheckOutTime);`:
 
 La salida no se pactó, así que sigue siendo la de la casa.
+
+## Impuesto de hospedaje y tasas guardadas · 30 de diciembre de 2026
+
+### `Booking.LodgingTax` y `LodgingTaxAmount`
+
+El impuesto de hospedaje que **se suma** al precio, solo sobre el alojamiento ya descontado. Si el negocio lo lleva incluido o no lo cobra, vale 0. Entra en `Total` y en `TotalAmount`. Un cambio en Propiedad invalida las cotizaciones abiertas, igual que el IVA.
+
+### `BookingMapping.StoredRate()`
+
+La tasa se deduce de los importes guardados en la reserva. Antes se usaba la de hoy: al cambiar el impuesto en Propiedad, el detalle de una reserva vieja enseñaba otro total. `Reconcile` ya no compara el impuesto con la tasa de hoy; sigue avisando si los importes de la fila no suman.

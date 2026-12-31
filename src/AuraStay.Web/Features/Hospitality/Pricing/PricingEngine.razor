@@ -451,6 +451,7 @@
             _houseSettings = EngineSettings.Current with
             {
                 TaxPercent = inputs.TaxRate * 100m,
+                LodgingTaxPercent = inputs.LodgingTaxRate * 100m,
                 DepositPercent = deposit * 100m
             };
             _settings = _houseSettings;
@@ -655,6 +656,8 @@
         }
 
         lines.Add($"Impuestos: {Money.FormatExact(_quote.Taxes)}");
+        if (_quote.LodgingTax > 0m)
+            lines.Add($"Impuesto de hospedaje: {Money.FormatExact(_quote.LodgingTax)}");
         lines.Add("");
         lines.Add($"*Total: {Money.FormatExact(_quote.Total)}*");
         lines.Add($"Anticipo para reservar: {Money.FormatExact(_quote.Deposit)}");

@@ -1,0 +1,19 @@
+@page "/invoicing/invoices"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPayments)]
+
+<PageTitle>@Get("UiInvoices") · AuraStay</PageTitle>
+
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">@Get("UiInvoices")</h1>
+            <span class="text-muted fs-12">@Get("UiInvoicesSubtitle")</span>
+        </div>
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item">@Get("UiBilling")</li>
+            <li class="breadcrumb-item active" aria-current="page">@Get("UiInvoices")</li>
+        </ol>
+    </div>
+</div>
+
+<InvoicesPanel />

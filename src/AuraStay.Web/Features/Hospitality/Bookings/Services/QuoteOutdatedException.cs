@@ -68,4 +68,7 @@ public sealed record QuoteInputs(
     LongStayPolicy LongStay)
 {
     public string Currency { get; init; } = "MXN";
+
+    /// <summary>El impuesto de hospedaje que se suma, en fracción; 0 si no hay o ya va incluido.</summary>
+    public decimal LodgingTaxRate { get; init; }
 }

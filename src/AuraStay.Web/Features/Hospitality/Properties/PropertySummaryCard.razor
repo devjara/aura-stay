@@ -141,6 +141,10 @@
                         <div class="property-live-receipt-discount"><dt>Descuento estancia larga <small>−@Percent(quote.Breakdown.LongStayPercent)</small></dt><dd>−@Money(quote.Breakdown.Discount)</dd></div>
                     }
                     <div><dt>Impuesto <small>+@Percent(Draft.TaxRatePercent) sobre hospedaje neto</small></dt><dd>@Money(quote.Breakdown.Taxes)</dd></div>
+                    @if (quote.Breakdown.LodgingTax > 0)
+                    {
+                        <div><dt>Impuesto de hospedaje <small>+@Percent(Draft.LodgingTaxPercent) sobre hospedaje neto</small></dt><dd>@Money(quote.Breakdown.LodgingTax)</dd></div>
+                    }
                     <div class="property-live-total" aria-live="polite" aria-atomic="true"><dt>Total de la estancia</dt><dd>@Money(quote.Breakdown.Total)</dd></div>
                 </dl>
                 <div class="property-live-payment-track" role="img" aria-label="@($"Anticipo {Percent(Draft.DepositPercent)}: {Money(quote.Deposit)}. Saldo al check-in {Percent(100 - Draft.DepositPercent)}: {Money(quote.Balance)}.")">

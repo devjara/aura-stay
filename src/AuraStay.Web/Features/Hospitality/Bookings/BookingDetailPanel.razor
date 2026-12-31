@@ -270,6 +270,14 @@
                             <span>@Money.FormatExact(booking.Taxes)</span>
                         </li>
 
+                        @if (booking.LodgingTax > 0)
+                        {
+                            <li class="d-flex justify-content-between mb-2">
+                                <span class="text-muted">Impuesto de hospedaje (@((booking.LodgingTaxRate * 100).ToString("0.##"))%)</span>
+                                <span>@Money.FormatExact(booking.LodgingTax)</span>
+                            </li>
+                        }
+
                         @if (booking.ServicesTotal != 0)
                         {
                             <li class="d-flex justify-content-between mb-2"><span>Servicios a la unidad</span><span>@Money.FormatExact(booking.ServicesTotal)</span></li>

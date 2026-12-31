@@ -1,0 +1,112 @@
+using AuraStay.Web.Common.Persistence.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace AuraStay.Web.Common.Persistence.Configurations;
+
+public sealed class PropertyBillingConfiguration : IEntityTypeConfiguration<PropertyBilling>
+{
+    public void Configure(EntityTypeBuilder<PropertyBilling> b)
+    {
+        b.ToTable("PropertyBilling", "core");
+        b.HasKey(x => x.PropertyId);
+        b.Property(x => x.PropertyId).ValueGeneratedNever();
+        b.Property(x => x.Country).HasMaxLength(2).IsFixedLength().IsRequired();
+        b.Property(x => x.TaxId).HasMaxLength(20).IsRequired();
+        b.Property(x => x.LegalName).HasMaxLength(254).IsRequired();
+        b.Property(x => x.Regime).HasMaxLength(10).IsRequired();
+        b.Property(x => x.PostalCode).HasMaxLength(10).IsRequired();
+        b.Property(x => x.Events).HasConversion(EnumMaps.EventInvoicing).HasMaxLength(20).HasDefaultValue(Domain.EventInvoicing.AtEnd).HasSentinel(Domain.EventInvoicing.AtEnd).IsRequired();
+        b.Property(x => x.GlobalPeriod).HasConversion(EnumMaps.InvoicePeriod).HasMaxLength(10).HasDefaultValue(Domain.InvoicePeriod.Month).HasSentinel(Domain.InvoicePeriod.Month).IsRequired();
+        b.Property(x => x.SealTaxId).HasMaxLength(20);
+        b.Property(x => x.SealSerial).HasMaxLength(64);
+        b.Property(x => x.SealExpiresAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.SealCheckedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.SealCheckedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
+{
+    public void Configure(EntityTypeBuilder<Invoice> b)
+    {
+        b.ToTable("Invoices", "core", t =>
+        {
+            t.HasCheckConstraint("CK_Invoices_Owner", "([Type] = 'invoice' AND (CASE WHEN [BookingId] IS NULL THEN 0 ELSE 1 END) + (CASE WHEN [TableCheckId] IS NULL THEN 0 ELSE 1 END) + (CASE WHEN [InquiryId] IS NULL THEN 0 ELSE 1 END) = 1 AND ([PaymentId] IS NULL OR [InquiryId] IS NOT NULL)) OR ([Type] = 'global' AND [BookingId] IS NULL AND [TableCheckId] IS NULL AND [InquiryId] IS NULL AND [PaymentId] IS NULL AND [Period] IS NOT NULL AND [PeriodFrom] IS NOT NULL AND [PeriodTo] >= [PeriodFrom]) OR ([Type] = 'credit_note' AND [BookingId] IS NULL AND [TableCheckId] IS NULL AND [InquiryId] IS NULL AND [PaymentId] IS NOT NULL AND [OriginalInvoiceId] IS NOT NULL)");
+            t.HasCheckConstraint("CK_Invoices_Amounts", "[TotalAmount] > 0 AND [NetAmount] >= 0 AND [VatAmount] >= 0 AND [LodgingTaxAmount] >= 0 AND [TotalAmount] = [NetAmount] + [VatAmount] + [LodgingTaxAmount]");
+        });
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Status).HasConversion(EnumMaps.InvoiceStatus).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Type).HasConversion(EnumMaps.InvoiceType).HasMaxLength(20).HasDefaultValue(Domain.InvoiceType.Invoice).HasSentinel(Domain.InvoiceType.Invoice).IsRequired();
+        b.Property(x => x.Period).HasConversion(EnumMaps.InvoicePeriod).HasMaxLength(10);
+        b.Property(x => x.CancelReason).HasConversion(EnumMaps.InvoiceCancelReason).HasMaxLength(20);
+        b.Property(x => x.CancelledAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.AccountName).HasMaxLength(200).IsRequired();
+        b.Property(x => x.AccountLabel).HasMaxLength(300).IsRequired();
+        b.Property(x => x.Country).HasMaxLength(2).IsFixedLength().IsRequired();
+        b.Property(x => x.DocumentName).HasMaxLength(60).IsRequired();
+        b.Property(x => x.IssuerTaxId).HasMaxLength(20).IsRequired();
+        b.Property(x => x.IssuerName).HasMaxLength(254).IsRequired();
+        b.Property(x => x.IssuerRegime).HasMaxLength(10).IsRequired();
+        b.Property(x => x.IssuerPostalCode).HasMaxLength(10).IsRequired();
+        b.Property(x => x.CustomerKind).HasConversion(EnumMaps.InvoicePartyKind).HasMaxLength(10).IsRequired();
+        b.Property(x => x.CustomerTaxId).HasMaxLength(20).IsRequired();
+        b.Property(x => x.CustomerName).HasMaxLength(254).IsRequired();
+        b.Property(x => x.CustomerRegime).HasMaxLength(10).IsRequired();
+        b.Property(x => x.CustomerUse).HasMaxLength(10).IsRequired();
+        b.Property(x => x.CustomerPostalCode).HasMaxLength(10).IsRequired();
+        b.Property(x => x.ForeignCountry).HasMaxLength(2).IsFixedLength();
+        b.Property(x => x.ForeignTaxId).HasMaxLength(40);
+        b.Property(x => x.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+        b.Property(x => x.NetAmount).HasPrecision(12, 2);
+        b.Property(x => x.VatAmount).HasPrecision(12, 2);
+        b.Property(x => x.LodgingTaxAmount).HasPrecision(12, 2);
+        b.Property(x => x.TotalAmount).HasPrecision(12, 2);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.DiscardedAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
+        b.HasIndex(x => x.BookingId).IsUnique().HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => x.TableCheckId).IsUnique().HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => x.PaymentId).IsUnique().HasFilter("[PaymentId] IS NOT NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => x.InquiryId).IsUnique().HasFilter("[InquiryId] IS NOT NULL AND [PaymentId] IS NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => x.OriginalInvoiceId);
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Booking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<TableCheck>().WithMany().HasForeignKey(x => x.TableCheckId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PrivateEventInquiry>().WithMany().HasForeignKey(x => x.InquiryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Invoice>().WithMany().HasForeignKey(x => x.OriginalInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.CancelledByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.DiscardedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class InvoiceLineConfiguration : IEntityTypeConfiguration<InvoiceLineRow>
+{
+    public void Configure(EntityTypeBuilder<InvoiceLineRow> b)
+    {
+        b.ToTable("InvoiceLines", "core");
+        b.HasKey(x => new { x.InvoiceId, x.Position });
+        b.Property(x => x.Position).ValueGeneratedNever();
+        b.Property(x => x.Kind).HasConversion(EnumMaps.InvoiceChargeKind).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+        b.Property(x => x.NetAmount).HasPrecision(12, 2);
+        b.Property(x => x.VatAmount).HasPrecision(12, 2);
+        b.Property(x => x.LodgingTaxAmount).HasPrecision(12, 2);
+        b.Property(x => x.AccountName).HasMaxLength(200);
+        b.Property(x => x.AccountLabel).HasMaxLength(300);
+        b.HasOne<Booking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<TableCheck>().WithMany().HasForeignKey(x => x.TableCheckId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PrivateEventInquiry>().WithMany().HasForeignKey(x => x.InquiryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Invoice).WithMany(x => x.Lines).HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

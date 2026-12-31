@@ -528,3 +528,56 @@ public enum PriceIdeaKind
     Market,
     Fair
 }
+
+/// <summary>Cómo cobra el negocio el impuesto de hospedaje, si lo hay.</summary>
+public enum LodgingTaxMode
+{
+    None,
+
+    /// <summary>Ya va dentro del precio: solo se separa en la factura.</summary>
+    Included,
+
+    /// <summary>Se suma al precio del hospedaje.</summary>
+    Added
+}
+
+/// <summary>En qué va una factura. Mientras no haya proveedor, ninguna sale de AuraStay.</summary>
+public enum InvoiceStatus
+{
+    /// <summary>De prueba: guardada y sin mandar a nadie.</summary>
+    Prepared,
+
+    /// <summary>La cuenta vuelve a poder facturarse.</summary>
+    Discarded,
+
+    /// <summary>Con un motivo oficial, como se haría una vez emitida.</summary>
+    Cancelled
+}
+
+public enum InvoiceType
+{
+    /// <summary>De una sola cuenta.</summary>
+    Invoice,
+
+    /// <summary>Junta las ventas que nadie pidió facturar.</summary>
+    Global,
+
+    /// <summary>Resta de otra factura lo que se devolvió.</summary>
+    CreditNote
+}
+
+/// <summary>Cómo factura el negocio sus eventos privados.</summary>
+public enum EventInvoicing
+{
+    /// <summary>Una sola factura, cuando ya pasó y está pagado.</summary>
+    AtEnd,
+
+    /// <summary>Una por cada pago recibido.</summary>
+    PerPayment,
+
+    /// <summary>No se facturan desde AuraStay.</summary>
+    Never
+}
+
+/// <summary>Cada cuánto se junta la factura global.</summary>
+public enum InvoicePeriod { Day, Week, Month }

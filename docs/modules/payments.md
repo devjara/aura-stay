@@ -50,6 +50,8 @@ La misma implementación corre en ambos ambientes. Usar identificadores y cuenta
 
 La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Tests.csproj --no-restore` después de restaurar dependencias. Las pruebas SQL usan una base temporal y requieren SQL Server; no usan la base de UAT. El último resultado registrado es **1543 aprobadas, 0 fallos y 0 omitidas** (6 de diciembre de 2026, código de v0.1.0).
 
+Las facturas tienen su propia sección: [Facturación](invoicing.md).
+
 ## Referencias de implementación
 
 - Slice: [src/AuraStay.Web/Features/Hospitality/Payments](../../src/AuraStay.Web/Features/Hospitality/Payments)
