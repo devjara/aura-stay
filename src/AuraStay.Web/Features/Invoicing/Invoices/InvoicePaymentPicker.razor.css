@@ -10,6 +10,3 @@
 .invoice-paid strong { display: block; font-weight: 600; }
 .invoice-paid small { display: block; margin-top: .15rem; font-size: 13px; color: var(--text-muted); }
 .invoice-paid__kinds { display: flex; gap: .5rem; }
-.invoice-paid__kinds button { min-height: 44px; padding: .5rem 1rem; border: 1.5px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); color: var(--default-text-color); font-weight: 500; }
-.invoice-paid__kinds button[aria-pressed="true"] { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, var(--custom-white)); font-weight: 600; }
-.invoice-paid__kinds button:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; }

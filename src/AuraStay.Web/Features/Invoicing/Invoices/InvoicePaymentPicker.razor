@@ -18,7 +18,7 @@
             <span class="invoice-paid__kinds">
                 @foreach (var (kind, label) in Kinds)
                 {
-                    <button type="button" @key="kind" aria-pressed="@(Card == kind ? "true" : "false")" @onclick="() => CardChanged.InvokeAsync(kind)">@label</button>
+                    <button type="button" class="category-pill" @key="kind" aria-pressed="@(Card == kind ? "true" : "false")" @onclick="() => CardChanged.InvokeAsync(kind)">@label</button>
                 }
             </span>
         </div>

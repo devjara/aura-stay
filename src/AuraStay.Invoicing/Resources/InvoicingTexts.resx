@@ -12,7 +12,9 @@
   <data name="NameHasSuffix" xml:space="preserve"><value>Quita «S.A. de C.V.» o similar: el SAT pide el nombre sin el tipo de sociedad.</value></data>
   <data name="ForeignIdMissing" xml:space="preserve"><value>Escribe su pasaporte o su identificación fiscal.</value></data>
   <data name="RfcMissing" xml:space="preserve"><value>Escribe el RFC.</value></data>
-  <data name="RfcInvalid" xml:space="preserve"><value>Este RFC no es válido. Revisa que no falte ni sobre un carácter.</value></data>
+  <data name="RfcInvalidCompany" xml:space="preserve"><value>El RFC de una empresa lleva 12 caracteres: 3 letras, 6 números de la fecha (año, mes y día) y 3 de homoclave.</value></data>
+  <data name="RfcInvalidPerson" xml:space="preserve"><value>El RFC de una persona lleva 13 caracteres: 4 letras, 6 números de la fecha (año, mes y día) y 3 de homoclave.</value></data>
+  <data name="RfcGeneric" xml:space="preserve"><value>Ese es un RFC genérico. Si el cliente no da el suyo, elige «Persona» y deja el campo vacío.</value></data>
   <data name="RfcDoubtful" xml:space="preserve"><value>El último carácter del RFC no cuadra. Confírmalo con el cliente antes de emitir.</value></data>
   <data name="RfcIsCompany" xml:space="preserve"><value>Este RFC es de una empresa. Elige «Empresa».</value></data>
   <data name="RfcIsPerson" xml:space="preserve"><value>Este RFC es de una persona. Elige «Persona».</value></data>
@@ -56,7 +58,13 @@
   <data name="UiPreparedOne" xml:space="preserve"><value>Preparada</value></data>
   <data name="UiDiscarded" xml:space="preserve"><value>Descartada</value></data>
   <data name="UiAll" xml:space="preserve"><value>Todas</value></data>
-  <data name="UiWindow" xml:space="preserve"><value>Últimos {0} días</value></data>
+  <data name="UiClear" xml:space="preserve"><value>Limpiar</value></data>
+  <data name="UiFrom" xml:space="preserve"><value>Desde</value></data>
+  <data name="UiTo" xml:space="preserve"><value>Hasta</value></data>
+  <data name="UiDatesLimit" xml:space="preserve"><value>Se consultan hasta {0} días, contando hoy.</value></data>
+  <data name="UiRangeNone" xml:space="preserve"><value>No hay cuentas ni facturas en estas fechas</value></data>
+  <data name="UiRangeNoneText" xml:space="preserve"><value>Elige otras fechas para buscar más atrás.</value></data>
+  <data name="UiRangeAll" xml:space="preserve"><value>Ver los {0} días</value></data>
   <data name="UiToInvoiceCaption" xml:space="preserve"><value>Cuentas cerradas y pagadas</value></data>
   <data name="UiPreparedCaption_MX" xml:space="preserve"><value>De prueba, sin mandar al SAT</value></data>
   <data name="UiSearch" xml:space="preserve"><value>Cliente, reserva o cuenta</value></data>
@@ -81,7 +89,13 @@
   <data name="UiNoMatchText" xml:space="preserve"><value>Prueba con otro nombre o quita el filtro.</value></data>
   <data name="UiPaging" xml:space="preserve"><value>Paginación de facturas</value></data>
   <data name="UiLoading" xml:space="preserve"><value>Cargando facturas…</value></data>
-  <data name="UiBack" xml:space="preserve"><value>Volver a Facturas</value></data>
+  <data name="UiBackToInvoice" xml:space="preserve"><value>Volver a la factura</value></data>
+  <data name="UiPrevious" xml:space="preserve"><value>Anterior</value></data>
+  <data name="UiNext" xml:space="preserve"><value>Siguiente</value></data>
+  <data name="UiClose" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="UiPosition" xml:space="preserve"><value>{0} de {1}</value></data>
+  <data name="UiNextPending" xml:space="preserve"><value>Siguiente por facturar: {0}</value></data>
+  <data name="UiHistory" xml:space="preserve"><value>Historial</value></data>
   <data name="UiInvoiceAccount" xml:space="preserve"><value>Facturar esta cuenta</value></data>
   <data name="UiWhereLives" xml:space="preserve"><value>¿Dónde vive el cliente?</value></data>
   <data name="UiOtherCountry" xml:space="preserve"><value>Otro país</value></data>
@@ -169,6 +183,8 @@
   <data name="UiSalesMany" xml:space="preserve"><value>{0} ventas</value></data>
   <data name="UiGlobalNone" xml:space="preserve"><value>No hay ventas por facturar en este periodo</value></data>
   <data name="UiGlobalNoneText" xml:space="preserve"><value>Busca otro periodo o cambia entre día, semana y mes.</value></data>
+  <data name="UiGlobalLatest" xml:space="preserve"><value>Ir a la venta más reciente: {0}</value></data>
+  <data name="UiGlobalJump" xml:space="preserve"><value>Ir a una fecha</value></data>
   <data name="UiGlobalPrepare" xml:space="preserve"><value>Preparar factura global de prueba</value></data>
   <data name="UiGlobalPick" xml:space="preserve"><value>Elige al menos una venta.</value></data>
   <data name="UiAllSales" xml:space="preserve"><value>Marcar todas</value></data>
@@ -259,6 +275,9 @@
   <data name="ErrRefund" xml:space="preserve"><value>Ese reembolso ya tiene nota de crédito o ya no existe.</value></data>
   <data name="ErrRefundTooBig" xml:space="preserve"><value>El reembolso es mayor que lo que queda de la factura.</value></data>
   <data name="SealFileInvalid" xml:space="preserve"><value>El archivo .cer no es un certificado del SAT.</value></data>
+  <data name="SealNotCertificate" xml:space="preserve"><value>Ese archivo no es un certificado. Elige el que termina en .cer.</value></data>
+  <data name="SealNotKey" xml:space="preserve"><value>Ese archivo no es una llave. Elige el que termina en .key.</value></data>
+  <data name="SealKeyInvalid" xml:space="preserve"><value>El archivo .key no es una llave privada del SAT.</value></data>
   <data name="SealIsSignature" xml:space="preserve"><value>Esa es la e.firma. Hace falta el sello digital (CSD).</value></data>
   <data name="SealOtherTaxId" xml:space="preserve"><value>El sello es de otro RFC.</value></data>
   <data name="SealExpired" xml:space="preserve"><value>El sello está vencido o todavía no empieza a valer.</value></data>

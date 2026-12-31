@@ -8,6 +8,8 @@ internal sealed class MexicoTaxIds : ITaxIdRules
 {
     public string Name => "RFC";
 
+    public FieldTyping Typing { get; } = new("[A-ZÑ&0-9]", Rfc.Prefix, Rfc.PersonLength);
+
     public TaxIdCheck Check(string? taxId) => Rfc.Parse(taxId) switch
     {
         null => TaxIdCheck.Invalid,

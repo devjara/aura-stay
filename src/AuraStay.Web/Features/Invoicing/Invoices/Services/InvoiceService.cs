@@ -130,7 +130,7 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
     internal static Task<E.Invoice?> FindAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         db.Invoices.AsNoTracking().Include(i => i.Lines).FirstOrDefaultAsync(i => i.Id == id, ct);
 
-    private static DateTime Since => DateTime.UtcNow.AddDays(-InvoiceBoard.Days);
+    private static DateTime Since => InvoiceBoard.LoadedFrom(DateOnly.FromDateTime(DateTime.UtcNow)).ToDateTime(TimeOnly.MinValue);
 
     private static void CheckCurrency(BillingProfile billing, InvoiceAccount account)
     {

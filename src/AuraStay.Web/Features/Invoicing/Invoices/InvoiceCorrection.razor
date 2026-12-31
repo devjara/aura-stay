@@ -11,12 +11,12 @@
 else
 {
     <div class="correction">
-        <section class="card custom-card" aria-labelledby="correction-title">
+        <section aria-labelledby="correction-title">
             <div class="correction-from">
-                <div><strong>@Invoice.Document.Recipient.Name</strong><span>@Invoice.AccountLabel</span></div>
+                <strong>@Invoice.Document.Recipient.Name</strong>
                 <strong class="correction-total">@Money.FormatExact(Invoice.Document.Total, Invoice.Currency)</strong>
             </div>
-            <h2 id="correction-title">@Get("UiCorrectTitle")</h2>
+            <h3 id="correction-title">@Get("UiCorrectTitle")</h3>
             <div class="correction-options">
                 @foreach (var option in Options)
                 {
@@ -48,14 +48,14 @@ else
             }
         </section>
 
-        <aside class="card custom-card" aria-labelledby="correction-next">
-            <h2 id="correction-next">@Get("UiCorrectNext")</h2>
+        <section class="correction-next" aria-labelledby="correction-next">
+            <h3 id="correction-next">@Get("UiCorrectNext")</h3>
             <ol>@foreach (var step in Steps) { <li @key="step">@step</li> }</ol>
-            @if (_choice != Choice.Refund) { <p class="correction-note">@Rules.Text("UiMayWait")</p> }
+            @if (_choice != Choice.Refund) { <p class="alert alert-light border py-2 fs-12 mb-0">@Rules.Text("UiMayWait")</p> }
             <div class="correction-code"><span>@Rules.Text("UiCorrectSat")</span><strong>@Code</strong></div>
             @if (_error is not null) { <div class="alert alert-danger mb-0" role="alert">@_error</div> }
             <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="GoAsync">@(_busy ? Get("UiWorking") : Go)</button>
-        </aside>
+        </section>
     </div>
 }
 

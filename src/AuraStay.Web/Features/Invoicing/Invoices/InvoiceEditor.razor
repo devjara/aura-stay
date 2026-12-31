@@ -1,20 +1,19 @@
 @inject ILogger<InvoiceEditor> Log
 
 <div class="invoice-editor">
-    <section class="card custom-card" aria-labelledby="invoice-editor-title">
-        <span class="invoice-editor__from">@Account.Label · @Account.Name</span>
-        <h2 id="invoice-editor-title">@(Title ?? Get("UiInvoiceAccount"))</h2>
+    <section aria-label="@(Title ?? Get("UiInvoiceAccount"))">
+        @if (Title is not null) { <h3>@Title</h3> }
 
         <fieldset disabled="@_busy">
             <legend>@Get("UiWhereLives")</legend>
-            <div class="invoice-choices">
+            <div class="category-pills__row">
                 @foreach (var iso in CountryFlags.Featured)
                 {
-                    <button type="button" class="invoice-choice" @key="iso" aria-pressed="@Pressed(_country == iso)" @onclick="() => PickCountry(iso)">
+                    <button type="button" class="category-pill d-inline-flex align-items-center gap-2" @key="iso" aria-pressed="@Pressed(_country == iso)" @onclick="() => PickCountry(iso)">
                         <CountryFlag Country="@iso" />@HotelCountries.NameOf(iso)
                     </button>
                 }
-                <button type="button" class="invoice-choice" aria-pressed="@Pressed(IsOther)" @onclick="@(() => PickCountry(""))"><CountryFlag Country="@null" />@Get("UiOtherCountry")</button>
+                <button type="button" class="category-pill d-inline-flex align-items-center gap-2" aria-pressed="@Pressed(IsOther)" @onclick="@(() => PickCountry(""))"><CountryFlag Country="@null" />@Get("UiOtherCountry")</button>
             </div>
             @if (IsOther)
             {
@@ -31,25 +30,23 @@
 
         <fieldset disabled="@_busy">
             <legend>@Get("UiWhoFor")</legend>
-            <div class="invoice-choices">
-                <button type="button" class="invoice-choice" aria-pressed="@Pressed(_kind == PartyKind.Person)" @onclick="() => PickKind(PartyKind.Person)">@Get("UiPerson")</button>
-                <button type="button" class="invoice-choice" aria-pressed="@Pressed(_kind == PartyKind.Company)" @onclick="() => PickKind(PartyKind.Company)">@Get("UiCompany")</button>
+            <div class="category-pills__row">
+                <button type="button" class="category-pill d-inline-flex align-items-center gap-2" aria-pressed="@Pressed(_kind == PartyKind.Person)" @onclick="() => PickKind(PartyKind.Person)">@Get("UiPerson")</button>
+                <button type="button" class="category-pill d-inline-flex align-items-center gap-2" aria-pressed="@Pressed(_kind == PartyKind.Company)" @onclick="() => PickKind(PartyKind.Company)">@Get("UiCompany")</button>
             </div>
 
             <div class="row g-3 mt-1">
-                <div class="col-md-6">
+                <div class="col-sm-6">
                     <label class="form-label" for="invoice-tax-id">@TaxIdLabel</label>
-                    <input id="invoice-tax-id" class="text-uppercase @Css(InvoiceField.TaxId, _taxId)" maxlength="40" autocomplete="off" value="@_taxId"
-                           @oninput="e => _taxId = Text(e)" @onblur="LeaveTaxId" />
+                    <FiscalInput id="invoice-tax-id" class="@Css(InvoiceField.TaxId, _taxId)" Typing="@(IsAbroad ? FieldTyping.ForeignId : Rules.TaxIds.Typing)" @bind-Value="_taxId" @onblur="LeaveTaxId" />
                     <FieldProblem State="_state" Field="@nameof(InvoiceField.TaxId)" Problem="@Problem(InvoiceField.TaxId)" />
                     @if (Warning is { } warning) { <span class="invoice-warning" role="status">@warning</span> }
                 </div>
                 @if (!IsPublic)
                 {
-                    <div class="col-md-6">
+                    <div class="col-sm-6">
                         <label class="form-label" for="invoice-name">@Get("UiName")</label>
-                        <input id="invoice-name" class="@Css(InvoiceField.Name, _name)" maxlength="254" autocomplete="off" value="@_name"
-                               @oninput="e => _name = Text(e)" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
+                        <input id="invoice-name" class="@Css(InvoiceField.Name, _name)" maxlength="254" autocomplete="off" @bind="_name" @bind:event="oninput" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.Name)" Problem="@Problem(InvoiceField.Name)" />
                     </div>
                 }
@@ -57,7 +54,7 @@
                 {
                     @if (Rules.Catalog.RegimesFor(_kind) is { Count: > 0 } regimes)
                     {
-                    <div class="col-md-6">
+                    <div class="col-sm-6">
                         <label class="form-label" for="invoice-regime">@Get("UiRegime")</label>
                         <select id="invoice-regime" class="@Css(InvoiceField.Regime, _regime, "form-select")" value="@_regime" @onchange="PickRegime"
                                 @onblur="@(() => _state.Touch(nameof(InvoiceField.Regime)))">
@@ -69,16 +66,16 @@
                     }
                     @if (Rules.Catalog.PostalCodeLength > 0)
                     {
-                    <div class="col-md-3">
+                    <div class="col-sm-6">
                         <label class="form-label" for="invoice-postal-code">@Get("UiPostalCode")</label>
-                        <input id="invoice-postal-code" class="@Css(InvoiceField.PostalCode, _postalCode)" maxlength="@Rules.Catalog.PostalCodeLength" inputmode="numeric" autocomplete="off" value="@_postalCode"
-                               @oninput="e => _postalCode = Text(e)" @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
+                        <FiscalInput id="invoice-postal-code" class="@Css(InvoiceField.PostalCode, _postalCode)" Typing="FieldTyping.Digits(Rules.Catalog.PostalCodeLength)" inputmode="numeric" @bind-Value="_postalCode"
+                               @onblur="@(() => _state.Touch(nameof(InvoiceField.PostalCode)))" />
                         <FieldProblem State="_state" Field="@nameof(InvoiceField.PostalCode)" Problem="@Problem(InvoiceField.PostalCode)" />
                     </div>
                     }
                     @if (Rules.Catalog.UsesFor(_regime) is { Count: > 0 } uses && _regime.Length > 0)
                     {
-                        <div class="col-md-3">
+                        <div class="col-sm-6">
                             <label class="form-label" for="invoice-use">@Get("UiUse")</label>
                             <select id="invoice-use" class="form-select" value="@_use" @onchange="e => _use = Text(e)">
                                 @foreach (var option in uses) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
@@ -97,10 +94,10 @@
                 <div class="row g-3">
                     @foreach (var (field, index) in asking.Fields.Where(f => f.Value is null).Select((f, i) => (f, i)))
                     {
-                        <div class="col-md-6" @key="field.Label">
+                        <div class="col-sm-6" @key="field.Label">
                             <label class="form-label" for="@($"invoice-extra-{index}")">@field.Label</label>
                             <input id="@($"invoice-extra-{index}")" class="@_state.Css(field.Label, MissingOf(field.Label), MissingOf(field.Label) is null)" maxlength="@InvoiceAddendas.MaxValue" autocomplete="off"
-                                   value="@_extras.GetValueOrDefault(field.Label)" @oninput="e => _extras[field.Label] = Text(e)" @onblur="() => _state.Touch(field.Label)" />
+                                   @bind:get="@(_extras.GetValueOrDefault(field.Label))" @bind:set="@(value => _extras[field.Label] = value ?? "")" @bind:event="oninput" @onblur="() => _state.Touch(field.Label)" />
                             <FieldProblem State="_state" Field="@field.Label" Problem="@MissingOf(field.Label)" />
                         </div>
                     }
@@ -113,7 +110,7 @@
         @if (Account.Receipts.Select(r => r.Means).Distinct().Count() > 1) { <p class="invoice-hint">@Rules.Text("UiPaymentNote")</p> }
     </section>
 
-    <aside aria-label="@Get("UiPreviewTitle")">
+    <div class="invoice-editor__preview" role="group" aria-label="@Get("UiPreviewTitle")">
         @if (Plan.Documents is { Count: > 0 } documents)
         {
             @if (documents.Count > 1) { <p class="invoice-hint">@Get("UiDocumentsMany", documents.Count)</p> }
@@ -121,7 +118,7 @@
             {
                 <InvoiceDocumentCard Document="document" Country="@Billing.Country" Currency="@Account.Currency" Extras="Extras" />
             }
-            @if (MissingExtras is { Length: > 0 } missing) { <p class="invoice-missing" role="status">@Get("UiExtrasMissing", missing)</p> }
+            @if (MissingExtras is { Length: > 0 } missing) { <p class="alert alert-warning py-2 fs-12" role="status">@Get("UiExtrasMissing", missing)</p> }
         }
         else
         {
@@ -133,7 +130,7 @@
         }
         @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
         <button type="button" class="btn btn-primary invoice-prepare" disabled="@(_busy || !CanPrepare)" @onclick="PrepareAsync">@(_busy ? Get("UiPreparing") : ActionLabel ?? Get("UiPrepare"))</button>
-    </aside>
+    </div>
 </div>
 
 @code {

@@ -49,8 +49,10 @@ internal sealed record MexicoRecipient(InvoiceRecipient? Recipient, IReadOnlyLis
 
         if (Rfc.Clean(customer.TaxId).Length == 0)
             problems.Add(new(InvoiceField.TaxId, "RfcMissing"));
-        else if (rfc is null or { IsGeneric: true })
-            problems.Add(new(InvoiceField.TaxId, "RfcInvalid"));
+        else if (rfc is null)
+            problems.Add(new(InvoiceField.TaxId, customer.Kind == PartyKind.Company ? "RfcInvalidCompany" : "RfcInvalidPerson"));
+        else if (rfc.IsGeneric)
+            problems.Add(new(InvoiceField.TaxId, "RfcGeneric"));
         else if (rfc.Kind != customer.Kind)
             problems.Add(new(InvoiceField.TaxId, rfc.Kind == PartyKind.Company ? "RfcIsCompany" : "RfcIsPerson"));
         else if (!rfc.HasMatchingDigit)

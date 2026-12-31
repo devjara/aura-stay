@@ -1,0 +1,47 @@
+<div class="invoice-side__shade" @onclick="OnClose"></div>
+<aside @ref="_element" class="card custom-card invoice-side" role="dialog" tabindex="-1" aria-label="@Title" @onkeydown="PressAsync">
+    <div class="invoice-side__bar">
+        @if (Count > 1)
+        {
+            <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiPrevious")" disabled="@(Position <= 1)" @onclick="() => OnMove.InvokeAsync(-1)"><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiNext")" disabled="@(Position == 0 || Position >= Count)" @onclick="() => OnMove.InvokeAsync(1)"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+            @if (Position > 0) { <span aria-live="polite">@Get("UiPosition", Position, Count)</span> }
+        }
+        <button type="button" class="btn btn-light btn-icon invoice-side__close" aria-label="@Get("UiClose")" @onclick="OnClose"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </div>
+    <div class="invoice-side__body">
+        <header>
+            <div><h2>@Title</h2>@if (Subtitle is not null) { <span>@Subtitle</span> }</div>
+            @Status
+        </header>
+        @ChildContent
+    </div>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? Status { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Qué lugar ocupa en la lista, desde uno. Cero si el filtro la dejó fuera.</summary>
+    [Parameter] public int Position { get; set; }
+
+    /// <summary>Entre cuántas se puede pasar.</summary>
+    [Parameter] public int Count { get; set; }
+
+    [Parameter] public EventCallback<int> OnMove { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference _element;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await _element.FocusAsync(preventScroll: true); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    private Task PressAsync(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

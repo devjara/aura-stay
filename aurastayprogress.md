@@ -12205,4 +12205,8 @@ El usuario aprobó la maqueta del segundo paso, ya en una sola pestaña, con dos
 
 **Falta ver en el navegador:** transferencia, débito, Mercado Pago, un cliente con RFC y una corrección completa. La pantalla Facturación del servicio DEV puede fallar hasta que se despliegue el PR #76, porque usa la misma base.
 
+**Observaciones del usuario, el mismo día (sin commit):** el RFC y el código postal ya no dejan escribir lo que no toca, y los archivos del sello se revisan al elegirlos. Suite completa: 3081 pruebas correctas. En el navegador faltan probar la llave buena y el sello completo.
+
+**Panel de facturas, aprobado y programado el mismo día:** Facturar, Ver, Corregir y la factura global se abren a la derecha de la lista, con flechas y «Siguiente por facturar». Probado en el navegador en escritorio; el tamaño celular, solo con una copia estática del panel. La lista abre en 30 días y se consulta por fechas, hasta 120, desde la misma barra de filtros que Reservas; badges, avisos, pestañas y acciones son los compartidos; la factura global tiene un calendario aparte y dibujo propio cuando no hay ventas. Corregido: al escribir rápido se perdían letras en Facturar, Datos y Empresas. El mismo patrón (`value` con `@oninput`) sigue en otros módulos, como Eventos y Propiedad.
+
 **Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar; después la pestaña única y el enlace del cliente.

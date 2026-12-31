@@ -4,6 +4,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using AuraStay.Invoicing;
 using AuraStay.Invoicing.Countries.Mexico;
+using AuraStay.Invoicing.Models;
 using Xunit;
 
 namespace AuraStay.Tests.Invoicing;
@@ -44,6 +45,39 @@ public sealed class SealTests
 
         Assert.Equal((null, problem), (check.Facts, check.Problem));
         Assert.NotEqual(problem, InvoicingTexts.Get(problem));
+    }
+
+    /// <summary>Un archivo que no es el que toca se rechaza al elegirlo, aunque le hayan cambiado la terminación.</summary>
+    [Theory]
+    [InlineData(SealFile.Certificate, "sello.cer", "certificate", null)]
+    [InlineData(SealFile.Certificate, "SELLO.CER", "certificate", null)]
+    [InlineData(SealFile.Certificate, "foto.png", "certificate", "SealNotCertificate")]
+    [InlineData(SealFile.Certificate, "foto.cer", "other", "SealFileInvalid")]
+    [InlineData(SealFile.Certificate, "llave.cer", "key", "SealFileInvalid")]
+    [InlineData(SealFile.PrivateKey, "sello.key", "key", null)]
+    [InlineData(SealFile.PrivateKey, "sello.cer", "key", "SealNotKey")]
+    [InlineData(SealFile.PrivateKey, "foto.key", "other", "SealKeyInvalid")]
+    [InlineData(SealFile.PrivateKey, "sello.key", "certificate", "SealKeyInvalid")]
+    public void A_wrong_file_is_refused_when_picked(SealFile file, string name, string what, string? problem)
+    {
+        var (certificate, key, _) = TestSeal.Create(TaxId);
+        var content = what switch { "certificate" => certificate, "key" => key, _ => [0x89, 0x50, 0x4E, 0x47] };
+
+        Assert.Equal(problem, new MexicoInvoicing().Seal!.ProblemOf(file, name, content, TaxId, Now));
+        if (problem is not null) Assert.NotEqual(problem, InvoicingTexts.Get(problem));
+    }
+
+    /// <summary>El de otro negocio, la e.firma y el vencido se saben sin contraseña.</summary>
+    [Fact]
+    public void A_certificate_that_will_not_work_is_refused_when_picked()
+    {
+        var rules = new MexicoInvoicing().Seal!;
+        var (certificate, _, _) = TestSeal.Create(TaxId);
+        var (signature, _, _) = TestSeal.Create(TaxId, branch: false);
+
+        Assert.Equal("SealOtherTaxId", rules.ProblemOf(SealFile.Certificate, "a.cer", certificate, "URE180429TM6", Now));
+        Assert.Equal("SealIsSignature", rules.ProblemOf(SealFile.Certificate, "a.cer", signature, TaxId, Now));
+        Assert.Equal("SealExpired", rules.ProblemOf(SealFile.Certificate, "a.cer", certificate, TaxId, Now.AddYears(5)));
     }
 }
 

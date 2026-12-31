@@ -1,0 +1,14 @@
+<span class="badge @Look.Css"><i class="@Look.Icon me-1" aria-hidden="true"></i>@Get(Look.Text)</span>
+
+@code {
+    /// <summary>Sin estado es una cuenta que todavía no se factura.</summary>
+    [Parameter] public InvoiceStatus? Status { get; set; }
+
+    private (string Css, string Icon, string Text) Look => Status switch
+    {
+        null => ("bg-warning-transparent", "ti ti-clock", "UiPending"),
+        InvoiceStatus.Prepared => ("bg-success-transparent", "ti ti-circle-check", "UiPreparedOne"),
+        InvoiceStatus.Cancelled => ("bg-danger-transparent", "ti ti-ban", "UiCancelled"),
+        _ => ("bg-light text-muted", "ti ti-trash", "UiDiscarded")
+    };
+}

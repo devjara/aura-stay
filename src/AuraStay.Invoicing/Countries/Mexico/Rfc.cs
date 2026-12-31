@@ -10,6 +10,10 @@ public sealed partial record Rfc
     public const int CompanyLength = 12;
     public const int PersonLength = 13;
 
+    /// <summary>El principio de un RFC: letras, año, mes, día y homoclave, cada cosa en su lugar.</summary>
+    public const string Prefix =
+        "^(?:[A-ZÑ&]{0,4}|[A-ZÑ&]{3,4}(?:[0-9]{1,2}|[0-9]{2}(?:[01]|(?:0[1-9]|1[0-2])(?:[0-3]?|(?:0[1-9]|[12][0-9]|3[01])(?:[A-Z0-9]{0,2}|[A-Z0-9]{2}[0-9A])))))$";
+
     private const string Alphabet = "0123456789ABCDEFGHIJKLMN&OPQRSTUVWXYZ Ñ";
 
     /// <summary>El de quien no da sus datos.</summary>

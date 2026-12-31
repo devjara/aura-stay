@@ -85,6 +85,47 @@ public sealed class MexicoInvoicingTests
         Assert.Null(Rfc.Parse("EKU9013173C9"));
     }
 
+    /// <summary>Cualquier principio de un RFC bueno se puede escribir; un carácter fuera de lugar, no.</summary>
+    [Theory]
+    [InlineData("EKU9003173C9")]
+    [InlineData("CUSC850516316")]
+    [InlineData("Ñ&A000229AB0")]
+    [InlineData("XAXX010101000")]
+    [InlineData("XEXX010101000")]
+    public void Every_beginning_of_a_good_rfc_can_be_typed(string rfc)
+    {
+        var typing = new MexicoInvoicing().TaxIds.Typing;
+
+        Assert.NotNull(Rfc.Parse(rfc));
+        Assert.All(Enumerable.Range(0, rfc.Length + 1), length => Assert.Matches(typing.Prefix, rfc[..length]));
+        Assert.All(rfc, c => Assert.Matches(typing.Allowed, c.ToString()));
+    }
+
+    [Theory]
+    [InlineData("9")]
+    [InlineData("EK9")]
+    [InlineData("EKUAB")]
+    [InlineData("EKU9A")]
+    [InlineData("EKU902")]
+    [InlineData("EKU9013")]
+    [InlineData("EKU90034")]
+    [InlineData("EKU900332")]
+    [InlineData("EKU900317*")]
+    [InlineData("EKU9003173CB")]
+    [InlineData("EKU9003173C99")]
+    public void A_misplaced_character_cannot_be_typed(string text) =>
+        Assert.DoesNotMatch(new MexicoInvoicing().TaxIds.Typing.Prefix, text);
+
+    /// <summary>El aviso dice qué lleva el RFC de quien se eligió.</summary>
+    [Theory]
+    [InlineData(PartyKind.Company, "EKU900317", "RfcInvalidCompany")]
+    [InlineData(PartyKind.Person, "CUSC8505", "RfcInvalidPerson")]
+    [InlineData(PartyKind.Company, "EKU*900317#3C9", "RfcInvalidCompany")]
+    [InlineData(PartyKind.Person, "XAXX010101000", "RfcGeneric")]
+    [InlineData(PartyKind.Company, "CUSC850516316", "RfcIsPerson")]
+    public void A_bad_rfc_says_what_is_missing(PartyKind kind, string rfc, string problem) =>
+        Assert.Equal(problem, Plan(Company with { Kind = kind, TaxId = rfc }).Problems.First(p => p.Field == InvoiceField.TaxId).Key);
+
     /// <summary>La nota de crédito suma lo devuelto y no inventa impuestos que la factura no tenía.</summary>
     [Theory]
     [InlineData(16, 3, 1000.01)]

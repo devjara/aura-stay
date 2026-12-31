@@ -1345,6 +1345,7 @@ body:has(.property-editor) .aurastay-date-popup .flatpickr-day.flatpickr-disable
 .aurastay-time-popup .flatpickr-time .flatpickr-time-separator { flex: 0 0 auto; width: auto; height: auto; font-size: 1.25rem; }
 .aurastay-time-popup .flatpickr-time .flatpickr-am-pm { flex: 0 0 3.5rem; width: 3.5rem !important; height: 2.5rem; padding: 0 !important; line-height: 2.5rem; border-radius: .5rem; background: rgba(var(--primary-rgb), .1) !important; color: var(--primary-color) !important; font-size: .875rem; font-weight: 600; text-align: center; opacity: 1; }
 .aurastay-date-popup .flatpickr-monthSelect-month { color: var(--default-text-color); }
+.aurastay-date-popup .flatpickr-monthSelect-month.disabled { opacity: .35; }
 .aurastay-date-popup .flatpickr-monthSelect-month.selected { background: var(--primary-color); color: white; border-color: var(--primary-color); }
 [data-theme-mode=dark] .availability-timeline .tape-bar { color: color-mix(in srgb, var(--segment-color) 70%, white); }
 .availability-timeline .tape { --tape-unit-w: 205px; --tape-row-h: 74px; max-height: 650px; min-height: 280px; scrollbar-width: thin; }
@@ -2259,3 +2260,6 @@ body:has(.property-editor) .aurastay-date-popup .flatpickr-day.flatpickr-disable
     .category-pills__row { flex-wrap: nowrap; overflow-x: auto; padding-block: .25rem; scrollbar-width: thin; }
     .category-pills__row > * { flex: none; }
 }
+
+body:has(.invoice-side) .scrollToTop { display: none !important; }
+body:has(.invoice-side) .flatpickr-calendar.open { z-index: 1050 !important; }

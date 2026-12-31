@@ -75,8 +75,24 @@ public sealed record GlobalDraft(Guid Command, InvoicePeriod Period, DateOnly Fr
 /// <summary>Lo que enseña la pestaña Facturas.</summary>
 public sealed record InvoiceBoard(BillingProfile Billing, IReadOnlyList<InvoiceAccount> Accounts, IReadOnlyList<InvoiceView> Invoices, bool CanEdit)
 {
-    /// <summary>Cuántos días hacia atrás se enseñan.</summary>
-    public const int Days = 90;
+    /// <summary>Cuántos días se pueden consultar, contando hoy.</summary>
+    public const int Days = 120;
+
+    /// <summary>Los días que se enseñan al entrar.</summary>
+    public const int DefaultDays = 30;
+
+    /// <summary>El primer día que se puede consultar.</summary>
+    public static DateOnly Oldest(DateOnly today) => today.AddDays(1 - Days);
+
+    /// <summary>Desde qué día se lee. Va un mes más atrás para que la semana y el mes del primer día salgan completos en la factura global.</summary>
+    public static DateOnly LoadedFrom(DateOnly today) => Oldest(today).AddDays(-30);
+
+    /// <summary>Solo lo de esas fechas: las cuentas por el día en que se cerraron y las facturas por el día en que se prepararon.</summary>
+    public InvoiceBoard Between(DateOnly from, DateOnly to) => this with
+    {
+        Accounts = [.. Accounts.Where(a => a.ClosedOn >= from && a.ClosedOn <= to)],
+        Invoices = [.. Invoices.Where(i => DateOnly.FromDateTime(i.CreatedAt) is var day && day >= from && day <= to)]
+    };
 
     /// <summary>Las empresas que piden datos suyos.</summary>
     public IReadOnlyList<Addenda> Addendas { get; init; } = [];

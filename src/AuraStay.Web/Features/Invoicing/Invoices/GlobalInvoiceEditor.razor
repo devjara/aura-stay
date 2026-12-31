@@ -2,15 +2,10 @@
 @inject ILogger<GlobalInvoiceEditor> Log
 
 <div class="global-editor">
-    <section class="card custom-card" aria-labelledby="global-title">
+    <section aria-labelledby="global-title">
         <header>
-            <h2 id="global-title">@Get("UiGlobalTitle")</h2>
-            <div class="global-choices" role="group" aria-label="@Get("UiPeriod")">
-                @foreach (var (period, label) in Periods)
-                {
-                    <button type="button" class="global-choice" @key="period" aria-pressed="@(_period == period ? "true" : "false")" disabled="@_busy" @onclick="() => Go(period, _day)">@label</button>
-                }
-            </div>
+            <h3 id="global-title">@Get("UiGlobalTitle")</h3>
+            <AppTabs TValue="InvoicePeriod" Id="global-periods" Label="@Get("UiPeriod")" Items="Periods" Value="_period" ValueChanged="period => Go(period, _day)" Disabled="_busy" />
         </header>
         <div class="global-period">
             <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiPeriodBack")" disabled="@(_busy || _from <= Oldest)" @onclick="() => Go(_period, _from.AddDays(-1))"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
@@ -18,15 +13,28 @@
             <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiPeriodNext")" disabled="@(_busy || _to >= Today)" @onclick="() => Go(_period, _to.AddDays(1))"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
         </div>
 
+        <div class="global-jump">
+            <label for="global-day-display">@Get("UiGlobalJump")</label>
+            <AppDatePicker Id="global-day" Label="@Get("UiGlobalJump")" Value="_day" Min="Oldest" Max="Today" Disabled="_busy" ValueChanged="day => Go(_period, day)" />
+            <small>@Get("UiDatesLimit", InvoiceBoard.Days)</small>
+        </div>
+
         @if (Sales.Count == 0)
         {
-            <EmptyState Kind="EmptyKind.Notice" Icon="ti ti-receipt-off" Title="@Get("UiGlobalNone")" Text="@Get("UiGlobalNoneText")" />
+            @if (Latest is { } latest)
+            {
+                <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Sales" Title="@Get("UiGlobalNone")" Text="@Get("UiGlobalNoneText")" Action="@Get("UiGlobalLatest", latest.ToString("d MMM yyyy", Money.Culture))" OnAction="() => Go(_period, latest)" />
+            }
+            else
+            {
+                <EmptyState Kind="EmptyKind.NoneInPeriod" Art="EmptyArt.Sales" Title="@Get("UiGlobalNone")" Text="@Get("UiGlobalNoneText")" />
+            }
         }
         else
         {
             <div class="global-help">
                 <p>@Billing.Rules!.Text("UiGlobalText")</p>
-                <button type="button" class="btn btn-light" disabled="@_busy" @onclick="ToggleAll">@Get(Chosen.Count == Sales.Count ? "UiNoSales" : "UiAllSales")</button>
+                <button type="button" class="btn btn-light btn-sm" disabled="@_busy" @onclick="ToggleAll">@Get(Chosen.Count == Sales.Count ? "UiNoSales" : "UiAllSales")</button>
             </div>
             <ul class="global-sales">
                 @foreach (var sale in Sales)
@@ -43,7 +51,10 @@
         }
     </section>
 
-    <aside aria-label="@Get("UiPreviewTitle")">
+    @if (_error is not null) { <div class="alert alert-danger mb-0" role="alert">@_error</div> }
+    @if (Sales.Count > 0)
+    {
+    <div class="global-preview" role="group" aria-label="@Get("UiPreviewTitle")">
         @if (Preview is { } preview)
         {
             <InvoiceDocumentCard Document="preview" Country="@Billing.Country" Currency="@Billing.Rules!.Currency" />
@@ -53,10 +64,10 @@
             <div class="card custom-card global-waiting"><strong>@Get("UiPreviewTitle")</strong><p>@(Chosen.Count == 0 ? Get("UiGlobalPick") : Problem ?? Get("UiGlobalPick"))</p></div>
         }
         @if (AsksCard) { <div class="card custom-card global-card"><InvoicePaymentPicker Receipts="Receipts" Currency="@Billing.Rules!.Currency" Card="_card" CardChanged="PickCard" Asks="true" Detailed="false" Disabled="_busy" /></div> }
-        @if (_to >= Today && Sales.Count > 0) { <p class="global-open">@Get("UiGlobalOpen")</p> }
-        @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
+        @if (_to >= Today) { <p class="alert alert-warning py-2 fs-12 mb-0">@Get("UiGlobalOpen")</p> }
         <button type="button" class="btn btn-primary" disabled="@(_busy || Preview is null)" @onclick="PrepareAsync">@Get(_busy ? "UiPreparing" : "UiGlobalPrepare")</button>
-    </aside>
+    </div>
+    }
 </div>
 
 @code {
@@ -76,10 +87,15 @@
     private bool _busy;
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
-    private static DateOnly Oldest => Today.AddDays(-InvoiceBoard.Days);
-    private static IReadOnlyList<(InvoicePeriod, string)> Periods => [(InvoicePeriod.Day, Get("UiPeriodDay")), (InvoicePeriod.Week, Get("UiPeriodWeek")), (InvoicePeriod.Month, Get("UiPeriodMonth"))];
+    private static DateOnly Oldest => InvoiceBoard.Oldest(Today);
+    private static IReadOnlyList<TabOption<InvoicePeriod>> Periods => [new(InvoicePeriod.Day, Get("UiPeriodDay"), "ti ti-calendar-event"), new(InvoicePeriod.Week, Get("UiPeriodWeek"), "ti ti-calendar-stats"), new(InvoicePeriod.Month, Get("UiPeriodMonth"), "ti ti-calendar")];
 
-    private IReadOnlyList<InvoiceAccount> Sales => [.. Accounts.Where(a => a.ClosedOn >= _from && a.ClosedOn <= _to && a.Currency == Billing.Rules!.Currency)];
+    private IEnumerable<InvoiceAccount> Payable => Accounts.Where(a => a.Currency == Billing.Rules!.Currency);
+    private IReadOnlyList<InvoiceAccount> Sales => [.. Payable.Where(a => a.ClosedOn >= _from && a.ClosedOn <= _to)];
+
+    /// <summary>El día de la venta más reciente. Vacío si no queda ninguna.</summary>
+    private DateOnly? Latest => Payable.Select(a => (DateOnly?)a.ClosedOn).Max();
+
     private IReadOnlyList<InvoiceAccount> Chosen => [.. Sales.Where(a => !_left.Contains(a.Ref))];
 
     private IReadOnlyList<InvoiceReceipt> Receipts => [.. Chosen.SelectMany(a => a.Receipts)];
@@ -106,7 +122,7 @@
 
     private void Go(InvoicePeriod period, DateOnly day)
     {
-        (_period, _day, _error, _command) = (period, day > Today ? Today : day, null, Guid.CreateVersion7());
+        (_period, _day, _error, _command) = (period, day > Today ? Today : day < Oldest ? Oldest : day, null, Guid.CreateVersion7());
         (_from, _to) = InvoicePeriods.Around(_period, _day);
     }
 

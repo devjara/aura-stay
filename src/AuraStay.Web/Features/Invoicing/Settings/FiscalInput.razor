@@ -1,0 +1,41 @@
+@using System.Text.RegularExpressions
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+
+<input @ref="_element" type="text" autocomplete="off" spellcheck="false" @bind:get="Value" @bind:set="WriteAsync" @bind:event="oninput" @attributes="Attributes" />
+
+@code {
+    [Parameter, EditorRequired] public FieldTyping Typing { get; set; } = null!;
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private ElementReference _element;
+    private IJSObjectReference? _module;
+    private FieldTyping? _attached;
+
+    /// <summary>El navegador ya filtró; aquí se repite porque lo que llega de fuera no es de fiar.</summary>
+    private Task WriteAsync(string? value)
+    {
+        var kept = string.Concat((value ?? "").Normalize().ToUpperInvariant().Where(c => Regex.IsMatch(c.ToString(), Typing.Allowed)));
+        return ValueChanged.InvokeAsync(kept.Length > Typing.MaxLength ? kept[..Typing.MaxLength] : kept);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_attached == Typing) return;
+        _attached = Typing;
+        try
+        {
+            _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/input-guard.js");
+            await _module.InvokeVoidAsync("attachTyping", _element, Typing.Allowed, Typing.Prefix, Typing.MaxLength);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_module is not null) await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

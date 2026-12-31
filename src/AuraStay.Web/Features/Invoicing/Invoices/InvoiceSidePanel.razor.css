@@ -1,0 +1,23 @@
+aside.invoice-side.card { position: sticky; top: 8.5rem; max-height: calc(100dvh - 12.5rem); margin: 0; overflow-y: auto; overscroll-behavior: contain; border-color: var(--tariff-card-border); border-radius: .85rem; font-size: 14px; animation: invoice-side-in .22s ease-out; }
+.invoice-side:focus { outline: none; }
+.invoice-side__shade { display: none; }
+.invoice-side__bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: .5rem; padding: .7rem 1rem; border-bottom: 1px solid var(--tariff-card-border); background: var(--custom-white); }
+.invoice-side__bar span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.invoice-side__bar .btn { min-width: 42px; min-height: 42px; }
+.invoice-side__close { margin-inline-start: auto; }
+.invoice-side__body { display: grid; gap: 1.1rem; padding: 1.15rem 1.25rem 1.25rem; }
+.invoice-side__body > header { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.invoice-side__body > header > div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-side h2 { margin: 0 0 .15rem; font-size: 18px; font-weight: 600; }
+.invoice-side header span { color: var(--text-muted); }
+@keyframes invoice-side-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes invoice-side-up { from { transform: translateY(100%); } }
+@keyframes invoice-shade-in { from { opacity: 0; } }
+@media (max-width: 1199.98px) {
+    aside.invoice-side.card { position: fixed; inset: 0 0 0 auto; z-index: 1045; width: min(520px, 100%); max-height: none; border-radius: 0; }
+    .invoice-side__shade { display: block; position: fixed; inset: 0; z-index: 1040; background: rgba(15, 23, 42, .42); animation: invoice-shade-in .22s ease-out; }
+}
+@media (max-width: 767.98px) {
+    aside.invoice-side.card { inset: auto 0 0 0; width: 100%; max-height: 92dvh; border-radius: 1.35rem 1.35rem 0 0; animation-name: invoice-side-up; }
+}
+@media (prefers-reduced-motion: reduce) { aside.invoice-side.card, .invoice-side__shade { animation: none; } }

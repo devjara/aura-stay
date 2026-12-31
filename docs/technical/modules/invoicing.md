@@ -135,6 +135,17 @@ Comprueba el sello (CSD) en memoria: que los archivos se lean, que la contraseñ
 
 Solo devuelve RFC, número y vencimiento. `CheckSealAsync` borra los archivos de la memoria al terminar y **nunca se guardan ni el certificado, ni la llave, ni la contraseña**. Por eso, al conectar el proveedor habrá que cargarlos otra vez. Probado con certificados inventados; falta uno real del SAT.
 
+`ProblemOf` revisa cada archivo al elegirlo, sin contraseña: terminación, contenido y, en el certificado, dueño, vencimiento y que no sea la e.firma. De la llave solo comprueba que tenga la forma de una llave cifrada. El que no sirve no se queda puesto. El `accept` del navegador no basta: se salta con «Todos los archivos».
+
+### `FieldTyping` y `FiscalInput`
+
+Lo que un campo fiscal deja escribir. El país lo define (`ITaxIdRules.Typing`) y `FiscalInput` lo aplica en el navegador (`attachTyping`, en `input-guard.js`) y otra vez en el servidor.
+
+- **RFC:** `Rfc.Prefix` acepta cualquier principio de un RFC bueno: letras, año, mes, día y homoclave. La fecha completa y el dígito verificador los revisa `Rfc`.
+- **Persona y empresa usan la misma expresión.** Si «Empresa» quitara la cuarta letra, al pegar el RFC de una persona saldría otro RFC bien formado, de alguien más. Se deja escribir y se avisa que es de persona.
+- **Corregir en medio** solo quita los caracteres que no caben en el campo. Con la regla de posición, borrar una letra se llevaría lo que va detrás.
+- **No se exige vocal en la segunda letra** ni se compara con el nombre: hay RFC reales sin ella, y el nombre no basta para saber los apellidos.
+
 ### `CreditNote()`
 
 Reparte lo devuelto entre base e impuestos en la misma proporción que la factura original, con un renglón por cada tasa de IVA. El impuesto de hospedaje conserva su propia base, que solo es el hospedaje.
@@ -190,6 +201,46 @@ Las facturas de prueba anteriores a la migración no llevan forma de pago y su t
 ### Factura global: `PrepareGlobalAsync()`
 
 Junta las ventas de un periodo a nombre de «PUBLICO EN GENERAL», con un renglón por venta. Se pueden quitar las de quien vaya a pedir la suya. El servidor vuelve a comprobar que cada venta sea del periodo, siga libre y sume lo mismo.
+
+### `InvoicesPanel` e `InvoiceSidePanel`
+
+Facturar, ver, corregir y la factura global se abren en un panel junto a la lista, nunca en otra pantalla.
+
+- **Se guarda el id abierto** (`_selected`), no el objeto: al recargar, el panel enseña lo que hay en la base.
+- **Las flechas siguen la lista filtrada** y cambian de página si hace falta. Se saltan las cuentas que no se pueden facturar.
+- **Al preparar** queda abierta la factura, con un botón a la siguiente cuenta por facturar. Al descartar vuelve a abrirse su cuenta.
+- **Pasar a otra cuenta borra lo tecleado** en la que estaba abierta.
+- **Ancho:** desde 1200 px va al lado; por debajo se pone encima, y desde 768 px hacia abajo sube desde abajo. El selector `aside.invoice-side.card` es así de específico porque el tema pone `position: relative` a `.card`.
+- **`.scrollToTop` se esconde** con el panel abierto (`aurastay.css`): tapaba el botón de preparar.
+
+### Diseño homologado
+
+Facturación no tiene estilos propios para lo que ya existe en el sistema; lo pidió el usuario el 31 de diciembre de 2026:
+
+- **Estados:** `InvoiceStatePill`, con `badge bg-*-transparent` e icono, como `BookingStatusPill`.
+- **Acciones de la tabla:** `RowActions`. El clic nace en otro componente, por eso `OpenAsync` pide repintar.
+- **Avisos:** `alert alert-light border` y `alert alert-warning`.
+- **Opciones para elegir:** `category-pill`. **Día, Semana y Mes:** `AppTabs`.
+
+### Fechas que se consultan
+
+`InvoiceFilterBar` es la barra de filtros de Reservas y Pagos: buscador, qué mostrar, Desde y Hasta. Abre en los últimos 30 días y llega a 120 contando hoy. No lleva botones de periodo: el usuario los quitó el 31 de diciembre de 2026 porque el calendario ya hace lo mismo.
+
+- **Se leen siempre los 120 días** y `InvoiceBoard.Between` recorta en memoria: cambiar de fechas no vuelve a la base.
+- **`LoadedFrom` lee 30 días más**, que la lista no enseña. Sin ellos, la factura global del primer mes saldría sin las ventas de sus primeros días y nadie lo notaría.
+- **Una cuenta cuenta por el día en que se cerró; una factura, por el día en que se preparó.**
+
+### Campos que se leen mientras se escribe
+
+Van con `@bind:get`, `@bind:set` y `@bind:event="oninput"`, nunca con `value="@x" @oninput="…"`. Con lo segundo, Blazor devuelve al navegador cada letra que recibe y borra las que se escribieron mientras tanto; se nota al escribir rápido o con una conexión lenta.
+
+### `GlobalInvoiceEditor`
+
+El periodo se elige con las flechas o, fuera de ese recuadro, con un calendario que lleva al día, la semana o el mes de la fecha elegida.
+
+- **Sin ventas en el periodo** sale el dibujo `EmptyArt.Sales` y un botón a la venta más reciente. La vista previa y el botón de preparar se esconden.
+- **El panel lleva `role="dialog"`** para que Esc cierre primero el calendario y no el panel: `AppDatePicker` busca ese rol.
+- **El calendario se dibuja en el `body`**; `aurastay.css` lo sube sobre el panel, que en pantallas angostas va encima de todo.
 
 ### `InvoiceCorrections`
 

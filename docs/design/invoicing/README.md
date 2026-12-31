@@ -23,4 +23,6 @@ Carpeta `payment`, aprobada el 31 de diciembre de 2026. Los datos son de ejemplo
 - `Main.dc.html`, `Pedir.dc.html`, `Cobrar.dc.html` y `Regla.dc.html`: **la misma pestaña «Facturas»** en cuatro momentos. Lista a la izquierda, cuenta en el centro y factura a la derecha. El usuario pidió juntarlas para no dejar espacio muerto; la altura la marca la cuenta y la lista se desliza por dentro.
 - `Cliente.dc.html`, `ClienteListo.dc.html` y `ClienteVencido.dc.html`: lo que ve el cliente en su celular.
 
+- `VerPanel.dc.html`, `VerModal.dc.html` y `VerCelular.dc.html`: ver y preparar facturas sin salir de la lista. **Aprobada la A** el 31 de diciembre de 2026: panel a la derecha, que en el celular sube desde abajo. La B, una ventana al centro, quedó descartada.
+
 Aprobado también: se factura desde el primer pago, y el enlace vence al facturar o al terminar el mes de la salida.

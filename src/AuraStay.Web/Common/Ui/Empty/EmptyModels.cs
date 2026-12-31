@@ -59,7 +59,8 @@ public enum EmptyArt
     Sections,
     Unplugged,
     VenueClosed,
-    Invoicing
+    Invoicing,
+    Sales
 }
 
 /// <summary>Lo que cada situación y cada módulo traen de serie.</summary>

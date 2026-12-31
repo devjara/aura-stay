@@ -108,3 +108,58 @@ export function attach(element, kind, maxLength) {
         handler();
     }
 }
+
+const typed = new WeakMap();
+
+/**
+ * Deja escribir solo lo que puede acabar siendo un valor correcto, ej. un RFC.
+ *
+ * Al escribir o pegar al final se comprueba cada carácter con `prefix`. Al
+ * corregir en medio solo se quitan los que no caben en el campo: si se exigiera
+ * la posición, borrar una letra se llevaría todo lo que va detrás.
+ *
+ * @param {HTMLInputElement} element  campo a vigilar
+ * @param {string} allowed            un carácter admitido
+ * @param {string} prefix             lo escrito, si todavía puede acabar bien
+ * @param {number} maxLength          lo más que cabe
+ */
+export function attachTyping(element, allowed, prefix, maxLength) {
+    if (!element) {
+        return;
+    }
+
+    if (typed.has(element)) {
+        element.removeEventListener('input', typed.get(element));
+    }
+
+    const isAllowed = new RegExp(allowed);
+    const fits = new RegExp(prefix);
+    const clean = value => [...value.normalize('NFC').toUpperCase()].filter(c => isAllowed.test(c)).join('');
+    let last = clean(element.value);
+
+    const write = (kept, atEnd) => {
+        const start = kept.startsWith(last) ? last : '';
+
+        if (!atEnd || last.startsWith(kept) || !fits.test(start)) {
+            return kept.slice(0, maxLength);
+        }
+
+        return [...kept.slice(start.length)].reduce((text, c) => fits.test(text + c) ? text + c : text, start);
+    };
+
+    const handler = () => {
+        const before = element.value;
+        const caret = element.selectionStart ?? before.length;
+        const after = write(clean(before), caret >= before.length);
+        last = after;
+
+        if (after !== before) {
+            const position = caret >= before.length ? after.length : Math.min(clean(before.slice(0, caret)).length, after.length);
+            element.value = after;
+            element.setSelectionRange(position, position);
+        }
+    };
+
+    element.addEventListener('input', handler);
+    typed.set(element, handler);
+}
