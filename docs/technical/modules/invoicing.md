@@ -210,6 +210,58 @@ Candidato: Facturama, API Multiemisor. Según su documentación y su página de 
 
 Sin adoptar nada todavía: no hay cuenta ni código que hable con ellos.
 
+## Camino a la emisión real
+
+Lista del usuario revisada el 31 de diciembre de 2026 contra la Resolución Miscelánea Fiscal 2027 (DOF del 29 de diciembre de 2026, vigente desde el 1 de enero de 2027) y las leyes publicadas por la Cámara de Diputados. **No sustituye a un contador.**
+
+### Orden aprobado
+
+1. **Impuestos con base y tasa.** Cada impuesto del renglón guarda su base, su tasa y su importe. Lleva migración.
+2. **Datos del cliente y del pago.** Forma de pago, PUE, PPD y anticipos, y el **enlace para que el cliente llene sus datos de facturación**. Todo lleva maqueta antes de programar.
+3. **XML, sellado y validación local.**
+4. **PAC, cancelaciones reales y pruebas.**
+5. **OTAs, autofacturación y división de cuentas.**
+
+### Enlace de datos del cliente
+
+Lo pidió el usuario el 31 de diciembre de 2026. El hotel manda un enlace de su cuenta y el huésped o su empresa escribe RFC, nombre, régimen, uso del CFDI, código postal y correo, sin sesión y sin que recepción los teclee. Usa las mismas reglas del país que la pantalla de Facturar.
+
+No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y **el hotel revisa y factura**. Hacerlo antes deja lista la mitad de aquella. Lo que hay que resolver en la maqueta: enlace difícil de adivinar y con caducidad, qué se enseña de la cuenta a quien lo abre, si se corrige después de enviarlo y por dónde se manda.
+
+### Reglas que mandan
+
+| Tema | Regla | Fuente |
+| --- | --- | --- |
+| Factura global | Diaria, semanal o mensual, enviada dentro de las 24 horas del cierre, con el IVA separado | RMF 2.7.1.21 |
+| RFC genérico | `XAXX010101000` sin RFC; `XEXX010101000` para quien vive fuera | RMF 2.7.1.23 |
+| Forma de pago | La real, del catálogo; 99 si todavía no se paga | RMF 2.7.1.28 |
+| PPD | El complemento de pago, a más tardar el día 5 del mes siguiente | RMF 2.7.1.31 |
+| PUE | Si se paga a más tardar el último día del mes de la factura. Si no se paga, o cambia la forma, se cancela y se sustituye | RMF 2.7.1.38 |
+| Cancelar con aceptación | El cliente tiene 3 días; si no contesta, se acepta. Antes se cancelan los documentos relacionados | RMF 2.7.1.33 |
+| Cancelar sin aceptación | Hasta $1,000, notas de crédito, público en general, extranjeros y hasta el día hábil siguiente, entre otros | RMF 2.7.1.34 |
+| Plazo para cancelar | Hasta el mes de la declaración anual de ese ejercicio | CFF 29-A |
+| Hora del documento | El PAC rechaza más de 72 horas o una fecha futura, con el huso del código postal de expedición | RMF 2.7.2.9 |
+| Guardar los archivos | 5 años | CFF 30 |
+| Anticipos | Factura del anticipo en su mes; al final, la del total y un egreso, relacionadas. La regla es para personas morales del Título II | RMF 3.2.24 |
+| Plataformas | Quien da el hospedaje entrega el CFDI de lo que pagó el huésped | RMF 12.3.4 |
+
+### Correcciones a la lista
+
+- **La prueba piloto no se hace con un CFDI real de $1.** Un comprobante sin operación detrás se considera falso (CFF 29-A, fracción IX). Se prueba con el ambiente de pruebas y después con una venta verdadera.
+- **Las reservas de OTA no se bloquean en general.** Solo cuando la plataforma revende y factura ella.
+- **Motivo 01:** primero se timbra la nueva, con relación 04, y luego se cancela la anterior.
+- **Cancelar no libera la cuenta al pedirlo**, sino cuando el SAT lo confirma. Con el motivo 03 no se libera nunca.
+- **El QR solo existe después de timbrar.** Una proforma no lo lleva y dice «sin validez fiscal».
+- **Impuesto de hospedaje:** la tasa cambia por estado; sigue siendo un dato de cada negocio.
+
+### Lo que faltaba en la lista
+
+- Repetir un envío sin timbrar dos veces, y saber qué pasó cuando el proveedor no contestó.
+- Saldo de timbres **central**: hay un contenedor por cliente y una sola bolsa. Quedarse sin timbres no debe frenar una salida.
+- Guardar el sello cifrado **contradice lo decidido** (no guardarlo nunca). Si el PAC acepta un XML ya sellado, la llave no sale de AuraStay. Falta que lo decida el usuario.
+
+**Sin confirmar:** precios y contrato de los PAC, el manifiesto y la tasa fronteriza del 8 %.
+
 ## Textos
 
 `Resources/InvoicingTexts.resx` es el castellano, que también se usa si falta un idioma; `InvoicingTexts.pt.resx` es el portugués. Los nombres de los regímenes son oficiales y no se traducen. `InvoicingTextsTests` falla si a un idioma le falta un texto.
@@ -217,12 +269,12 @@ Sin adoptar nada todavía: no hay cuenta ni código que hable con ellos.
 ## Por decidir
 
 - **Proveedor de timbrado (PAC).**
-- **Propinas:** no se facturan; quien arme los cargos debe dejarlas fuera.
+- **Propinas:** no se facturan; quien arme los cargos debe dejarlas fuera. No forman parte de la base del IVA (criterio 30/IVA/N).
 - **Antes de timbrar de verdad**, confirmar con el SAT o el proveedor:
   - Si una factura suelta a «PUBLICO EN GENERAL» necesita los datos de factura global.
   - El uso G02 de la nota de crédito.
-  - El tratamiento de los anticipos cuando se factura cada pago de un evento.
-  - La aceptación del cliente en las cancelaciones: hoy la pantalla solo lo avisa.
+  - Los anticipos de un evento cuando el negocio es persona física: la regla 3.2.24 es para personas morales.
+- **Aceptación del cliente en las cancelaciones:** hoy la pantalla solo lo avisa. La regla ya se conoce; se programa con el PAC.
 
 ## Pruebas
 

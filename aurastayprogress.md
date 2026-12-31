@@ -2,7 +2,7 @@
 
 **Última actualización:** 31 de diciembre de 2026 · apartado 221, contratos de la DLL de facturación.
 **Base integrada:** `develop` hasta el PR #74: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/invoicing-contracts`, apartado 221, sin PR todavía. `frontendhandoff.md` contiene el relevo de frontend.
+**Trabajo en curso:** `feature/invoicing-contracts`, apartado 221, PR #75 a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
 **Última validación registrada:** 3041 pruebas correctas en local (31 de diciembre), con el apartado 221.
 **Dónde empezar:** «Sigue» del apartado 221, «Para retomar el 31 de diciembre» del 220 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
@@ -12167,3 +12167,11 @@ El usuario pidió revisar la estructura de `AuraStay.Invoicing` antes de seguir,
 1. **Impuestos con base y tasa** (paso 2, con migración). El renglón no guarda la tasa y el XML del CFDI la pide. Además, la de una reserva se deduce del importe redondeado: con $10.03 e IVA de $1.60 sale 15.95 %. Hay que decidir cómo recuperar la tasa de las reservas ya guardadas.
 2. **Textos** (paso 3): los de pantalla pasan a la web, y los conceptos de la factura van en el idioma del país.
 3. Lo demás del apartado 220.
+
+### Camino a la emisión real (31 de diciembre)
+
+El usuario trajo una lista de investigación sobre el PAC, el motor del CFDI y los flujos de hotel. Se revisó contra la Resolución Miscelánea 2027 y las leyes. **La lista corregida, con sus fuentes, está en `docs/technical/modules/invoicing.md`, «Camino a la emisión real».** El usuario aprobó el orden: impuestos con base y tasa; datos del cliente y del pago; XML y sellado; PAC y cancelaciones; OTAs, autofacturación y división de cuentas.
+
+- **Añadido por el usuario:** el **enlace para que el cliente llene sus datos de facturación**. Va en el segundo paso, con maqueta.
+- **Preguntas de la contadora ya respaldadas por la regla:** la 5 (extranjeros), la 7 (cancelaciones), la 8 (propinas) y la 9 (PUE y PPD). Falta que las confirme.
+- **Sin anotar desde el 30 de diciembre:** si llegó el resumen del día de n8n y si los flujos siguen publicados.
