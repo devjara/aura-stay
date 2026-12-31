@@ -44,17 +44,21 @@ internal sealed class MexicoInvoices : IInvoiceRules
         var (recipient, missing, warnings) = MexicoRecipient.For(request.Customer, request.Issuer.PostalCode);
         problems.AddRange(missing);
 
+        var payment = MexicoPayments.For(request.Settlement);
+        if (payment.Problem is { } unknown)
+            problems.Add(unknown);
+
         if (problems.Count > 0 || recipient is null)
             return new InvoicePlan([], problems) { Warnings = warnings };
 
         var lines = request.Charges.Select(c => c.Settled ?? MexicoTaxes.Split(c, c.Rates ?? request.Issuer.Rates)).ToList();
-        return new InvoicePlan([new InvoiceDocument("CFDI 4.0", recipient, lines)], []) { Warnings = warnings };
+        return new InvoicePlan([new InvoiceDocument("CFDI 4.0", recipient, lines) { Payment = payment.Terms }], []) { Warnings = warnings };
     }
 
     public InvoiceDocument CreditNote(InvoiceDocument original, decimal amount, string description)
     {
         var use = original.Recipient.Use == SatCatalog.NoTaxEffect ? SatCatalog.NoTaxEffect : SatCatalog.Returns;
-        return new InvoiceDocument(original.Name, original.Recipient with { Use = use }, MexicoTaxes.Refund(original, amount, description));
+        return new InvoiceDocument(original.Name, original.Recipient with { Use = use }, MexicoTaxes.Refund(original, amount, description)) { Payment = original.Payment };
     }
 
     public string CancelCode(CancelReason reason) => reason switch

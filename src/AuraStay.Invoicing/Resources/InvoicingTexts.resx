@@ -316,4 +316,21 @@
   <data name="ErrAddendaBlank" xml:space="preserve"><value>Completa el nombre y el valor de cada dato.</value></data>
   <data name="ErrAddendaRepeated" xml:space="preserve"><value>Hay dos datos con el mismo nombre.</value></data>
   <data name="UiAddendaCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="PaymentMissing" xml:space="preserve"><value>No hay cobros registrados de esta cuenta. Revísalos en Pagos y cortes.</value></data>
+  <data name="CardKindMissing" xml:space="preserve"><value>Elige si la tarjeta era de crédito o de débito.</value></data>
+  <data name="UiHowPaid" xml:space="preserve"><value>Cómo se pagó</value></data>
+  <data name="UiCardQuestion" xml:space="preserve"><value>¿La tarjeta era de crédito o de débito?</value></data>
+  <data name="UiCardHelp" xml:space="preserve"><value>Viene en el voucher o en el recibo del cobro en línea. Si usó varias, elige la del importe mayor.</value></data>
+  <data name="UiCredit" xml:space="preserve"><value>Crédito</value></data>
+  <data name="UiDebit" xml:space="preserve"><value>Débito</value></data>
+  <data name="UiPaymentForm" xml:space="preserve"><value>Forma de pago</value></data>
+  <data name="UiPaymentMethod" xml:space="preserve"><value>Método de pago</value></data>
+  <data name="PaymentForm01_MX" xml:space="preserve"><value>01 · Efectivo</value></data>
+  <data name="PaymentForm03_MX" xml:space="preserve"><value>03 · Transferencia</value></data>
+  <data name="PaymentForm04_MX" xml:space="preserve"><value>04 · Tarjeta de crédito</value></data>
+  <data name="PaymentForm28_MX" xml:space="preserve"><value>28 · Tarjeta de débito</value></data>
+  <data name="PaymentForm99_MX" xml:space="preserve"><value>99 · Por definir</value></data>
+  <data name="PaymentMethodPUE_MX" xml:space="preserve"><value>PUE · Una sola exhibición</value></data>
+  <data name="PaymentMethodPPD_MX" xml:space="preserve"><value>PPD · Parcialidades</value></data>
+  <data name="UiPaymentNote_MX" xml:space="preserve"><value>Con varias formas de pago, la factura lleva la del importe mayor.</value></data>
 </root>

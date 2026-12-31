@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Enlace vencido</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.pad{padding:22px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.main:disabled{background:#cbd5e1;border-color:#cbd5e1;color:#475569;cursor:default}
+.in{font:inherit;font-weight:400;font-size:16px;min-height:46px;box-sizing:border-box;width:100%;border:1.5px solid #cbd5e1;border-radius:12px;padding:8px 12px;background:#fff;color:#1e293b}
+label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+h1{margin:0;font-size:28px;letter-spacing:-.01em}h2{margin:0;font-size:18px}h3{margin:0;font-size:16px}
+.muted{color:#475569;font-size:14px;line-height:1.55;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:14px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.sep{border-top:1px solid #e8edf2;padding-top:12px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; width: 390px; min-height: 844px; box-sizing: border-box; background: #f7f3ec; display: flex; flex-direction: column">
+<header style="background: #d9eeeb; padding: 26px 20px 0; display: flex; flex-direction: column; gap: 4px; overflow: hidden"><strong style="font-size: 15px; color: #0b4741">Cabañas El Mirador</strong><svg aria-hidden="true" viewBox="0 0 350 92" style="display: block; width: 100%; height: 92px"><circle cx="286" cy="34" r="18" fill="#f7d79a"></circle><path d="M0 92V66q60-34 130-8t120-6 100 4v36z" fill="#b5dcd5"></path><path d="M60 92V56l40-26 40 26v36z" fill="#e9cfa8"></path><path d="M52 60l48-32 48 32-5 7-43-28-43 28z" fill="#8a6a4a"></path><path d="M91 92V68h18v24z" fill="#8a6a4a"></path><path d="M68 66h14v13H68zM118 66h14v13h-14z" fill="#fff3d6"></path><path d="M190 92V70l-14 0 20-34 20 34h-14v22z" fill="#6fae9f"></path><path d="M236 92V76h-12l17-28 17 28h-12v16z" fill="#86bfb2"></path></svg></header>
+<sc-if value="{{form}}" hint-placeholder-val="{{false}}"><main style="padding: 20px; display: flex; flex-direction: column; gap: 18px"><div style="display: flex; flex-direction: column; gap: 6px"><h1 style="font-size: 26px">Datos para tu factura</h1><p class="muted">{{intro}}</p></div>
+<div class="card" style="padding: 14px 16px"><div class="row"><span style="display: flex; flex-direction: column; gap: 2px"><strong>Cabaña Dunas</strong><span class="muted">11 al 14 de febrero</span></span><strong class="num" style="font-size: 18px">$4,640.00</strong></div></div>
+<div role="group" aria-label="A nombre de quién" style="display: flex; gap: 8px"><sc-for list="{{kinds}}" as="k" hint-placeholder-count="3"><button type="button" class="btn" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="flex: 1 1 0; padding: 8px 6px; background: {{k.bg}}; border-color: {{k.line}}; color: #1e293b">{{k.label}}</button></sc-for></div>
+<sc-if value="{{abroad}}" hint-placeholder-val="{{false}}"><label>País donde vives<select class="in" value="{{country}}" onChange="{{setCountry}}"><option value="">Elige tu país</option><option>Argentina</option><option>Brasil</option><option>Canadá</option><option>Colombia</option><option>España</option><option>Estados Unidos</option></select></label></sc-if>
+<label>{{idLabel}}<input class="in" value="{{id}}" onChange="{{setId}}" autocomplete="off" aria-describedby="id-help" style="border-color: {{idLine}}"><span id="id-help" role="status" style="font-weight: 400; font-size: 13px; color: {{idInk}}">{{idHelp}}</span></label>
+<label>{{nameLabel}}<input class="in" value="{{name}}" onChange="{{setName}}" autocomplete="off"></label>
+<sc-if value="{{local}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-direction: column; gap: 18px"><label>Régimen fiscal<select class="in" value="{{regime}}" onChange="{{setRegime}}"><sc-for list="{{regimes}}" as="o" hint-placeholder-count="3"><option value="{{o.code}}">{{o.label}}</option></sc-for></select></label><label>Para qué la usarás<select class="in"><option>Gastos en general</option><option>Sin efectos fiscales</option></select></label><label>Código postal<input class="in" value="{{cp}}" onChange="{{setCp}}" inputmode="numeric" maxlength="5"></label></div></sc-if>
+<label>Correo para recibirla<input class="in" type="email" value="{{mail}}" onChange="{{setMail}}"></label>
+<button type="button" class="btn main" disabled="{{blocked}}" onClick="{{send}}" style="min-height: 52px; font-size: 16px">Enviar mis datos</button><p class="muted" style="font-size: 13px">Solo los usa Cabañas El Mirador para esta factura.</p></main></sc-if>
+<sc-if value="{{sent}}" hint-placeholder-val="{{false}}"><main style="padding: 28px 20px; display: flex; flex-direction: column; gap: 18px"><svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#cfe9dc"></circle><path d="M19 33l9 9 18-20" fill="none" stroke="#1a6b47" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path></svg><div style="display: flex; flex-direction: column; gap: 6px"><h1 style="font-size: 26px">Ya tenemos tus datos</h1><p class="muted">El hotel los revisa y te manda la factura a <strong style="color: #1e293b">{{mail}}</strong>.</p></div><div class="card pad" style="gap: 10px"><div class="row"><span class="muted">A nombre de</span><strong style="text-align: right">{{name}}</strong></div><div class="row sep"><span class="muted">{{idLabel}}</span><strong>{{id}}</strong></div><div class="row sep"><span class="muted">Total</span><strong class="num">$4,640.00</strong></div></div><button type="button" class="btn" onClick="{{back}}">Corregir mis datos</button><p class="muted">Puedes corregirlos hasta que salga la factura.</p></main></sc-if>
+<sc-if value="{{expired}}" hint-placeholder-val="{{true}}"><main style="padding: 28px 20px; display: flex; flex-direction: column; gap: 18px"><svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#fbdfc9"></circle><path d="M32 17v16l10 7" fill="none" stroke="#8f4312" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path></svg><div style="display: flex; flex-direction: column; gap: 6px"><h1 style="font-size: 26px">Este enlace ya venció</h1><p class="muted">Pide uno nuevo al hotel si todavía necesitas tu factura.</p></div><button type="button" class="btn main" style="min-height: 52px; font-size: 16px">Escribir por WhatsApp</button><button type="button" class="btn">Llamar a recepción</button></main></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const paint = on => ({ on: on ? 'true' : 'false', bg: on ? '#d9eeeb' : '#ffffff', line: on ? '#48a69b' : '#cbd5e1' });
+const m = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2 });
+const TONE = { ok: ['#e2f3ea', '#1a6b47'], todo: ['#fdeee2', '#8f4312'], info: ['#e3f1fa', '#005c80'], off: ['#eef2f6', '#475569'] };
+const chip = (text, tone) => ({ chip: text, chipBg: TONE[tone][0], chipInk: TONE[tone][1] });
+const rfcOk = v => { const s = v.toUpperCase().replace(/[^A-Z0-9Ñ&]/g, ''); if (!/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2}[0-9A]$/.test(s)) return false; const a = '0123456789ABCDEFGHIJKLMN&OPQRSTUVWXYZ Ñ', p = s.padStart(13, ' '); let t = 0; for (let i = 0; i < 12; i++) t += a.indexOf(p[i]) * (13 - i); const d = 11 - t % 11; return p[12] === (d === 11 ? '0' : d === 10 ? 'A' : String(d)); };
+const START = [{ id: '', name: 'Laura Soto', regime: '605', cp: '' }, { id: 'EKU9003173C9', name: 'Escuela Kemper Urgate', regime: '601', cp: '42501' }, { id: '', name: 'Laura Soto', regime: '', cp: '' }];
+const REG = [[['605', 'Sueldos y salarios'], ['612', 'Actividad empresarial y profesional'], ['626', 'RESICO']], [['601', 'General de Ley Personas Morales'], ['603', 'Personas morales sin fines de lucro'], ['626', 'RESICO']], []];
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { view: 'expired', kind: 1, mail: 'facturas@ejemplo.mx', ...START[1] }; }
+renderVals() {
+const s = this.state, abroad = s.kind === 2, len = s.kind ? 12 : 13, clean = s.id.toUpperCase().replace(/[^A-Z0-9Ñ&]/g, ''), idOk = abroad ? clean.length > 4 : clean.length === len && rfcOk(s.id);
+const on = key => e => this.setState({ [key]: e.target.value }), ok = idOk && s.name.trim() && /.+@.+\..+/.test(s.mail) && (abroad ? !!s.country : /^\d{5}$/.test(s.cp));
+return {
+form: s.view === 'form', sent: s.view === 'sent', expired: s.view === 'expired', local: !abroad, abroad, country: s.country || "", setCountry: on("country"), intro: abroad ? "Escríbelos como aparecen en tu pasaporte." : "Cópialos de tu Constancia de Situación Fiscal.",
+kinds: ['Persona', 'Empresa', 'Vivo fuera'].map((label, i) => ({ ...paint(s.kind === i), label, pick: () => this.setState({ kind: i, ...START[i] }) })),
+idLabel: abroad ? 'Pasaporte' : 'RFC', nameLabel: s.kind === 1 ? 'Razón social, sin S.A. de C.V.' : 'Nombre completo',
+id: s.id, name: s.name, regime: s.regime, cp: s.cp, mail: s.mail, setId: on('id'), setName: on('name'), setRegime: on('regime'), setCp: on('cp'), setMail: on('mail'),
+regimes: REG[s.kind].map(([code, name]) => ({ code, label: code + ' · ' + name })),
+idHelp: idOk ? 'Está bien escrito' : !clean ? (abroad ? 'Como aparece en tu documento' : len + ' letras y números') : 'Revísalo, no parece correcto', idInk: idOk ? '#1a6b47' : clean ? '#8f4312' : '#475569', idLine: idOk ? '#48a69b' : clean ? '#d9935a' : '#cbd5e1',
+blocked: !ok, send: () => this.setState({ view: 'sent' }), back: () => this.setState({ view: 'form' })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -18,6 +18,15 @@ public static class SatCatalog
     /// <summary>Devoluciones, descuentos o bonificaciones: el de las notas de crédito.</summary>
     public const string Returns = "G02";
 
+    /// <summary>La forma de pago de lo que todavía no se paga.</summary>
+    public const string ToBeDefined = "99";
+
+    /// <summary>Pago en una sola exhibición.</summary>
+    public const string OnePayment = "PUE";
+
+    /// <summary>Pago en parcialidades o diferido.</summary>
+    public const string Installments = "PPD";
+
     public static readonly IReadOnlyList<SatRegime> Regimes =
     [
         new("601", false, true), new("603", false, true), new("605", true, false), new("606", true, false),

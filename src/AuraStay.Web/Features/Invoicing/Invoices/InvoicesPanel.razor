@@ -14,7 +14,7 @@ else if (_board is not { } board)
 else if (_editing is { } account)
 {
     <button type="button" class="btn btn-light invoice-back" @onclick="() => _editing = null"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>@Get("UiBack")</button>
-    <InvoiceEditor @key="account.Id" Account="account" Billing="board.Billing" Addendas="board.Addendas" Submit="(command, customer) => PrepareAsync(account, command, customer)" />
+    <InvoiceEditor @key="account.Id" Account="account" Billing="board.Billing" Addendas="board.Addendas" Submit="(command, customer, card) => PrepareAsync(account, command, customer, card)" />
 }
 else if (_joining)
 {
@@ -224,8 +224,8 @@ else
         Arrange();
     }
 
-    private async Task PrepareAsync(InvoiceAccount account, Guid command, InvoiceCustomer customer) =>
-        await PreparedAsync(await Store.PrepareAsync(new InvoiceDraft(command, account.Source, account.Id, account.Total, customer)));
+    private async Task PrepareAsync(InvoiceAccount account, Guid command, InvoiceCustomer customer, CardKind? card) =>
+        await PreparedAsync(await Store.PrepareAsync(new InvoiceDraft(command, account.Source, account.Id, account.Total, customer) { Card = card }));
 
     private async Task PreparedAsync(InvoiceView saved)
     {

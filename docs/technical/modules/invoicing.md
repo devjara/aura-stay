@@ -93,6 +93,10 @@ Sale de Propiedad, donde cada negocio elige si lo cobra, si va incluido o si se 
 
 El RFC tiene la forma y la fecha correctas y su dígito verificador no cuadra. Hay RFC reales así, de modo que se avisa y no se bloquea: decide el SAT.
 
+### `InvoiceSettlement` y `PaymentTerms`
+
+Entra cómo se ha pagado la cuenta y el país devuelve sus claves. `PaymentMeans.Card` no dice si es de crédito o de débito porque el cobro no lo guarda: si la forma de pago depende de eso, falta `InvoiceField.Payment` y la pantalla lo pregunta. Un país que no pide forma de pago deja `Payment` en `null`.
+
 ### `Countries/Mexico`
 
 | Archivo | Qué hace |
@@ -101,6 +105,7 @@ El RFC tiene la forma y la fecha correctas y su dígito verificador no cuadra. H
 | `MexicoInvoices` | Revisa al negocio y arma el CFDI, la nota de crédito y la clave de cancelación |
 | `MexicoRecipient` | El receptor: público en general, quien vive fuera o cliente con RFC |
 | `MexicoTaxes` | Separa lo pagado en base e impuestos |
+| `MexicoPayments` | La forma y el método de pago |
 | `FiscalData` | Nombre y código postal, iguales para negocio y cliente |
 | `Rfc`, `MexicoTaxIds` | El RFC, y lo que la pantalla pregunta mientras se escribe |
 | `SatCatalog`, `MexicoCatalog` | Las claves del SAT, y las mismas con su nombre |
@@ -111,6 +116,18 @@ El RFC tiene la forma y la fecha correctas y su dígito verificador no cuadra. H
 - **Vive fuera:** RFC `XEXX010101000`, régimen 616, uso S01 y el código postal del negocio. Se guardan su país y su documento.
 - **Persona sin RFC:** `XAXX010101000`, «PUBLICO EN GENERAL».
 - **Empresa:** el nombre va sin «S.A. de C.V.» y en mayúsculas, como lo pide el CFDI 4.0.
+
+### `MexicoPayments`
+
+Reglas de la [guía de llenado del CFDI 4.0](https://bhrmx.com/wp-content/uploads/2022/01/GuiaAnexoCFDI4.0.pdf), leída el 31 de diciembre de 2026 en una copia de 2022 porque el sitio del SAT no respondía. **Falta cotejar la versión vigente.**
+
+- **Pagada por completo:** `PUE`, con la forma con la que se cobró más, sumando los cobros iguales. Con dos importes iguales elige el negocio; AuraStay toma la que se cobró primero.
+- **Con saldo:** forma `99` y método `PPD`. La regla está lista, pero todavía no se ofrecen cuentas con saldo: antes hacen falta los complementos de pago.
+- **Sin cobros registrados:** no se factura. Inventar una forma de pago obligaría a cancelar.
+- **Nota de crédito:** la misma forma que su factura.
+- **Parcialidad o anticipo** (apéndice 6): si ya se sabe qué se reservó y cuánto cuesta, pagar una parte es una venta en parcialidades. Solo es anticipo si no se conoce el servicio o el precio. Un depósito en garantía no es ninguno de los dos.
+
+**Por confirmar:** Stripe y Mercado Pago se tratan como tarjeta. Mercado Pago también cobra con saldo o en efectivo, y ahí la clave sería otra. Con varias tarjetas distintas se hace una sola pregunta, por la del importe mayor.
 
 ### `SealReader`
 
@@ -139,7 +156,7 @@ La pantalla ofrece los 19 mientras el RFC no esté completo; después, solo los 
 
 No hay un permiso propio de Facturación en la matriz.
 
-Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections`, `InvoiceParts`, `InvoiceAddendas` e `InvoiceLineTaxes`, que añade `core.InvoiceLineTaxes`.
+Tablas `core.PropertyBilling`, `core.Invoices` y `core.InvoiceLines`, migraciones `Invoicing`, `InvoiceCorrections`, `InvoiceParts`, `InvoiceAddendas` `InvoiceLineTaxes`, que añade `core.InvoiceLineTaxes`, e `InvoicePayment`.
 
 ### «Primero, los datos de tu negocio»
 
@@ -163,6 +180,12 @@ Los cuatro motivos de cancelación no son un ajuste: los fija el SAT.
 - `PrepareAsync` rehace los cargos con lo que hay en la base; si el total cambió desde que se abrió la pantalla, se niega.
 - La factura guarda sus datos e importes: no cambia aunque después cambien la reserva o el negocio. Un reembolso posterior no la toca: para eso está la nota de crédito.
 - **Permisos:** preparar y descartar, edición de Pagos; los datos fiscales, edición de Propiedad.
+
+### `InvoicePayments`
+
+Lee los cobros de cada cuenta, sin propinas y sin lo devuelto. Al corregir o al separar una venta de la global usa los cobros **como estaban al facturar**: lo devuelto después lleva su nota de crédito y no cambia la forma de pago. La respuesta sobre la tarjeta se guarda en `Invoices.PaymentCard` para no volver a pedir el voucher al corregir un dato, y se puede cambiar ahí mismo.
+
+Las facturas de prueba anteriores a la migración no llevan forma de pago y su tarjeta no la enseña.
 
 ### Factura global: `PrepareGlobalAsync()`
 
@@ -225,7 +248,11 @@ Lista del usuario revisada el 31 de diciembre de 2026 contra la Resolución Misc
 ### Orden aprobado
 
 1. **Impuestos con base y tasa.** Hecho el 31 de diciembre de 2026: ver `InvoiceTax`.
-2. **Datos del cliente y del pago.** Forma de pago, PUE, PPD y anticipos, y el **enlace para que el cliente llene sus datos de facturación**. Todo lleva maqueta antes de programar.
+2. **Datos del cliente y del pago.** Maqueta aprobada el 31 de diciembre de 2026, en [`docs/design/invoicing/payment`](../../design/invoicing/README.md). Va por partes:
+   - Forma y método de pago. **Hecho:** ver `MexicoPayments`.
+   - Cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
+   - La pestaña única.
+   - El **enlace para que el cliente llene sus datos de facturación**.
 3. **XML, sellado y validación local.**
 4. **PAC, cancelaciones reales y pruebas.**
 5. **OTAs, autofacturación y división de cuentas.**
@@ -234,7 +261,7 @@ Lista del usuario revisada el 31 de diciembre de 2026 contra la Resolución Misc
 
 Lo pidió el usuario el 31 de diciembre de 2026. El hotel manda un enlace de su cuenta y el huésped o su empresa escribe RFC, nombre, régimen, uso del CFDI, código postal y correo, sin sesión y sin que recepción los teclee. Usa las mismas reglas del país que la pantalla de Facturar.
 
-No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y **el hotel revisa y factura**. Hacerlo antes deja lista la mitad de aquella. Lo que hay que resolver en la maqueta: enlace difícil de adivinar y con caducidad, qué se enseña de la cuenta a quien lo abre, si se corrige después de enviarlo y por dónde se manda.
+No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y **el hotel revisa y factura**. Hacerlo antes deja lista la mitad de aquella. Aprobado en la maqueta: un enlace por cuenta que no se puede adivinar, que vence al facturar o al terminar el mes de la salida y que solo enseña fechas, cabaña y total.
 
 ### Reglas que mandan
 
@@ -287,6 +314,8 @@ No es la autofacturación del paso 5: aquí el cliente solo entrega sus datos y 
 ## Pruebas
 
 `InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `A_started_country_invoices_nothing` y `A_country_with_other_pieces_needs_no_change_in_the_services` usan un país inventado: uno empezado, y uno que separa la cuenta en dos y no tiene sello, global ni adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+
+`The_payment_form_follows_the_payments_of_the_account` cubre la forma de pago al preparar, corregir y devolver.
 
 `Upgrading_recovers_the_rate_of_each_tax` sube y deshace la migración `InvoiceLineTaxes` con datos dentro.
 

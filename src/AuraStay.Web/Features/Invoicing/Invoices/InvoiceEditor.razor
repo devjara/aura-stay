@@ -108,6 +108,9 @@
                 <p class="invoice-hint">@Get("UiExtrasHint")</p>
             </fieldset>
         }
+
+        <div class="invoice-editor__paid"><InvoicePaymentPicker Receipts="Account.Receipts" Currency="@Account.Currency" @bind-Card="_card" Asks="AsksCard" Disabled="_busy" /></div>
+        @if (Account.Receipts.Select(r => r.Means).Distinct().Count() > 1) { <p class="invoice-hint">@Rules.Text("UiPaymentNote")</p> }
     </section>
 
     <aside aria-label="@Get("UiPreviewTitle")">
@@ -144,13 +147,14 @@
     [Parameter] public InvoiceView? Original { get; set; }
 
     /// <summary>Guarda. La operación es la misma si se repite el clic.</summary>
-    [Parameter, EditorRequired] public Func<Guid, InvoiceCustomer, Task> Submit { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<Guid, InvoiceCustomer, CardKind?, Task> Submit { get; set; } = null!;
 
     private readonly Guid _command = Guid.CreateVersion7();
     private readonly FieldState _state = new();
     private readonly Dictionary<string, string> _extras = [];
     private string _country = "", _taxId = "", _name = "", _regime = "", _use = "", _postalCode = "";
     private PartyKind _kind;
+    private CardKind? _card;
     private string? _error;
     private bool _busy;
 
@@ -180,7 +184,14 @@
 
     private bool CanPrepare => Plan.IsReady && MissingExtras.Length == 0;
 
-    private InvoicePlan Plan => Rules.Invoices!.Plan(new InvoiceRequest(Billing.Issuer, Customer, Account.Charges));
+    private InvoicePlan Plan => Rules.Invoices!.Plan(RequestWith(_card));
+
+    /// <summary>Se pregunta por la tarjeta solo si, sin contestar, la factura no se puede hacer.</summary>
+    private bool AsksCard => Account.Receipts.Any(r => r.Means == PaymentMeans.Card)
+        && Rules.Invoices!.Plan(RequestWith(null)).Problems.Any(p => p.Field == InvoiceField.Payment);
+
+    private InvoiceRequest RequestWith(CardKind? card) =>
+        new(Billing.Issuer, Customer, Account.Charges) { Settlement = InvoicePayments.Settled(Account.Receipts, card) };
 
     protected override void OnInitialized()
     {
@@ -189,7 +200,7 @@
         if (Original is not { } original) return;
         var to = original.Document.Recipient;
         foreach (var extra in original.Extras) _extras[extra.Label] = extra.Value ?? "";
-        _kind = original.CustomerKind;
+        (_kind, _card) = (original.CustomerKind, original.Card);
         _country = to.ForeignCountry ?? Billing.Country;
         if (to.ForeignTaxId is null && Rules.TaxIds.IsGeneric(to.TaxId)) return;
         (_taxId, _name, _regime, _use, _postalCode) = (to.ForeignTaxId ?? to.TaxId, to.Name, to.Regime, to.Use, to.PostalCode);
@@ -246,7 +257,7 @@
         _error = null;
         try
         {
-            await Submit(_command, Customer);
+            await Submit(_command, Customer, _card);
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
         finally { _busy = false; }

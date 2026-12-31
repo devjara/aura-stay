@@ -22,6 +22,7 @@
 .global-sales strong { font-weight: 600; overflow-wrap: anywhere; }
 .global-sales small { display: block; margin-top: .15rem; font-size: 13px; color: var(--text-muted); }
 .global-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.global-card { padding: 1.25rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
 .global-waiting { padding: 1.25rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
 .global-waiting p { margin: .5rem 0 0; color: var(--text-muted); }
 .global-open { padding: .75rem 1rem; border-radius: .75rem; background: #fdeee2; color: #8f4312; line-height: 1.5; }

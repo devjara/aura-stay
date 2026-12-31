@@ -71,6 +71,10 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.DiscardedAtUtc).HasColumnType("datetime2(3)");
 
+        b.Property(x => x.PaymentForm).HasMaxLength(10).HasDefaultValue("").IsRequired();
+        b.Property(x => x.PaymentMethod).HasMaxLength(10).HasDefaultValue("").IsRequired();
+        b.Property(x => x.PaymentCard).HasConversion(EnumMaps.InvoiceCardKind).HasMaxLength(10);
+
         b.OwnsMany(x => x.Extras, extras => extras.ToJson());
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
         b.HasIndex(x => new { x.BookingId, x.Part }).IsUnique().HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");

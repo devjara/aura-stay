@@ -316,4 +316,21 @@
   <data name="ErrAddendaBlank" xml:space="preserve"><value>Preencha o nome e o valor de cada dado.</value></data>
   <data name="ErrAddendaRepeated" xml:space="preserve"><value>Há dois dados com o mesmo nome.</value></data>
   <data name="UiAddendaCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="PaymentMissing" xml:space="preserve"><value>Não há pagamentos registrados nesta conta. Confira em Pagamentos.</value></data>
+  <data name="CardKindMissing" xml:space="preserve"><value>Escolha se o cartão era de crédito ou de débito.</value></data>
+  <data name="UiHowPaid" xml:space="preserve"><value>Como foi pago</value></data>
+  <data name="UiCardQuestion" xml:space="preserve"><value>O cartão era de crédito ou de débito?</value></data>
+  <data name="UiCardHelp" xml:space="preserve"><value>Está no comprovante da maquininha ou no recibo do pagamento online. Se usou vários, escolha o de maior valor.</value></data>
+  <data name="UiCredit" xml:space="preserve"><value>Crédito</value></data>
+  <data name="UiDebit" xml:space="preserve"><value>Débito</value></data>
+  <data name="UiPaymentForm" xml:space="preserve"><value>Forma de pagamento</value></data>
+  <data name="UiPaymentMethod" xml:space="preserve"><value>Método de pagamento</value></data>
+  <data name="PaymentForm01_MX" xml:space="preserve"><value>01 · Dinheiro</value></data>
+  <data name="PaymentForm03_MX" xml:space="preserve"><value>03 · Transferência</value></data>
+  <data name="PaymentForm04_MX" xml:space="preserve"><value>04 · Cartão de crédito</value></data>
+  <data name="PaymentForm28_MX" xml:space="preserve"><value>28 · Cartão de débito</value></data>
+  <data name="PaymentForm99_MX" xml:space="preserve"><value>99 · A definir</value></data>
+  <data name="PaymentMethodPUE_MX" xml:space="preserve"><value>PUE · Pagamento único</value></data>
+  <data name="PaymentMethodPPD_MX" xml:space="preserve"><value>PPD · Parcelado</value></data>
+  <data name="UiPaymentNote_MX" xml:space="preserve"><value>Com várias formas de pagamento, a nota leva a de maior valor.</value></data>
 </root>

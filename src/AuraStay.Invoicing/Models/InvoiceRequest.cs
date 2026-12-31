@@ -36,4 +36,7 @@ public sealed record InvoiceCharge(ChargeKind Kind, string Description, decimal 
     public InvoiceLine? Settled { get; init; }
 }
 
-public sealed record InvoiceRequest(InvoiceIssuer Issuer, InvoiceCustomer Customer, IReadOnlyList<InvoiceCharge> Charges);
+public sealed record InvoiceRequest(InvoiceIssuer Issuer, InvoiceCustomer Customer, IReadOnlyList<InvoiceCharge> Charges)
+{
+    public InvoiceSettlement Settlement { get; init; } = InvoiceSettlement.Empty;
+}

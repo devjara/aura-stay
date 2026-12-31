@@ -19,13 +19,13 @@ internal static class InvoiceRows
     private const int MaxForeignTaxId = 40;
 
     /// <summary>El único documento de unos cargos, para lo que ya salió en uno solo.</summary>
-    public static InvoiceDocument Plan(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges) =>
-        PlanAll(billing, customer, charges) is [var only] ? only : throw Refused("ErrReason");
+    public static InvoiceDocument Plan(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges, InvoiceSettlement settlement) =>
+        PlanAll(billing, customer, charges, settlement) is [var only] ? only : throw Refused("ErrReason");
 
     /// <summary>Los documentos de unos cargos, o el error con lo que falta.</summary>
-    public static IReadOnlyList<InvoiceDocument> PlanAll(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges)
+    public static IReadOnlyList<InvoiceDocument> PlanAll(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges, InvoiceSettlement settlement)
     {
-        var plan = billing.Rules!.Invoices!.Plan(new InvoiceRequest(billing.Issuer, customer, charges));
+        var plan = billing.Rules!.Invoices!.Plan(new InvoiceRequest(billing.Issuer, customer, charges) { Settlement = settlement });
         if (plan.Problems.FirstOrDefault() is { } problem)
             throw new InvalidOperationException(problem.Message);
 
@@ -74,6 +74,8 @@ internal static class InvoiceRows
         VatAmount = document.Vat,
         LodgingTaxAmount = document.LodgingTax,
         TotalAmount = document.Total,
+        PaymentForm = document.Payment?.Form ?? "",
+        PaymentMethod = document.Payment?.Method ?? "",
         CreatedByUserId = userId,
         CreatedAtUtc = DateTime.UtcNow,
         Lines = [.. document.Lines.Select((line, i) => Line(line, i))]
@@ -117,7 +119,10 @@ internal static class InvoiceRows
         {
             ForeignCountry = row.ForeignCountry, ForeignTaxId = row.ForeignTaxId
         },
-        [.. lines.OrderBy(l => l.Position).Select(Read)]);
+        [.. lines.OrderBy(l => l.Position).Select(Read)])
+    {
+        Payment = row.PaymentForm.Length > 0 ? new PaymentTerms(row.PaymentForm, row.PaymentMethod) : null
+    };
 
     public static InvoiceView View(E.Invoice row)
     {
@@ -138,6 +143,7 @@ internal static class InvoiceRows
             Country = row.Country,
             Extras = BillingRows.Read(row.Extras),
             Account = row.Type == InvoiceType.Invoice ? RefOf(row) : null,
+            Card = row.PaymentCard,
             CustomerKind = row.CustomerKind,
             CancelReason = row.CancelReason,
             CancelledAt = row.CancelledAtUtc is { } cancelled ? Local(cancelled) : null,

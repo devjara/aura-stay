@@ -24,6 +24,13 @@
         }
         <div class="invoice-doc__total"><dt>@Get("UiTotal")</dt><dd>@Money.FormatExact(Document.Total, Currency)</dd></div>
     </dl>
+    @if (Document.Payment is { } payment)
+    {
+        <dl class="invoice-doc__payment">
+            <div><dt>@Get("UiPaymentForm")</dt><dd>@Get($"PaymentForm{payment.Form}_{Country}")</dd></div>
+            <div><dt>@Get("UiPaymentMethod")</dt><dd>@Get($"PaymentMethod{payment.Method}_{Country}")</dd></div>
+        </dl>
+    }
     @if (Extras.Count > 0)
     {
         <h3 class="invoice-doc__extras">@Get("UiExtrasTitle")</h3>

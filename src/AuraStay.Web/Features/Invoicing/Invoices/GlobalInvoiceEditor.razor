@@ -50,8 +50,9 @@
         }
         else
         {
-            <div class="card custom-card global-waiting"><strong>@Get("UiPreviewTitle")</strong><p>@Get("UiGlobalPick")</p></div>
+            <div class="card custom-card global-waiting"><strong>@Get("UiPreviewTitle")</strong><p>@(Chosen.Count == 0 ? Get("UiGlobalPick") : Problem ?? Get("UiGlobalPick"))</p></div>
         }
+        @if (AsksCard) { <div class="card custom-card global-card"><InvoicePaymentPicker Receipts="Receipts" Currency="@Billing.Rules!.Currency" Card="_card" CardChanged="PickCard" Asks="true" Detailed="false" Disabled="_busy" /></div> }
         @if (_to >= Today && Sales.Count > 0) { <p class="global-open">@Get("UiGlobalOpen")</p> }
         @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
         <button type="button" class="btn btn-primary" disabled="@(_busy || Preview is null)" @onclick="PrepareAsync">@Get(_busy ? "UiPreparing" : "UiGlobalPrepare")</button>
@@ -70,6 +71,7 @@
     private Guid _command = Guid.CreateVersion7();
     private InvoicePeriod _period;
     private DateOnly _day, _from, _to;
+    private CardKind? _card;
     private string? _error;
     private bool _busy;
 
@@ -80,13 +82,21 @@
     private IReadOnlyList<InvoiceAccount> Sales => [.. Accounts.Where(a => a.ClosedOn >= _from && a.ClosedOn <= _to && a.Currency == Billing.Rules!.Currency)];
     private IReadOnlyList<InvoiceAccount> Chosen => [.. Sales.Where(a => !_left.Contains(a.Ref))];
 
+    private IReadOnlyList<InvoiceReceipt> Receipts => [.. Chosen.SelectMany(a => a.Receipts)];
+
+    private bool AsksCard => Chosen.Count > 0 && Receipts.Any(r => r.Means == PaymentMeans.Card) && PlanWith(null).Problems.Any(p => p.Field == InvoiceField.Payment);
+
+    private string? Problem => PlanWith(_card).Problems.FirstOrDefault()?.Message;
+
+    private InvoicePlan PlanWith(CardKind? card) => Billing.Rules!.Invoices!.Plan(
+        new InvoiceRequest(Billing.Issuer, Billing.Rules!.Global!.Customer, [.. Chosen.SelectMany(a => a.Charges)]) { Settlement = InvoicePayments.Settled(Receipts, card) });
+
     private InvoiceDocument? Preview
     {
         get
         {
             if (Chosen is not { Count: > 0 } chosen) return null;
-            var plan = Billing.Rules!.Invoices!.Plan(new InvoiceRequest(Billing.Issuer, Billing.Rules!.Global!.Customer, [.. chosen.SelectMany(a => a.Charges)]));
-            if (plan.Documents is not [var whole, ..]) return null;
+            if (PlanWith(_card).Documents is not [var whole, ..]) return null;
             var count = chosen.Count == 1 ? Get("UiSalesOne") : Get("UiSalesMany", chosen.Count);
             return whole with { Lines = [InvoiceLine.Combine(ChargeKind.Other, count, whole.Lines)] };
         }
@@ -99,6 +109,8 @@
         (_period, _day, _error, _command) = (period, day > Today ? Today : day, null, Guid.CreateVersion7());
         (_from, _to) = InvoicePeriods.Around(_period, _day);
     }
+
+    private void PickCard(CardKind? card) => (_card, _command) = (card, Guid.CreateVersion7());
 
     private void Toggle(InvoiceRef sale)
     {
@@ -121,7 +133,7 @@
         _error = null;
         try
         {
-            await OnPrepared.InvokeAsync(await Store.PrepareGlobalAsync(new GlobalDraft(_command, _period, _from, [.. chosen.Select(a => a.Ref)], chosen.Sum(a => a.Total))));
+            await OnPrepared.InvokeAsync(await Store.PrepareGlobalAsync(new GlobalDraft(_command, _period, _from, [.. chosen.Select(a => a.Ref)], chosen.Sum(a => a.Total)) { Card = _card }));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Facturas: pagos antes de llegar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.pad{padding:22px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.btn{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;color:#334155}
+.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}
+.main:disabled{background:#cbd5e1;border-color:#cbd5e1;color:#475569;cursor:default}
+.in{font:inherit;font-weight:400;font-size:16px;min-height:46px;box-sizing:border-box;width:100%;border:1.5px solid #cbd5e1;border-radius:12px;padding:8px 12px;background:#fff;color:#1e293b}
+label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+h1{margin:0;font-size:28px;letter-spacing:-.01em}h2{margin:0;font-size:18px}h3{margin:0;font-size:16px}
+.muted{color:#475569;font-size:14px;line-height:1.55;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:14px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.sep{border-top:1px solid #e8edf2;padding-top:12px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 22px 24px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px"><div style="display: flex; flex-direction: column; gap: 2px"><h1 style="font-size: 24px">Facturas</h1><span class="muted">14 de febrero de 2027 · datos de ejemplo</span></div>
+<button type="button" class="btn" onClick="{{toggle}}" aria-pressed="{{rulesOn}}" style="display: flex; align-items: center; gap: 10px; text-align: left; background: {{ruleBg}}; border-color: {{ruleLine}}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg><span><span style="font-weight: 400; color: #475569">Pagos antes de llegar:</span> {{ruleName}}</span></button></header>
+<sc-if value="{{work}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<section class="card" aria-label="Cuentas" style="flex: 1 1 320px; min-width: 0; min-height: 520px; position: relative; overflow: hidden"><div style="position: absolute; inset: 0; display: flex; flex-direction: column"><div role="group" aria-label="Filtrar" style="display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid #e8edf2"><sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button type="button" class="btn" aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="flex: 1 1 auto; padding: 6px 8px; font-size: 13px; background: {{f.bg}}; border-color: {{f.line}}; color: #1e293b">{{f.label}} <span class="num" style="color: #475569">{{f.count}}</span></button></sc-for></div>
+<div tabindex="0" aria-label="Lista de cuentas" style="flex: 1 1 0; min-height: 0; overflow-y: auto"><sc-for list="{{rows}}" as="r" hint-placeholder-count="7"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="font: inherit; color: #1e293b; cursor: pointer; text-align: left; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid #e8edf2; padding: 13px 16px; background: {{r.bg}}; display: flex; flex-direction: column; gap: 6px"><span class="row" style="width: 100%"><strong style="font-size: 15px">{{r.name}}</strong><strong class="num">{{r.total}}</strong></span><span class="row" style="width: 100%; gap: 8px"><span style="font-size: 13px; color: #475569">{{r.from}}</span><span class="chip" style="font-size: 12px; padding: 3px 9px; background: {{r.chipBg}}; color: {{r.chipInk}}">{{r.chip}}</span></span></button></sc-for></div></div>
+</section>
+<section class="card" aria-label="Cuenta elegida" style="flex: 2 1 460px; min-width: 0; display: flex; flex-direction: column"><div class="row" style="padding: 18px 22px; border-bottom: 1px solid #e8edf2; background: #f8fbfb; border-radius: 16px 16px 0 0"><div style="display: flex; flex-direction: column; gap: 2px"><h2>{{name}}</h2><span class="muted">{{from}}</span></div><strong class="num" style="font-size: 22px">{{total}}</strong></div>
+<div style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid #e8edf2"><div class="row"><h3>Datos del cliente</h3><span class="chip" style="background: {{who.chipBg}}; color: {{who.chipInk}}">{{who.chip}}</span></div>
+<sc-if value="{{got}}" hint-placeholder-val="{{true}}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(max(140px, 30%), 1fr)); gap: 12px 20px"><sc-for list="{{data}}" as="x" hint-placeholder-count="6"><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 13px; color: #475569">{{x.label}}</span><strong style="font-size: 14px; overflow-wrap: anywhere">{{x.value}}</strong></div></sc-for></div></sc-if>
+<sc-if value="{{send}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 12px"><div style="border-radius: 14px; padding: 14px 16px; background: #e7f3ea; font-size: 14px; line-height: 1.55">Hola, {{first}}. Gracias por tu visita a Cabañas El Mirador. Escribe aquí tus datos para tu factura: <span style="color: #0b4a66; text-decoration: underline; overflow-wrap: anywhere">elmirador.ejemplo.mx/factura/7KQ2-M9XD</span></div><div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" class="btn main" onClick="{{ask}}">Pedir por WhatsApp</button><button type="button" class="btn" onClick="{{ask}}">Por correo</button><button type="button" class="btn" onClick="{{ask}}">Copiar enlace</button><button type="button" class="btn" onClick="{{fill}}">Escribirlos yo</button></div><span style="font-size: 13px; color: #475569">El enlace vence al facturar o al terminar el mes de la salida. No enseña teléfono ni consumos.</span></div></sc-if>
+<sc-if value="{{waiting}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 12px"><p class="muted" style="padding: 12px 14px; border-radius: 12px; background: #e3f1fa; color: #0b4a66">Enlace enviado por WhatsApp. Te avisamos cuando lo llene.</p><div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" class="btn">Enviar otra vez</button><button type="button" class="btn" onClick="{{fill}}">Escribirlos yo</button><button type="button" class="btn" onClick="{{undo}}">Anular enlace</button></div></div></sc-if></div>
+<div style="padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto"><div class="row"><h3>Pagos</h3><span style="font-size: 14px; color: {{debtInk}}; font-weight: 600">{{debtText}}</span></div><div style="height: 10px; border-radius: 999px; background: #fbdfc9; overflow: hidden"><div style="height: 100%; width: {{pct}}; background: #7cc4ba"></div></div>
+<sc-for list="{{pays}}" as="p" hint-placeholder-count="1"><div class="row" style="flex-wrap: wrap; padding: 11px 14px; border-radius: 12px; background: #f6f8fa"><span style="display: flex; flex-direction: column; gap: 2px; flex: 1 1 150px"><strong>{{p.how}}</strong><span style="font-size: 13px; color: #475569">{{p.when}}</span></span><strong class="num">{{p.amount}}</strong><sc-if value="{{p.due}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" onClick="{{p.make}}" style="background: #fdeee2; border-color: #e8b48c; color: #8f4312">Preparar complemento · hasta el {{p.limit}}</button></sc-if><sc-if value="{{p.made}}" hint-placeholder-val="{{false}}"><span class="chip" style="background: #e2f3ea; color: #1a6b47">Complemento listo</span></sc-if></div></sc-for>
+<sc-if value="{{noPays}}" hint-placeholder-val="{{false}}"><p class="muted">Sin cobros todavía. Se registran en Pagos y cortes y aparecen aquí.</p></sc-if>
+<sc-if value="{{asksCard}}" hint-placeholder-val="{{true}}"><div class="row" style="flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; border: 1.5px solid #e2e8f0"><span style="display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px"><strong>¿Crédito o débito?</strong><span style="font-size: 13px; color: #475569">Viene en el voucher; la terminal no nos lo dice.</span></span><span role="group" aria-label="Tipo de tarjeta" style="display: flex; gap: 8px"><sc-for list="{{cards}}" as="k" hint-placeholder-count="2"><button type="button" class="btn" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="background: {{k.bg}}; border-color: {{k.line}}; color: #1e293b">{{k.label}}</button></sc-for></span></div></sc-if></div>
+<div style="padding: 16px 22px 20px; border-top: 1px solid #e8edf2; display: flex; flex-direction: column; gap: 10px"><h3>Historial</h3><sc-for list="{{log}}" as="h" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; font-size: 14px"><span style="color: #475569">{{h.date}}</span><span>{{h.text}}</span></div></sc-for></div>
+</section>
+<aside class="card" aria-label="Factura" style="flex: 1.1 1 320px; min-width: 0; padding: 18px 20px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px"><div class="row"><h3>CFDI 4.0</h3><span class="chip" style="background: {{doc.chipBg}}; color: {{doc.chipInk}}">{{doc.chip}}</span></div>
+<div style="padding: 12px 14px; border-radius: 12px; background: #faf6ee; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">{{to}}</strong><span style="font-size: 13px; color: #475569">{{toId}}</span></div>
+<div class="row"><span>{{concept}}</span><span class="num">{{net}}</span></div><div class="row"><span class="muted">IVA 16 %</span><span class="num">{{vat}}</span></div><div class="row sep" style="font-size: 18px; font-weight: 700"><span>Total</span><span class="num">{{total}}</span></div>
+<div class="sep" style="display: flex; flex-direction: column; gap: 10px"><div class="row"><span class="muted">Forma de pago</span><strong style="text-align: right">{{form}}</strong></div><div class="row"><span class="muted">Método de pago</span><strong style="text-align: right">{{method}}</strong></div></div>
+<p class="muted" style="padding: 12px 14px; border-radius: 12px; background: #e3f1fa; color: #0b4a66">{{why}}</p>
+<div style="margin-top: auto; padding-top: 6px; display: flex; flex-direction: column"><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><button type="button" class="btn main" disabled="{{blocked}}" onClick="{{prepare}}">{{action}}</button></sc-if><sc-if value="{{closed}}" hint-placeholder-val="{{false}}"><button type="button" class="btn">Ver o corregir</button></sc-if></div></aside>
+</div></sc-if>
+<sc-if value="{{rules}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-direction: column; gap: 16px"><div class="card" style="padding: 16px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px"><div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 2px"><h2>Si pagan una parte antes de llegar</h2><p class="muted">Ejemplo: reserva de $4,640.00 que paga $1,392.00 al reservar y el resto al salir.</p></div><button type="button" class="btn" onClick="{{toggle}}">Volver a las cuentas</button></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px"><sc-for list="{{options}}" as="o" hint-placeholder-count="3"><section class="card pad" style="border: 1.5px solid {{o.line}}; background: {{o.bg}}"><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #475569">{{o.when}}</span><h3 style="font-size: 18px">{{o.label}}</h3></div>
+<div style="display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto"><sc-for list="{{o.steps}}" as="t" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; gap: 7px"><span style="font-size: 14px"><strong>{{t.date}}</strong> · {{t.what}}</span><sc-for list="{{t.docs}}" as="d" hint-placeholder-count="1"><span class="row" style="padding: 10px 13px; border-radius: 10px; background: {{d.chipBg}}; color: {{d.chipInk}}"><strong>{{d.chip}}</strong><strong class="num">{{d.amount}}</strong></span></sc-for></div></sc-for></div>
+<p class="muted">{{o.tip}}</p><sc-if value="{{o.can}}" hint-placeholder-val="{{true}}"><button type="button" class="{{o.cls}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.action}}</button></sc-if><sc-if value="{{o.auto}}" hint-placeholder-val="{{false}}"><span style="min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #e3f1fa; color: #005c80; font-size: 14px; font-weight: 600; text-align: center; padding: 0 12px; box-sizing: border-box">AuraStay lo propone solo en ese caso</span></sc-if></section></sc-for></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":600}}'>
+const paint = on => ({ on: on ? 'true' : 'false', bg: on ? '#d9eeeb' : '#ffffff', line: on ? '#48a69b' : '#cbd5e1' });
+const m = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2 });
+const TONE = { ok: ['#e2f3ea', '#1a6b47'], todo: ['#fdeee2', '#8f4312'], info: ['#e3f1fa', '#005c80'], off: ['#eef2f6', '#475569'] };
+const chip = (text, tone) => ({ chip: text, chipBg: TONE[tone][0], chipInk: TONE[tone][1] });
+const KEMPER = ['ESCUELA KEMPER URGATE', 'EKU9003173C9', '601 · General de Ley', 'G03 · Gastos en general', '42501', 'facturas@ejemplo.mx'];
+const CARD = 'Tarjeta en terminal', ACC = [
+{ name: 'Laura Soto', from: 'Cabaña Dunas · 3 noches', total: 4640, who: 'got', data: KEMPER, pays: [[CARD, '14 feb', 4640]], log: [['14 feb', 'El cliente llenó sus datos'], ['14 feb', 'Enlace enviado por WhatsApp'], ['14 feb', 'Salida registrada']] },
+{ name: 'Marco Ruiz', from: 'Cabaña Bosque · 2 noches', total: 3480, who: 'new', pays: [['Transferencia', '1 feb', 2480], ['Efectivo', '14 feb', 1000]], log: [['14 feb', 'Salida registrada'], ['1 feb', 'Reserva confirmada']] },
+{ name: 'Diana Peña', from: 'Restaurante · Mesa 6', total: 1160, who: 'wait', pays: [['Efectivo', '13 feb', 1160]], log: [['13 feb', 'Enlace enviado por WhatsApp'], ['13 feb', 'Mesa cobrada']] },
+{ name: 'Iván Cruz', from: 'Cabaña Laguna · 2 noches', total: 2900, who: 'late', pays: [['Transferencia', '4 ene', 2900]], log: [['31 ene', 'El enlace venció sin respuesta'], ['4 ene', 'Enlace enviado por correo'], ['4 ene', 'Salida registrada']] },
+{ name: 'Constructora Ejemplo', from: 'Cabaña Bosque · 5 noches', total: 8700, who: 'got', data: ['CONSTRUCTORA EJEMPLO', 'IIA040805DZ4', '601 · General de Ley', 'G03 · Gastos en general', '62661', 'pagos@ejemplo.mx'], pays: [], log: [['12 feb', 'El cliente llenó sus datos'], ['12 feb', 'Salida registrada, paga a crédito']] },
+{ name: 'Agencia Ejemplo', from: 'Boda García · evento', total: 23200, who: 'got', out: true, made: 1, data: ['AGENCIA EJEMPLO', 'URE180429TM6', '601 · General de Ley', 'G03 · Gastos en general', '86991', 'cuentas@ejemplo.mx'], pays: [['Transferencia', '8 ene', 11600], ['Transferencia', '10 feb', 5800]], log: [['10 feb', 'Llegó un pago de $5,800.00'], ['9 ene', 'Complemento preparado por $11,600.00'], ['8 ene', 'Factura preparada']] },
+{ name: 'Escuela Kemper', from: 'Cabaña Dunas · 12 al 15 mar', total: 4640, who: 'got', out: true, made: 0, data: KEMPER, pays: [['Transferencia', '3 feb', 1392]], log: [['3 feb', 'Factura preparada'], ['3 feb', 'Llegó un pago de $1,392.00'], ['2 feb', 'Reserva confirmada']] },
+{ name: 'Hugo Paz', from: 'Cabaña Dunas · 1 noche', total: 1740, who: 'got', data: ['HUGO PAZ', 'XAXX010101000', '616 · Sin obligaciones', 'S01 · Sin efectos fiscales', '73310', 'hugo@ejemplo.mx'], pays: [['Efectivo', '12 feb', 1740]], log: [['12 feb', 'Datos escritos en recepción'], ['12 feb', 'Salida registrada']] },
+{ name: 'Elena Mora', from: 'Restaurante · Mesa 2', total: 870, who: 'new', pays: [['Efectivo', '12 feb', 870]], log: [['12 feb', 'Mesa cobrada']] },
+{ name: 'Rosa León', from: 'Cabaña Laguna · 3 noches', total: 5220, who: 'got', out: true, ppd: false, card: 1, data: ['ROSA LEÓN', 'XAXX010101000', '616 · Sin obligaciones', 'S01 · Sin efectos fiscales', '73310', 'rosa@ejemplo.mx'], pays: [[CARD, '11 feb', 5220]], log: [['11 feb', 'Factura preparada'], ['11 feb', 'Salida registrada']] }];
+const WHO = { got: ['Completos', 'ok'], new: ['Sin pedir', 'off'], wait: ['Esperando', 'info'], late: ['El enlace venció', 'todo'] };
+const doc = (text, tone, n) => ({ ...chip(text, tone), amount: m(n).replace('$-', '-$') });
+const step = (date, what, docs) => ({ date, what, docs });
+const RULES = [
+{ label: 'Factura desde el primer pago', short: 'desde el primer pago', when: 'Reservas y eventos con precio', tip: 'Es lo que indica la guía del SAT cuando ya se sabe qué se reservó y cuánto cuesta.', steps: [step('10 ene', 'paga $1,392.00', [doc('Factura en parcialidades', 'info', 4640), doc('Complemento de pago', 'ok', 1392)]), step('14 feb', 'paga $3,248.00', [doc('Complemento de pago', 'ok', 3248)])] },
+{ label: 'Una sola factura al final', short: 'una factura al final', when: 'Reservas y eventos con precio', tip: 'Más sencillo, pero el IVA del primer pago toca en el mes en que se cobró. Coméntalo con quien lleve tu contabilidad.', steps: [step('10 ene', 'paga $1,392.00', [chip('Todavía sin factura', 'off')].map(x => ({ ...x, amount: '' }))), step('14 feb', 'paga $3,248.00', [doc('Factura en una exhibición', 'info', 4640)])] },
+{ label: 'Anticipo', when: 'Eventos sin paquete o sin precio', auto: true, tip: 'Aparta la fecha sin saber qué contratará. La nota evita pagar dos veces el impuesto.', steps: [step('10 ene', 'aparta con $5,000.00', [doc('Factura del anticipo', 'info', 5000)]), step('14 feb', 'se acuerda el precio y paga $18,200.00', [doc('Factura del total', 'info', 23200), doc('Nota que resta el anticipo', 'todo', -5000)])] }];
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { view: 'rules', at: 0, filter: 0, rule: 0, card: {}, acc: {} }; }
+renderVals() {
+const s = this.state, all = ACC.map((a, i) => ({ ...a, made: 0, ...(a.made ? { made: a.made } : {}), ...(s.acc[i] || {}), i }));
+const paidOf = a => a.pays.reduce((t, p) => t + p[2], 0), owes = a => a.total - paidOf(a), lacks = a => owes0(a) && a.made < a.pays.length;
+const owes0 = a => a.out && (owes(a) > 0 || a.ppd !== false);
+const change = (more, text) => () => this.setState({ acc: { ...s.acc, [s.at]: { ...(s.acc[s.at] || {}), ...more, log: [['Hoy', text], ...all[s.at].log] } } });
+const next = a => a.out ? (owes(a) === 0 && a.ppd === false ? ['Facturada', 'ok'] : a.made < a.pays.length ? ['Falta complemento', 'todo'] : owes(a) ? ['Al día', 'ok'] : ['Facturada', 'ok']) : a.who === 'got' ? ['Lista para facturar', 'ok'] : a.who === 'wait' ? ['Esperando datos', 'info'] : ['Pedir datos', 'todo'];
+const tests = [() => true, a => !a.out, a => a.out && owes(a) > 0], a = all[s.at], paid = paidOf(a), debt = owes(a), net = Math.round(a.total / 1.16 * 100) / 100;
+const got = a.who === 'got', asksCard = !a.out && debt === 0 && a.pays.length === 1 && a.pays[0][0] === CARD, card = s.card[s.at] ?? a.card, part = debt > 0 || (a.out && a.ppd !== false);
+const big = a.pays.slice().sort((x, y) => y[2] - x[2])[0], code = big ? { 'Transferencia': '03 · Transferencia', 'Efectivo': '01 · Efectivo', [CARD]: card === 1 ? '28 · Tarjeta de débito' : card === 0 ? '04 · Tarjeta de crédito' : 'Falta elegir' }[big[0]] : '';
+const D = a.data || [], R = RULES[s.rule];
+return {
+work: s.view !== 'rules', rules: s.view === 'rules', rulesOn: s.view === 'rules' ? 'true' : 'false', toggle: () => this.setState({ view: s.view === 'rules' ? 'work' : 'rules' }),
+ruleName: R.short, ruleBg: s.view === 'rules' ? '#d9eeeb' : '#ffffff', ruleLine: s.view === 'rules' ? '#48a69b' : '#cbd5e1',
+filters: ['Todas', 'Por facturar', 'Por cobrar'].map((label, i) => { const hit = all.filter(tests[i]); return { ...paint(s.filter === i), label, count: hit.length, pick: () => this.setState({ filter: i, at: hit.some(x => x.i === s.at) || !hit.length ? s.at : hit[0].i }) }; }),
+rows: all.filter(tests[s.filter]).map(x => ({ ...paint(x.i === s.at), bg: x.i === s.at ? '#e6f4f1' : '#ffffff', name: x.name, from: x.from, total: m(x.total), pick: () => this.setState({ at: x.i }), ...chip(...next(x)) })),
+name: a.name, first: a.name.split(' ')[0], from: a.from, total: m(a.total), who: chip(...WHO[a.who]), got, log: a.log.map(([date, text]) => ({ date, text })), send: a.who === 'new' || a.who === 'late', waiting: a.who === 'wait',
+ask: change({ who: 'wait' }, 'Enlace enviado al cliente'), undo: change({ who: 'new' }, 'Enlace anulado'), fill: change({ who: 'got', data: [a.name.toUpperCase(), 'XAXX010101000', '616 · Sin obligaciones', 'S01 · Sin efectos fiscales', '73310', 'correo@ejemplo.mx'] }, 'Datos escritos en recepción'),
+data: ['Nombre', 'RFC', 'Régimen', 'Uso', 'Código postal', 'Correo'].map((label, i) => ({ label, value: D[i] || '' })),
+pct: Math.round(paid / a.total * 100) + '%', debtText: debt ? 'Faltan ' + m(debt) : 'Pagado por completo', debtInk: debt ? '#8f4312' : '#1a6b47', noPays: !a.pays.length,
+pays: a.pays.map((p, j) => ({ how: p[0], when: p[1], amount: m(p[2]), due: !!a.out && part && j >= a.made, made: !!a.out && part && j < a.made, limit: '5 mar', make: change({ made: j + 1 }, 'Complemento preparado por ' + m(p[2])) })),
+asksCard, cards: ['Crédito', 'Débito'].map((label, i) => ({ ...paint(card === i), label, pick: () => this.setState({ card: { ...s.card, [s.at]: i } }) })),
+doc: a.out ? chip('Preparada', 'ok') : chip('Vista previa', 'off'), to: got ? D[0] : 'Faltan los datos del cliente', toId: got ? D[1] + ' · CP ' + D[4] : 'Aparecerán aquí al recibirlos',
+concept: a.from.includes('Restaurante') ? 'Consumo' : a.from.includes('evento') ? 'Evento' : 'Hospedaje', net: m(net), vat: m(Math.round((a.total - net) * 100) / 100),
+form: part ? '99 · Por definir' : code, method: part ? 'PPD · Parcialidades' : 'PUE · Una exhibición',
+why: part ? 'Como falta dinero, sale en parcialidades. Por cada pago se entrega un complemento, a más tardar el día 5 del mes siguiente.' : a.pays.length > 1 ? 'Se pagó de dos formas. La factura lleva la del importe mayor.' : 'Está pagada por completo, así que sale en una sola exhibición.',
+open: !a.out, closed: !!a.out, blocked: !got || (asksCard && card === undefined), prepare: change({ out: true, made: 0, ppd: debt > 0 }, 'Factura preparada'),
+action: !got ? 'Faltan los datos del cliente' : asksCard && card === undefined ? 'Elige crédito o débito' : 'Preparar factura de prueba',
+options: RULES.map((o, i) => ({ ...o, auto: !!o.auto, can: !o.auto, on: s.rule === i ? 'true' : 'false', bg: s.rule === i ? '#eef8f6' : '#ffffff', line: s.rule === i ? '#48a69b' : '#e2e8f0', cls: s.rule === i ? 'btn main' : 'btn', action: s.rule === i ? 'Es la que usas' : 'Usar esta', pick: () => this.setState({ rule: i }) }))
+};
+}
+}
+</script>
+</body>
+</html>

@@ -12190,3 +12190,19 @@ Primer paso del camino a la emisión real, en `feature/invoicing-taxes`, encima 
 **Comprobado:** 3046 pruebas correctas, con la migración subida y deshecha con datos dentro. **Sin aplicar a la base de desarrollo:** retira dos columnas que el servicio de DEV todavía lee, y el despliegue la aplica solo. **Sin probar:** las pantallas en el navegador.
 
 **Sigue:** la maqueta del segundo paso, con forma de pago, PUE, PPD, anticipos y el enlace para que el cliente llene sus datos.
+
+## 223. Forma y método de pago en la factura · Claude · 31 de diciembre de 2026
+
+El usuario aprobó la maqueta del segundo paso, ya en una sola pestaña, con dos decisiones: se factura desde el primer pago y el enlace vence al facturar o al terminar el mes de la salida. Está en `docs/design/invoicing/payment`. Esta es la primera de cuatro partes, en `feature/invoicing-payment-data`, encima del PR #76.
+
+- **Forma de pago:** sale de los cobros ya registrados. Si fueron varios, la del importe mayor.
+- **Tarjeta:** el cobro no dice si era de crédito o de débito, así que se pregunta. Sin contestarlo no se prepara la factura.
+- **Método:** PUE si está pagada; PPD con forma 99 si falta dinero. Las cuentas con saldo todavía no se ofrecen.
+- **Global, sustituir, separar y nota de crédito** también la llevan.
+- **Migración `InvoicePayment`:** tres columnas en `core.Invoices`.
+
+**Comprobado:** 3050 pruebas correctas. Las 72 reservas pagadas de la base de desarrollo tienen todos sus cobros registrados. Las dos migraciones de la rama están aplicadas a `AuraStay`. En el navegador: efectivo, Stripe con crédito, factura global y una factura preparada, guardada con 04 y PUE. Al verlo se separó «Cómo se pagó» del RFC y la ayuda de la tarjeta ya sirve también para el cobro en línea.
+
+**Falta ver en el navegador:** transferencia, débito, Mercado Pago, un cliente con RFC y una corrección completa. La pantalla Facturación del servicio DEV puede fallar hasta que se despliegue el PR #76, porque usa la misma base.
+
+**Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar; después la pestaña única y el enlace del cliente.

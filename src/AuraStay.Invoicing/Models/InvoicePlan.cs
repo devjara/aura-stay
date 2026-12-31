@@ -1,6 +1,6 @@
 namespace AuraStay.Invoicing.Models;
 
-public enum InvoiceField { TaxId, Name, Regime, Use, PostalCode, Residence, Charges, Rates }
+public enum InvoiceField { TaxId, Name, Regime, Use, PostalCode, Residence, Charges, Rates, Payment }
 
 /// <summary>Un dato que falta o no sirve.</summary>
 public sealed record InvoiceProblem(InvoiceField Field, string Key)

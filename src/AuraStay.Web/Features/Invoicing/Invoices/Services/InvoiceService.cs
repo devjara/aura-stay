@@ -58,12 +58,12 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         var customer = InvoiceRows.Clean(draft.Customer);
         List<E.Invoice> rows = [];
         var extras = await InvoiceAddendas.RequireAsync(db, billing, customer, ct);
-        foreach (var document in InvoiceRows.PlanAll(billing, customer, found.Charges))
+        foreach (var document in InvoiceRows.PlanAll(billing, customer, found.Charges, InvoicePayments.Settled(found.Receipts, draft.Card)))
         {
             var row = InvoiceRows.New(rows.Count == 0 ? draft.Command : Guid.CreateVersion7(), propertyId, InvoiceType.Invoice, billing, document,
                 customer.Kind, found.Currency, found.Name, found.Label, access.UserId);
             InvoiceRows.Assign(row, account, found.InquiryId);
-            (row.Part, row.Extras) = (rows.Count + 1, Copy(extras));
+            (row.Part, row.Extras, row.PaymentCard) = (rows.Count + 1, Copy(extras), draft.Card);
             rows.Add(row);
         }
 
@@ -97,11 +97,12 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         if (sales.Count != wanted.Count || sales.Sum(a => a.Total) != draft.Total)
             throw Refused("ErrGlobalChanged");
 
-        var documents = sales.Select(a => (Account: a, Document: InvoiceRows.Plan(billing, global.Customer, a.Charges))).ToList();
+        var settlement = InvoicePayments.Settled(sales.SelectMany(a => a.Receipts), draft.Card);
+        var documents = sales.Select(a => (Account: a, Document: InvoiceRows.Plan(billing, global.Customer, a.Charges, settlement))).ToList();
         var whole = documents[0].Document with { Lines = [.. documents.SelectMany(d => d.Document.Lines)] };
         var row = InvoiceRows.New(draft.Command, propertyId, InvoiceType.Global, billing, whole, global.Customer.Kind, sales[0].Currency,
             InvoicingTexts.Get("UiGlobalInvoice"), InvoiceRows.PeriodLabel(from, to), access.UserId);
-        (row.Period, row.PeriodFrom, row.PeriodTo) = (draft.Period, from, to);
+        (row.Period, row.PeriodFrom, row.PeriodTo, row.PaymentCard) = (draft.Period, from, to, draft.Card);
         row.Lines = [.. documents.SelectMany(d => InvoiceRows.SaleLines(d.Account, d.Document)).Select((line, i) => { line.Position = i; return line; })];
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
