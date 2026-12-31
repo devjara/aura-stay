@@ -21,6 +21,9 @@ public sealed class EmailOptions
     /// <summary>La raíz pública del panel, sin barra final: <c>https://dev.aurastay.com</c>.</summary>
     public string PublicBaseUrl { get; set; } = "";
 
+    /// <summary>A dónde nos escriben los clientes desde el panel. Vacía = lo que piden se guarda y no se avisa por correo.</summary>
+    public string SupportAddress { get; set; } = "";
+
     /// <summary>El buzón de pruebas de esta misma máquina: <c>http://localhost:8025</c>. Solo cuenta en desarrollo y sin clave de Resend.</summary>
     public string? TestInboxUrl { get; set; }
 

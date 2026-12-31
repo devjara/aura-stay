@@ -23,6 +23,9 @@ public sealed class PropertyBillingConfiguration : IEntityTypeConfiguration<Prop
         b.Property(x => x.SealExpiresAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.SealCheckedAtUtc).HasColumnType("datetime2(3)");
         b.HasOne<User>().WithMany().HasForeignKey(x => x.SealCheckedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.PdfRequestNotes).HasMaxLength(1000);
+        b.Property(x => x.PdfRequestedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.PdfRequestedByUserId).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);

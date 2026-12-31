@@ -15,6 +15,7 @@ public sealed class MexicoInvoicing : ICountryInvoicing
     public IInvoiceRules? Invoices { get; } = new MexicoInvoices();
     public ISealRules? Seal { get; } = new SealReader();
     public IGlobalInvoiceRules? Global { get; } = new PublicInvoice();
+    public IInvoiceFileRules? File { get; } = new MexicoFile();
 
     /// <summary>La global va a quien vive en México y no da sus datos.</summary>
     private sealed class PublicInvoice : IGlobalInvoiceRules

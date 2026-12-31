@@ -3608,6 +3608,16 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
 
+                    b.Property<string>("PdfRequestNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("PdfRequestedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("PdfRequestedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("PostalCode")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -3647,6 +3657,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("PropertyId");
+
+                    b.HasIndex("PdfRequestedByUserId");
 
                     b.HasIndex("SealCheckedByUserId");
 
@@ -7124,6 +7136,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyBilling", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("PdfRequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
                         .HasForeignKey("PropertyId")

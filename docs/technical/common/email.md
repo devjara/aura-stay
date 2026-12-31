@@ -40,6 +40,7 @@ Sección `Email`:
 | `ResendApiKey` | **Secreto.** Vacía = los correos no salen: `LogEmailTransport` los da por enviados y los escribe en el log |
 | `WebhookSecret` | **Secreto.** El `whsec_…` del webhook en Resend. Vacío = todo aviso se rechaza con 401 |
 | `PlatformDomain` | El dominio de AuraStay, verificado en Resend: `correo.aurastay.com`. Ninguna propiedad lo puede reclamar como suyo |
+| `SupportAddress` | A dónde nos escriben los clientes desde el panel, por ejemplo para pedir su PDF. Vacía = la solicitud se guarda y no llega correo |
 | `PublicBaseUrl` | La raíz del panel en ese ambiente, para los enlaces. Vacía = no se mandan correos con enlace |
 | `TestInboxUrl` | El buzón de pruebas de la propia máquina: `http://localhost:8025`. Solo en desarrollo y sin clave de Resend |
 | `PollInterval` | Cada cuánto mira el worker la bandeja. Por omisión, 15 s |

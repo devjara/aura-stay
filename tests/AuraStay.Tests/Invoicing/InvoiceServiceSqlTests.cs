@@ -156,12 +156,19 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
     [InlineData("XAXX010101000", "Universidad", "Orden", "1")]
     [InlineData("URE180429TM6", " ", "Orden", "1")]
     [InlineData("URE180429TM6", "Universidad", " ", "1")]
-    [InlineData("URE180429TM6", "Universidad", "Orden", " ")]
     [InlineData("URE180429TM6", "Universidad", "proveedor", "1")]
     public async Task An_incomplete_addenda_is_not_saved(string taxId, string name, string label, string value)
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas().SaveAsync(new Addenda(Guid.CreateVersion7(), taxId, name, [new("Proveedor", "1"), new(label, value)])));
         Assert.Empty(await Addendas().ListAsync());
+    }
+
+    /// <summary>En la pantalla no se elige: un valor vacío quiere decir que se pregunta cada vez.</summary>
+    [Fact]
+    public async Task An_empty_value_is_asked_on_every_invoice()
+    {
+        await Addendas().SaveAsync(new Addenda(Guid.CreateVersion7(), "URE180429TM6", "Universidad", [new("Orden", "  "), new("Proveedor", " 1 ")]));
+        Assert.Equal([null, "1"], Assert.Single(await Addendas().ListAsync()).Fields.Select(f => f.Value));
     }
 
     /// <summary>
@@ -656,6 +663,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         public IInvoiceRules? Invoices => invoices;
         public ISealRules? Seal => null;
         public IGlobalInvoiceRules? Global => null;
+        public IInvoiceFileRules? File => null;
     }
 
     /// <summary>Parte cada cuenta en dos documentos iguales, sin impuestos.</summary>

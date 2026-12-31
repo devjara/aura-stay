@@ -1,0 +1,99 @@
+@using AuraStay.Web.Common.Persistence
+@using AuraStay.Web.Common.Ui.Dialogs
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandingCache Brands
+@inject ITenantContext Tenant
+@inject InvoicePdfRequests Requests
+@inject ILogger<InvoicePreview> Log
+
+<section class="card custom-card preview" aria-labelledby="preview-title">
+    <header>
+        <h2 id="preview-title">@Get("UiAddendaPreview")</h2>
+        <div class="preview__format">
+            <AppTabs TValue="bool" Id="preview-format" Label="@Get("UiPreviewFormat")" Items="Formats" Value="_file" ValueChanged="value => _file = value" />
+            <button type="button" class="btn btn-light btn-icon" aria-label="@Get("UiPreviewBig")" @onclick="() => _big = true"><i class="ti ti-arrows-maximize" aria-hidden="true"></i></button>
+        </div>
+    </header>
+    <div id="preview-panel" class="preview__body" role="tabpanel" aria-labelledby="@(_file ? "preview-xml" : "preview-pdf")">
+        @if (_file) { @File } else
+        {
+            <div class="category-pills__row" role="group" aria-label="@Get("UiPdfDesign")">
+                <button type="button" class="category-pill" aria-pressed="@Pressed(!_custom)" @onclick="() => _custom = false">@Get("UiPdfPlain")</button>
+                <button type="button" class="category-pill" aria-pressed="@Pressed(_custom)" @onclick="() => _custom = true">@Get("UiPdfCustom")</button>
+            </div>
+            @Paper
+            <div class="preview__ask">
+                <p>@(_request is { } sent ? Get("UiPdfAsked", sent.RequestedAt.ToString("d 'de' MMMM", System.Globalization.CultureInfo.CurrentUICulture)) : Get(_custom ? "UiPdfCustomNote" : "UiPdfPlainNote"))</p>
+                @if (CanEdit)
+                {
+                    <button type="button" class="btn btn-light" @onclick="() => _asking = true"><i class="ti ti-palette me-1" aria-hidden="true"></i>@Get(_request is null ? "UiPdfAsk" : "UiPdfAskAgain")</button>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@if (_big)
+{
+    <AppDialog Id="preview-big" Title="@($"{Company}: {Get("UiAddendaPreview").ToLower()}")" SizeClass="app-dialog-wide" OnClose="() => _big = false">
+        <div class="modal-body preview__big">
+            <div>@Paper</div>
+            <div>@File</div>
+        </div>
+    </AppDialog>
+}
+@if (_asking)
+{
+    <PdfRequestDialog Request="_request" OnClose="() => _asking = false" OnSent="ReloadAsync" />
+}
+
+@code {
+    private bool _file, _custom, _big, _asking;
+    private BrandSnapshot _brand = BrandSnapshot.None;
+    private InvoicePdfRequest? _request;
+
+    [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
+    [Parameter, EditorRequired] public IInvoiceFileRules Rules { get; set; } = null!;
+    [Parameter, EditorRequired] public Addenda Draft { get; set; } = null!;
+    [Parameter] public bool CanEdit { get; set; }
+
+    private string Company => Draft.Name.Trim().Length > 0 ? Draft.Name.Trim() : Get("UiAddendaNew");
+
+    private IReadOnlyList<InvoiceExtra> Extras => [.. Draft.Fields.Where(f => !string.IsNullOrWhiteSpace(f.Label)).Select(f => string.IsNullOrWhiteSpace(f.Value) ? f with { Value = null } : f)];
+
+    private InvoiceDocument Document => Rules.Sample(Billing.Issuer, Draft.TaxId, Draft.Name);
+
+    private static IReadOnlyList<TabOption<bool>> Formats =>
+    [
+        new(false, Get("UiFormatPdf"), "ti ti-file-invoice", Id: "preview-pdf", PanelId: "preview-panel", Count: null),
+        new(true, Get("UiFormatXml"), "ti ti-code", Id: "preview-xml", PanelId: "preview-panel", Count: null)
+    ];
+
+    private RenderFragment Paper => _custom
+        ? @<InvoicePaperCustom PropertyName="@Billing.PropertyName" Issuer="Billing.Issuer" Document="Document" Extras="Extras" Country="@Billing.Country" Currency="@Billing.Rules!.Currency" Brand="_brand" />
+        : @<InvoicePaper PropertyName="@Billing.PropertyName" Issuer="Billing.Issuer" Document="Document" Extras="Extras" Country="@Billing.Country" Currency="@Billing.Rules!.Currency" />;
+
+    private RenderFragment File => @<text>
+        <InvoiceFileView Lines="Rules.Write(Billing.Issuer, Document, Extras, DateTime.Now)" Country="@Billing.Country" Company="@Company" />
+        <p class="preview__note">@Get($"UiFileNote_{Billing.Country}")</p>
+    </text>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _brand = await Brands.ForAsync(Tenant.PropertyId);
+            _request = await Requests.GetAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Log.LogError(ex, "No se pudo leer la marca o la solicitud de PDF."); }
+    }
+
+    private async Task ReloadAsync()
+    {
+        _asking = false;
+        _request = await Requests.GetAsync();
+    }
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+}

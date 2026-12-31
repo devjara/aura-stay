@@ -1,0 +1,76 @@
+<article class="paper" aria-label="@Get("UiPreviewNoValue")">
+    <header class="paper__head">
+        <div>
+            <strong class="paper__name">@PropertyName</strong>
+            <small>@Join(Issuer.Name, Issuer.TaxId)</small>
+            <small>@Join(Labeled("UiRegime", Issuer.Regime), Labeled("UiPostalCode", Issuer.PostalCode))</small>
+        </div>
+        <div class="paper__what">
+            <strong>@Document.Name</strong>
+            <small>@DateTime.Now.ToString("d 'de' MMMM 'de' yyyy", System.Globalization.CultureInfo.CurrentUICulture)</small>
+            <small>@Get("UiPreviewSample")</small>
+        </div>
+    </header>
+    <div class="paper__two">
+        <div>
+            <small>@Get("UiPreviewCustomer")</small>
+            <strong>@(To.Name.Length > 0 ? To.Name : "—")</strong>
+            <small>@(To.TaxId.Length > 0 ? To.TaxId : "—")</small>
+            <small>@Join(Labeled("UiRegime", To.Regime), Labeled("UiUse", To.Use))</small>
+        </div>
+        @if (Document.Payment is { } payment)
+        {
+            <div>
+                <small>@Get("UiPaymentForm")</small>
+                <strong>@Get($"PaymentForm{payment.Form}_{Country}")</strong>
+                <small>@Get($"PaymentMethod{payment.Method}_{Country}")</small>
+            </div>
+        }
+    </div>
+    <dl class="paper__sums">
+        @foreach (var line in Document.Lines)
+        {
+            <div><dt>@line.Description</dt><dd>@Money.FormatExact(line.Net, Currency)</dd></div>
+        }
+        <div class="paper__tax"><dt>@Get("UiVat")</dt><dd>@Money.FormatExact(Document.Vat, Currency)</dd></div>
+        @if (Document.LodgingTax > 0m)
+        {
+            <div class="paper__tax"><dt>@Get("UiLodgingTax")</dt><dd>@Money.FormatExact(Document.LodgingTax, Currency)</dd></div>
+        }
+        <div class="paper__total"><dt>@Get("UiTotal")</dt><dd>@Money.FormatExact(Document.Total, Currency)</dd></div>
+    </dl>
+    @if (Extras.Count > 0)
+    {
+        <section class="paper__extras">
+            <strong>@Get("UiExtrasTitle")</strong>
+            <dl>
+                @foreach (var extra in Extras)
+                {
+                    <div><dt>@extra.Label</dt><dd data-asked="@(extra.Value is null ? "" : null)">@(extra.Value ?? Get("UiAddendaAskedLong"))</dd></div>
+                }
+            </dl>
+        </section>
+    }
+    <footer class="paper__foot">
+        <span class="paper__qr" aria-hidden="true">QR</span>
+        <div>
+            <strong>@Get("UiPreviewNoValue")</strong>
+            <small>@Get("UiPreviewStamp")</small>
+        </div>
+    </footer>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string PropertyName { get; set; } = "";
+    [Parameter, EditorRequired] public InvoiceIssuer Issuer { get; set; } = null!;
+    [Parameter, EditorRequired] public InvoiceDocument Document { get; set; } = null!;
+    [Parameter, EditorRequired] public string Country { get; set; } = "";
+    [Parameter, EditorRequired] public string Currency { get; set; } = "";
+    [Parameter] public IReadOnlyList<InvoiceExtra> Extras { get; set; } = [];
+
+    private InvoiceRecipient To => Document.Recipient;
+
+    internal static string Labeled(string key, string value) => value.Length > 0 ? $"{Get(key)} {value}" : "";
+
+    internal static string Join(params string[] parts) => string.Join(" · ", parts.Where(p => p.Length > 0));
+}

@@ -37,5 +37,8 @@ public sealed record BillingProfile(string Country, string TaxId, string Name, s
     public bool IsReady => Rules is not null && Problems.Count == 0;
 }
 
+/// <summary>El PDF propio que pidió el negocio y cuándo.</summary>
+public sealed record InvoicePdfRequest(string Notes, DateTime RequestedAt);
+
 /// <summary>Los datos que una empresa pide en sus facturas.</summary>
 public sealed record Addenda(Guid Id, string TaxId, string Name, IReadOnlyList<InvoiceExtra> Fields);
