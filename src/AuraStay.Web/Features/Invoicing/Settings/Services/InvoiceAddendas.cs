@@ -1,12 +1,12 @@
 using AuraStay.Invoicing;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
-using AuraStay.Web.Features.Invoicing.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
-using static AuraStay.Web.Features.Invoicing.Services.InvoicingAccess;
+using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 
-namespace AuraStay.Web.Features.Invoicing.Services;
+namespace AuraStay.Web.Features.Invoicing.Settings.Services;
 
 /// <summary>Las empresas que piden datos suyos en la factura y qué datos son.</summary>
 public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access)
@@ -28,7 +28,7 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
         var propertyId = await access.BillingEditorAsync();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
-        var rules = (await InvoiceRows.BillingAsync(db, propertyId, ct)).Rules;
+        var rules = (await BillingRows.BillingAsync(db, propertyId, ct)).Rules;
         if (rules is not { HasAddenda: true })
             throw Refused("ErrCountry");
 
@@ -58,7 +58,7 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
 
     public static Addenda Clean(Addenda draft) => draft with
     {
-        TaxId = InvoiceRows.Compact(draft.TaxId),
+        TaxId = BillingRows.Compact(draft.TaxId),
         Name = InputSanitizer.Text(draft.Name) ?? "",
         Fields = [.. draft.Fields.Select(f => new InvoiceExtra(InputSanitizer.Text(f.Label) ?? "", f.Value is null ? null : InputSanitizer.Text(f.Value) ?? ""))]
     };
@@ -76,13 +76,13 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
             return InvoicingTexts.Get("ErrAddendaBlank");
         if (draft.Fields.DistinctBy(f => f.Label.Trim(), StringComparer.CurrentCultureIgnoreCase).Count() != draft.Fields.Count)
             return InvoicingTexts.Get("ErrAddendaRepeated");
-        return draft.Name.Length > InvoiceRows.MaxName || draft.Fields.Any(f => f.Label.Length > MaxLabel || f.Value?.Length > MaxValue)
+        return draft.Name.Length > BillingRows.MaxName || draft.Fields.Any(f => f.Label.Length > MaxLabel || f.Value?.Length > MaxValue)
             ? InvoicingTexts.Get("ErrTooLong") : null;
     }
 
     /// <summary>Lo que pide el cliente de una factura. Quien vive en otro país no tiene.</summary>
     public static Addenda? For(IReadOnlyList<Addenda> addendas, BillingProfile billing, InvoiceCustomer customer) =>
-        billing.Rules is { HasAddenda: true } && customer.Residence == billing.Country && InvoiceRows.Compact(customer.TaxId) is { Length: > 0 } taxId
+        billing.Rules is { HasAddenda: true } && customer.Residence == billing.Country && BillingRows.Compact(customer.TaxId) is { Length: > 0 } taxId
             ? addendas.FirstOrDefault(a => a.TaxId == taxId) : null;
 
     /// <summary>Los datos ya llenos: los fijos de la empresa y los que se escribieron. Vacío si falta alguno.</summary>
@@ -90,7 +90,7 @@ public sealed class InvoiceAddendas(IDbContextFactory<AppDbContext> dbFactory, I
         [.. addenda.Fields.Select(f => f.Value is not null ? f : f with { Value = InputSanitizer.Text(typed.FirstOrDefault(t => t.Label == f.Label)?.Value) ?? "" })];
 
     internal static async Task<IReadOnlyList<Addenda>> ListAsync(AppDbContext db, CancellationToken ct) =>
-        [.. (await db.InvoiceAddendas.AsNoTracking().OrderBy(a => a.Name).ToListAsync(ct)).Select(a => new Addenda(a.Id, a.TaxId, a.Name, InvoiceRows.Read(a.Fields)))];
+        [.. (await db.InvoiceAddendas.AsNoTracking().OrderBy(a => a.Name).ToListAsync(ct)).Select(a => new Addenda(a.Id, a.TaxId, a.Name, BillingRows.Read(a.Fields)))];
 
     /// <summary>Los datos con los que se guarda la factura, o el error con el primero que falta.</summary>
     internal static async Task<List<E.InvoiceExtra>> RequireAsync(AppDbContext db, BillingProfile billing, InvoiceCustomer customer, CancellationToken ct)

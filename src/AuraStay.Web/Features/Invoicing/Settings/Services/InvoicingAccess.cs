@@ -2,7 +2,7 @@ using AuraStay.Invoicing;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 
-namespace AuraStay.Web.Features.Invoicing.Services;
+namespace AuraStay.Web.Features.Invoicing.Settings.Services;
 
 /// <summary>De qué propiedad son las facturas y qué puede hacer con ellas quien está en sesión.</summary>
 public sealed class InvoicingAccess(ITenantContext tenant, SessionUser session, PrincipalAccessor principal, AccessGrantCache grants)

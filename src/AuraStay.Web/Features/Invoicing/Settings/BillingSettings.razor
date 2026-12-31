@@ -1,4 +1,4 @@
-@inject InvoiceService Store
+@inject BillingService Store
 @inject ILogger<BillingSettings> Log
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 
@@ -151,8 +151,8 @@ else
     {
         try
         {
-            _canEdit = await Store.CanEditBillingAsync();
-            _saved = _draft = await Store.BillingAsync();
+            _canEdit = await Store.CanEditAsync();
+            _saved = _draft = await Store.GetAsync();
             _failure = null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { _failure = Log.ReportLoad(ex, "los datos de facturación"); }
@@ -178,8 +178,8 @@ else
         _busy = true;
         try
         {
-            await Store.SaveBillingAsync(draft);
-            _saved = _draft = await Store.BillingAsync();
+            await Store.SaveAsync(draft);
+            _saved = _draft = await Store.GetAsync();
             _state.Clear();
             Toasts.Success(Get("UiSaved"));
         }

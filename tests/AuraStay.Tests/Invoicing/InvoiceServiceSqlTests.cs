@@ -5,8 +5,10 @@ using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
-using AuraStay.Web.Features.Invoicing.Models;
-using AuraStay.Web.Features.Invoicing.Services;
+using AuraStay.Web.Features.Invoicing.Invoices.Models;
+using AuraStay.Web.Features.Invoicing.Invoices.Services;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +32,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
     {
         _booking = (await TestStays.CheckedInAsync(database, BookingStatus.CheckedOut)).Id;
         await ChangeStayAsync(b => (b.SubtotalAmount, b.TaxAmount, b.TotalAmount, b.PaidAmount) = (4000m, 640m, 4640m, 4640m));
-        await Service().SaveBillingAsync(new BillingProfile("MX", "eku-900317 3c9", " Escuela Kemper Urgate ", "601", "42501", new InvoiceRates(0m, 0m)));
+        await Billing().SaveAsync(new BillingProfile("MX", "eku-900317 3c9", " Escuela Kemper Urgate ", "601", "42501", new InvoiceRates(0m, 0m)));
     }
 
     public async Task DisposeAsync()
@@ -49,12 +51,12 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
     [Fact]
     public async Task Billing_is_saved_clean_and_keeps_the_rates_of_the_property()
     {
-        var billing = await Service().BillingAsync();
+        var billing = await Billing().GetAsync();
 
         Assert.Equal(("EKU9003173C9", "ESCUELA KEMPER URGATE", 16m, true), (billing.TaxId, billing.Name, billing.Rates.Vat, billing.IsReady));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { TaxId = "EKU" }));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { Country = "ZZ" }));
-        Assert.Equal(billing, await Service().BillingAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing().SaveAsync(billing with { TaxId = "EKU" }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing().SaveAsync(billing with { Country = "ZZ" }));
+        Assert.Equal(billing, await Billing().GetAsync());
     }
 
     /// <summary>
@@ -63,19 +65,19 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
     [Fact]
     public async Task A_country_without_rules_is_saved_and_invoices_nothing()
     {
-        var billing = await Service().BillingAsync();
+        var billing = await Billing().GetAsync();
         var saved = await Service().PrepareAsync(await DraftAsync());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SaveBillingAsync(billing with { Country = "UY" }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing().SaveAsync(billing with { Country = "UY" }));
         await Service().DiscardAsync(saved.Id);
 
-        await Service().SaveBillingAsync(billing with { Country = "UY", TaxId = "" });
+        await Billing().SaveAsync(billing with { Country = "UY", TaxId = "" });
         var board = await Service().BoardAsync();
         Assert.Equal(("UY", false), (board.Billing.Country, board.Billing.IsReady));
         Assert.Contains(board.Accounts, a => a.Id == _booking);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await Service().PrepareAsync(await DraftAsync()));
 
-        await Service().SaveBillingAsync(board.Billing with { Country = "MX" });
-        Assert.Equal(billing, await Service().BillingAsync());
+        await Billing().SaveAsync(board.Billing with { Country = "MX" });
+        Assert.Equal(billing, await Billing().GetAsync());
     }
 
     /// <summary>
@@ -377,7 +379,7 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         try
         {
             async Task<IReadOnlyList<InvoiceAccount>> OfferedAsync() => [.. (await Service().BoardAsync()).Accounts.Where(a => a.Id == inquiry || a.InquiryId == inquiry)];
-            async Task RuleAsync(EventInvoicing rule) => await Service().SaveBillingAsync(await Service().BillingAsync() with { Events = rule });
+            async Task RuleAsync(EventInvoicing rule) => await Billing().SaveAsync(await Billing().GetAsync() with { Events = rule });
 
             var whole = Assert.Single(await OfferedAsync());
             Assert.Equal((InvoiceSource.Event, 11600m), (whole.Source, whole.Total));
@@ -419,16 +421,16 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
     public async Task Checking_the_seal_keeps_no_secrets()
     {
         var (certificate, key, password) = TestSeal.Create("EKU9003173C9");
-        await Service().CheckSealAsync(certificate, key, password);
+        await Billing().CheckSealAsync(certificate, key, password);
 
         Assert.All(key.Concat(certificate), b => Assert.Equal(0, b));
-        var billing = await Service().BillingAsync();
+        var billing = await Billing().GetAsync();
         Assert.True(billing.IsSealed);
         Assert.Equal("EKU9003173C9", billing.Seal!.TaxId);
 
         var (stranger, strangerKey, strangerPassword) = TestSeal.Create("URE180429TM6");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service().CheckSealAsync(stranger, strangerKey, strangerPassword));
-        Assert.True((await Service().BillingAsync()).IsSealed);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing().CheckSealAsync(stranger, strangerKey, strangerPassword));
+        Assert.True((await Billing().GetAsync()).IsSealed);
     }
 
     /// <summary>El servidor no se fía de que la pantalla esconda los botones.</summary>
@@ -442,10 +444,10 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.DiscardAsync(draft.Command));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas(signedIn: false).RemoveAsync(draft.Command));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas(signedIn: false).SaveAsync(new Addenda(draft.Command, "URE180429TM6", "X", [new("Orden", null)])));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.CheckSealAsync([1], [1], "x"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing(signedIn: false).CheckSealAsync([1], [1], "x"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.PrepareGlobalAsync(new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Day, default, [], 0m)));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections(signedIn: false).CancelAsync(draft.Command, CancelReason.Duplicate));
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await anonymous.SaveBillingAsync(await Service().BillingAsync()));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Billing(signedIn: false).SaveAsync(await Billing().GetAsync()));
     }
 
     private async Task<InvoiceDraft> DraftAsync()
@@ -482,6 +484,8 @@ public sealed class InvoiceServiceSqlTests(SqlTestDatabase database) : IAsyncLif
     }
 
     private InvoiceService Service(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
+
+    private BillingService Billing(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
 
     private InvoiceAddendas Addendas(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn));
 

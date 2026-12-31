@@ -1,6 +1,6 @@
 using AuraStay.Invoicing;
 using AuraStay.Invoicing.Mexico;
-using AuraStay.Web.Features.Invoicing.Services;
+using AuraStay.Web.Features.Invoicing.Invoices.Services;
 using Xunit;
 using E = AuraStay.Web.Common.Persistence.Entities;
 

@@ -1,4 +1,4 @@
-namespace AuraStay.Web.Features.Invoicing.Models;
+namespace AuraStay.Web.Features.Invoicing.Settings.Models;
 
 /// <summary>Las banderas dibujadas, porque Windows no pinta las de los emojis.</summary>
 public static class CountryFlags

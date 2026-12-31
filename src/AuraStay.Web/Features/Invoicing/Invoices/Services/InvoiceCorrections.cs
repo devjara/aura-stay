@@ -1,12 +1,15 @@
 using AuraStay.Invoicing;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
-using AuraStay.Web.Features.Invoicing.Models;
+using AuraStay.Web.Features.Invoicing.Invoices.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
-using static AuraStay.Web.Features.Invoicing.Services.InvoicingAccess;
+using static AuraStay.Web.Features.Invoicing.Settings.Services.BillingRows;
+using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 
-namespace AuraStay.Web.Features.Invoicing.Services;
+namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 
 /// <summary>
 /// Cancela, sustituye y resta de una factura con las mismas reglas que tendrá una vez emitida.
@@ -19,7 +22,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         access.Property();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var invoice = await InvoiceService.FindAsync(db, id, ct) ?? throw Refused("ErrMissing");
-        return [.. (await PendingRefundsAsync(db, invoice, ct)).Select(r => new InvoiceRefund(r.Payment.Id, r.Payment.Amount, InvoiceRows.Local(r.Payment.PaidAtUtc), r.Label))];
+        return [.. (await PendingRefundsAsync(db, invoice, ct)).Select(r => new InvoiceRefund(r.Payment.Id, r.Payment.Amount, BillingRows.Local(r.Payment.PaidAtUtc), r.Label))];
     }
 
     /// <summary>Cancela sin sustituir todos los documentos de la cuenta. Si la venta no se hizo, la cuenta deja de ofrecerse.</summary>
@@ -53,7 +56,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (invoice.Type != InvoiceType.Invoice)
             throw Refused("ErrReason");
 
-        var billing = await InvoiceRows.ReadyBillingAsync(db, propertyId, ct);
+        var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
         var clean = InvoiceRows.Clean(customer);
         var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(invoice.Lines));
         await CancelRowAsync(db, invoice, CancelReason.Replaced, ct);
@@ -82,7 +85,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (invoice.Status != InvoiceStatus.Prepared || invoice.Type == InvoiceType.CreditNote)
             throw Refused("ErrNotLive");
 
-        var billing = await InvoiceRows.ReadyBillingAsync(db, propertyId, ct);
+        var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
         var refund = (await PendingRefundsAsync(db, invoice, ct)).FirstOrDefault(r => r.Payment.Id == refundId) ?? throw Refused("ErrRefund");
         var credited = await db.Invoices.Where(i => i.OriginalInvoiceId == id && i.Type == InvoiceType.CreditNote && i.Status == InvoiceStatus.Prepared).SumAsync(i => i.TotalAmount, ct);
         var original = InvoiceRows.DocumentOf(invoice, refund.Lines);
@@ -92,7 +95,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         var document = billing.Rules!.CreditNote(original, refund.Payment.Amount, InvoicingTexts.Get("UiChargeRefund"));
         var row = InvoiceRows.New(command, propertyId, InvoiceType.CreditNote, billing, document, invoice.CustomerKind, invoice.Currency.Trim(),
             invoice.AccountName, refund.Label, access.UserId);
-        (row.OriginalInvoiceId, row.PaymentId, row.Extras) = (invoice.Id, refund.Payment.Id, InvoiceRows.Copy(invoice.Extras));
+        (row.OriginalInvoiceId, row.PaymentId, row.Extras) = (invoice.Id, refund.Payment.Id, BillingRows.Copy(invoice.Extras));
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
@@ -113,7 +116,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (global.Type != InvoiceType.Global || lines.Count == 0)
             throw Refused("ErrReason");
 
-        var billing = await InvoiceRows.ReadyBillingAsync(db, propertyId, ct);
+        var billing = await BillingRows.ReadyBillingAsync(db, propertyId, ct);
         var clean = InvoiceRows.Clean(customer);
         var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(lines));
         await CancelRowAsync(db, global, CancelReason.SplitFromGlobal, ct);

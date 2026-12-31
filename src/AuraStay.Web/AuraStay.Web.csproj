@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <WarningsAsErrors>$(WarningsAsErrors);RZ10012</WarningsAsErrors>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AuraStay.Web</RootNamespace>
     <AssemblyName>AuraStay.Web</AssemblyName>

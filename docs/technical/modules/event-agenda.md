@@ -145,18 +145,7 @@ En `Agenda.razor`, al entrar: si la semana de hoy no tiene actividades visibles,
 
 Pruebas en `tests/Events/AgendaWeekBoardTests.cs`: hoy y los días pasados marcados, el día vacío, plazas y «Acceso libre», el borrador, el contador de la semana, el orden por hora y que no haya `title` nativo.
 
-### [`Features/Events/Agenda/ConfirmModal.razor`](../../../src/AuraStay.Web/Features/Events/Agenda/ConfirmModal.razor)
-
-En `@if (_overlay.IsMounted)`:
-
-Confirmación para una acción que no se deshace.
-
-Vive en la slice y no en Common/Ui porque de momento solo la usa esta
-pantalla; el día que una segunda la necesite, mudarla es mover el archivo.
-
-Borrar una actividad programada no se parece a pausar un calendario: no
-hay papelera ni marca de borrado detrás, así que el clic de más es a
-propósito.
+La confirmación para borrar una actividad es [`ConfirmModal`](../common/ui.md), compartida.
 
 ### [`Features/Events/Agenda/Models/AgendaModels.cs`](../../../src/AuraStay.Web/Features/Events/Agenda/Models/AgendaModels.cs)
 

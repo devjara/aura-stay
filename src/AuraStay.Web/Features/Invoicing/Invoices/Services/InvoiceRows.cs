@@ -2,39 +2,20 @@ using AuraStay.Invoicing;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
-using AuraStay.Web.Features.Invoicing.Models;
+using AuraStay.Web.Features.Invoicing.Invoices.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
-using static AuraStay.Web.Features.Invoicing.Services.InvoicingAccess;
+using static AuraStay.Web.Features.Invoicing.Settings.Services.BillingRows;
+using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 
-namespace AuraStay.Web.Features.Invoicing.Services;
+namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 
 /// <summary>Pasa las facturas de sus tablas a la pantalla y al revés.</summary>
 internal static class InvoiceRows
 {
-    public const int MaxName = 254;
     private const int MaxForeignTaxId = 40;
-
-    public static async Task<BillingProfile> BillingAsync(AppDbContext db, Guid propertyId, CancellationToken ct)
-    {
-        var property = await db.Properties.AsNoTracking().Where(p => p.Id == propertyId)
-            .Select(p => new { p.TaxRatePercent, p.LodgingTaxMode, p.LodgingTaxPercent }).FirstOrDefaultAsync(ct) ?? throw Refused("ErrNoProperty");
-        var row = await db.PropertyBilling.AsNoTracking().FirstOrDefaultAsync(b => b.PropertyId == propertyId, ct)
-            ?? new E.PropertyBilling { Country = InvoicingCountries.All[0].Country };
-        var rates = new InvoiceRates(property.TaxRatePercent, property.LodgingTaxMode == LodgingTaxMode.None ? 0m : property.LodgingTaxPercent);
-
-        return new BillingProfile(row.Country, row.TaxId, row.LegalName, row.Regime, row.PostalCode, rates)
-        {
-            LodgingTaxIncluded = property.LodgingTaxMode == LodgingTaxMode.Included,
-            Events = row.Events,
-            GlobalPeriod = row.GlobalPeriod,
-            Seal = row is { SealTaxId: { } owner, SealSerial: { } serial, SealExpiresAtUtc: { } expires, SealCheckedAtUtc: { } read }
-                ? new BillingSeal(owner, serial, Local(expires), Local(read)) : null
-        };
-    }
-
-    public static async Task<BillingProfile> ReadyBillingAsync(AppDbContext db, Guid propertyId, CancellationToken ct) =>
-        await BillingAsync(db, propertyId, ct) is { IsReady: true } billing ? billing : throw Refused("ErrSetup");
 
     /// <summary>El único documento de unos cargos, para lo que ya salió en uno solo.</summary>
     public static InvoiceDocument Plan(BillingProfile billing, InvoiceCustomer customer, IReadOnlyList<InvoiceCharge> charges) =>
@@ -56,14 +37,6 @@ internal static class InvoiceRows
         invoice.Type != InvoiceType.Invoice || invoice.Status != InvoiceStatus.Prepared ? [invoice]
             : await db.Invoices.AsNoTracking().Where(i => i.Type == InvoiceType.Invoice && i.Status == InvoiceStatus.Prepared
                 && i.BookingId == invoice.BookingId && i.TableCheckId == invoice.TableCheckId && i.InquiryId == invoice.InquiryId && i.PaymentId == invoice.PaymentId).ToListAsync(ct);
-
-    /// <summary>El identificador fiscal sin espacios, guiones ni puntos.</summary>
-    public static string Compact(string? value) => new([.. (value ?? "").ToUpperInvariant().Where(c => char.IsLetterOrDigit(c) || c == '&')]);
-
-    public static IReadOnlyList<InvoiceExtra> Read(IEnumerable<E.InvoiceExtra>? extras) => [.. (extras ?? []).Select(x => new InvoiceExtra(x.Label, x.Value))];
-
-    /// <summary>Los mismos datos para otra factura: cada una guarda los suyos.</summary>
-    public static List<E.InvoiceExtra> Copy(IEnumerable<E.InvoiceExtra>? extras) => [.. (extras ?? []).Select(x => new E.InvoiceExtra { Label = x.Label, Value = x.Value })];
 
     public static InvoiceCustomer Clean(InvoiceCustomer customer) => customer with
     {
@@ -161,7 +134,7 @@ internal static class InvoiceRows
         {
             Type = row.Type,
             Country = row.Country,
-            Extras = Read(row.Extras),
+            Extras = BillingRows.Read(row.Extras),
             Account = row.Type == InvoiceType.Invoice ? RefOf(row) : null,
             CustomerKind = row.CustomerKind,
             CancelReason = row.CancelReason,
@@ -169,8 +142,6 @@ internal static class InvoiceRows
             Sales = [.. sales.Select(s => new InvoiceSale(s.Ref, s.First.AccountName ?? "", s.First.AccountLabel ?? "", s.Lines.Sum(l => l.NetAmount + l.VatAmount + l.LodgingTaxAmount), Settled(s.Lines)))]
         };
     }
-
-    public static DateTime Local(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
 
     public static string PeriodLabel(DateOnly from, DateOnly to) => from == to
         ? InvoicingTexts.Get("UiGlobalLabelDay", Day(from)) : InvoicingTexts.Get("UiGlobalLabel", Day(from), Day(to));

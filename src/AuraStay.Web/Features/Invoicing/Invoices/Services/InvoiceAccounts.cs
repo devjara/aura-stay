@@ -2,10 +2,12 @@ using AuraStay.Invoicing;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Events.Leads.Models;
-using AuraStay.Web.Features.Invoicing.Models;
+using AuraStay.Web.Features.Invoicing.Invoices.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace AuraStay.Web.Features.Invoicing.Services;
+namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 
 /// <summary>Qué cuentas se pueden facturar.</summary>
 internal static class InvoiceAccounts
@@ -58,7 +60,7 @@ internal static class InvoiceAccounts
                 select new { c.Id, c.Code, c.Total, c.ClosedAtUtc, p.Currency, t.GuestName, Venue = r.Name }).ToListAsync(ct);
 
             accounts.AddRange(tables.Select(t => new InvoiceAccount(InvoiceSource.Table, t.Id, NameOf(t.GuestName),
-                InvoicingTexts.Get("UiFromTable", t.Venue, t.Code), DateOnly.FromDateTime(InvoiceRows.Local(t.ClosedAtUtc!.Value)),
+                InvoicingTexts.Get("UiFromTable", t.Venue, t.Code), DateOnly.FromDateTime(BillingRows.Local(t.ClosedAtUtc!.Value)),
                 t.Currency.Trim(), [new InvoiceCharge(ChargeKind.Restaurant, InvoicingTexts.Get("UiChargeRestaurant"), t.Total)])));
         }
 
@@ -113,7 +115,7 @@ internal static class InvoiceAccounts
                 accounts.AddRange(own.Where(p => p.PaymentType != PaymentType.Refund && !used.Contains(p.Id) && own.All(r => r.RefundsPaymentId != p.Id)
                         && (only is null ? p.PaidAtUtc >= since : p.Id == only.Value.Id))
                     .Select(p => new InvoiceAccount(InvoiceSource.EventPayment, p.Id, NameOf(e.ClientName),
-                        InvoicingTexts.Get("UiFromEventPayment", e.Title), DateOnly.FromDateTime(InvoiceRows.Local(p.PaidAtUtc)), p.Currency.Trim(),
+                        InvoicingTexts.Get("UiFromEventPayment", e.Title), DateOnly.FromDateTime(BillingRows.Local(p.PaidAtUtc)), p.Currency.Trim(),
                         InvoiceCharges.ForEvent(p.Amount, net, e.Lodging, e.TaxRatePercent, billing)) { InquiryId = e.Id }));
                 continue;
             }
@@ -122,7 +124,7 @@ internal static class InvoiceAccounts
                 || own.Sum(p => p.PaymentType == PaymentType.Refund ? -p.Amount : p.Amount) < total)
                 continue;
 
-            var last = DateOnly.FromDateTime(InvoiceRows.Local(own[^1].PaidAtUtc));
+            var last = DateOnly.FromDateTime(BillingRows.Local(own[^1].PaidAtUtc));
             accounts.Add(new InvoiceAccount(InvoiceSource.Event, e.Id, NameOf(e.ClientName), label, last > e.DesiredDate ? last : e.DesiredDate,
                 own[0].Currency.Trim(), InvoiceCharges.ForEvent(total, net, e.Lodging, e.TaxRatePercent, billing)));
         }

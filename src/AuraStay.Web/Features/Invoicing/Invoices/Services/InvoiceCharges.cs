@@ -1,8 +1,10 @@
 using AuraStay.Invoicing;
 using AuraStay.Web.Common.Persistence.Entities;
-using AuraStay.Web.Features.Invoicing.Models;
+using AuraStay.Web.Features.Invoicing.Invoices.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Services;
 
-namespace AuraStay.Web.Features.Invoicing.Services;
+namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 
 /// <summary>Convierte lo que se cobró en una estancia en los cargos de su factura.</summary>
 public static class InvoiceCharges

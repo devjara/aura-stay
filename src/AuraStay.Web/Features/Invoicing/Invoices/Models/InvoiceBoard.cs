@@ -1,37 +1,13 @@
 using AuraStay.Invoicing;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
 
-namespace AuraStay.Web.Features.Invoicing.Models;
+namespace AuraStay.Web.Features.Invoicing.Invoices.Models;
 
 public enum InvoiceSource { Stay, Table, Event, EventPayment }
 
 /// <summary>Qué cuenta es.</summary>
 public readonly record struct InvoiceRef(InvoiceSource Source, Guid Id);
-
-/// <summary>El sello comprobado. AuraStay no tiene los archivos.</summary>
-public sealed record BillingSeal(string TaxId, string Serial, DateTime ExpiresAt, DateTime CheckedAt);
-
-/// <summary>Los datos fiscales del negocio, con las tasas que tiene hoy en Propiedad.</summary>
-public sealed record BillingProfile(string Country, string TaxId, string Name, string Regime, string PostalCode, InvoiceRates Rates)
-{
-    /// <summary>El impuesto de hospedaje ya va dentro del precio, así que las reservas no lo guardan aparte.</summary>
-    public bool LodgingTaxIncluded { get; init; }
-
-    public EventInvoicing Events { get; init; }
-    public InvoicePeriod GlobalPeriod { get; init; } = InvoicePeriod.Month;
-    public BillingSeal? Seal { get; init; }
-
-    /// <summary>El sello es de este RFC y no ha vencido.</summary>
-    public bool IsSealed => Seal is { } seal && seal.TaxId == TaxId && seal.ExpiresAt > DateTime.Now;
-
-    public ICountryInvoicing? Rules => InvoicingCountries.Find(Country);
-
-    public InvoiceIssuer Issuer => new(TaxId, Name, Regime, PostalCode, Rates);
-
-    public IReadOnlyList<InvoiceProblem> Problems => Rules?.CheckIssuer(Issuer) ?? [];
-
-    public bool IsReady => Rules is not null && Problems.Count == 0;
-}
 
 /// <summary>Una cuenta cerrada y pagada que todavía no tiene factura.</summary>
 public sealed record InvoiceAccount(InvoiceSource Source, Guid Id, string Name, string Label, DateOnly ClosedOn, string Currency,
@@ -76,9 +52,6 @@ public sealed record InvoiceRefund(Guid Id, decimal Amount, DateTime On, string 
 
 /// <summary>Lo que se elige para la factura global.</summary>
 public sealed record GlobalDraft(Guid Command, InvoicePeriod Period, DateOnly From, IReadOnlyList<InvoiceRef> Accounts, decimal Total);
-
-/// <summary>Los datos que una empresa pide en sus facturas.</summary>
-public sealed record Addenda(Guid Id, string TaxId, string Name, IReadOnlyList<InvoiceExtra> Fields);
 
 /// <summary>Lo que enseña la pestaña Facturas.</summary>
 public sealed record InvoiceBoard(BillingProfile Billing, IReadOnlyList<InvoiceAccount> Accounts, IReadOnlyList<InvoiceView> Invoices, bool CanEdit)
