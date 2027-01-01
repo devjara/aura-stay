@@ -1,0 +1,19 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+
+<AppDialog Id="@Id" Title="@Title" SizeClass="app-dialog-wide" OnClose="OnClose">
+    <div class="modal-body files">
+        <div>@Paper</div>
+        @if (File is not null) { <div>@File</div> }
+    </div>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment Paper { get; set; } = null!;
+
+    /// <summary>El archivo oficial. <c>null</c> si el país no tiene.</summary>
+    [Parameter] public RenderFragment? File { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+}

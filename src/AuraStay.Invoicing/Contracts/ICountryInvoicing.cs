@@ -26,4 +26,7 @@ public interface ICountryInvoicing
 
     /// <summary>El archivo oficial, para enseñarlo antes de emitir. <c>null</c> si todavía no se sabe armar.</summary>
     IInvoiceFileRules? File { get; }
+
+    /// <summary>Lo que va en la hoja impresa. <c>null</c> si el país todavía no lo pide.</summary>
+    IInvoicePrintRules? Print { get; }
 }

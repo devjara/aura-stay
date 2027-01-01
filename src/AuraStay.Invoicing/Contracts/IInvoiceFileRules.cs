@@ -9,5 +9,8 @@ public interface IInvoiceFileRules
     InvoiceDocument Sample(InvoiceIssuer issuer, string taxId, string name);
 
     /// <summary>El archivo sin timbrar, renglón por renglón, con lo que pide la empresa.</summary>
-    IReadOnlyList<InvoiceFileLine> Write(InvoiceIssuer issuer, InvoiceDocument document, IReadOnlyList<InvoiceExtra> extras, DateTime issuedAt);
+    IReadOnlyList<InvoiceFileLine> Write(InvoiceFileRequest request);
+
+    /// <summary>El mismo archivo completo, para descargarlo. Lleva escrito que es de prueba.</summary>
+    string Text(InvoiceFileRequest request);
 }

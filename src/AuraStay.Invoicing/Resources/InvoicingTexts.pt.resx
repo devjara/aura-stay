@@ -43,6 +43,7 @@
   <data name="IssuerNameMissing" xml:space="preserve"><value>Escreva a razão social, igual à da sua constancia.</value></data>
   <data name="IssuerRegimeInvalid" xml:space="preserve"><value>Escolha o seu regime fiscal.</value></data>
   <data name="UseG03" xml:space="preserve"><value>Gastos en general</value></data>
+  <data name="UseG02" xml:space="preserve"><value>Devoluções, descontos ou bonificações</value></data>
   <data name="UseS01" xml:space="preserve"><value>Sin efectos fiscales</value></data>
   <data name="UiInvoices" xml:space="preserve"><value>Notas fiscais</value></data>
   <data name="UiBilling" xml:space="preserve"><value>Faturamento</value></data>
@@ -554,4 +555,25 @@
   <data name="UiPlatformResaleHelp" xml:space="preserve"><value>A noite não aparece nas suas notas, nem a de estadias ainda sem nota. O que consumir no hotel, sim.</value></data>
   <data name="UiStepNoLodgingTax" xml:space="preserve"><value>Sem imposto de hospedagem.</value></data>
   <data name="UiStepTestDone" xml:space="preserve"><value>Você já preparou a primeira. Para emitir de verdade falta escolher o provedor.</value></data>
+  <data name="UiFiles" xml:space="preserve"><value>Arquivos da nota</value></data>
+  <data name="UiFilesView" xml:space="preserve"><value>Ver PDF e XML</value></data>
+  <data name="UiFilesViewPdf" xml:space="preserve"><value>Ver PDF</value></data>
+  <data name="UiFileDownload" xml:space="preserve"><value>Baixar {0}</value></data>
+  <data name="UiFileTest" xml:space="preserve"><value>Nota de teste, sem validade fiscal</value></data>
+  <data name="UnitE48" xml:space="preserve"><value>Unidade de serviço</value></data>
+  <data name="UnitACT" xml:space="preserve"><value>Atividade</value></data>
+  <data name="UiVoucherIn_MX" xml:space="preserve"><value>Ingreso</value></data>
+  <data name="UiVoucherOut_MX" xml:space="preserve"><value>Egreso</value></data>
+  <data name="UiPdfInvoice" xml:space="preserve"><value>Nota fiscal</value></data>
+  <data name="UiPdfTo" xml:space="preserve"><value>Emitida para</value></data>
+  <data name="UiPdfIssued" xml:space="preserve"><value>Data de emissão</value></data>
+  <data name="UiPdfAccount" xml:space="preserve"><value>Conta</value></data>
+  <data name="UiPdfPlace" xml:space="preserve"><value>Local de emissão</value></data>
+  <data name="UiPdfCodes" xml:space="preserve"><value>Código</value></data>
+  <data name="UiPdfQuantity" xml:space="preserve"><value>Qtd.</value></data>
+  <data name="UiPdfPrice" xml:space="preserve"><value>Preço</value></data>
+  <data name="UiPdfWords" xml:space="preserve"><value>Valor por extenso</value></data>
+  <data name="UiPdfContinues" xml:space="preserve"><value>Continua na folha {0}</value></data>
+  <data name="UiPdfPage" xml:space="preserve"><value>Folha {0} de {1}</value></data>
+  <data name="UiPdfTestNote_MX" xml:space="preserve"><value>Não foi enviada ao SAT. O código QR, o folio fiscal e os selos saem ao timbrar.</value></data>
 </root>

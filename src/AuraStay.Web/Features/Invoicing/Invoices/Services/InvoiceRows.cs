@@ -141,6 +141,8 @@ internal static class InvoiceRows
         {
             Type = row.Type,
             Country = row.Country,
+            Issuer = new InvoiceIssuer(row.IssuerTaxId, row.IssuerName, row.IssuerRegime, row.IssuerPostalCode, new InvoiceRates(0m, 0m)),
+            Period = row is { Period: { } length, PeriodFrom: { } from } ? new GlobalPeriod(length switch { InvoicePeriod.Day => GlobalPeriodLength.Day, InvoicePeriod.Week => GlobalPeriodLength.Week, _ => GlobalPeriodLength.Month }, from) : null,
             Extras = BillingRows.Read(row.Extras),
             Account = row.Type == InvoiceType.Invoice ? RefOf(row) : null,
             Card = row.PaymentCard,

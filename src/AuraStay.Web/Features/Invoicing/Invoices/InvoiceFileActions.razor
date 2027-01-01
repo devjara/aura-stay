@@ -1,0 +1,61 @@
+@using AuraStay.Invoicing.Contracts
+@using AuraStay.Web.Common.Persistence
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject IInvoicingCountries Countries
+@inject BrandingCache Brands
+@inject ITenantContext Tenant
+@inject IJSRuntime Js
+@inject ILogger<InvoiceFileActions> Log
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+
+<section class="invoice-files" aria-label="@Get("UiFiles")">
+    <button type="button" class="btn btn-light" disabled="@_busy" @onclick="OpenAsync"><i class="ti ti-eye me-1" aria-hidden="true"></i>@Get(Rules is null ? "UiFilesViewPdf" : "UiFilesView")</button>
+    <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => SaveAsync(false)"><i class="ti ti-file-download me-1" aria-hidden="true"></i>@Get("UiFileDownload", Get("UiFormatPdf"))</button>
+    @if (Rules is not null)
+    {
+        <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => SaveAsync(true)"><i class="ti ti-code me-1" aria-hidden="true"></i>@Get("UiFileDownload", Get("UiFormatXml"))</button>
+    }
+    <p>@Get("UiFileTest")</p>
+</section>
+
+@if (_print is { } print)
+{
+    <InvoiceFilesDialog Id="@($"files-{Invoice.Id:N}")" Title="@($"{InvoiceFiles.TitleOf(Invoice)}: {Invoice.Document.Recipient.Name}")" Paper="PaperOf(print)" File="@(Rules is null ? null : File)" OnClose="() => _print = null" />
+}
+
+@code {
+    private bool _busy;
+    private InvoicePrint? _print;
+
+    [Parameter, EditorRequired] public InvoiceView Invoice { get; set; } = null!;
+    [Parameter, EditorRequired] public string PropertyName { get; set; } = "";
+
+    /// <summary>Las reglas del país con que se preparó, no las del país de hoy.</summary>
+    private IInvoiceFileRules? Rules => Countries.Find(Invoice.Country)?.File;
+
+    private static RenderFragment PaperOf(InvoicePrint print) => @<InvoicePaper Print="print" />;
+
+    private RenderFragment File => @<InvoiceFileView Lines="Rules!.Write(InvoiceFiles.RequestOf(Invoice))" Country="@Invoice.Country" Company="@Invoice.Document.Recipient.Name" />;
+
+    private async Task<InvoicePrint> PrintAsync() => InvoiceFiles.PrintOf(Invoice, PropertyName) with
+    {
+        Rules = Countries.Find(Invoice.Country)?.Print, Brand = await Brands.ForAsync(Tenant.PropertyId), Logo = await Brands.PrintLogoAsync(Tenant.PropertyId)
+    };
+
+    private Task OpenAsync() => RunAsync(async () => _print = await PrintAsync());
+
+    private Task SaveAsync(bool xml) => RunAsync(async () =>
+    {
+        var bytes = xml ? InvoiceFiles.Xml(Invoice, Rules!) : InvoiceFiles.Pdf(Invoice, await PrintAsync());
+        await Js.InvokeVoidAsync("auraStayDownloadBytes", InvoiceFiles.NameOf(Invoice, xml ? "xml" : "pdf"), Convert.ToBase64String(bytes), xml ? "application/xml" : "application/pdf");
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await action(); }
+        catch (Exception ex) when (ex is not OperationCanceledException and not JSDisconnectedException) { Toasts.Error(Log.ReportAction(ex)); }
+        finally { _busy = false; }
+    }
+}

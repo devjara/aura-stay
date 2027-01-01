@@ -1,0 +1,21 @@
+namespace AuraStay.Invoicing.Models;
+
+public enum InvoiceFileKind { Invoice, Global, CreditNote }
+
+public enum GlobalPeriodLength { Day, Week, Month }
+
+/// <summary>El periodo que junta una factura global.</summary>
+public sealed record GlobalPeriod(GlobalPeriodLength Length, DateOnly From);
+
+/// <summary>Lo que hace falta para escribir el archivo de una factura.</summary>
+public sealed record InvoiceFileRequest(InvoiceIssuer Issuer, InvoiceDocument Document, DateTime IssuedAt)
+{
+    public InvoiceFileKind Kind { get; init; }
+    public string Currency { get; init; } = "MXN";
+
+    /// <summary>Los datos que pide la empresa.</summary>
+    public IReadOnlyList<InvoiceExtra> Extras { get; init; } = [];
+
+    /// <summary>Solo en la factura global.</summary>
+    public GlobalPeriod? Period { get; init; }
+}

@@ -315,11 +315,31 @@ Pestaña de Datos de facturación, aprobada con maqueta el 30 de diciembre de 20
 
 Aprobada con maqueta el 31 de diciembre de 2026 (`docs/design/invoicing/payment/Extra*.dc.html`). Enseña la factura de una venta de ejemplo, con los datos y las tasas del negocio, mientras se escribe.
 
-- **`MexicoFile`** arma el CFDI con `XElement` y lo devuelve por renglones (`InvoiceFileLine`), así los caracteres salen escapados como en el archivo. Es la base del paso 3; faltan sello, certificado, folio, los espacios de nombres y la validación. `Sample` admite datos a medio escribir, por eso no pasa por `Plan`.
+- **`MexicoFile`** arma el CFDI con `XElement`: por renglones para verlo (`Write`) y entero para descargarlo (`Text`, con los espacios de nombres). Es la base del paso 3; faltan sello, certificado, folio y la validación. `Sample` admite datos a medio escribir, por eso no pasa por `Plan`.
 - **Impuesto de hospedaje:** va en el complemento de impuestos locales (`implocal`). **Falta confirmarlo con el proveedor**, igual que las claves de producto de `Concept`.
 - **`<Dato nombre valor>`** dentro de `Addenda` es un formato nuestro, no uno oficial.
 - **`InvoiceFileView`:** estilo consola, lo pidió el usuario. La adenda lleva fondo y título propios para que el encargado no la confunda.
-- **`InvoicePaper`:** es HTML, no un PDF. El archivo PDF se hará con el timbrado. No lleva el importe con letra.
+- **`InvoicePaper`:** enseña en SVG la misma hoja que se descarga.
+
+### La hoja de la factura: `InvoiceSheet`, `InvoicePrint`
+
+Diseño aprobado por el usuario el 31 de diciembre de 2026 («más profesional, con más seriedad, pero no cuadrada»): hoja blanca, una curva con el color del negocio y el total en una píldora. La maqueta está en claude.ai, «PDF de la factura».
+
+- **Se dibuja una sola vez:** `InvoiceSheet.Draw` da un `Sheet`, `PdfWriter` lo descarga y `SvgWriter` lo enseña. Antes eran dos diseños y podían desajustarse. En un celular la hoja se desplaza de lado, como un PDF.
+- **Marca:** color, logo, pie y contacto del ticket, de Apariencia. El logo cuadrado va completo dentro de un círculo; si solo hay alargado, va sin círculo; sin logo, las iniciales.
+- **Hojas:** los conceptos siguen en otra hoja si no caben, y el total nunca se separa de sus sumas. Cada hoja dice que es de prueba.
+- **Lo del país va en `IInvoicePrintRules`:** claves, tipo de comprobante e importe con letra, siempre en español para México. Sin esas reglas, la hoja sale sin claves ni letra.
+- **Cantidad 1 y precio igual al importe**, como en el XML: la factura agrupa lo cobrado.
+
+### Archivos de cada factura: `InvoiceFiles`, `InvoiceFileActions`
+
+Pedido el 31 de diciembre de 2026. Cada documento preparado se ve en grande y se descarga en PDF y XML.
+
+- **No se guardan:** se arman al pedirlos con lo que quedó en `core.Invoices`, también el emisor de ese día. Al timbrar sí habrá que guardar el XML que devuelva el proveedor, porque es el que vale.
+- **Siempre dicen que son de prueba:** una marca en cada hoja del PDF, un comentario en el XML y el nombre del archivo, que no lleva datos del cliente.
+- **Factura global:** `InformacionGlobal`, clave `01010101`, unidad `ACT`, «Venta» y la cuenta en `NoIdentificacion`.
+- **Nota de crédito:** tipo `E` y clave `84111506`. **Falta `CfdiRelacionados`**, igual que al sustituir: pide el folio fiscal de la otra, que no existe hasta timbrar.
+- **Por cotejar antes de timbrar:** esas claves con la guía vigente. Y una factura suelta a `PUBLICO EN GENERAL` también pediría `InformacionGlobal`; hoy no lo lleva.
 
 ### PDF personalizado: `InvoicePdfRequests`
 

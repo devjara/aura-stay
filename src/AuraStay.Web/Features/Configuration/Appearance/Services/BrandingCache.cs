@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using AuraStay.Web.Common.Documents;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
@@ -90,6 +91,7 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
         _installation = null;
         _entries.TryRemove(propertyId, out _);
         _images.TryRemove(propertyId, out _);
+        _prints.TryRemove(propertyId, out _);
     }
 
     private readonly ConcurrentDictionary<Guid, (DateTime At, BrandImage? Image)> _images = new();
@@ -122,6 +124,44 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             log.LogWarning(ex, "No se pudo leer el logo de la propiedad {PropertyId}: el QR sale sin logo.", propertyId);
+            return null;
+        }
+    }
+
+    private const int PrintSide = 480;
+
+    private readonly ConcurrentDictionary<Guid, (DateTime At, PrintLogo? Logo)> _prints = new();
+
+    /// <summary>El logo para un documento impreso: el cuadrado, o el alargado si es el único. <c>null</c> si no hay o no se pudo leer.</summary>
+    public async Task<PrintLogo?> PrintLogoAsync(Guid? propertyId, CancellationToken ct = default)
+    {
+        if (propertyId is not { } id)
+            return null;
+        if (_prints.TryGetValue(id, out var entry) && DateTime.UtcNow - entry.At < Lifetime)
+            return entry.Logo;
+
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var rows = await db.PropertyLogos.IgnoreQueryFilters().AsNoTracking()
+                .Where(l => l.PropertyId == id && l.Variant != LogoVariant.Cover)
+                .Select(l => new { l.Variant, l.PublicId, l.Version, l.Content, l.UploadedAtUtc })
+                .ToListAsync(ct);
+            var row = rows.Find(l => l.Variant == LogoVariant.Square) ?? rows.FirstOrDefault();
+
+            var content = row?.PublicId is { } publicId
+                ? await scope.ServiceProvider.GetRequiredService<IImageStore>().DownloadJpegAsync(publicId, row.Version, PrintSide, ct)
+                : row?.Content;
+            var logo = row is not null && content is not null && SheetJpeg.Read(content, BrandingPaths.LogoUrl(id, row.Variant, row.UploadedAtUtc)) is { } image
+                ? new PrintLogo(image, row.Variant == LogoVariant.Wide) : null;
+
+            _prints[id] = (DateTime.UtcNow, logo);
+            return logo;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex, "No se pudo leer el logo de la propiedad {PropertyId}: el documento sale con sus iniciales.", id);
             return null;
         }
     }
@@ -166,6 +206,9 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
 
 /// <summary>Una imagen de la marca, con su tipo.</summary>
 public sealed record BrandImage(string ContentType, byte[] Content);
+
+/// <summary>El logo listo para un documento impreso.</summary>
+public sealed record PrintLogo(SheetJpeg Image, bool IsWide);
 
 /// <summary>De la fila a los ajustes y de vuelta.</summary>
 public static class BrandingMapping

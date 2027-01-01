@@ -65,6 +65,12 @@ public sealed record InvoiceView(Guid Id, InvoiceStatus Status, string AccountNa
     /// <summary>El país con cuyas reglas se preparó.</summary>
     public string Country { get; init; } = "";
 
+    /// <summary>El negocio como estaba al prepararla.</summary>
+    public InvoiceIssuer? Issuer { get; init; }
+
+    /// <summary>El periodo que junta. Solo en la factura global.</summary>
+    public GlobalPeriod? Period { get; init; }
+
     /// <summary>De qué cuenta es, si es una factura suelta.</summary>
     public InvoiceRef? Account { get; init; }
 

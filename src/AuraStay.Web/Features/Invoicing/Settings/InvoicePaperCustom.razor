@@ -11,12 +11,12 @@
             }
             else
             {
-                <span class="paper__logo paper__logo--letters" aria-hidden="true">@Initials(PropertyName)</span>
+                <span class="paper__logo paper__logo--letters" aria-hidden="true">@InvoiceSheet.Initials(PropertyName)</span>
             }
             <div>
                 <strong>@PropertyName</strong>
-                <span>@InvoicePaper.Join(Issuer.Name, Issuer.TaxId)</span>
-                <span>@InvoicePaper.Join(InvoicePaper.Labeled("UiRegime", Issuer.Regime), InvoicePaper.Labeled("UiPostalCode", Issuer.PostalCode))</span>
+                <span>@InvoiceSheet.Join(Issuer.Name, Issuer.TaxId)</span>
+                <span>@InvoiceSheet.Join(InvoiceSheet.Labeled("UiRegime", Issuer.Regime), InvoiceSheet.Labeled("UiPostalCode", Issuer.PostalCode))</span>
             </div>
         </div>
         <span class="paper__kind">@Document.Name</span>
@@ -33,7 +33,7 @@
         <section class="paper__to">
             <h3>@Get("UiPreviewCustomer")</h3>
             <strong>@(To.Name.Length > 0 ? To.Name : "—")</strong>
-            <span>@InvoicePaper.Join(To.TaxId.Length > 0 ? To.TaxId : "—", InvoicePaper.Labeled("UiRegime", To.Regime), InvoicePaper.Labeled("UiUse", To.Use))</span>
+            <span>@InvoiceSheet.Join(To.TaxId.Length > 0 ? To.TaxId : "—", InvoiceSheet.Labeled("UiRegime", To.Regime), InvoiceSheet.Labeled("UiUse", To.Use))</span>
         </section>
         <table class="paper__lines">
             <thead><tr><th scope="col">@Get("UiPdfConcept")</th><th scope="col">@Get("UiPdfAmount")</th></tr></thead>
@@ -94,8 +94,4 @@
     [Parameter] public IReadOnlyList<InvoiceExtra> Extras { get; set; } = [];
 
     private InvoiceRecipient To => Document.Recipient;
-
-    /// <summary>Las iniciales del negocio, mientras no suba su logo.</summary>
-    private static string Initials(string name) =>
-        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpper(word[0])));
 }

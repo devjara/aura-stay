@@ -43,6 +43,7 @@
   <data name="IssuerNameMissing" xml:space="preserve"><value>Escribe la razón social, igual que en tu constancia.</value></data>
   <data name="IssuerRegimeInvalid" xml:space="preserve"><value>Elige tu régimen fiscal.</value></data>
   <data name="UseG03" xml:space="preserve"><value>Gastos en general</value></data>
+  <data name="UseG02" xml:space="preserve"><value>Devoluciones, descuentos o bonificaciones</value></data>
   <data name="UseS01" xml:space="preserve"><value>Sin efectos fiscales</value></data>
   <data name="UiInvoices" xml:space="preserve"><value>Facturas</value></data>
   <data name="UiBilling" xml:space="preserve"><value>Facturación</value></data>
@@ -554,4 +555,25 @@
   <data name="UiPlatformResaleHelp" xml:space="preserve"><value>La noche no sale en tus facturas, tampoco la de estancias sin facturar. Lo que consuma en el hotel, sí.</value></data>
   <data name="UiStepNoLodgingTax" xml:space="preserve"><value>Sin impuesto de hospedaje.</value></data>
   <data name="UiStepTestDone" xml:space="preserve"><value>Ya preparaste la primera. Para emitir de verdad falta elegir proveedor.</value></data>
+  <data name="UiFiles" xml:space="preserve"><value>Archivos de la factura</value></data>
+  <data name="UiFilesView" xml:space="preserve"><value>Ver PDF y XML</value></data>
+  <data name="UiFilesViewPdf" xml:space="preserve"><value>Ver PDF</value></data>
+  <data name="UiFileDownload" xml:space="preserve"><value>Descargar {0}</value></data>
+  <data name="UiFileTest" xml:space="preserve"><value>Factura de prueba, sin validez fiscal</value></data>
+  <data name="UnitE48" xml:space="preserve"><value>Unidad de servicio</value></data>
+  <data name="UnitACT" xml:space="preserve"><value>Actividad</value></data>
+  <data name="UiVoucherIn_MX" xml:space="preserve"><value>Ingreso</value></data>
+  <data name="UiVoucherOut_MX" xml:space="preserve"><value>Egreso</value></data>
+  <data name="UiPdfInvoice" xml:space="preserve"><value>Factura</value></data>
+  <data name="UiPdfTo" xml:space="preserve"><value>Facturado a</value></data>
+  <data name="UiPdfIssued" xml:space="preserve"><value>Fecha de emisión</value></data>
+  <data name="UiPdfAccount" xml:space="preserve"><value>Cuenta</value></data>
+  <data name="UiPdfPlace" xml:space="preserve"><value>Lugar de expedición</value></data>
+  <data name="UiPdfCodes" xml:space="preserve"><value>Clave</value></data>
+  <data name="UiPdfQuantity" xml:space="preserve"><value>Cant.</value></data>
+  <data name="UiPdfPrice" xml:space="preserve"><value>Precio</value></data>
+  <data name="UiPdfWords" xml:space="preserve"><value>Importe con letra</value></data>
+  <data name="UiPdfContinues" xml:space="preserve"><value>Continúa en la hoja {0}</value></data>
+  <data name="UiPdfPage" xml:space="preserve"><value>Hoja {0} de {1}</value></data>
+  <data name="UiPdfTestNote_MX" xml:space="preserve"><value>No se mandó al SAT. El código QR, el folio fiscal y los sellos salen al timbrar.</value></data>
 </root>

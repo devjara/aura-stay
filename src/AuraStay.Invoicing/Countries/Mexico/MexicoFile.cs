@@ -10,13 +10,15 @@ namespace AuraStay.Invoicing.Countries.Mexico;
 internal sealed class MexicoFile : IInvoiceFileRules
 {
     private const string VatCode = "002";
-    private const string ServiceUnit = "E48";
+    private const int MaxReference = 100;
     private const string Taxed = "02";
     private const string NotTaxed = "01";
     private const decimal SamplePaid = 4640m;
 
+    private static readonly MexicoPrint Print = new();
     private static readonly XNamespace Cfdi = "http://www.sat.gob.mx/cfd/4";
     private static readonly XNamespace Local = "http://www.sat.gob.mx/implocal";
+    private static readonly XNamespace Schema = "http://www.w3.org/2001/XMLSchema-instance";
 
     public InvoiceDocument Sample(InvoiceIssuer issuer, string taxId, string name)
     {
@@ -26,15 +28,30 @@ internal sealed class MexicoFile : IInvoiceFileRules
         return new InvoiceDocument("CFDI 4.0", recipient, [MexicoTaxes.Split(charge, issuer.Rates)]) { Payment = new PaymentTerms("04", SatCatalog.OnePayment) };
     }
 
-    public IReadOnlyList<InvoiceFileLine> Write(InvoiceIssuer issuer, InvoiceDocument document, IReadOnlyList<InvoiceExtra> extras, DateTime issuedAt)
+    public IReadOnlyList<InvoiceFileLine> Write(InvoiceFileRequest request)
     {
         var lines = new List<InvoiceFileLine>();
-        Flatten(Voucher(issuer, document, extras, issuedAt), 0, false, lines);
+        Flatten(Voucher(request), 0, false, lines);
         return lines;
     }
 
-    private static XElement Voucher(InvoiceIssuer issuer, InvoiceDocument document, IReadOnlyList<InvoiceExtra> extras, DateTime issuedAt)
+    public string Text(InvoiceFileRequest request)
     {
+        var root = Voucher(request);
+        var places = $"{Cfdi} http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd";
+        if (root.Descendants(Local + "ImpuestosLocales").Any())
+        {
+            root.Add(new XAttribute(XNamespace.Xmlns + "implocal", Local));
+            places += $" {Local} http://www.sat.gob.mx/sitio_internet/cfd/implocal/implocal.xsd";
+        }
+        root.Add(new XAttribute(XNamespace.Xmlns + "cfdi", Cfdi), new XAttribute(XNamespace.Xmlns + "xsi", Schema), new XAttribute(Schema + "schemaLocation", places));
+        return $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{new XComment($" {InvoicingTexts.Get("UiFileTest")} ")}\n{root}\n";
+    }
+
+    private static XElement Voucher(InvoiceFileRequest request)
+    {
+        var (issuer, document, issuedAt) = request;
+        var extras = request.Extras;
         var to = document.Recipient;
         var vat = document.Taxes.Where(t => t.Kind == TaxKind.Vat).ToList();
         var root = new XElement(Cfdi + "Comprobante",
@@ -42,17 +59,18 @@ internal sealed class MexicoFile : IInvoiceFileRules
             Value("Fecha", issuedAt.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)),
             document.Payment is { } form ? Value("FormaPago", form.Form) : null,
             Value("SubTotal", Money(document.Net)),
-            Value("Moneda", "MXN"),
+            Value("Moneda", request.Currency),
             Value("Total", Money(document.Total)),
-            Value("TipoDeComprobante", "I"),
+            Value("TipoDeComprobante", request.Kind == InvoiceFileKind.CreditNote ? "E" : "I"),
             Value("Exportacion", "01"),
             document.Payment is { } method ? Value("MetodoPago", method.Method) : null,
             Value("LugarExpedicion", issuer.PostalCode),
+            request.Period is { } period ? Global(period) : null,
             new XElement(Cfdi + "Emisor", Value("Rfc", Rfc.Clean(issuer.TaxId)), Value("Nombre", FiscalData.CleanName(issuer.Name)), Value("RegimenFiscal", issuer.Regime)),
             new XElement(Cfdi + "Receptor", Value("Rfc", to.TaxId), Value("Nombre", to.Name), Value("DomicilioFiscalReceptor", to.PostalCode),
                 to.ForeignCountry is { } country ? Value("ResidenciaFiscal", country) : null, to.ForeignTaxId is { } foreign ? Value("NumRegIdTrib", foreign) : null,
                 Value("RegimenFiscalReceptor", to.Regime), Value("UsoCFDI", to.Use)),
-            new XElement(Cfdi + "Conceptos", document.Lines.Select(Concept)));
+            new XElement(Cfdi + "Conceptos", document.Lines.Select(line => Concept(line, request.Kind))));
 
         if (vat.Count > 0)
             root.Add(new XElement(Cfdi + "Impuestos", Value("TotalImpuestosTrasladados", Money(vat.Sum(t => t.Amount))), Transfers(vat)));
@@ -63,15 +81,24 @@ internal sealed class MexicoFile : IInvoiceFileRules
         return root;
     }
 
-    private static XElement Concept(InvoiceLine line)
+    private static XElement Global(GlobalPeriod period) => new(Cfdi + "InformacionGlobal",
+        Value("Periodicidad", period.Length switch { GlobalPeriodLength.Day => "01", GlobalPeriodLength.Week => "02", _ => "04" }),
+        Value("Meses", period.From.ToString("MM", CultureInfo.InvariantCulture)), Value("Año", period.From.ToString("yyyy", CultureInfo.InvariantCulture)));
+
+    private static XElement Concept(InvoiceLine line, InvoiceFileKind kind)
     {
+        var isGlobal = kind == InvoiceFileKind.Global;
+        var codes = Print.CodesOf(line.Kind, kind);
         var vat = line.Taxes.Where(t => t.Kind == TaxKind.Vat).ToList();
         return new XElement(Cfdi + "Concepto",
-            Value("ClaveProdServ", line.Kind switch { ChargeKind.Lodging => "90111501", ChargeKind.Restaurant => "90101501", _ => "01010101" }),
-            Value("Cantidad", "1"), Value("ClaveUnidad", ServiceUnit), Value("Descripcion", line.Description),
+            Value("ClaveProdServ", codes.Product),
+            isGlobal ? Value("NoIdentificacion", Reference(line.Description)) : null,
+            Value("Cantidad", "1"), Value("ClaveUnidad", codes.Unit), Value("Descripcion", isGlobal ? "Venta" : line.Description),
             Value("ValorUnitario", Money(line.Net)), Value("Importe", Money(line.Net)), Value("ObjetoImp", vat.Count > 0 ? Taxed : NotTaxed),
             vat.Count > 0 ? new XElement(Cfdi + "Impuestos", Transfers(vat)) : null);
     }
+
+    private static string Reference(string label) => label.Replace('|', ' ') is { Length: > MaxReference } cut ? cut[..MaxReference] : label.Replace('|', ' ');
 
     private static XElement Transfers(IEnumerable<InvoiceTax> taxes) => new(Cfdi + "Traslados", taxes.Select(t => new XElement(Cfdi + "Traslado",
         Value("Base", Money(t.Base)), Value("Impuesto", VatCode), Value("TipoFactor", "Tasa"),

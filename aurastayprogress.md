@@ -12292,3 +12292,14 @@ El usuario pidió que todo lo de impuestos viva en un solo lugar. Aprobó la maq
 **No está:** la factura del hotel a la plataforma que revende, las retenciones, y la pregunta «hotel o casa», que no cambia nada mientras no haya tasas por estado.
 
 **Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
+
+## 229. Ver y descargar cada factura · Claude · 31 de diciembre de 2026
+
+El usuario preguntó dónde estaba el XML de su factura de prueba: no existía. Rama `feature/invoice-files`.
+
+- **Ver PDF y XML** en grande y **descargarlos** desde cada factura, también las globales y las notas de crédito. Marcados como prueba. No se guardan: se arman al pedirlos.
+- **PDF sin biblioteca** (`PdfWriter`), por las licencias. Sin QR todavía.
+- **Diseño del PDF:** aprobado con maqueta tras una primera versión que le pareció poco seria. Sobrio y con curvas, con el logo y el color de Apariencia, claves del SAT e importe con letra. La pantalla y el archivo salen del mismo dibujo.
+- **CI del #81:** falló una prueba de reservas que dependía de la fecha; reservaba a 600 días y la regla de la semilla llega hasta el final del año siguiente. Ahora usan fechas que nadie más ocupa.
+
+**Sigue:** guardar el XML timbrado, cuando haya proveedor, y decidir si la factura detalla más los conceptos (por cabaña o por consumo); hoy los agrupa.
