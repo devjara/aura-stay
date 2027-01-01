@@ -1,0 +1,13 @@
+.platform { --brand: #003b95; height: 100%; margin: 0; overflow: hidden; border-color: var(--tariff-card-border); border-radius: .85rem; font-size: 14px; }
+.platform--airbnb { --brand: #ff5a5f; }
+.platform--expedia { --brand: #fddb32; }
+.platform header { display: flex; align-items: center; gap: .75rem; padding: .85rem 1.15rem; background: color-mix(in srgb, var(--brand) 14%, var(--custom-white)); }
+.platform header > strong { flex: 1; font-size: 16px; font-weight: 600; }
+.platform fieldset { display: grid; gap: .5rem; padding: 1rem 1.15rem 0; }
+.platform legend { margin-bottom: .5rem; font-size: 14px; font-weight: 600; }
+.platform-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.platform-off { margin: auto; padding: 2rem 1.15rem; text-align: center; color: var(--text-muted); }
+.platform-result { margin: auto 1.15rem 1.15rem; padding: .75rem 1rem; border-radius: .75rem; background: color-mix(in srgb, var(--primary-color) 10%, var(--custom-white)); }
+.platform-result > * { display: block; }
+.platform-result > span { color: var(--text-muted); line-height: 1.5; }
+fieldset + .platform-result { border: 0; }

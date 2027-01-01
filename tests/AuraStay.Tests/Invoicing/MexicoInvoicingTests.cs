@@ -134,7 +134,7 @@ public sealed class MexicoInvoicingTests
     public void Credit_note_adds_up_to_the_refund(int vat, int lodgingTax, double refund)
     {
         var rules = new MexicoInvoicing().Invoices!;
-        var original = Assert.Single(rules.Plan(new InvoiceRequest(Issuer with { Rates = new(vat, lodgingTax) }, Company, [new(ChargeKind.Lodging, "Hospedaje", 6426m)]) { Settlement = Transferred }).Documents);
+        var original = Assert.Single(rules.Plan(new InvoiceRequest(Issuer, Company, [new(ChargeKind.Lodging, "Hospedaje", 6426m) { Rates = new(vat, lodgingTax) }]) { Settlement = Transferred }).Documents);
         var credit = rules.CreditNote(original, (decimal)refund, "Devolución");
 
         Assert.Equal(((decimal)refund, "G02"), (credit.Total, credit.Recipient.Use));

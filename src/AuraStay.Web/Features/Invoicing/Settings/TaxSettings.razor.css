@@ -1,0 +1,31 @@
+.taxes { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 1rem; align-items: start; font-size: 14px; }
+.taxes-column { display: grid; gap: 1rem; align-content: start; }
+.taxes-wide { grid-column: 1 / -1; }
+.taxes-column > .card, .taxes > .card { margin: 0; padding: 1.35rem; border-color: var(--tariff-card-border); border-radius: .85rem; }
+.taxes h2 { font-size: 18px; font-weight: 600; margin: 0 0 .85rem; }
+.taxes h2:has(+ p) { margin-bottom: .35rem; }
+.taxes p:not(.alert), .taxes small { color: var(--text-muted); line-height: 1.6; }
+.taxes small { font-size: 13px; }
+.taxes-wide > h2 { margin-top: .5rem; }
+.taxes-place { max-width: 16rem; margin-bottom: 1rem; }
+.taxes-notice label { color: var(--default-text-color); }
+.taxes-percent { max-width: 14rem; }
+.taxes-meals { margin-top: 1.15rem; padding-top: 1.15rem; border-top: 1px solid var(--tariff-card-border); }
+.taxes-meals .form-check-label { font-weight: 600; }
+.taxes dl { display: grid; gap: .5rem; margin: 1rem 0; padding-top: 1rem; border-top: 1px solid var(--tariff-card-border); }
+.taxes dl div, .taxes li { display: flex; justify-content: space-between; gap: 1rem; }
+.taxes dt { font-weight: 400; }
+.taxes dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.taxes dl .taxes-total { align-items: baseline; margin-top: .25rem; padding-top: .75rem; border-top: 1px solid var(--tariff-card-border); }
+.taxes-total dt { font-weight: 600; }
+.taxes-total dd { font-size: 22px; font-weight: 600; color: var(--primary-color); }
+.taxes-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-bottom: .75rem; }
+.taxes-split div { padding: .65rem .85rem; border: 1px solid var(--default-border); border-radius: .75rem; }
+.taxes-split span { display: block; font-size: 13px; color: var(--text-muted); }
+.taxes-split strong { font-weight: 600; }
+.taxes ul { display: grid; gap: .7rem; list-style: none; padding: 0; margin: 0; }
+.taxes li { align-items: center; }
+.taxes footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .85rem; }
+.taxes footer span { color: var(--text-muted); }
+.taxes footer .btn { min-height: 42px; }
+@media (max-width: 991.98px) { .taxes { grid-template-columns: minmax(0, 1fr); } }

@@ -660,6 +660,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         public string Currency => "MXN";
         public ITaxIdRules TaxIds => Mexico.TaxIds;
         public ITaxCatalog Catalog => Mexico.Catalog;
+        public ITaxRateRules? Rates => null;
         public IInvoiceRules? Invoices => invoices;
         public ISealRules? Seal => null;
         public IGlobalInvoiceRules? Global => null;

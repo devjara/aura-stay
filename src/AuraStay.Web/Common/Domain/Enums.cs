@@ -17,7 +17,8 @@ public enum BookingSource
     WebDirect,
     BookingIcal,
     AirbnbIcal,
-    Manual
+    Manual,
+    Expedia
 }
 
 /// <summary>
@@ -539,6 +540,21 @@ public enum LodgingTaxMode
 
     /// <summary>Se suma al precio del hospedaje.</summary>
     Added
+}
+
+/// <summary>Qué vende el negocio. De eso depende qué impuestos se le piden.</summary>
+public enum BusinessSales { Both, Lodging, Restaurant }
+
+/// <summary>Quién le cobra la noche al huésped que llega por una plataforma.</summary>
+public enum PlatformCollection
+{
+    Hotel,
+
+    /// <summary>La plataforma, que luego le deposita al hotel. Factura el hotel.</summary>
+    Platform,
+
+    /// <summary>La plataforma revende la noche y la factura ella.</summary>
+    Resale
 }
 
 /// <summary>En qué va una factura. Mientras no haya proveedor, ninguna sale de AuraStay.</summary>

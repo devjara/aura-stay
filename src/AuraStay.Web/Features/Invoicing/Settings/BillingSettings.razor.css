@@ -3,10 +3,6 @@
 .billing-column { display: grid; gap: 1rem; align-content: start; }
 .billing legend { font-size: 14px; font-weight: 600; margin-bottom: .55rem; }
 .billing-options { display: grid; gap: .5rem; }
-.billing-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; padding: .75rem 1rem; border: 1.5px solid var(--default-border); border-radius: .75rem; cursor: pointer; }
-.billing-option:has(input:checked) { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, var(--custom-white)); }
-.billing-option strong { font-weight: 600; }
-.billing-option small { display: block; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
 .billing-period { max-width: 16rem; }
 .billing-column > .card { margin: 0; }
 .billing-column > .card { padding: 1.35rem; border-color: var(--tariff-card-border); border-radius: .85rem; }

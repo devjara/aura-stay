@@ -49,6 +49,9 @@ public sealed record PropertySettings
     /// <summary>Impuesto de hospedaje en por ciento. 0 si el negocio no lo cobra.</summary>
     public decimal LodgingTaxPercent { get; init; }
 
+    /// <summary>Los alimentos que ya van en la noche, por persona y sin IVA. <c>null</c> si no los incluye.</summary>
+    public decimal? MealsPerGuestNight { get; init; }
+
     /// <summary>La parte que se suma al precio, como factor.</summary>
     public decimal AddedLodgingTaxRate =>
         LodgingTaxMode == AuraStay.Web.Common.Domain.LodgingTaxMode.Added ? LodgingTaxPercent / 100m : 0m;

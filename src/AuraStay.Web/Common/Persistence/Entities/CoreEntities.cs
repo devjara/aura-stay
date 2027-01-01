@@ -37,6 +37,9 @@ public class Property
     /// <summary>Impuesto de hospedaje en por ciento, ej. <c>3.00</c>. Solo sobre el hospedaje.</summary>
     public decimal LodgingTaxPercent { get; set; }
 
+    /// <summary>Los alimentos que ya van en la noche, por persona y sin IVA. <c>null</c> si la noche no los incluye.</summary>
+    public decimal? MealsPerGuestNight { get; set; }
+
     public decimal DepositPercent { get; set; }
 
     /// <summary>Desde cuántas noches aplica el descuento por estancia larga.</summary>
@@ -541,6 +544,9 @@ public class Booking
 
     /// <summary>La tasa de <see cref="LodgingTaxAmount"/> al reservar, en por ciento.</summary>
     public decimal? LodgingTaxPercent { get; set; }
+
+    /// <summary>La parte del hospedaje que eran alimentos al reservar, sin IVA. No paga impuesto de hospedaje.</summary>
+    public decimal MealsAmount { get; set; }
 
     /// <summary>
     /// Los pedidos de servicio entregados con cargo a la estancia.

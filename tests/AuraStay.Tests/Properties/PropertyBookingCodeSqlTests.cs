@@ -114,7 +114,7 @@ public class PropertyBookingCodeSqlTests(SqlTestDatabase database)
     private static async Task<PropertyDraft> DraftAsync(PropertyService service, BookingCodeFormat codes)
     {
         var s = (await service.GetAsync())!;
-        return new(s.Name, s.Slug, s.ThemeKey, s.Currency, s.Language, s.CheckInTime, s.CheckOutTime, s.TaxRatePercent,
+        return new(s.Name, s.Slug, s.ThemeKey, s.Currency, s.Language, s.CheckInTime, s.CheckOutTime,
             s.DepositPercent, s.WhatsAppEnabled, s.WhatsAppNumber, codes, s.LongStayMinNights, s.LongStayPercent);
     }
 

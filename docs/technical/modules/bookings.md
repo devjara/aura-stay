@@ -1809,6 +1809,10 @@ La salida no se pactó, así que sigue siendo la de la casa.
 
 ## Impuesto de hospedaje y tasas guardadas · 30 de diciembre de 2026
 
+### `MealsAmount`
+
+Los alimentos que ya iban en la noche al reservar, sin IVA: importe por persona × huéspedes (adultos y niños) × noches, sin pasar del hospedaje ya descontado. No cambian el total; solo bajan la base del impuesto de hospedaje. Si cambian entre cotizar y guardar, el alta pide volver a cotizar.
+
 ### `Booking.LodgingTax` y `LodgingTaxAmount`
 
 El impuesto de hospedaje que **se suma** al precio, solo sobre el alojamiento ya descontado. Si el negocio lo lleva incluido o no lo cobra, vale 0. Entra en `Total` y en `TotalAmount`. Un cambio en Propiedad invalida las cotizaciones abiertas, igual que el IVA.

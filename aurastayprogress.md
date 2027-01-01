@@ -12268,3 +12268,24 @@ El usuario probó el sello completo en la pantalla y funcionó. Pidió que se ve
 **Depende del usuario:** el correo de las solicitudes de PDF.
 
 **Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
+
+## 228. La pestaña Impuestos · Claude · 31 de diciembre de 2026
+
+El usuario pidió que todo lo de impuestos viva en un solo lugar. Aprobó la maqueta con una condición: que los controles sean los de la plantilla. Está en `feature/invoicing-seal-card`.
+
+- **Facturación › Datos › Impuestos:** qué vende el negocio, IVA, impuesto de hospedaje con alimentos incluidos y una cuenta de ejemplo que cambia al momento.
+- **El IVA ya no se escribe:** 16 %, u 8 % solo con código postal de la franja del SAT y el aviso presentado.
+- **Impuesto de hospedaje:** tasa con su ley y artículo. Sin tasas puestas por nosotros hasta cotejarlas.
+- **Propiedad:** se quitaron los campos; queda un renglón con enlace.
+- **Alimentos incluidos:** salen de la base del impuesto de hospedaje en cotización, reserva y factura.
+- **Migración `TaxSettings`:** solo agrega columnas.
+
+**Comprobado:** 3144 pruebas correctas. En el navegador, escritorio claro y oscuro, y ancho de celular con una simulación; sin guardar, para no cambiar los datos del negocio. Guardar lo cubren las pruebas.
+
+- **Plataformas:** Booking, Airbnb y Expedia, con su logo. El usuario preguntó por ellas al ver la pestaña, y tenía razón: una reserva capturada a mano ya lleva precio, y hoy se podía facturar una noche que factura la plataforma. Migración `SalesPlatforms`.
+- **Expedia** es un origen de reserva nuevo. Una versión anterior de la aplicación sobre la misma base no lo sabe leer.
+- **Espacio al pie** de las tres pestañas de Datos: la última tarjeta tocaba el borde.
+
+**No está:** la factura del hotel a la plataforma que revende, las retenciones, y la pregunta «hotel o casa», que no cambia nada mientras no haya tasas por estado.
+
+**Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.

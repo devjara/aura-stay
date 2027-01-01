@@ -31,6 +31,8 @@ internal sealed class MexicoInvoices : IInvoiceRules
 
         if (issuer.Rates.Vat is < 0m or > 100m || issuer.Rates.LodgingTax is < 0m or > 100m)
             problems.Add(new(InvoiceField.Rates, "RatesInvalid"));
+        else if (!MexicoRates.Allows(issuer.Rates.Vat, issuer.PostalCode))
+            problems.Add(new(InvoiceField.Rates, "VatNotAllowed"));
 
         return problems;
     }

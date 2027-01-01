@@ -85,6 +85,23 @@ A tasa 0 el IVA también se escribe, con importe 0. **Exento no es lo mismo que 
 
 Dónde vive, no su nacionalidad. Un argentino que vive en México se factura como cliente de México.
 
+### Impuestos del negocio
+
+Desde el 31 de diciembre de 2026 se cambian en **Facturación › Datos › Impuestos** y solo ahí (`TaxSettings`, `TaxSettingsService`). Propiedad enseña un renglón con enlace (`/invoicing/settings?tab=taxes`).
+
+- **Dónde viven:** las tasas siguen en `core.Properties`, porque las usan las reservas. Lo fiscal (`Sells`, `BorderNotice`, `LodgingTaxLaw`) va en `core.PropertyBilling`. Se guardan sin RFC.
+- **`ITaxRateRules`:** las tasas que la ley deja elegir. Un país sin ella escribe su IVA.
+- **IVA en México:** 16 %, u 8 % con código postal de la franja, aviso presentado y hasta el 31 de diciembre de 2027. Al escribir un código postal de fuera vuelve a 16 %. Con 8 % guardado, «Tu negocio» no deja mudar el código postal fuera de la franja. `CheckIssuer` no mira la fecha: **al terminar el estímulo, la pestaña lo avisa, pero nadie cambia la tasa solo.**
+- **`BorderZone`:** sale del catálogo `c_CodigoPostal` del SAT (copia de phpcfdi/resources-sat-catalogs del 31 de diciembre de 2026), columna de estímulo fronterizo: 6176 códigos en 51 rangos. Un rango puede abarcar códigos que no existen. Hay que regenerarlo si el SAT cambia el catálogo.
+- **Impuesto de hospedaje:** el hotel escribe la tasa con su ley y artículo. No hay tasas puestas por AuraStay hasta cotejarlas con cada ley; por eso la pestaña no pregunta si es hotel o casa.
+- **Alimentos incluidos:** importe por persona y noche, sin IVA. Se quitan de la base del impuesto de hospedaje y salen en su propio renglón. No suben el precio. Solo valen si la ley del estado los deja fuera; eso lo decide el hotel.
+- **`TaxExample`:** usa `BookingQuoteEngine` y separa igual que la factura.
+- **Plataformas (`SalesPlatforms`, `core.PropertyPlatforms`):** cómo paga cada una. Vale para las reservas capturadas con ese origen, porque el iCal no trae precio. Apagada, sus reservas se tratan como directas.
+  - **Revende la noche (`Resale`):** la factura la plataforma. El hospedaje y los alimentos incluidos salen de «Por facturar» y de la global; lo que vendió el hotel se queda. Las facturas ya hechas no cambian. **Sin hacer:** la factura del hotel a la plataforma.
+  - **Le deposita al hotel (`Platform`):** factura el hotel, por lo que pagó el huésped. La reserva se captura con ese precio, no con el depósito.
+  - **La plataforma paga el impuesto de hospedaje:** no se suma al cotizar ni se separa en la factura.
+  - **Retenciones de la plataforma:** sin hacer, falta cotejarlas.
+
 ### `InvoiceRates.LodgingTax`
 
 Sale de Propiedad, donde cada negocio elige si lo cobra, si va incluido o si se suma. En los dos últimos casos la factura lo separa con la misma cuenta, porque parte de lo pagado.
@@ -186,7 +203,7 @@ El usuario no tiene contador y decidió que AuraStay se adapte a cada negocio. D
 
 - **Eventos privados** (`EventInvoicing`): todo al final, cada pago o no facturarlos aquí. Un evento que ya tiene una factura por pago termina así aunque se cambie el ajuste, para no facturar dos veces.
 - **Factura global** (`InvoicePeriod`): día, semana o mes. Es lo que se propone al abrirla; se puede cambiar en cada una.
-- **Impuestos:** en Propiedad › Alojamiento.
+- **Impuestos:** en la pestaña Impuestos.
 
 Los cuatro motivos de cancelación no son un ajuste: los fija el SAT.
 

@@ -127,12 +127,13 @@ public sealed record ReportFilter
 /// <summary>Nombre, icono y color de cada canal de venta.</summary>
 public static class ChannelText
 {
-    /// <summary>Los cuatro, en el orden en que se enseñan.</summary>
+    /// <summary>Todos, en el orden en que se enseñan.</summary>
     public static readonly IReadOnlyList<D.BookingSource> All =
     [
         D.BookingSource.WebDirect,
         D.BookingSource.BookingIcal,
         D.BookingSource.AirbnbIcal,
+        D.BookingSource.Expedia,
         D.BookingSource.Manual
     ];
 
@@ -141,6 +142,7 @@ public static class ChannelText
         D.BookingSource.WebDirect => "Web directa",
         D.BookingSource.BookingIcal => "Booking",
         D.BookingSource.AirbnbIcal => "Airbnb",
+        D.BookingSource.Expedia => "Expedia",
         D.BookingSource.Manual => "Manual",
         _ => source.ToString()
     };
@@ -150,6 +152,7 @@ public static class ChannelText
         D.BookingSource.WebDirect => "ti ti-world-www",
         D.BookingSource.BookingIcal => "ti ti-building-skyscraper",
         D.BookingSource.AirbnbIcal => "ti ti-home-heart",
+        D.BookingSource.Expedia => "ti ti-plane",
         D.BookingSource.Manual => "ti ti-pencil",
         _ => "ti ti-point"
     };
@@ -159,6 +162,7 @@ public static class ChannelText
         D.BookingSource.WebDirect => "bg-primary",
         D.BookingSource.BookingIcal => "bg-info",
         D.BookingSource.AirbnbIcal => "bg-danger",
+        D.BookingSource.Expedia => "bg-warning",
         D.BookingSource.Manual => "bg-secondary",
         _ => "bg-light"
     };
@@ -167,5 +171,5 @@ public static class ChannelText
     /// Si el canal cobra comisión.
     /// </summary>
     public static bool ChargesCommission(this D.BookingSource source) =>
-        source is D.BookingSource.BookingIcal or D.BookingSource.AirbnbIcal;
+        source is D.BookingSource.BookingIcal or D.BookingSource.AirbnbIcal or D.BookingSource.Expedia;
 }

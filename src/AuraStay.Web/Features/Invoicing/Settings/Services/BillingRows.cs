@@ -20,18 +20,23 @@ internal static class BillingRows
             .Select(p => new { p.Name, p.TaxRatePercent, p.LodgingTaxMode, p.LodgingTaxPercent }).FirstOrDefaultAsync(ct) ?? throw Refused("ErrNoProperty");
         var row = await db.PropertyBilling.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(b => b.PropertyId == propertyId, ct)
             ?? new E.PropertyBilling { Country = countries.Default.Country };
+        var platforms = await PlatformsAsync(db, propertyId, ct);
         var rates = new InvoiceRates(property.TaxRatePercent, property.LodgingTaxMode == LodgingTaxMode.None ? 0m : property.LodgingTaxPercent);
 
         return new BillingProfile(row.Country, row.TaxId, row.LegalName, row.Regime, row.PostalCode, rates)
         {
             PropertyName = property.Name,
             LodgingTaxIncluded = property.LodgingTaxMode == LodgingTaxMode.Included,
+            Platforms = platforms,
             Events = row.Events,
             GlobalPeriod = row.GlobalPeriod,
             Seal = row is { SealTaxId: { } owner, SealSerial: { } serial, SealExpiresAtUtc: { } expires, SealCheckedAtUtc: { } read }
                 ? new BillingSeal(owner, serial, Local(expires), Local(read)) : null
         }.In(row.Country, countries);
     }
+
+    public static async Task<SalesPlatforms> PlatformsAsync(AppDbContext db, Guid propertyId, CancellationToken ct) =>
+        SalesPlatforms.From(await db.PropertyPlatforms.IgnoreQueryFilters().AsNoTracking().Where(p => p.PropertyId == propertyId).ToListAsync(ct));
 
     public static async Task<BillingProfile> ReadyBillingAsync(AppDbContext db, IInvoicingCountries countries, Guid propertyId, CancellationToken ct) =>
         await BillingAsync(db, countries, propertyId, ct) is { IsReady: true } billing ? billing : throw Refused("ErrSetup");

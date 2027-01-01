@@ -16,6 +16,7 @@ public sealed record BillingProfile(string Country, string TaxId, string Name, s
     /// <summary>El impuesto de hospedaje ya va dentro del precio, así que las reservas no lo guardan aparte.</summary>
     public bool LodgingTaxIncluded { get; init; }
 
+    public SalesPlatforms Platforms { get; init; } = SalesPlatforms.None;
     public EventInvoicing Events { get; init; }
     public InvoicePeriod GlobalPeriod { get; init; } = InvoicePeriod.Month;
     public BillingSeal? Seal { get; init; }

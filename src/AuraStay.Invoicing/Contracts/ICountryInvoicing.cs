@@ -12,6 +12,9 @@ public interface ICountryInvoicing
 
     ITaxCatalog Catalog { get; }
 
+    /// <summary>Las tasas que marca la ley. <c>null</c> donde todavía se escriben a mano.</summary>
+    ITaxRateRules? Rates { get; }
+
     /// <summary>Cómo se arman sus documentos. <c>null</c> en un país empezado, que todavía no factura.</summary>
     IInvoiceRules? Invoices { get; }
 

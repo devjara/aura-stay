@@ -19,7 +19,7 @@ public sealed class PlanService(IDbContextFactory<AppDbContext> dbFactory, ITena
     private const int HistoryYears = 3;
     private const int OpeningDays = 14;
 
-    private static readonly BookingSource[] Imported = [BookingSource.BookingIcal, BookingSource.AirbnbIcal];
+    private static readonly BookingSource[] Imported = [BookingSource.BookingIcal, BookingSource.AirbnbIcal, BookingSource.Expedia];
 
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 

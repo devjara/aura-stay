@@ -1,0 +1,5 @@
+.billing-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; height: 100%; padding: .75rem 1rem; border: 1.5px solid var(--default-border); border-radius: .75rem; cursor: pointer; }
+.billing-option:has(input:checked) { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, var(--custom-white)); }
+.billing-option strong { font-weight: 600; }
+.billing-option small { display: block; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.billing-option--off { cursor: not-allowed; opacity: .7; }

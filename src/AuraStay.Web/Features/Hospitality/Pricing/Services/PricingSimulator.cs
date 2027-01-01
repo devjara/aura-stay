@@ -86,7 +86,8 @@ public static class PricingSimulator
             verdict == CouponVerdict.Applied && coupon is not null ? coupon.Percent : 0m,
             settings.TaxRate,
             longStay,
-            settings.LodgingTaxPercent / 100m);
+            settings.LodgingTaxPercent / 100m,
+            BookingQuoteEngine.MealsFor(settings.MealsPerGuestNight, guests, nightCount));
 
         return new QuoteBreakdown
         {

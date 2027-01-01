@@ -15,6 +15,14 @@ public class PropertyBilling
     public string LegalName { get; set; } = "";
     public string Regime { get; set; } = "";
     public string PostalCode { get; set; } = "";
+    public BusinessSales Sells { get; set; }
+
+    /// <summary>El negocio presentó al SAT el aviso que pide la tasa de la frontera.</summary>
+    public bool BorderNotice { get; set; }
+
+    /// <summary>La ley y el artículo de donde sale su impuesto de hospedaje.</summary>
+    public string? LodgingTaxLaw { get; set; }
+
     public EventInvoicing Events { get; set; }
     public InvoicePeriod GlobalPeriod { get; set; } = InvoicePeriod.Month;
 
@@ -33,6 +41,20 @@ public class PropertyBilling
     public Guid? PdfRequestedByUserId { get; set; }
     public Guid? UpdatedByUserId { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
+}
+
+/// <summary>Una plataforma por la que vende el negocio, y cómo le paga. Sin fila, no la usa.</summary>
+public class PropertyPlatform
+{
+    public Guid PropertyId { get; set; }
+
+    /// <summary>El canal de las reservas que llegan por ella.</summary>
+    public BookingSource Source { get; set; }
+
+    public PlatformCollection Collection { get; set; }
+
+    /// <summary>La plataforma paga al estado el impuesto de hospedaje.</summary>
+    public bool PaysLodgingTax { get; set; }
 }
 
 /// <summary>

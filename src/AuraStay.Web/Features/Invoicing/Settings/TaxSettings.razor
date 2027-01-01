@@ -1,0 +1,292 @@
+@inject TaxSettingsService Store
+@inject AuraStay.Web.Features.Hospitality.Bookings.Services.BookingService Bookings
+@inject ILogger<TaxSettings> Log
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+
+@if (_failure is not null)
+{
+    <LoadError Size="EmptySize.Page" What="los impuestos" Failure="_failure" OnRetry="LoadAsync" />
+}
+else if (_draft is not { } draft || _saved is null)
+{
+    <Skeleton Shape="SkeletonShape.Form" Label="@Get("UiLoading")" Rows="4" />
+}
+else
+{
+    var example = TaxExample.Create(draft, _night, _table);
+    var pending = draft.ChargesLodgingTax && draft.LodgingTaxPercent <= 0m;
+    <div class="taxes">
+        <div class="taxes-column">
+            <section class="card custom-card" aria-labelledby="taxes-sells">
+                <h2 id="taxes-sells">@Get("UiTaxSells")</h2>
+                <fieldset class="row g-2" disabled="@Locked" aria-labelledby="taxes-sells">
+                    @foreach (var (sells, label) in SalesOptions)
+                    {
+                        <div class="col-md-4" @key="sells"><BillingOption Name="taxes-sells" Title="@label" Checked="@(draft.Sells == sells)" OnPick="() => _draft = draft with { Sells = sells }" /></div>
+                    }
+                </fieldset>
+            </section>
+
+            <section class="card custom-card" aria-labelledby="taxes-vat">
+                <h2 id="taxes-vat">@Get("UiVat")</h2>
+                <fieldset disabled="@Locked">
+                    @if (draft.Rules is { } rules)
+                    {
+                        <div class="taxes-place">
+                            <label class="form-label" for="taxes-postal-code">@Get("UiBusinessPostalCode")</label>
+                            <FiscalInput id="taxes-postal-code" class="@Css(TaxField.PostalCode, draft.PostalCode.Length > 0)" Typing="FieldTyping.Digits(draft.PostalCodeLength)" inputmode="numeric" Value="@draft.PostalCode"
+                                         ValueChanged="WritePostalCode" @onblur="@(() => _state.Touch(nameof(TaxField.PostalCode)))" />
+                            <FieldProblem State="_state" Field="@nameof(TaxField.PostalCode)" Problem="@Problem(TaxField.PostalCode)" />
+                            @if (draft.State is { } state) { <small>@state</small> }
+                        </div>
+                        <div class="row g-2">
+                            @foreach (var rate in rules.VatFor(draft.PostalCode, TaxSettingsService.Today))
+                            {
+                                <div class="col-md-6" @key="rate.Percent"><BillingOption Name="taxes-vat" Title="@($"{Percent(rate.Percent)} · {rate.Name}")" Help="@rate.Help" Disabled="@(!rate.Allowed)" Checked="@(draft.Vat == rate.Percent)" OnPick="() => _draft = draft with { Vat = rate.Percent }" /></div>
+                            }
+                        </div>
+                        @if (NeedsNotice)
+                        {
+                            <div class="alert alert-warning taxes-notice mt-3 mb-0">
+                                <div class="form-check mb-0">
+                                    <input id="taxes-notice" type="checkbox" class="form-check-input" @bind:get="draft.BorderNotice" @bind:set="value => _draft = draft with { BorderNotice = value }" />
+                                    <label class="form-check-label" for="taxes-notice"><strong>@Get("UiTaxNotice")</strong> @Get("UiTaxNoticeHelp")</label>
+                                </div>
+                            </div>
+                        }
+                        else if (Problem(TaxField.Vat) is { } wrong) { <p class="alert alert-warning py-2 mt-3 mb-0" role="status">@wrong</p> }
+                    }
+                    else
+                    {
+                        <label class="form-label" for="taxes-vat-percent">@Get("UiTaxPercent")</label>
+                        <div class="input-group taxes-percent">
+                            <input id="taxes-vat-percent" type="number" min="0" max="100" step="0.01" class="@Css(TaxField.Vat, true)" @bind:get="_vatText" @bind:set="WriteVat" @bind:event="oninput" @onblur="@(() => _state.Touch(nameof(TaxField.Vat)))" />
+                            <span class="input-group-text">%</span>
+                        </div>
+                        <FieldProblem State="_state" Field="@nameof(TaxField.Vat)" Problem="@Problem(TaxField.Vat)" />
+                    }
+                </fieldset>
+            </section>
+
+            @if (draft.HasLodging)
+            {
+                <section class="card custom-card" aria-labelledby="taxes-lodging">
+                    <h2 id="taxes-lodging">@Get("UiLodgingTax")</h2>
+                    <p>@Get("UiTaxLodgingHelp")</p>
+                    <fieldset disabled="@Locked">
+                        <div class="row g-2">
+                            @foreach (var (mode, label, help) in Modes)
+                            {
+                                <div class="col-md-4" @key="mode"><BillingOption Name="taxes-lodging" Title="@label" Help="@help" Checked="@(draft.LodgingTaxMode == mode)" OnPick="() => _draft = draft with { LodgingTaxMode = mode }" /></div>
+                            }
+                        </div>
+                        @if (draft.ChargesLodgingTax)
+                        {
+                            <div class="row g-3 mt-0">
+                                <div class="col-sm-4">
+                                    <label class="form-label" for="taxes-lodging-percent">@Get("UiTaxPercent")</label>
+                                    <div class="input-group">
+                                        <input id="taxes-lodging-percent" type="number" min="0.01" max="100" step="0.01" class="@Css(TaxField.LodgingTax, true)" @bind:get="_lodgingText" @bind:set="WriteLodging" @bind:event="oninput" @onblur="@(() => _state.Touch(nameof(TaxField.LodgingTax)))" />
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                    <FieldProblem State="_state" Field="@nameof(TaxField.LodgingTax)" Problem="@Problem(TaxField.LodgingTax)" />
+                                </div>
+                                <div class="col-sm-8">
+                                    <label class="form-label" for="taxes-law">@Get("UiTaxLaw")</label>
+                                    <input id="taxes-law" class="@Css(TaxField.Law, draft.LodgingTaxLaw.Trim().Length > 0)" maxlength="@TaxProfile.MaxLaw" autocomplete="off" placeholder="@Get("UiTaxLawHint")"
+                                           @bind:get="draft.LodgingTaxLaw" @bind:set="@(value => _draft = draft with { LodgingTaxLaw = value ?? "" })" @bind:event="oninput" @onblur="@(() => _state.Touch(nameof(TaxField.Law)))" />
+                                    <FieldProblem State="_state" Field="@nameof(TaxField.Law)" Problem="@Problem(TaxField.Law)" />
+                                </div>
+                            </div>
+                        }
+                        <div class="taxes-meals">
+                            <div class="form-check form-switch mb-0">
+                                <input id="taxes-meals" type="checkbox" role="switch" class="form-check-input" checked="@(draft.MealsPerGuestNight is not null)" @onchange="ToggleMeals" />
+                                <label class="form-check-label" for="taxes-meals">@Get("UiTaxMeals")</label>
+                            </div>
+                            <small>@Get("UiTaxMealsHelp")</small>
+                            @if (draft.MealsPerGuestNight is { } meals)
+                            {
+                                <div class="taxes-percent mt-3">
+                                    <label class="form-label" for="taxes-meals-amount">@Get("UiTaxMealsAmount")</label>
+                                    <CurrencyInput id="taxes-meals-amount" class="@Css(TaxField.Meals, true)" Currency="@draft.Currency" Value="meals" ValueChanged="WriteMeals" ValueExpression="() => meals" InputValueChanged="value => WriteMeals(value ?? 0m)" @onblur="@(() => _state.Touch(nameof(TaxField.Meals)))" />
+                                    <FieldProblem State="_state" Field="@nameof(TaxField.Meals)" Problem="@Problem(TaxField.Meals)" />
+                                </div>
+                            }
+                        </div>
+                    </fieldset>
+                </section>
+            }
+        </div>
+
+        <div class="taxes-column">
+            <section class="card custom-card" aria-labelledby="taxes-example">
+                <h2 id="taxes-example">@Get("UiTaxExample")</h2>
+                <p>@Get("UiTaxExampleHelp")</p>
+                <div class="row g-2">
+                    @if (draft.HasLodging)
+                    {
+                        <div class="col"><label class="form-label" for="taxes-night">@Get("UiTaxNight")</label><CurrencyInput id="taxes-night" class="form-control" Currency="@draft.Currency" @bind-Value="_night" InputValueChanged="value => _night = value ?? _night" /></div>
+                    }
+                    @if (draft.HasRestaurant)
+                    {
+                        <div class="col"><label class="form-label" for="taxes-table">@Get("UiChargeRestaurant")</label><CurrencyInput id="taxes-table" class="form-control" Currency="@draft.Currency" @bind-Value="_table" InputValueChanged="value => _table = value ?? _table" /></div>
+                    }
+                </div>
+                <dl>
+                    @if (draft.HasLodging) { <div><dt>@Get("UiTaxLodging")</dt><dd>@Amount(example.Lodging)</dd></div> }
+                    @if (example.Meals > 0m) { <div><dt>@Get("UiChargeMeals")</dt><dd>@Amount(example.Meals)</dd></div> }
+                    @if (draft.HasRestaurant) { <div><dt>@Get("UiChargeRestaurant")</dt><dd>@Amount(example.Restaurant)</dd></div> }
+                    <div><dt>@Get("UiVat") @Percent(draft.Vat)</dt><dd>@Amount(example.Vat)</dd></div>
+                    @if (draft.ChargesLodgingTax) { <div><dt>@Get("UiLodgingTax") @(pending ? null : Percent(draft.LodgingTaxPercent))</dt><dd>@(pending ? "—" : Amount(example.LodgingTax))</dd></div> }
+                    <div class="taxes-total" aria-live="polite"><dt>@Get(pending ? "UiTaxPending" : "UiTaxPays")</dt><dd>@Amount(example.Total)</dd></div>
+                </dl>
+                @if (draft.HasLodging && !pending && draft.DepositPercent > 0m)
+                {
+                    <div class="taxes-split">
+                        <div><span>@Get("UiTaxAtBooking", Percent(draft.DepositPercent))</span><strong>@Amount(example.Deposit)</strong></div>
+                        <div><span>@Get("UiTaxLater")</span><strong>@Amount(example.Balance)</strong></div>
+                    </div>
+                    <p class="mb-0">@Get("UiTaxDepositHelp")</p>
+                }
+                @if (draft.HasRestaurant) { <p class="mb-0">@Get("UiTaxTableHelp")</p> }
+            </section>
+
+            <section class="card custom-card" aria-labelledby="taxes-each">
+                <h2 id="taxes-each">@Get("UiTaxEach")</h2>
+                <ul>
+                    @if (draft.HasLodging) { <li><span>@Get("UiTaxLodging")</span><span><b class="badge bg-success-transparent">@Get("UiVat")</b>@if (draft.ChargesLodgingTax) { <b class="badge bg-primary-transparent ms-1">@Get("UiLodgingTax")</b> }</span></li> }
+                    @if (draft.HasLodging && draft.MealsPerGuestNight is not null) { <li><span>@Get("UiChargeMeals")</span><b class="badge bg-success-transparent">@Get("UiVat")</b></li> }
+                    @if (draft.HasRestaurant) { <li><span>@Get("UiChargeRestaurant")</span><b class="badge bg-success-transparent">@Get("UiVat")</b></li> }
+                    @if (draft.HasLodging) { <li><span>@Get("UiTaxExtras")</span><b class="badge bg-success-transparent">@Get("UiVat")</b></li> }
+                    <li><span>@Get("UiTaxTips")</span><b class="badge bg-light text-muted">@Get("UiTaxNone")</b></li>
+                    <li><span>@Get("UiTaxEvents")</span><b class="badge bg-warning-transparent">@Get("UiTaxPerEvent")</b></li>
+                </ul>
+            </section>
+        </div>
+
+        @if (draft.HasLodging)
+        {
+            <section class="taxes-wide" aria-labelledby="taxes-platforms">
+                <h2 id="taxes-platforms">@Get("UiPlatforms")</h2>
+                <p>@Get("UiPlatformsHelp")</p>
+                <div class="row g-3">
+                    @foreach (var source in SalesPlatforms.Sources)
+                    {
+                        <div class="col-lg-4" @key="source">
+                            <PlatformCard Source="source" Terms="draft.Platforms[source]" ChargesLodgingTax="draft.ChargesLodgingTax" Disabled="Locked"
+                                          TermsChanged="terms => _draft = draft with { Platforms = draft.Platforms.With(source, terms) }" />
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        <section class="card custom-card taxes-wide">
+            <footer>
+                <span>@Get("UiTaxOnlyNew") <strong role="status">@(!IsDirty ? Get("UiUpToDate") : _problems is [var missing, ..] ? missing.Message : Get("UiDirty"))</strong></span>
+                <button type="button" class="btn btn-primary" disabled="@(Locked || !IsDirty || _problems.Count > 0)" @onclick="SaveAsync">@Get(_busy ? "UiSaving" : "UiTaxSave")</button>
+            </footer>
+        </section>
+    </div>
+}
+
+@code {
+    private readonly FieldState _state = new();
+    private TaxProfile? _saved, _draft;
+    private IReadOnlyList<(TaxField Field, string Message)> _problems = [];
+    private LoadFailure? _failure;
+    private bool _canEdit, _busy;
+    private string _vatText = "", _lodgingText = "";
+    private decimal _night = 1000m, _table = 464m;
+
+    private bool Locked => !_canEdit || _busy;
+    private bool IsDirty => _draft != _saved;
+
+    /// <summary>La tasa elegida pide un aviso presentado a Hacienda.</summary>
+    private bool NeedsNotice => _draft is { Rules: { } rules } draft && rules.VatFor(draft.PostalCode, TaxSettingsService.Today).Any(r => r is { NeedsNotice: true, Allowed: true } && r.Percent == draft.Vat);
+
+    private static IReadOnlyList<(BusinessSales Sells, string Label)> SalesOptions =>
+        [(BusinessSales.Both, Get("UiTaxSellsBoth")), (BusinessSales.Lodging, Get("UiTaxSellsLodging")), (BusinessSales.Restaurant, Get("UiTaxSellsRestaurant"))];
+
+    private static IReadOnlyList<(LodgingTaxMode Mode, string Label, string Help)> Modes =>
+    [
+        (LodgingTaxMode.Added, Get("UiTaxAdded"), Get("UiTaxAddedHelp")),
+        (LodgingTaxMode.Included, Get("UiTaxIncluded"), Get("UiTaxIncludedHelp")),
+        (LodgingTaxMode.None, Get("UiTaxNotCharged"), Get("UiTaxNotChargedHelp"))
+    ];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override bool ShouldRender()
+    {
+        _problems = _draft?.ProblemsOn(TaxSettingsService.Today) ?? [];
+        return true;
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _canEdit = await Store.CanEditAsync();
+            Open(await Store.GetAsync());
+            _failure = null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _failure = Log.ReportLoad(ex, "los impuestos"); }
+    }
+
+    private void Open(TaxProfile profile)
+    {
+        _saved = _draft = profile;
+        (_vatText, _lodgingText) = (Number(profile.Vat), profile.LodgingTaxPercent > 0m ? Number(profile.LodgingTaxPercent) : "");
+        _problems = profile.ProblemsOn(TaxSettingsService.Today);
+        _state.Clear();
+    }
+
+    /// <summary>Fuera de la franja fronteriza la tasa vuelve sola a la general.</summary>
+    private void WritePostalCode(string value)
+    {
+        _draft = _draft! with { PostalCode = value };
+        if (value.Length == _draft.PostalCodeLength && _draft.Rules is { } rules
+            && rules.VatFor(value, TaxSettingsService.Today) is var rates && !rates.Any(r => r.Allowed && r.Percent == _draft.Vat))
+            _draft = _draft with { Vat = rates.First(r => r.Allowed).Percent, BorderNotice = false };
+    }
+
+    private void WriteVat(string? text) => _draft = _draft! with { Vat = Parse(_vatText = text ?? "") };
+
+    private void WriteLodging(string? text) => _draft = _draft! with { LodgingTaxPercent = Parse(_lodgingText = text ?? "") };
+
+    private void ToggleMeals(ChangeEventArgs e) => _draft = _draft! with { MealsPerGuestNight = e.Value is true ? _saved!.MealsPerGuestNight ?? 0m : null };
+
+    private void WriteMeals(decimal value)
+    {
+        if (_draft is { MealsPerGuestNight: not null }) _draft = _draft with { MealsPerGuestNight = value };
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Locked || _draft is not { } draft || _problems.Count > 0) return;
+        _busy = true;
+        try
+        {
+            await Store.SaveAsync(draft);
+            Open(await Store.GetAsync());
+            Bookings.InvalidatePolicy();
+            Toasts.Success(Get("UiTaxSaved"));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
+        finally { _busy = false; }
+    }
+
+    private string? Problem(TaxField field) => _problems.FirstOrDefault(p => p.Field == field).Message;
+
+    private string Css(TaxField field, bool filled) => _state.Css(field.ToString(), Problem(field), filled);
+
+    private string Amount(decimal value) => Money.FormatExact(value, _draft!.Currency);
+
+    private static decimal Parse(string text) => decimal.TryParse(text, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0m;
+
+    private static string Number(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Percent(decimal value) => value.ToString("0.##", Money.Culture) + " %";
+}

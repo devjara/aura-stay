@@ -47,10 +47,11 @@ internal static class InvoiceAccounts
 
             accounts.AddRange(stays.Select(s => new InvoiceAccount(InvoiceSource.Stay, s.Booking.Id, NameOf($"{s.First} {s.Last}"),
                 InvoicingTexts.Get("UiFromStay", s.Booking.BookingCode, s.Unit), s.Booking.CheckOut, s.Booking.Currency.Trim(),
-                InvoiceCharges.ForStay(s.Booking, s.Meals, billing.Rates, billing.LodgingTaxIncluded ? billing.Rates.LodgingTax : 0m))
+                InvoiceCharges.ForStay(s.Booking, s.Meals, billing.Rates, billing.LodgingTaxIncluded && !billing.Platforms[s.Booking.Source].CoversLodgingTax ? billing.Rates.LodgingTax : 0m,
+                    billing.Platforms[s.Booking.Source].Resells))
             {
                 Email = s.Email.Trim(), WhatsApp = InputSanitizer.PhoneForWhatsApp(s.Phone, PhoneCountries.Find(s.PhoneCountry)), Place = s.Unit, StartsOn = s.Booking.CheckIn
-            }));
+            }).Where(a => a.Charges.Count > 0));
         }
 
         if (only is null or { Source: InvoiceSource.Table })

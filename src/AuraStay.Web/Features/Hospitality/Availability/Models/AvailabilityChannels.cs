@@ -8,6 +8,7 @@ public sealed record AvailabilityChannel(string Key, string Label, string Color)
         new("tape-web", "Web Directa", "#0f7b75"),
         new("tape-booking", "Booking", "#0ea5e9"),
         new("tape-airbnb", "Airbnb", "#db2777"),
+        new("tape-expedia", "Expedia", "#7e22ce"),
         new("tape-manual", "Recepción / manual", "#9a3412"),
         new("tape-block", "Bloqueo / calendario OTA", "#64748b"),
         new("tape-hold", "Checkout en proceso", "#b45309")
