@@ -89,3 +89,6 @@ debug.log
 
 # Secretos de la instalación con Docker.
 deploy/docker/platform.env
+
+# Sellos de prueba del SAT: llevan llaves y contraseña, cada quien los descarga.
+docs/CSD/
