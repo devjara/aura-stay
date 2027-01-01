@@ -218,6 +218,7 @@ public static class TapeChartBuilder
         BookingSource.WebDirect => "tape-web",
         BookingSource.BookingIcal => "tape-booking",
         BookingSource.AirbnbIcal => "tape-airbnb",
+        BookingSource.Expedia => "tape-expedia",
         _ => "tape-manual"
     };
 

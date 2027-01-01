@@ -41,6 +41,7 @@ public static class BookingMapping
         D.BookingSource.WebDirect => BookingSource.WebDirect,
         D.BookingSource.BookingIcal => BookingSource.BookingIcal,
         D.BookingSource.AirbnbIcal => BookingSource.AirbnbIcal,
+        D.BookingSource.Expedia => BookingSource.Expedia,
         D.BookingSource.Manual => BookingSource.Manual,
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Canal sin equivalente.")
     };
@@ -50,6 +51,7 @@ public static class BookingMapping
         BookingSource.WebDirect => D.BookingSource.WebDirect,
         BookingSource.BookingIcal => D.BookingSource.BookingIcal,
         BookingSource.AirbnbIcal => D.BookingSource.AirbnbIcal,
+        BookingSource.Expedia => D.BookingSource.Expedia,
         BookingSource.Manual => D.BookingSource.Manual,
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Canal sin equivalente.")
     };
@@ -150,6 +152,7 @@ public static class BookingMapping
             CouponPercent = CouponPercent(promo, row),
             LongStayPercent = OtherDiscountPercent(promo, row),
 
+            MealsAmount = row.MealsAmount,
             TaxRate = row.TaxRatePercent / 100m ?? StoredRate(row.TaxAmount, row.SubtotalAmount - row.DiscountAmount + row.AddonsAmount, taxRate),
             LodgingTaxRate = row.LodgingTaxPercent / 100m ?? StoredRate(row.LodgingTaxAmount, row.SubtotalAmount - row.DiscountAmount, 0m),
 

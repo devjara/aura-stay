@@ -387,6 +387,8 @@ formato, que sigue fijado a es-MX en Money.Culture.
 
 ## Impuesto de hospedaje · 30 de diciembre de 2026
 
+**Desde el 31 de diciembre de 2026 se cambia en Facturación › Datos › Impuestos**; aquí solo se enseña. Ver «Impuestos del negocio» en [invoicing.md](invoicing.md).
+
 Lo decide cada negocio, porque depende de su país y su estado. `Property.LodgingTaxMode` y `LodgingTaxPercent`:
 
 - **No lo cobro** (`none`): porcentaje 0.

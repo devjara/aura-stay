@@ -22,7 +22,13 @@ public static class EnumMaps
         (Domain.BookingSource.WebDirect, "web"),
         (Domain.BookingSource.BookingIcal, "booking_ical"),
         (Domain.BookingSource.AirbnbIcal, "airbnb_ical"),
-        (Domain.BookingSource.Manual, "manual"));
+        (Domain.BookingSource.Manual, "manual"),
+        (Domain.BookingSource.Expedia, "expedia"));
+
+    public static readonly ValueConverter<PlatformCollection, string> PlatformCollection = For(
+        (Domain.PlatformCollection.Hotel, "hotel"),
+        (Domain.PlatformCollection.Platform, "platform"),
+        (Domain.PlatformCollection.Resale, "resale"));
 
     public static readonly ValueConverter<InvoiceStatus, string> InvoiceStatus = For(
         (Domain.InvoiceStatus.Prepared, "prepared"),
@@ -38,6 +44,11 @@ public static class EnumMaps
         (Domain.EventInvoicing.AtEnd, "at_end"),
         (Domain.EventInvoicing.PerPayment, "per_payment"),
         (Domain.EventInvoicing.Never, "never"));
+
+    public static readonly ValueConverter<BusinessSales, string> BusinessSales = For(
+        (Domain.BusinessSales.Both, "both"),
+        (Domain.BusinessSales.Lodging, "lodging"),
+        (Domain.BusinessSales.Restaurant, "restaurant"));
 
     public static readonly ValueConverter<InvoicePeriod, string> InvoicePeriod = For(
         (Domain.InvoicePeriod.Day, "day"),

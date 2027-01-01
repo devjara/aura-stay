@@ -33,6 +33,9 @@ public sealed record PricingQuote(
 
     /// <summary>El impuesto de hospedaje que se suma al precio; 0 si no hay o ya va incluido.</summary>
     public decimal LodgingTax { get; init; }
+
+    /// <summary>Los alimentos que ya van en la noche, sin IVA. No suman al total ni pagan impuesto de hospedaje.</summary>
+    public decimal Meals { get; init; }
 }
 
 /// <summary>
@@ -95,6 +98,10 @@ public static class BookingQuoteEngine
         return lines;
     }
 
+    /// <summary>Los alimentos incluidos en toda la estancia.</summary>
+    public static decimal MealsFor(decimal? perGuestNight, int guests, int nights) =>
+        Math.Round((perGuestNight ?? 0m) * Math.Max(0, guests) * Math.Max(0, nights), 2);
+
     public static PricingQuote Quote(
         IReadOnlyList<RateRule> rules,
         Unit? unit,
@@ -104,10 +111,11 @@ public static class BookingQuoteEngine
         decimal couponPercent,
         decimal taxRate,
         LongStayPolicy longStay,
-        decimal lodgingTaxRate = 0m) =>
+        decimal lodgingTaxRate = 0m,
+        decimal meals = 0m) =>
         unit is null
             ? PricingQuote.Empty
-            : Quote(rules, unit.Name, unit.BaseRate, checkIn, checkOut, addons, couponPercent, taxRate, longStay, lodgingTaxRate);
+            : Quote(rules, unit.Name, unit.BaseRate, checkIn, checkOut, addons, couponPercent, taxRate, longStay, lodgingTaxRate, meals);
 
     /// <summary>
     /// La cotización, con la unidad dada por nombre y tarifa base.
@@ -122,7 +130,8 @@ public static class BookingQuoteEngine
         decimal couponPercent,
         decimal taxRate,
         LongStayPolicy longStay,
-        decimal lodgingTaxRate = 0m)
+        decimal lodgingTaxRate = 0m,
+        decimal meals = 0m)
     {
         if (string.IsNullOrWhiteSpace(unitName) || checkIn is null || checkOut is null)
             return PricingQuote.Empty;
@@ -140,7 +149,8 @@ public static class BookingQuoteEngine
         var addonsTotal = addons.Sum(a => a.Total);
         var taxableBase = roomSubtotal - discount + addonsTotal;
         var taxes = Math.Round(taxableBase * taxRate, 2);
-        var lodgingTax = Math.Round((roomSubtotal - discount) * lodgingTaxRate, 2);
+        var included = Math.Min(meals, roomSubtotal - discount);
+        var lodgingTax = Math.Round((roomSubtotal - discount - included) * lodgingTaxRate, 2);
 
         return new PricingQuote(
             lines.Count,
@@ -152,6 +162,7 @@ public static class BookingQuoteEngine
             taxableBase + taxes + lodgingTax)
         {
             LodgingTax = lodgingTax,
+            Meals = included,
             NightRates = lines,
             LongStayPercent = longStayPercent
         };

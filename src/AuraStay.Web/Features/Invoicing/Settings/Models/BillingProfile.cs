@@ -16,6 +16,7 @@ public sealed record BillingProfile(string Country, string TaxId, string Name, s
     /// <summary>El impuesto de hospedaje ya va dentro del precio, así que las reservas no lo guardan aparte.</summary>
     public bool LodgingTaxIncluded { get; init; }
 
+    public SalesPlatforms Platforms { get; init; } = SalesPlatforms.None;
     public EventInvoicing Events { get; init; }
     public InvoicePeriod GlobalPeriod { get; init; } = InvoicePeriod.Month;
     public BillingSeal? Seal { get; init; }
@@ -33,6 +34,14 @@ public sealed record BillingProfile(string Country, string TaxId, string Name, s
         this with { Country = country, Rules = countries.Find(country) is { Invoices: not null } rules ? rules : null };
 
     public IReadOnlyList<InvoiceProblem> Problems => Rules?.Invoices?.CheckIssuer(Issuer) ?? [];
+
+    /// <summary>Lo primero que falta en Impuestos. Solo lo trae Datos de facturación.</summary>
+    public string? TaxProblem { get; init; }
+
+    /// <summary>Ya se preparó alguna factura, aunque después se descartara.</summary>
+    public bool HasInvoices { get; init; }
+
+    public bool HasRules => IsReady && TaxProblem is null;
 
     public bool IsReady => Rules is not null && Problems.Count == 0;
 }

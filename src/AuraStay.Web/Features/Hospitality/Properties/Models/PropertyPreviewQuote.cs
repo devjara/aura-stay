@@ -6,6 +6,7 @@ namespace AuraStay.Web.Features.Hospitality.Properties.Models;
 public sealed record PropertyPreviewQuote(PricingQuote Breakdown, decimal Deposit, decimal Balance)
 {
     public const decimal NightlyRate = 2_000m;
+    public const int Guests = 2;
 
     public static PropertyPreviewQuote Create(PropertySettings settings, bool longStay)
     {
@@ -14,7 +15,7 @@ public sealed record PropertyPreviewQuote(PricingQuote Breakdown, decimal Deposi
         var quote = BookingQuoteEngine.Quote(
             [], "Alojamiento de ejemplo", NightlyRate, start, start.AddDays(nights), [],
             0m, settings.TaxRate, new LongStayPolicy(settings.LongStayMinNights, settings.LongStayPercent),
-            settings.AddedLodgingTaxRate);
+            settings.AddedLodgingTaxRate, BookingQuoteEngine.MealsFor(settings.MealsPerGuestNight, Guests, nights));
         var deposit = settings.DepositFor(quote.Total);
         return new(quote, deposit, quote.Total - deposit);
     }

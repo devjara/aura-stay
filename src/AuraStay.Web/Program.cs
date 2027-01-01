@@ -213,6 +213,7 @@ builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Invoices.Services.Inv
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Requests.Services.CustomerRequestService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Requests.Services.CustomerDataService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.BillingService>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.TaxSettingsService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoiceAddendas>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoicePdfRequests>();

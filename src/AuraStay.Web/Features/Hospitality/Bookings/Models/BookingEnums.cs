@@ -16,7 +16,8 @@ public enum BookingSource
     WebDirect = 0,
     BookingIcal = 1,
     AirbnbIcal = 2,
-    Manual = 3
+    Manual = 3,
+    Expedia = 4
 }
 
 public enum PaymentMethod
@@ -80,6 +81,7 @@ public static class BookingDisplay
         BookingSource.BookingIcal => "Booking",
         BookingSource.AirbnbIcal => "Airbnb",
         BookingSource.Manual => "Manual",
+        BookingSource.Expedia => "Expedia",
         _ => source.ToString()
     };
 
@@ -89,6 +91,7 @@ public static class BookingDisplay
         BookingSource.BookingIcal => "bg-info-transparent",
         BookingSource.AirbnbIcal => "bg-pink-transparent",
         BookingSource.Manual => "bg-light text-default",
+        BookingSource.Expedia => "bg-purple-transparent",
         _ => "bg-light text-default"
     };
 
@@ -98,6 +101,7 @@ public static class BookingDisplay
         BookingSource.BookingIcal => "ti ti-calendar-share",
         BookingSource.AirbnbIcal => "ti ti-calendar-share",
         BookingSource.Manual => "ti ti-pencil",
+        BookingSource.Expedia => "ti ti-plane",
         _ => "ti ti-point"
     };
 

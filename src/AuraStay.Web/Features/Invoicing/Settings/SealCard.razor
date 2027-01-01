@@ -6,31 +6,40 @@
 
 <section class="card custom-card seal" aria-labelledby="seal-title">
     <header><h2 id="seal-title">@Billing.Rules!.Text("UiSealTitle")</h2><span class="badge @(Billing.IsSealed ? "bg-success-transparent" : "bg-warning-transparent")"><i class="ti @(Billing.IsSealed ? "ti-circle-check" : "ti-clock") me-1" aria-hidden="true"></i>@Get(Billing.IsSealed ? "UiSealReady" : Billing.Seal is null ? "UiSealMissing" : "UiSealStale")</span></header>
-    <p>@Billing.Rules!.Text("UiSealText")</p>
-
     @if (Billing.Seal is { } seal && !_changing)
     {
+        <div class="seal-pass" data-state="@(!Billing.IsSealed ? "bad" : EndsSoon ? "soon" : null)">
+            <span class="seal-pass__mark" aria-hidden="true"><i class="ti ti-certificate"></i></span>
+            <div class="seal-pass__owner">
+                <span>@Billing.Rules!.Text("UiSealOwner")</span>
+                <strong>@seal.TaxId</strong>
+                @if (Billing.IsSealed) { <span>@Billing.Name</span> }
+            </div>
+            @if (Billing.IsSealed) { <div class="seal-pass__days"><strong>@DaysLeft</strong><span>@Get(DaysLeft == 1 ? "UiSealDay" : "UiSealDays")</span></div> }
+        </div>
         <dl>
-            <div><dt>@Billing.Rules!.Text("UiSealOwner")</dt><dd>@seal.TaxId</dd></div>
             <div><dt>@Get("UiSealSerial")</dt><dd>@seal.Serial</dd></div>
             <div><dt>@Get("UiSealExpires")</dt><dd>@Day(seal.ExpiresAt)</dd></div>
             <div><dt>@Get("UiSealCheckedOn")</dt><dd>@Day(seal.CheckedAt)</dd></div>
         </dl>
-        @if (!Billing.IsSealed) { <p class="alert alert-warning py-2 fs-12">@Billing.Rules!.Text("UiSealStaleText")</p> }
-        <footer><button type="button" class="btn btn-light" disabled="@(!CanEdit)" @onclick="() => _changing = true">@Get("UiSealChange")</button></footer>
+        @if (!Billing.IsSealed) { <p class="alert alert-warning py-2">@Billing.Rules!.Text("UiSealStaleText")</p> }
+        else if (EndsSoon) { <p class="alert alert-warning py-2">@Billing.Rules!.Text("UiSealSoonText")</p> }
+        <footer><span class="seal-kept"><i class="ti ti-shield-lock me-1" aria-hidden="true"></i>@Get("UiSealKept")</span><button type="button" class="btn @(Billing.IsSealed ? "btn-light" : "btn-primary")" disabled="@(!CanEdit)" @onclick="() => _changing = true">@Get("UiSealChange")</button></footer>
     }
     else
     {
-        <fieldset disabled="@(!CanEdit || _busy || !Billing.IsReady)">
+        <p>@Billing.Rules!.Text("UiSealText")</p>
+        <div class="seal-form" aria-busy="@(_busy ? "true" : "false")">
+        <fieldset disabled="@(!CanEdit || _busy || _reading is not null || !Billing.IsReady)">
             <div class="row g-3">
                 <div class="col-md-6">
                     <span class="form-label d-block">@Billing.Rules!.Text("UiSealCertificate")</span>
-                    <label class="seal-file" data-state="@StateOf(SealFile.Certificate)"><InputFile @key="_rounds[0]" class="visually-hidden" accept=".cer" aria-label="@Billing.Rules!.Text("UiSealCertificate")" OnChange="e => PickAsync(SealFile.Certificate, e)" /><i class="ti ti-certificate" aria-hidden="true"></i><span>@(_certificate?.Name ?? Get("UiSealPick"))</span></label>
+                    <label class="seal-file" data-state="@StateOf(SealFile.Certificate)"><InputFile @key="_rounds[0]" class="visually-hidden" accept=".cer" aria-label="@Billing.Rules!.Text("UiSealCertificate")" OnChange="e => PickAsync(SealFile.Certificate, e)" /><i class="@IconOf(SealFile.Certificate, "ti ti-certificate")" aria-hidden="true"></i><span>@(_reading == SealFile.Certificate ? Get("UiSealReading") : _certificate?.Name ?? Get("UiSealPick"))</span></label>
                     <FieldProblem Problem="@_problems.GetValueOrDefault(SealFile.Certificate)" />
                 </div>
                 <div class="col-md-6">
                     <span class="form-label d-block">@Billing.Rules!.Text("UiSealKey")</span>
-                    <label class="seal-file" data-state="@StateOf(SealFile.PrivateKey)"><InputFile @key="_rounds[1]" class="visually-hidden" accept=".key" aria-label="@Billing.Rules!.Text("UiSealKey")" OnChange="e => PickAsync(SealFile.PrivateKey, e)" /><i class="ti ti-key" aria-hidden="true"></i><span>@(_key?.Name ?? Get("UiSealPick"))</span></label>
+                    <label class="seal-file" data-state="@StateOf(SealFile.PrivateKey)"><InputFile @key="_rounds[1]" class="visually-hidden" accept=".key" aria-label="@Billing.Rules!.Text("UiSealKey")" OnChange="e => PickAsync(SealFile.PrivateKey, e)" /><i class="@IconOf(SealFile.PrivateKey, "ti ti-key")" aria-hidden="true"></i><span>@(_reading == SealFile.PrivateKey ? Get("UiSealReading") : _key?.Name ?? Get("UiSealPick"))</span></label>
                     <FieldProblem Problem="@_problems.GetValueOrDefault(SealFile.PrivateKey)" />
                 </div>
                 <div class="col-12">
@@ -39,10 +48,21 @@
                 </div>
             </div>
         </fieldset>
+        @if (_busy)
+        {
+            <div class="seal-wait" role="status">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <div><strong>@Get("UiSealChecking")</strong><span>@Get("UiSealCheckingText", Billing.TaxId)</span></div>
+            </div>
+        }
+        </div>
         <p class="alert alert-light border py-2 fs-12 mt-3"><i class="ti ti-shield-lock me-1" aria-hidden="true"></i><span>@Get("UiSealPrivacy")</span></p>
         @if (!Billing.IsReady) { <p>@Get("UiSealFirst")</p> }
         @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
-        <footer><button type="button" class="btn btn-primary" disabled="@(!CanEdit || _busy || !Billing.IsReady || _certificate is null || _key is null || _password.Length == 0)" @onclick="CheckAsync">@Get(_busy ? "UiSealChecking" : "UiSealCheck")</button></footer>
+        <footer>
+            @if (_changing) { <button type="button" class="btn btn-light" disabled="@(_busy || _reading is not null)" @onclick="KeepCurrent">@Get("UiSealKeepCurrent")</button> }
+            <button type="button" class="btn btn-primary" disabled="@(!CanEdit || _busy || _reading is not null || !Billing.IsReady || _certificate is null || _key is null || _password.Length == 0)" @onclick="CheckAsync">@if (_busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }@Get(_busy ? "UiSealChecking" : "UiSealCheck")</button>
+        </footer>
     }
 </section>
 
@@ -53,16 +73,35 @@
     [Parameter] public bool CanEdit { get; set; }
     [Parameter] public EventCallback<BillingSeal> OnChecked { get; set; }
 
+    /// <summary>Lo mínimo que se ve la espera: más corta parece un parpadeo.</summary>
+    private static readonly TimeSpan ShortestWait = TimeSpan.FromMilliseconds(900);
+
+    private const int SoonDays = 30;
+
     private readonly Dictionary<SealFile, string> _problems = [];
     private IBrowserFile? _certificate, _key;
     private string _password = "";
     private string? _error;
     private bool _busy, _changing;
+    private SealFile? _reading;
+
+    private int DaysLeft => Billing.Seal is { } seal ? (seal.ExpiresAt.Date - DateTime.Today).Days : 0;
+    private bool EndsSoon => DaysLeft <= SoonDays;
 
     /// <summary>Al cambiar se crea de nuevo ese selector, para poder elegir otra vez el mismo archivo.</summary>
     private readonly int[] _rounds = [0, 0];
 
     private string? StateOf(SealFile file) => _problems.ContainsKey(file) ? "bad" : (file == SealFile.Certificate ? _certificate : _key) is null ? null : "ok";
+
+    private string IconOf(SealFile file, string icon) =>
+        _reading == file ? "spinner-border spinner-border-sm" : StateOf(file) == "ok" ? "ti ti-circle-check" : icon;
+
+    private void KeepCurrent()
+    {
+        _changing = false;
+        _problems.Clear();
+        (_password, _certificate, _key, _error) = ("", null, null, null);
+    }
 
     /// <summary>Un archivo que no es el que toca no se queda puesto.</summary>
     private async Task PickAsync(SealFile file, InputFileChangeEventArgs e)
@@ -71,6 +110,7 @@
         _problems.Remove(file);
         _error = null;
         if (e.FileCount != 1) return;
+        _reading = file;
         try
         {
             var content = await ReadAsync(e.File);
@@ -80,6 +120,7 @@
             else Reject(file, Get(problem));
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { Reject(file, Log.ReportAction(ex)); }
+        finally { _reading = null; }
     }
 
     private void Reject(SealFile file, string problem)
@@ -99,14 +140,20 @@
         if (_busy || _certificate is null || _key is null) return;
         _busy = true;
         _error = null;
+        var wait = Task.Delay(ShortestWait);
         try
         {
             var seal = await Store.CheckSealAsync(await ReadAsync(_certificate), await ReadAsync(_key), _password);
+            await wait;
             _changing = false;
             Toasts.Success(Get("UiSealToast"));
             await OnChecked.InvokeAsync(seal);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
+        catch (Exception ex) when (ex is not OperationCanceledException) 
+        {
+            await wait;
+            _error = Log.ReportAction(ex);
+        }
         finally
         {
             (_password, _certificate, _key, _busy) = ("", null, null, false);

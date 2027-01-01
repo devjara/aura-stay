@@ -19,6 +19,9 @@ public sealed record EngineSettings(
     /// <summary>El impuesto de hospedaje que se suma al precio; 0 si no hay o ya va incluido.</summary>
     public decimal LodgingTaxPercent { get; init; }
 
+    /// <summary>Los alimentos incluidos en la noche, por persona y sin IVA.</summary>
+    public decimal? MealsPerGuestNight { get; init; }
+
     public decimal DepositRate => DepositPercent / 100m;
 
     /// <summary>El resto que se cobra al llegar.</summary>

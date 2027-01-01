@@ -54,15 +54,6 @@ public class PropertyPreviewQuoteTests
         Assert.Equal(result.Breakdown.Total, result.Deposit + result.Balance);
     }
 
-    [Theory]
-    [InlineData(LodgingTaxMode.None, 0, true)]
-    [InlineData(LodgingTaxMode.None, 3, false)]
-    [InlineData(LodgingTaxMode.Included, 0, false)]
-    [InlineData(LodgingTaxMode.Added, 3, true)]
-    [InlineData(LodgingTaxMode.Added, 101, false)]
-    public void The_lodging_tax_needs_a_rate_only_when_it_is_charged(LodgingTaxMode mode, double percent, bool valid) =>
-        Assert.Equal(valid, PropertyService.LodgingTaxProblem(mode, (decimal)percent) is null);
-
     [Fact]
     public void Disabling_the_discount_preserves_the_selected_duration()
     {

@@ -139,7 +139,6 @@
   <data name="UiStepTest" xml:space="preserve"><value>Nota de teste</value></data>
   <data name="UiStepTestText" xml:space="preserve"><value>Você já pode prepará-la em Facturas. Para emitir de verdade falta escolher o provedor.</value></data>
   <data name="UiTaxesTitle" xml:space="preserve"><value>Impostos separados</value></data>
-  <data name="UiTaxesText" xml:space="preserve"><value>São alterados em Hospedaje › Propiedad, em Operación.</value></data>
   <data name="UiSave" xml:space="preserve"><value>Salvar dados</value></data>
   <data name="UiSaving" xml:space="preserve"><value>Salvando…</value></data>
   <data name="UiSaved" xml:space="preserve"><value>Dados de faturamento salvos.</value></data>
@@ -262,6 +261,13 @@
   <data name="UiSealCheckedOn" xml:space="preserve"><value>Verificado em</value></data>
   <data name="UiSealStaleText_MX" xml:space="preserve"><value>Venceu ou é de outro RFC. Verifique o selo vigente.</value></data>
   <data name="UiSealFirst" xml:space="preserve"><value>Primeiro salve os dados do negócio.</value></data>
+  <data name="UiSealReading" xml:space="preserve"><value>Lendo o arquivo…</value></data>
+  <data name="UiSealCheckingText" xml:space="preserve"><value>Lemos os arquivos, abrimos a chave com a sua senha e vemos se é de {0}.</value></data>
+  <data name="UiSealDay" xml:space="preserve"><value>dia de validade</value></data>
+  <data name="UiSealDays" xml:space="preserve"><value>dias de validade</value></data>
+  <data name="UiSealKept" xml:space="preserve"><value>Não guardamos os arquivos nem a senha.</value></data>
+  <data name="UiSealKeepCurrent" xml:space="preserve"><value>Manter o atual</value></data>
+  <data name="UiSealSoonText_MX" xml:space="preserve"><value>Está para vencer. Renove no SAT e verifique aqui o novo.</value></data>
   <data name="UiSealToast" xml:space="preserve"><value>O selo é válido. Os arquivos não foram guardados.</value></data>
   <data name="UiStampsTitle" xml:space="preserve"><value>Timbres</value></data>
   <data name="UiStampsNone" xml:space="preserve"><value>Sem provedor</value></data>
@@ -476,4 +482,76 @@
   <data name="UiPdfDate" xml:space="preserve"><value>Data</value></data>
   <data name="UiPdfConcept" xml:space="preserve"><value>Descrição</value></data>
   <data name="UiPdfAmount" xml:space="preserve"><value>Valor</value></data>
+  <data name="UiTaxTab" xml:space="preserve"><value>Impostos</value></data>
+  <data name="UiTaxSells" xml:space="preserve"><value>O que seu negócio vende</value></data>
+  <data name="UiTaxSellsBoth" xml:space="preserve"><value>Hospedagem e restaurante</value></data>
+  <data name="UiTaxSellsLodging" xml:space="preserve"><value>Só hospedagem</value></data>
+  <data name="UiTaxSellsRestaurant" xml:space="preserve"><value>Só restaurante</value></data>
+  <data name="VatGeneral" xml:space="preserve"><value>Todo o país</value></data>
+  <data name="VatGeneralHelp" xml:space="preserve"><value>A alíquota geral do SAT.</value></data>
+  <data name="VatBorder" xml:space="preserve"><value>Fronteira</value></data>
+  <data name="VatBorderHelp" xml:space="preserve"><value>Vigente até 31 de dezembro de 2027.</value></data>
+  <data name="VatBorderOutside" xml:space="preserve"><value>Seu código postal não está na faixa do SAT.</value></data>
+  <data name="VatBorderEnded" xml:space="preserve"><value>O estímulo terminou em 31 de dezembro de 2027.</value></data>
+  <data name="VatNotAllowed" xml:space="preserve"><value>Com seu código postal não se pode usar essa alíquota de IVA. Altere em Impostos.</value></data>
+  <data name="VatNoticeMissing" xml:space="preserve"><value>Confirme que apresentou o aviso ao SAT para usar 8 %.</value></data>
+  <data name="UiTaxNotice" xml:space="preserve"><value>Já apresentei o aviso ao SAT.</value></data>
+  <data name="UiTaxNoticeHelp" xml:space="preserve"><value>Sem ele, o SAT não aceita notas com 8 %.</value></data>
+  <data name="UiTaxPercent" xml:space="preserve"><value>Alíquota</value></data>
+  <data name="UiTaxLodgingHelp" xml:space="preserve"><value>Cada estado define o seu. Copie a alíquota da lei, porque o AuraStay ainda não tem as de todos os estados.</value></data>
+  <data name="LodgingTaxMissing" xml:space="preserve"><value>Escreva a alíquota do seu estado, maior que 0 e até 100.</value></data>
+  <data name="LodgingLawMissing" xml:space="preserve"><value>Escreva de qual lei e artigo vem a alíquota.</value></data>
+  <data name="MealsInvalid" xml:space="preserve"><value>Escreva quanto valem os alimentos, maior que 0.</value></data>
+  <data name="UiTaxLaw" xml:space="preserve"><value>Lei e artigo</value></data>
+  <data name="UiTaxLawHint" xml:space="preserve"><value>Ex.: Ley de Hacienda del estado, artículo 43</value></data>
+  <data name="UiTaxAdded" xml:space="preserve"><value>Soma-se ao preço</value></data>
+  <data name="UiTaxAddedHelp" xml:space="preserve"><value>O hóspede paga à parte.</value></data>
+  <data name="UiTaxIncluded" xml:space="preserve"><value>Já está no preço</value></data>
+  <data name="UiTaxIncludedHelp" xml:space="preserve"><value>Só é separado na nota.</value></data>
+  <data name="UiTaxNotCharged" xml:space="preserve"><value>Não cobro</value></data>
+  <data name="UiTaxNotChargedHelp" xml:space="preserve"><value>Só se seu estado não exige.</value></data>
+  <data name="UiTaxMeals" xml:space="preserve"><value>A noite inclui café da manhã ou refeições</value></data>
+  <data name="UiTaxMealsHelp" xml:space="preserve"><value>São separados na nota e não pagam imposto de hospedagem. Ative só se a lei do seu estado os deixa de fora.</value></data>
+  <data name="UiTaxMealsAmount" xml:space="preserve"><value>Por pessoa e noite, sem IVA</value></data>
+  <data name="UiTaxOnlyNew" xml:space="preserve"><value>Vale para vendas novas.</value></data>
+  <data name="UiTaxSave" xml:space="preserve"><value>Salvar impostos</value></data>
+  <data name="UiTaxSaved" xml:space="preserve"><value>Impostos salvos.</value></data>
+  <data name="UiTaxesChange" xml:space="preserve"><value>Alterar</value></data>
+  <data name="UiTaxExample" xml:space="preserve"><value>Conta de exemplo</value></data>
+  <data name="UiTaxExampleHelp" xml:space="preserve"><value>Assim os impostos são separados com o que você escolheu.</value></data>
+  <data name="UiTaxNight" xml:space="preserve"><value>Noite, 2 pessoas</value></data>
+  <data name="UiTaxLodging" xml:space="preserve"><value>Hospedagem</value></data>
+  <data name="UiChargeMeals" xml:space="preserve"><value>Alimentos incluídos</value></data>
+  <data name="UiTaxPays" xml:space="preserve"><value>O cliente paga</value></data>
+  <data name="UiTaxPending" xml:space="preserve"><value>Sem o imposto de hospedagem</value></data>
+  <data name="UiTaxAtBooking" xml:space="preserve"><value>Ao reservar, {0}</value></data>
+  <data name="UiTaxLater" xml:space="preserve"><value>Resto da conta</value></data>
+  <data name="UiTaxDepositHelp" xml:space="preserve"><value>O sinal é da noite e já inclui sua parte de impostos.</value></data>
+  <data name="UiTaxTableHelp" xml:space="preserve"><value>Os preços do restaurante já incluem o IVA.</value></data>
+  <data name="UiTaxEach" xml:space="preserve"><value>O que cada venda leva</value></data>
+  <data name="UiTaxExtras" xml:space="preserve"><value>Extras e serviços</value></data>
+  <data name="UiTaxTips" xml:space="preserve"><value>Gorjetas</value></data>
+  <data name="UiTaxNone" xml:space="preserve"><value>Sem impostos</value></data>
+  <data name="UiTaxEvents" xml:space="preserve"><value>Eventos</value></data>
+  <data name="UiTaxPerEvent" xml:space="preserve"><value>Conforme o evento</value></data>
+  <data name="ErrCountryChanged" xml:space="preserve"><value>O país do negócio mudou. Abra Impostos de novo.</value></data>
+  <data name="UiPlatforms" xml:space="preserve"><value>Você vende por plataformas?</value></data>
+  <data name="UiPlatformsHelp" xml:space="preserve"><value>Diga como cada uma paga você e o AuraStay saberá quem emite a nota da noite. A comissão nunca é descontada da nota do hóspede.</value></data>
+  <data name="UiPlatformOn" xml:space="preserve"><value>Uso</value></data>
+  <data name="UiPlatformOff" xml:space="preserve"><value>Não uso</value></data>
+  <data name="UiPlatformUnused" xml:space="preserve"><value>Você não vende aqui. Ative quando começar.</value></data>
+  <data name="UiPlatformWho" xml:space="preserve"><value>Quem cobra do hóspede?</value></data>
+  <data name="UiPlatformHotel" xml:space="preserve"><value>O hotel, na chegada</value></data>
+  <data name="UiPlatformDeposits" xml:space="preserve"><value>{0}, e depois me deposita</value></data>
+  <data name="UiPlatformResells" xml:space="preserve"><value>{0}, porque revende a noite</value></data>
+  <data name="UiPlatformTax" xml:space="preserve"><value>Quem paga o imposto de hospedagem?</value></data>
+  <data name="UiPlatformTaxHotel" xml:space="preserve"><value>Eu</value></data>
+  <data name="UiPlatformTaxHelp" xml:space="preserve"><value>O imposto de hospedagem é pago por {0}: não se soma na reserva.</value></data>
+  <data name="UiPlatformYouInvoice" xml:space="preserve"><value>Você emite a nota</value></data>
+  <data name="UiPlatformInvoices" xml:space="preserve"><value>{0} emite a nota</value></data>
+  <data name="UiPlatformDirectHelp" xml:space="preserve"><value>Como uma reserva direta.</value></data>
+  <data name="UiPlatformDepositHelp" xml:space="preserve"><value>Pelo que o hóspede pagou, não pelo que depositam a você.</value></data>
+  <data name="UiPlatformResaleHelp" xml:space="preserve"><value>A noite não aparece nas suas notas, nem a de estadias ainda sem nota. O que consumir no hotel, sim.</value></data>
+  <data name="UiStepNoLodgingTax" xml:space="preserve"><value>Sem imposto de hospedagem.</value></data>
+  <data name="UiStepTestDone" xml:space="preserve"><value>Você já preparou a primeira. Para emitir de verdade falta escolher o provedor.</value></data>
 </root>

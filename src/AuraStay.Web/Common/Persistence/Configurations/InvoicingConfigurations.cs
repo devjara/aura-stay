@@ -16,6 +16,8 @@ public sealed class PropertyBillingConfiguration : IEntityTypeConfiguration<Prop
         b.Property(x => x.LegalName).HasMaxLength(254).IsRequired();
         b.Property(x => x.Regime).HasMaxLength(10).IsRequired();
         b.Property(x => x.PostalCode).HasMaxLength(10).IsRequired();
+        b.Property(x => x.Sells).HasConversion(EnumMaps.BusinessSales).HasMaxLength(10).HasDefaultValue(Domain.BusinessSales.Both).HasSentinel(Domain.BusinessSales.Both).IsRequired();
+        b.Property(x => x.LodgingTaxLaw).HasMaxLength(200);
         b.Property(x => x.Events).HasConversion(EnumMaps.EventInvoicing).HasMaxLength(20).HasDefaultValue(Domain.EventInvoicing.AtEnd).HasSentinel(Domain.EventInvoicing.AtEnd).IsRequired();
         b.Property(x => x.GlobalPeriod).HasConversion(EnumMaps.InvoicePeriod).HasMaxLength(10).HasDefaultValue(Domain.InvoicePeriod.Month).HasSentinel(Domain.InvoicePeriod.Month).IsRequired();
         b.Property(x => x.SealTaxId).HasMaxLength(20);
@@ -29,6 +31,18 @@ public sealed class PropertyBillingConfiguration : IEntityTypeConfiguration<Prop
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class PropertyPlatformConfiguration : IEntityTypeConfiguration<PropertyPlatform>
+{
+    public void Configure(EntityTypeBuilder<PropertyPlatform> b)
+    {
+        b.ToTable("PropertyPlatforms", "core");
+        b.HasKey(x => new { x.PropertyId, x.Source });
+        b.Property(x => x.Source).HasConversion(EnumMaps.BookingSource).HasMaxLength(30);
+        b.Property(x => x.Collection).HasConversion(EnumMaps.PlatformCollection).HasMaxLength(10).IsRequired();
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

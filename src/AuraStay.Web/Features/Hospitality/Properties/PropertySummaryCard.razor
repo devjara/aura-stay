@@ -143,7 +143,7 @@
                     <div><dt>Impuesto <small>+@Percent(Draft.TaxRatePercent) sobre hospedaje neto</small></dt><dd>@Money(quote.Breakdown.Taxes)</dd></div>
                     @if (quote.Breakdown.LodgingTax > 0)
                     {
-                        <div><dt>Impuesto de hospedaje <small>+@Percent(Draft.LodgingTaxPercent) sobre hospedaje neto</small></dt><dd>@Money(quote.Breakdown.LodgingTax)</dd></div>
+                        <div><dt>Impuesto de hospedaje <small>+@Percent(Draft.LodgingTaxPercent) sobre hospedaje neto@(quote.Breakdown.Meals > 0 ? ", sin los alimentos de 2 personas" : "")</small></dt><dd>@Money(quote.Breakdown.LodgingTax)</dd></div>
                     }
                     <div class="property-live-total" aria-live="polite" aria-atomic="true"><dt>Total de la estancia</dt><dd>@Money(quote.Breakdown.Total)</dd></div>
                 </dl>

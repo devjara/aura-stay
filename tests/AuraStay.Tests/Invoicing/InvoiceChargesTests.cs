@@ -42,6 +42,32 @@ public sealed class InvoiceChargesTests
         Assert.Equal(16m, InvoiceCharges.ForStay(booking, 0m, Today, 0m)[0].Rates!.Vat);
     }
 
+    /// <summary>Con alimentos incluidos, el impuesto de hospedaje sale solo de la noche y el total no cambia.</summary>
+    [Fact]
+    public void Included_meals_get_their_own_line_without_lodging_tax()
+    {
+        var booking = new E.Booking
+        {
+            CheckIn = new DateOnly(2026, 3, 10), CheckOut = new DateOnly(2026, 3, 11), SubtotalAmount = 1000m, MealsAmount = 300m,
+            TaxAmount = 160m, LodgingTaxAmount = 21m, TaxRatePercent = 16m, LodgingTaxPercent = 3m, TotalAmount = 1181m
+        };
+        var charges = InvoiceCharges.ForStay(booking, 0m, Today, 0m);
+        var lines = charges.Select(c => MexicoTaxes.Split(c, c.Rates!)).ToList();
+
+        Assert.Equal([(700m, 21m), (300m, 0m)], lines.Select(l => (l.Net, l.LodgingTax)));
+        Assert.Equal(1181m, lines.Sum(l => l.Total));
+    }
+
+    /// <summary>Si la plataforma revende la noche, el hotel solo factura lo que vendió él.</summary>
+    [Fact]
+    public void A_resold_night_leaves_only_what_the_hotel_sold()
+    {
+        var charges = InvoiceCharges.ForStay(Stay(), restaurant: 580m, Today, 0m, resold: true);
+
+        Assert.NotEmpty(charges);
+        Assert.DoesNotContain(charges, c => c.Kind == ChargeKind.Lodging);
+    }
+
     /// <summary>El incluido no está en la reserva, pero la factura lo separa sin cambiar el total.</summary>
     [Fact]
     public void An_included_lodging_tax_is_split_from_the_price()

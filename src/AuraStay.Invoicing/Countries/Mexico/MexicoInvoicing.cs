@@ -12,6 +12,7 @@ public sealed class MexicoInvoicing : ICountryInvoicing
     public string Currency => "MXN";
     public ITaxIdRules TaxIds { get; } = new MexicoTaxIds();
     public ITaxCatalog Catalog { get; } = new MexicoCatalog();
+    public ITaxRateRules? Rates { get; } = new MexicoRates();
     public IInvoiceRules? Invoices { get; } = new MexicoInvoices();
     public ISealRules? Seal { get; } = new SealReader();
     public IGlobalInvoiceRules? Global { get; } = new PublicInvoice();

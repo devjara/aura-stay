@@ -66,7 +66,8 @@ else
             </fieldset>
 
             <h3>@Get("UiTaxesTitle")</h3>
-            <p><strong>@Get("UiVat") @Percent(draft.Rates.Vat)</strong>@if (draft.Rates.LodgingTax > 0m) { <text> · <strong>@Get("UiLodgingTax") @Percent(draft.Rates.LodgingTax)</strong></text> }. @Get("UiTaxesText")</p>
+            <p><strong>@Get("UiVat") @Percent(draft.Rates.Vat)</strong>@if (draft.Rates.LodgingTax > 0m) { <text> · <strong>@Get("UiLodgingTax") @Percent(draft.Rates.LodgingTax)</strong></text> }. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" @onclick="OnTaxes">@Get("UiTaxesChange")</button></p>
+            @if (Problem(InvoiceField.Rates) is { } wrongRates) { <p class="alert alert-warning py-2" role="status">@wrongRates</p> }
 
             <h3>@Get("UiRulesTitle")</h3>
             <p>@Get("UiRulesText")</p>
@@ -75,10 +76,7 @@ else
                 <div class="billing-options">
                     @foreach (var (mode, label, help) in EventRules)
                     {
-                        <label class="billing-option" @key="mode">
-                            <input type="radio" class="form-check-input" name="billing-events" checked="@(draft.Events == mode)" @onchange="() => _draft = draft with { Events = mode }" />
-                            <span><strong>@label</strong><small>@help</small></span>
-                        </label>
+                        <BillingOption @key="mode" Name="billing-events" Title="@label" Help="@help" Checked="@(draft.Events == mode)" OnPick="() => _draft = draft with { Events = mode }" />
                     }
                 </div>
             </fieldset>
@@ -112,9 +110,9 @@ else
             <h2 id="billing-steps">@Get("UiStepsTitle")</h2>
             <ol>
                 <li data-done="@(_saved.IsReady ? "" : null)"><strong>@Get("UiStepData")</strong><span>@Get(_saved.IsReady ? "UiStepDataDone" : "UiStepDataMissing")</span></li>
-                <li><strong>@Get("UiStepRules")</strong><span>@Get("UiStepRulesText")</span></li>
+                <li data-done="@(_saved.HasRules ? "" : null)"><strong>@Get("UiStepRules")</strong><span>@RulesSummary(_saved)</span></li>
                 @if (steps.Seal is not null) { <li data-done="@(_saved.IsSealed ? "" : null)"><strong>@steps.Text("UiStepSeal")</strong><span>@Get("UiStepSealText")</span></li> }
-                <li><strong>@Get("UiStepTest")</strong><span>@Get("UiStepTestText")</span></li>
+                <li data-done="@(_saved.HasInvoices ? "" : null)"><strong>@Get("UiStepTest")</strong><span>@Get(_saved.HasInvoices ? "UiStepTestDone" : "UiStepTestText")</span></li>
             </ol>
         </aside>
         <section class="card custom-card" aria-labelledby="billing-stamps">
@@ -127,6 +125,9 @@ else
 }
 
 @code {
+    /// <summary>Abre la pestaña Impuestos.</summary>
+    [Parameter] public EventCallback OnTaxes { get; set; }
+
     private readonly FieldState _state = new();
     private BillingProfile? _saved, _draft;
     private LoadFailure? _failure;
@@ -187,6 +188,12 @@ else
     }
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+
+    /// <summary>Las reglas con que se factura hoy, o lo que falta.</summary>
+    private static string RulesSummary(BillingProfile billing) =>
+        !billing.IsReady ? Get("UiStepRulesText")
+        : billing.TaxProblem ?? $"{Get("UiVat")} {Percent(billing.Rates.Vat)}. " + (billing.Rates.LodgingTax > 0m
+            ? $"{Get("UiLodgingTax")} {Percent(billing.Rates.LodgingTax)}." : Get("UiStepNoLodgingTax"));
 
     private static string Percent(decimal value) => value.ToString("0.##", Money.Culture) + " %";
 

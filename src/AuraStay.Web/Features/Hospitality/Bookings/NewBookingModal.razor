@@ -187,7 +187,7 @@
                                     <div class="nb-guest-field">
                                         <label class="form-label" for="nb-source">Origen de la reserva</label>
                                         <InputSelect id="nb-source" class="form-select" aria-label="Origen de la reserva"
-                                                     @bind-Value="_draft.Source">
+                                                     @bind-Value="_draft.Source" @bind-Value:after="Recalculate">
                                             @foreach (var source in Sources)
                                             {
                                                 <option value="@source" @key="source">@source.Label()</option>
@@ -540,7 +540,7 @@
                                                 @if (_quote.LodgingTax > 0)
                                                 {
                                                     <li class="d-flex justify-content-between mb-2">
-                                                        <span class="text-muted">Impuesto de hospedaje (@((_lodgingTaxRate * 100).ToString("0.##", Money.Culture))%)</span>
+                                                        <span class="text-muted">Impuesto de hospedaje (@((LodgingTaxRate * 100).ToString("0.##", Money.Culture))%)</span>
                                                         <span>@Money.FormatExact(_quote.LodgingTax, _currency)</span>
                                                     </li>
                                                 }
@@ -650,7 +650,9 @@
     private PricingQuote _quote = PricingQuote.Empty;
     private IReadOnlyList<AuraStay.Web.Features.Hospitality.RateRules.Models.RateRule>? _rateRules;
     private decimal _taxRate = 0.16m;
-    private decimal _lodgingTaxRate;
+    private QuoteInputs? _quoteInputs;
+    private decimal LodgingTaxRate => _quoteInputs?.LodgingTaxRateFor(_draft.Source) ?? 0m;
+    private decimal? _mealsPerGuestNight;
     private string _currency = "MXN";
 
     private LongStayPolicy _longStay = LongStayPolicy.None;
@@ -1060,7 +1062,8 @@
                 ResolvedCoupon?.Percent ?? 0m,
                 _taxRate,
                 _longStay,
-                _lodgingTaxRate);
+                LodgingTaxRate,
+                BookingQuoteEngine.MealsFor(_mealsPerGuestNight, _draft.GuestCount, _draft.Nights));
 
         if (_draft.RegisterDeposit && _quote.IsValid)
             _draft.DepositAmount = Math.Round(_quote.Total * DepositRate, 2);
@@ -1140,7 +1143,7 @@
             Addons = SelectedAddons()
         }
 
-        .WithQuote(_quote, ResolvedCoupon, _taxRate, _lodgingTaxRate);
+        .WithQuote(_quote, ResolvedCoupon, _taxRate, LodgingTaxRate);
 
         var deposit = _draft.RegisterDeposit && _draft.DepositAmount > 0
             ? new BookingDeposit(_draft.DepositAmount, _draft.DepositMethod, _depositCommand)
@@ -1257,7 +1260,8 @@
             _rateRules = inputs.Rules;
             _currency = AuraStay.Web.Common.Input.CurrencyFormatting.Code(inputs.Currency);
             _taxRate = inputs.TaxRate;
-            _lodgingTaxRate = inputs.LodgingTaxRate;
+            _quoteInputs = inputs;
+            _mealsPerGuestNight = inputs.MealsPerGuestNight;
             _longStay = inputs.LongStay;
             _pricingFailure = null;
         }

@@ -162,49 +162,6 @@ else
                             </div>
 
                             <div class="col-md-3 col-6">
-                                <label class="form-label fs-12" for="pr-tax">Impuesto</label>
-                                <div class="input-group">
-                                    <input type="number" id="pr-tax" class="form-control"
-                                           min="0" max="100" step="0.01"
-                                           aria-label="Porcentaje de impuesto"
-                                           @key="@($"pr-tax-{_numberGeneration}")"
-                                           value="@_form.TaxRatePercent"
-                                           @oninput="OnTaxInput"
-                                           @onchange="OnTaxChanged" />
-                                    <span class="input-group-text">%</span>
-                                </div>
-                            </div>
-
-                            <div class="col-md-6 order-1">
-                                <label class="form-label fs-12" for="pr-lodging-tax-mode">Impuesto de hospedaje</label>
-                                <select id="pr-lodging-tax-mode" class="form-select" value="@_form.LodgingTaxMode" @onchange="OnLodgingTaxModeChanged" aria-describedby="pr-lodging-tax-help">
-                                    <option value="@LodgingTaxMode.None">No lo cobro</option>
-                                    <option value="@LodgingTaxMode.Included">Ya va dentro del precio</option>
-                                    <option value="@LodgingTaxMode.Added">Se suma al precio</option>
-                                </select>
-                                <span id="pr-lodging-tax-help" class="text-muted fs-11 d-block mt-1">@LodgingTaxHelp</span>
-                            </div>
-
-                            @if (_form.LodgingTaxMode != LodgingTaxMode.None)
-                            {
-                                <div class="col-md-3 col-6 order-1">
-                                    <label class="form-label fs-12" for="pr-lodging-tax">Porcentaje</label>
-                                    <div class="input-group">
-                                        <input type="number" id="pr-lodging-tax" class="form-control @(LodgingTaxProblem is null ? "" : "is-invalid")"
-                                               min="0.01" max="100" step="0.01"
-                                               aria-label="Porcentaje del impuesto de hospedaje"
-                                               aria-describedby="pr-lodging-tax-problem"
-                                               @key="@($"pr-lodging-tax-{_numberGeneration}")"
-                                               value="@_form.LodgingTaxPercent"
-                                               @oninput="OnLodgingTaxInput"
-                                               @onchange="OnLodgingTaxChanged" />
-                                        <span class="input-group-text">%</span>
-                                    </div>
-                                    <span id="pr-lodging-tax-problem" class="text-danger fs-11 d-block mt-1">@LodgingTaxProblem</span>
-                                </div>
-                            }
-
-                            <div class="col-md-3 col-6">
                                 <label class="form-label fs-12" for="pr-deposit">Anticipo</label>
                                 <div class="input-group">
                                     <input type="number" id="pr-deposit" class="form-control"
@@ -270,6 +227,7 @@ else
                             <div class="col-12 order-2">
                                 <span class="text-muted fs-11">
                                     <i class="ri-information-line me-1" aria-hidden="true"></i>
+                                    Impuestos: <strong>@TaxSummary</strong>. <a href="/invoicing/settings?tab=taxes">Cambiar en Facturación</a>.
                                     Impuestos y anticipo se aplican a cotizaciones nuevas; lo ya cobrado no cambia.
                                 </span>
                             </div>
@@ -335,7 +293,7 @@ else
                     </button>
                     <SubmitGate Context="missing">
 <button type="submit" class="btn btn-primary property-settings-save d-inline-flex align-items-center"
-                            disabled="@(!IsDirty || _saving || !_canEdit || BookingCodeFormat.Problem(_form.BookingCodes.Letters) is not null || LodgingTaxProblem is not null || missing is not null)">
+                            disabled="@(!IsDirty || _saving || !_canEdit || BookingCodeFormat.Problem(_form.BookingCodes.Letters) is not null || missing is not null)">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -351,7 +309,7 @@ else
             </div>
 
             <div class="col-xl-5">
-                <PropertySummaryCard Draft="_form.ToSettings(_saved!.Id)" HasUnsavedChanges="IsDirty" Codes="_codes" CodesFailed="_codesFailed"
+                <PropertySummaryCard Draft="_form.ToSettings(_saved!)" HasUnsavedChanges="IsDirty" Codes="_codes" CodesFailed="_codesFailed"
                                      OnCopyUrl="CopyPropertyUrlAsync" UrlCopyFeedback="@_copyUrlFeedback" />
             </div>
         </div>
@@ -463,45 +421,9 @@ else
         }
     }
 
-    private void OnTaxChanged(ChangeEventArgs e)
-    {
-        OnTaxInput(e);
-        _numberGeneration++;
-    }
-
-    private void OnTaxInput(ChangeEventArgs e) =>
-        _form!.TaxRatePercent = ClampPercent(e.Value?.ToString(), _form.TaxRatePercent);
-
-    private string? LodgingTaxProblem => PropertyService.LodgingTaxProblem(_form!.LodgingTaxMode, _form.LodgingTaxPercent);
-
-    private string LodgingTaxHelp => _form!.LodgingTaxMode switch
-    {
-        LodgingTaxMode.Included => "El huésped paga lo mismo. El impuesto se separa en la factura.",
-        LodgingTaxMode.Added => "El huésped lo paga aparte, solo sobre el hospedaje.",
-        _ => "Depende de las leyes de tu país y tu estado."
-    };
-
-    private void OnLodgingTaxModeChanged(ChangeEventArgs e)
-    {
-        if (!Enum.TryParse<LodgingTaxMode>(e.Value?.ToString(), out var mode))
-            return;
-
-        _form!.LodgingTaxMode = mode;
-        if (mode == LodgingTaxMode.None)
-            _form.LodgingTaxPercent = 0m;
-        else if (_form.LodgingTaxPercent == 0m)
-            _form.LodgingTaxPercent = _saved!.LodgingTaxPercent;
-        _numberGeneration++;
-    }
-
-    private void OnLodgingTaxChanged(ChangeEventArgs e)
-    {
-        OnLodgingTaxInput(e);
-        _numberGeneration++;
-    }
-
-    private void OnLodgingTaxInput(ChangeEventArgs e) =>
-        _form!.LodgingTaxPercent = ClampPercent(e.Value?.ToString(), _form.LodgingTaxPercent);
+    /// <summary>Los impuestos del negocio en una línea. Se cambian en Facturación.</summary>
+    private string TaxSummary => _saved is not { } s ? ""
+        : $"IVA {s.TaxRatePercent.ToString("0.##", Money.Culture)} %" + (s.LodgingTaxMode == LodgingTaxMode.None ? "" : $" e impuesto de hospedaje {s.LodgingTaxPercent.ToString("0.##", Money.Culture)} %");
 
     private void OnDepositChanged(ChangeEventArgs e)
     {
@@ -631,7 +553,6 @@ else
     /// </summary>
     private static string Describe(PropertySettings s) =>
         $"entrada {s.CheckInLabel}, salida {s.CheckOutLabel}, "
-        + $"impuesto {s.TaxRatePercent.ToString("0.##", Money.Culture)}%, "
         + $"anticipo {s.DepositPercent.ToString("0.##", Money.Culture)}%";
 
     /// <summary>
@@ -664,12 +585,6 @@ else
 
         public TimeOnly CheckOutTime { get; set; }
 
-        public decimal TaxRatePercent { get; set; }
-
-        public LodgingTaxMode LodgingTaxMode { get; set; }
-
-        public decimal LodgingTaxPercent { get; set; }
-
         public decimal DepositPercent { get; set; }
 
         public int LongStayMinNights { get; set; } = 7;
@@ -692,9 +607,6 @@ else
             BookingCodes = s.BookingCodes,
             CheckInTime = s.CheckInTime,
             CheckOutTime = s.CheckOutTime,
-            TaxRatePercent = s.TaxRatePercent,
-            LodgingTaxMode = s.LodgingTaxMode,
-            LodgingTaxPercent = s.LodgingTaxPercent,
             DepositPercent = s.DepositPercent,
             LongStayMinNights = s.LongStayMinNights,
             LongStayPercent = s.LongStayPercent,
@@ -710,7 +622,6 @@ else
             Language: Language,
             CheckInTime: CheckInTime,
             CheckOutTime: CheckOutTime,
-            TaxRatePercent: TaxRatePercent,
             DepositPercent: DepositPercent,
             WhatsAppEnabled: WhatsAppEnabled,
             WhatsAppNumber: string.IsNullOrWhiteSpace(WhatsAppNumber) ? null : WhatsAppNumber,
@@ -718,14 +629,12 @@ else
             LongStayMinNights: LongStayMinNights,
             LongStayPercent: LongStayPercent,
             OwnWebsite: OwnWebsite,
-            WebsiteUrl: WebsiteUrl,
-            LodgingTaxMode: LodgingTaxMode,
-            LodgingTaxPercent: LodgingTaxPercent);
+            WebsiteUrl: WebsiteUrl);
 
         /// <summary>Lo que el resumen de la derecha pinta mientras se teclea.</summary>
-        public PropertySettings ToSettings(Guid id) => new()
+        public PropertySettings ToSettings(PropertySettings saved) => new()
         {
-            Id = id,
+            Id = saved.Id,
             Name = Name,
             Slug = Slug,
             ThemeKey = ThemeKey,
@@ -736,9 +645,10 @@ else
             BookingCodes = BookingCodes,
             CheckInTime = CheckInTime,
             CheckOutTime = CheckOutTime,
-            TaxRatePercent = TaxRatePercent,
-            LodgingTaxMode = LodgingTaxMode,
-            LodgingTaxPercent = LodgingTaxPercent,
+            TaxRatePercent = saved.TaxRatePercent,
+            LodgingTaxMode = saved.LodgingTaxMode,
+            LodgingTaxPercent = saved.LodgingTaxPercent,
+            MealsPerGuestNight = saved.MealsPerGuestNight,
             DepositPercent = DepositPercent,
             LongStayMinNights = LongStayMinNights,
             LongStayPercent = LongStayPercent,
@@ -758,9 +668,6 @@ else
             && BookingCodes == s.BookingCodes
             && CheckInTime == s.CheckInTime
             && CheckOutTime == s.CheckOutTime
-            && TaxRatePercent == s.TaxRatePercent
-            && LodgingTaxMode == s.LodgingTaxMode
-            && LodgingTaxPercent == s.LodgingTaxPercent
             && DepositPercent == s.DepositPercent
             && LongStayMinNights == s.LongStayMinNights
             && LongStayPercent == s.LongStayPercent

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Impuestos en el celular</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57;font-weight:600}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.16);border-radius:14px;min-width:0;padding:20px;display:flex;flex-direction:column;gap:14px}
+.btn{font:inherit;cursor:pointer;border-radius:10px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1px solid #cbd5e1;background:#fff;color:#334155}.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}.main:disabled{background:#e2e8f0;border-color:#e2e8f0;color:#64748b;cursor:default}
+.in{font:inherit;font-weight:400;font-size:15px;min-height:44px;box-sizing:border-box;width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;background:#fff;color:#1e293b}
+.fl{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px;min-width:0}
+h1{margin:0;font-size:24px;letter-spacing:-.01em}h2{margin:0;font-size:18px}
+.muted{color:#475569;font-size:14px;line-height:1.5;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tab{font-size:14px;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;display:inline-flex;align-items:center;color:#475569}
+.tab[aria-selected=true]{background:#d9eeeb;color:#0b4741}
+.opt{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 16px;border:1.5px solid;border-radius:12px;cursor:pointer;font-size:15px}
+.opt input{width:18px;height:18px;margin:0;accent-color:#0f766e;grid-row:1}.opt small{grid-column:2/-1;font-size:14px;line-height:1.5;color:#475569}
+.pct{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.law{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.5}
+.law>div{flex:1 1 220px;min-width:0}.law strong{display:block;font-size:15px}
+.check{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;cursor:pointer}.check input{width:20px;height:20px;margin:0;flex:none;accent-color:#0f766e}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.sum{display:flex;justify-content:space-between;gap:16px;font-size:15px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sale{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;font-size:14px;padding:10px 0;border-top:1px solid #e8edf2}
+.badge{font-size:13px;font-weight:600;border-radius:999px;padding:4px 12px;white-space:nowrap}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+.card{padding:22px;border-radius:20px;gap:16px;border-color:transparent;box-shadow:0 1px 2px rgba(30,41,59,.05),0 10px 26px -18px rgba(30,41,59,.28)}
+h2{font-size:19px;letter-spacing:-.01em}
+.scene{font:inherit;cursor:pointer;text-align:left;padding:14px 16px;border:1.5px solid;border-radius:14px;display:flex;align-items:center;gap:14px;color:#1e293b}
+.scene>span:first-child{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:2px;flex:none;background:#eef2f6;color:#33475b}.scene[aria-pressed=true]>span:first-child{background:#0f766e;color:#fff}
+.scene svg{display:block}
+.scene strong{font-size:15px;flex:1;line-height:1.3}
+.tick{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none}
+.rate{font:inherit;cursor:pointer;text-align:left;border:1.5px solid;border-radius:14px;padding:16px 18px;color:#1e293b;display:flex;gap:16px;align-items:center}
+.rate:disabled{cursor:default;color:#5a6778}
+.rate b{font-size:30px;letter-spacing:-.03em;line-height:1;white-space:nowrap;min-width:82px}
+.rate span{font-size:14px;line-height:1.45}.rate span strong{display:block;font-size:15px}
+.pill{font:inherit;cursor:pointer;font-size:14px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid;color:#1e293b}.pill:disabled{cursor:default;opacity:.75}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.ask{font-size:14px;font-weight:600;margin:0 0 8px}
+.ticket{background:#fff;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 2px rgba(30,41,59,.05),0 10px 26px -18px rgba(30,41,59,.28)}
+.ticket h2{margin:0}
+.chip{font-size:13px;font-weight:600;border-radius:999px;padding:4px 11px;white-space:nowrap}
+.brand{border-radius:20px;overflow:hidden;background:#fff;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(30,41,59,.05),0 10px 26px -18px rgba(30,41,59,.28)}
+.way{font:inherit;cursor:pointer;text-align:left;font-size:14px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px solid;color:#1e293b}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<header><h1>Datos de facturación</h1><p class="muted">Las tasas que se aplican a tus ventas y a tus facturas. Datos de ejemplo.</p></header>
+<div role="tablist" aria-label="Datos de facturación" style="display: flex; flex-wrap: wrap; gap: 6px"><span class="tab" role="tab" aria-selected="false">Tu negocio</span><span class="tab" role="tab" aria-selected="true">Impuestos</span><span class="tab" role="tab" aria-selected="false">Datos extra por cliente</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div style="flex: 1.75 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<section class="card" aria-labelledby="sells"><h2 id="sells">Qué vende tu negocio</h2><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px"><button type="button" class="scene" aria-pressed="{{both.on}}" onClick="{{both.pick}}" style="border-color: {{both.line}}; background: {{both.bg}}"><span aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-12M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"></path><circle cx="7" cy="11" r="1.6"></circle></svg><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v18M4 3v4a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5s1-6 3-6z"></path></svg></span><strong>Hospedaje y restaurante</strong><span class="tick" aria-hidden="true" style="background: {{both.dot}}; color: #ffffff"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span></button><button type="button" class="scene" aria-pressed="{{stay.on}}" onClick="{{stay.pick}}" style="border-color: {{stay.line}}; background: {{stay.bg}}"><span aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-12M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"></path><circle cx="7" cy="11" r="1.6"></circle></svg></span><strong>Solo hospedaje</strong><span class="tick" aria-hidden="true" style="background: {{stay.dot}}; color: #ffffff"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span></button><button type="button" class="scene" aria-pressed="{{table.on}}" onClick="{{table.pick}}" style="border-color: {{table.line}}; background: {{table.bg}}"><span aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v18M4 3v4a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5s1-6 3-6z"></path></svg></span><strong>Solo restaurante</strong><span class="tick" aria-hidden="true" style="background: {{table.dot}}; color: #ffffff"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span></button></div></section>
+<section class="card" aria-labelledby="vat"><div class="row"><h2 id="vat">IVA</h2><span class="muted">{{place}} · <a href="#" onClick="{{go}}">Cambiar</a></span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px"><button type="button" class="rate" aria-pressed="{{vat16.on}}" onClick="{{vat16.pick}}" style="background: {{vat16.bg}}; border-color: {{vat16.line}}"><b>16 %</b><span><strong>Todo el país</strong>La tasa general del SAT.</span></button><button type="button" class="rate" aria-pressed="{{vat8.on}}" disabled="{{vat8.off}}" onClick="{{vat8.pick}}" style="background: {{vat8.bg}}; border-color: {{vat8.line}}"><b>8 %</b><span><strong>Frontera</strong>{{vat8.help}}</span></button></div>
+<sc-if value="{{needsNotice}}" hint-placeholder-val="{{false}}"><label class="check" style="background: #fdf0d9; color: #6d4300; border-radius: 16px; padding: 16px 18px; font-size: 14px; line-height: 1.5"><input type="checkbox" checked="{{notice}}" onChange="{{setNotice}}"><span><strong>Ya presenté el aviso en el SAT.</strong> Sin él, no acepta facturas con 8 %.</span></label></sc-if></section>
+<sc-if value="{{lodges}}" hint-placeholder-val="{{true}}"><section class="card" aria-labelledby="ish"><div class="row"><h2 id="ish">Impuesto de hospedaje</h2><span class="muted">Lo fija cada estado</span></div>
+<sc-if value="{{known}}" hint-placeholder-val="{{true}}"><div style="background: #eef3f8; border-radius: 14px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px"><b style="font-size: 36px; letter-spacing: -.03em; line-height: 1; color: #1e3a52">{{rateText}}</b><div style="flex: 1 1 200px; font-size: 14px; line-height: 1.5"><strong style="display: block; font-size: 17px">{{state}}</strong>{{law}}</div></div></sc-if>
+<sc-if value="{{unknown}}" hint-placeholder-val="{{false}}"><div style="background: #fdf0d9; color: #6d4300; border-radius: 16px; padding: 16px 18px; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 12px"><div><strong style="display: block; font-size: 17px">Falta la tasa de {{state}}</strong>Todavía no tenemos confirmada su tasa. Cópiala de la ley de tu estado.</div><div class="grid"><label class="fl">Tasa (%)<input class="in" inputmode="decimal" value="{{typed}}" onInput="{{setTyped}}" autocomplete="off"></label><label class="fl">Ley y artículo<input class="in" value="{{source}}" onInput="{{setSource}}" autocomplete="off"></label></div></div></sc-if>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><label class="check" style="background: #fdf0d9; color: #6d4300; border-radius: 16px; padding: 16px 18px; font-size: 14px; line-height: 1.5"><input type="checkbox" checked="{{exempt}}" onChange="{{setExempt}}"><span><strong>Mi estado no cobra este impuesto.</strong> Si lo paga una plataforma, dilo abajo, en su tarjeta.</span></label></sc-if>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px 24px"><div><p class="ask">Tipo de hospedaje</p><div class="pills" role="group" aria-label="Tipo de hospedaje"><sc-for list="{{kinds}}" as="o" hint-placeholder-count="2"><button type="button" class="pill" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div><div><p class="ask">Cómo se cobra</p><div class="pills" role="group" aria-label="Cómo se cobra"><sc-for list="{{modes}}" as="o" hint-placeholder-count="2"><button type="button" class="pill" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div></div>
+<sc-if value="{{charges}}" hint-placeholder-val="{{true}}"><div style="border-top: 1px solid #e8edf2; padding-top: 18px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 24px"><div style="flex: 1 1 260px"><div><p class="ask">¿El precio de la noche incluye alimentos?</p><div class="pills" role="group" aria-label="¿El precio de la noche incluye alimentos?"><sc-for list="{{mealOptions}}" as="o" hint-placeholder-count="2"><button type="button" class="pill" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div></div><sc-if value="{{withMeals}}" hint-placeholder-val="{{false}}"><label class="fl" style="flex: 1 1 180px">Cuánto valen, por persona, sin IVA<input class="in" inputmode="decimal" value="{{mealPrice}}" onInput="{{setMealPrice}}" autocomplete="off"></label><p class="muted" style="flex: 1 1 100%">Se separan en la factura. Si tu estado lo permite, no pagan impuesto de hospedaje.</p></sc-if></div></sc-if>
+</section></sc-if>
+</div>
+<aside style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<section class="ticket" aria-labelledby="sample"><div><h2 id="sample">Cuenta de ejemplo</h2><p class="muted" style="margin-top: 4px">Así se separan los impuestos con lo que elegiste.</p></div><div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr))"><sc-if value="{{lodges}}" hint-placeholder-val="{{true}}"><label class="fl">Noche, 2 personas<input class="in" inputmode="numeric" value="{{price}}" onInput="{{setPrice}}" autocomplete="off"></label></sc-if><sc-if value="{{feeds}}" hint-placeholder-val="{{true}}"><label class="fl">Restaurante<input class="in" inputmode="numeric" value="{{meal}}" onInput="{{setMeal}}" autocomplete="off"></label></sc-if></div>
+<div style="display: flex; flex-direction: column; gap: 9px; border-top: 1px solid #dbe2ea; padding-top: 14px" aria-live="polite"><sc-for list="{{rows}}" as="l" hint-placeholder-count="4"><div class="sum"><span>{{l.name}}</span><span class="num">{{l.value}}</span></div></sc-for><div class="sum" style="border-top: 1px solid #dbe2ea; padding-top: 14px; margin-top: 4px; font-size: 18px; font-weight: 700; align-items: baseline"><span>{{totalLabel}}</span><span class="num" style="font-size: 26px; letter-spacing: -.02em; color: #0f5e57">{{total}}</span></div></div>
+<p class="muted">{{explain}}</p>
+<sc-if value="{{lodges}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-direction: column; gap: 10px"><div style="display: flex; gap: 4px; font-size: 14px"><div style="flex: 3; min-width: 104px; background: #e2eaf2; color: #1e3a52; border-radius: 12px 4px 4px 12px; padding: 10px 14px"><span>Al reservar</span><strong class="num" style="display: block; font-size: 17px">{{deposit}}</strong></div><div style="flex: 7; background: #eef3f8; color: #1e3a52; border-radius: 4px 12px 12px 4px; padding: 10px 14px"><span>Al salir</span><strong class="num" style="display: block; font-size: 17px">{{rest}}</strong></div></div><p class="muted">El anticipo es el 30 % de la noche y ya lleva sus impuestos: {{depositTaxes}}.</p></div></sc-if></section>
+<section class="card" aria-labelledby="sales" style="gap: 4px"><h2 id="sales" style="margin-bottom: 8px">Qué lleva cada venta</h2><sc-for list="{{sales}}" as="v" hint-placeholder-count="4"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; min-height: 38px; font-size: 14px"><strong>{{v.name}}</strong><span style="display: flex; gap: 6px"><sc-for list="{{v.chips}}" as="c" hint-placeholder-count="1"><span class="chip" style="background: {{c.bg}}; color: {{c.ink}}">{{c.text}}</span></sc-for></span></div></sc-for></section>
+</aside></div>
+<sc-if value="{{lodges}}" hint-placeholder-val="{{true}}"><section aria-labelledby="otas" style="display: flex; flex-direction: column; gap: 14px"><div><h2 id="otas">¿Vendes por plataformas?</h2><p class="muted" style="margin-top: 4px">Dinos cómo te paga cada una y AuraStay sabrá quién factura. La comisión nunca se resta de la factura del huésped.</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px">
+<article class="brand" aria-label="Booking"><div style="background: #e2ebfa; padding: 16px 20px; display: flex; align-items: center; gap: 14px"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" style="background: #ffffff; border-radius: 14px; display: block"><path fill="#003b95" d="M24 0H0v24h24ZM8.575 6.563h2.658c2.108 0 3.473 1.15 3.473 2.898 0 1.15-.575 1.82-.91 2.108l-.287.263.335.192c.815.479 1.318 1.389 1.318 2.395 0 1.988-1.51 3.257-3.857 3.257H7.449V7.713c0-.623.503-1.126 1.126-1.15zm1.7 1.868c-.479.024-.694.264-.694.79v1.893h1.676c.958 0 1.294-.743 1.294-1.365 0-.815-.503-1.318-1.318-1.318zm-.096 4.36c-.407.071-.598.31-.598.79v2.251h1.868c.934 0 1.509-.55 1.509-1.533 0-.934-.599-1.509-1.51-1.509zm7.737 2.394c.743 0 1.341.599 1.341 1.342a1.34 1.34 0 0 1-1.341 1.341 1.355 1.355 0 0 1-1.341-1.341c0-.743.598-1.342 1.34-1.342z"></path></svg><strong style="font-size: 19px; flex: 1">Booking</strong><button type="button" role="switch" aria-checked="{{p0.checked}}" aria-label="Uso Booking" onClick="{{p0.toggle}}" style="font: inherit; cursor: pointer; border: 0; background: transparent; padding: 8px 0; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #1e293b"><span>{{p0.useText}}</span><span aria-hidden="true" style="width: 44px; height: 26px; border-radius: 999px; background: {{p0.track}}; padding: 3px; box-sizing: border-box; display: flex; justify-content: {{p0.knob}}"><span style="width: 20px; height: 20px; border-radius: 50%; background: #ffffff"></span></span></button></div>
+<sc-if value="{{p0.used}}" hint-placeholder-val="{{true}}"><div style="padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 16px; flex: 1"><div><p class="ask">¿Quién le cobra al huésped?</p><div role="group" aria-label="Quién le cobra al huésped" style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{p0.ways}}" as="o" hint-placeholder-count="3"><button type="button" class="way" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div>
+<sc-if value="{{p0.asks}}" hint-placeholder-val="{{false}}"><div><p class="ask">¿Quién paga el impuesto de hospedaje?</p><div class="pills" role="group" aria-label="¿Quién paga el impuesto de hospedaje?"><sc-for list="{{p0.payers}}" as="o" hint-placeholder-count="2"><button type="button" class="pill" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div></sc-if>
+<div style="margin-top: auto; background: {{p0.resultBg}}; color: {{p0.resultInk}}; border-radius: 14px; padding: 12px 16px; font-size: 14px; line-height: 1.45"><strong style="display: block; font-size: 15px">{{p0.result}}</strong>{{p0.note}}</div></div></sc-if><sc-if value="{{p0.unused}}" hint-placeholder-val="{{false}}"><div style="flex: 1; display: grid; place-items: center; padding: 28px 20px; text-align: center"><p class="muted">No vendes aquí. Enciéndela cuando empieces.</p></div></sc-if></article>
+<article class="brand" aria-label="Airbnb"><div style="background: #ffe6e7; padding: 16px 20px; display: flex; align-items: center; gap: 14px"><svg aria-hidden="true" width="52" height="52" viewBox="-7 -7 38 38" style="background: #ff5a5f; border-radius: 14px; display: block"><path fill="#ffffff" d="M12.001 18.275c-1.353-1.697-2.148-3.184-2.413-4.457-.263-1.027-.16-1.848.291-2.465.477-.71 1.188-1.056 2.121-1.056s1.643.345 2.12 1.063c.446.61.558 1.432.286 2.465-.291 1.298-1.085 2.785-2.412 4.458zm9.601 1.14c-.185 1.246-1.034 2.28-2.2 2.783-2.253.98-4.483-.583-6.392-2.704 3.157-3.951 3.74-7.028 2.385-9.018-.795-1.14-1.933-1.695-3.394-1.695-2.944 0-4.563 2.49-3.927 5.382.37 1.565 1.352 3.343 2.917 5.332-.98 1.085-1.91 1.856-2.732 2.333-.636.344-1.245.558-1.828.609-2.679.399-4.778-2.2-3.825-4.88.132-.345.395-.98.845-1.961l.025-.053c1.464-3.178 3.242-6.79 5.285-10.795l.053-.132.58-1.116c.45-.822.635-1.19 1.351-1.643.346-.21.77-.315 1.246-.315.954 0 1.698.558 2.016 1.007.158.239.345.557.582.953l.558 1.089.08.159c2.041 4.004 3.821 7.608 5.279 10.794l.026.025.533 1.22.318.764c.243.613.294 1.222.213 1.858zm1.22-2.39c-.186-.583-.505-1.271-.9-2.094v-.03c-1.889-4.006-3.642-7.608-5.307-10.844l-.111-.163C15.317 1.461 14.468 0 12.001 0c-2.44 0-3.476 1.695-4.535 3.898l-.081.16c-1.669 3.236-3.421 6.843-5.303 10.847v.053l-.559 1.22c-.21.504-.317.768-.345.847C-.172 20.74 2.611 24 5.98 24c.027 0 .132 0 .265-.027h.372c1.75-.213 3.554-1.325 5.384-3.317 1.829 1.989 3.635 3.104 5.382 3.317h.372c.133.027.239.027.265.027 3.37.003 6.152-3.261 4.802-6.975z"></path></svg><strong style="font-size: 19px; flex: 1">Airbnb</strong><button type="button" role="switch" aria-checked="{{p1.checked}}" aria-label="Uso Airbnb" onClick="{{p1.toggle}}" style="font: inherit; cursor: pointer; border: 0; background: transparent; padding: 8px 0; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #1e293b"><span>{{p1.useText}}</span><span aria-hidden="true" style="width: 44px; height: 26px; border-radius: 999px; background: {{p1.track}}; padding: 3px; box-sizing: border-box; display: flex; justify-content: {{p1.knob}}"><span style="width: 20px; height: 20px; border-radius: 50%; background: #ffffff"></span></span></button></div>
+<sc-if value="{{p1.used}}" hint-placeholder-val="{{true}}"><div style="padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 16px; flex: 1"><div><p class="ask">¿Quién le cobra al huésped?</p><div role="group" aria-label="Quién le cobra al huésped" style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{p1.ways}}" as="o" hint-placeholder-count="3"><button type="button" class="way" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div>
+<sc-if value="{{p1.asks}}" hint-placeholder-val="{{true}}"><div><p class="ask">¿Quién paga el impuesto de hospedaje?</p><div class="pills" role="group" aria-label="¿Quién paga el impuesto de hospedaje?"><sc-for list="{{p1.payers}}" as="o" hint-placeholder-count="2"><button type="button" class="pill" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div></sc-if>
+<div style="margin-top: auto; background: {{p1.resultBg}}; color: {{p1.resultInk}}; border-radius: 14px; padding: 12px 16px; font-size: 14px; line-height: 1.45"><strong style="display: block; font-size: 15px">{{p1.result}}</strong>{{p1.note}}</div></div></sc-if><sc-if value="{{p1.unused}}" hint-placeholder-val="{{false}}"><div style="flex: 1; display: grid; place-items: center; padding: 28px 20px; text-align: center"><p class="muted">No vendes aquí. Enciéndela cuando empieces.</p></div></sc-if></article>
+<article class="brand" aria-label="Expedia"><div style="background: #fff3c4; padding: 16px 20px; display: flex; align-items: center; gap: 14px"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" style="background: #191e3b; border-radius: 14px; display: block"><path fill="#fddb32" d="M19.067 0H4.933A4.94 4.94 0 0 0 0 4.933v14.134A4.932 4.932 0 0 0 4.933 24h14.134A4.932 4.932 0 0 0 24 19.067V4.933C24.01 2.213 21.797 0 19.067 0ZM7.336 19.341c0 .19-.148.337-.337.337h-2.33a.333.333 0 0 1-.337-.337v-2.33c0-.189.148-.336.337-.336H7c.19 0 .337.147.337.337zm12.121-1.486-2.308 2.298c-.169.168-.422.053-.422-.2V9.57l-6.44 6.44a.533.533 0 0 1-.421.17H8.169a.32.32 0 0 1-.338-.338v-1.697c0-.2.053-.316.169-.422l6.44-6.44H4.058c-.253 0-.369-.253-.2-.421l2.297-2.309c.137-.137.285-.232.517-.232H18.15c.854 0 1.539.686 1.539 1.54v11.478c-.01.231-.095.368-.232.516z"></path></svg><strong style="font-size: 19px; flex: 1">Expedia</strong><button type="button" role="switch" aria-checked="{{p2.checked}}" aria-label="Uso Expedia" onClick="{{p2.toggle}}" style="font: inherit; cursor: pointer; border: 0; background: transparent; padding: 8px 0; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #1e293b"><span>{{p2.useText}}</span><span aria-hidden="true" style="width: 44px; height: 26px; border-radius: 999px; background: {{p2.track}}; padding: 3px; box-sizing: border-box; display: flex; justify-content: {{p2.knob}}"><span style="width: 20px; height: 20px; border-radius: 50%; background: #ffffff"></span></span></button></div>
+<sc-if value="{{p2.used}}" hint-placeholder-val="{{true}}"><div style="padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 16px; flex: 1"><div><p class="ask">¿Quién le cobra al huésped?</p><div role="group" aria-label="Quién le cobra al huésped" style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{p2.ways}}" as="o" hint-placeholder-count="3"><button type="button" class="way" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div>
+<sc-if value="{{p2.asks}}" hint-placeholder-val="{{true}}"><div><p class="ask">¿Quién paga el impuesto de hospedaje?</p><div class="pills" role="group" aria-label="¿Quién paga el impuesto de hospedaje?"><sc-for list="{{p2.payers}}" as="o" hint-placeholder-count="2"><button type="button" class="pill" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.bg}}; border-color: {{o.line}}">{{o.label}}</button></sc-for></div></div></sc-if>
+<div style="margin-top: auto; background: {{p2.resultBg}}; color: {{p2.resultInk}}; border-radius: 14px; padding: 12px 16px; font-size: 14px; line-height: 1.45"><strong style="display: block; font-size: 15px">{{p2.result}}</strong>{{p2.note}}</div></div></sc-if><sc-if value="{{p2.unused}}" hint-placeholder-val="{{false}}"><div style="flex: 1; display: grid; place-items: center; padding: 28px 20px; text-align: center"><p class="muted">No vendes aquí. Enciéndela cuando empieces.</p></div></sc-if></article>
+</div></section></sc-if>
+<div class="card" style="flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 16px 22px"><p class="muted" style="flex: 1 1 260px">{{scope}}</p><div class="row"><span class="muted" role="status">{{status}}</span><button type="button" class="btn main" disabled="{{blocked}}" onClick="{{save}}">Guardar impuestos</button></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":3700}}'>
+const PLACES = {
+city: { place: 'CP 06700, Ciudad de México', state: 'Ciudad de México', border: false, rates: { hotel: 3.5, house: 5 }, law: 'Código Fiscal de la Ciudad de México, artículo 162.' },
+border: { place: 'CP 22000, Tijuana', state: 'Baja California', border: true, rates: null, law: '' }
+};
+const DEPOSIT = 30;
+const TAX = { text: 'IVA', bg: '#e3f4ec', ink: '#17563a' }, LODGE = { text: 'Hospedaje', bg: '#e2eaf2', ink: '#1e3a52' }, FREE = { text: 'Sin impuestos', bg: '#eef2f6', ink: '#475569' }, EACH = { text: 'Según el evento', bg: '#fdf0d9', ink: '#6d4300' };
+const MINE = { result: 'Facturas tú', resultBg: '#e3f4ec', resultInk: '#17563a' };
+const WAYS = {
+hotel: { ...MINE, note: 'Como una reserva directa.' },
+collects: { ...MINE, note: 'Por lo que pagó el huésped, no por lo que te depositan.' },
+resells: { result: 'Factura la plataforma', resultBg: '#eef2f6', resultInk: '#334155', note: 'AuraStay la bloquea para no duplicarla.' }
+};
+const money = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const round = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const number = t => Math.max(0, parseFloat(String(t).replace(/,/g, '.')) || 0);
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { at: 'city', sells: 'both', vat: 16, notice: false, kind: 'hotel', mode: 'added', exempt: false, typed: '', source: '', meals: 'no', mealPrice: '150', price: '1000', meal: '464', saved: false,
+platforms: [{ name: 'Booking', used: true, way: 'hotel', payer: 'hotel' }, { name: 'Airbnb', used: true, way: 'collects', payer: 'platform' }, { name: 'Expedia', used: true, way: 'resells', payer: 'platform' }] }; }
+renderVals() {
+const s = this.state, here = PLACES[s.at];
+const set = next => this.setState({ saved: false, ...next });
+const clean = (e, length) => e.target.value.replace(/[^0-9.,]/g, '').slice(0, length);
+const lodges = s.sells !== 'table', feeds = s.sells !== 'stay';
+const typed = number(s.typed), valid = typed > 0 && typed <= 10;
+const charges = lodges && s.mode !== 'none';
+const rate = !charges ? 0 : here.rates ? here.rates[s.kind] : valid ? typed : 0;
+const pending = charges && !rate;
+const withMeals = charges && s.meals === 'yes';
+const v = s.vat / 100, r = rate / 100;
+const price = lodges ? number(s.price) : 0;
+const food = withMeals ? Math.min(price, 2 * number(s.mealPrice)) : 0;
+const inside = s.mode === 'included';
+const stayTotal = inside ? round(price * (1 + v)) : round(price + round(price * v) + round((price - food) * r));
+const net = inside ? round((stayTotal + r * food) / (1 + v + r)) : price;
+const ish = round(Math.max(0, net - food) * r);
+const stayVat = round(stayTotal - net - ish);
+const meal = feeds ? number(s.meal) : 0;
+const mealNet = round(meal / (1 + v)), mealVat = round(meal - mealNet);
+const total = round(stayTotal + meal);
+const deposit = round(stayTotal * DEPOSIT / 100);
+const choice = on => ({ on: on ? 'true' : 'false', line: on ? '#48a69b' : '#dbe2ea', bg: on ? '#def1ee' : '#ffffff', dot: on ? '#0f766e' : '#e2e8f0' });
+const options = (list, current, pick) => list.map(([id, label]) => ({ ...choice(current === id), label, pick: () => pick(id) }));
+const sell = id => ({ ...choice(s.sells === id), pick: () => set({ sells: id }) });
+const vatOption = (value, off) => ({ ...choice(s.vat === value), off, ...(off ? { bg: '#f6f8fa' } : {}), pick: () => set({ vat: value }) });
+const missing = s.vat === 8 && !s.notice ? 'Falta confirmar el aviso del SAT' : charges && !here.rates && !valid ? 'Falta la tasa de tu estado' : charges && !here.rates && !s.source.trim() ? 'Falta la ley y el artículo' : lodges && !charges && !s.exempt ? 'Falta confirmar que tu estado no lo cobra' : withMeals && !number(s.mealPrice) ? 'Falta cuánto valen los alimentos' : '';
+const rateText = rate ? rate + ' %' : 'por confirmar';
+const change = (i, next) => set({ platforms: s.platforms.map((p, at) => at === i ? { ...p, ...next } : p) });
+return {
+both: sell('both'), stay: sell('stay'), table: sell('table'),
+kinds: options([['hotel', 'Hotel u hostal'], ['house', 'Casa o departamento']], s.kind, kind => set({ kind })),
+modes: options([['added', 'Se suma al precio'], ['included', 'Ya va en el precio'], ['none', 'No lo cobro']], s.mode, mode => set({ mode, exempt: false })),
+mealOptions: options([['no', 'No'], ['yes', 'Sí']], s.meals, meals => set({ meals })),
+lodges, feeds, place: here.place, state: here.state, law: here.law,
+vat16: vatOption(16, false),
+vat8: { ...vatOption(8, !here.border), help: here.border ? 'Vigente hasta el 31 de diciembre de 2027.' : 'Tu código postal no está en la franja del SAT.' },
+needsNotice: s.vat === 8, notice: s.notice, setNotice: e => set({ notice: e.target.checked }),
+known: charges && !!here.rates, unknown: charges && !here.rates, none: lodges && !charges, charges,
+exempt: s.exempt, setExempt: e => set({ exempt: e.target.checked }),
+typed: s.typed, setTyped: e => set({ typed: clean(e, 5) }), source: s.source, setSource: e => set({ source: e.target.value }),
+withMeals, mealPrice: s.mealPrice, setMealPrice: e => set({ mealPrice: clean(e, 7) }),
+price: s.price, setPrice: e => this.setState({ price: clean(e, 7) }), meal: s.meal, setMeal: e => this.setState({ meal: clean(e, 7) }), rateText,
+rows: [
+...(lodges ? [{ name: 'Hospedaje', value: money(round(net - food)) }] : []),
+...(food ? [{ name: 'Alimentos incluidos', value: money(food) }] : []),
+...(feeds ? [{ name: 'Restaurante', value: money(mealNet) }] : []),
+{ name: 'IVA ' + s.vat + ' %', value: money(round(stayVat + mealVat)) },
+...(charges ? [{ name: 'Impuesto de hospedaje ' + rateText, value: pending ? '—' : money(ish) }] : [])
+],
+total: money(total), totalLabel: pending ? 'Sin el impuesto de hospedaje' : lodges ? 'Paga el huésped' : 'Paga el cliente',
+explain: pending ? 'El total sale completo cuando escribas la tasa de tu estado.' : !lodges ? 'Los precios de tu carta ya llevan el IVA. La propina va aparte y no se factura.' : inside ? 'El huésped no paga más: el impuesto de hospedaje sale de tu precio y se separa en la factura.' : feeds ? 'La noche suma sus impuestos. El restaurante ya los lleva en el precio.' : 'La noche suma sus impuestos.',
+deposit: pending ? '—' : money(deposit), rest: pending ? '—' : money(round(total - deposit)), scope: lodges ? 'Vale para ventas nuevas. Las reservas que ya tienes conservan la tasa con la que se hicieron.' : 'Vale para ventas nuevas. Lo ya cobrado no cambia.', depositTaxes: pending ? 'IVA ' + money(round(stayVat * DEPOSIT / 100)) : charges ? 'IVA ' + money(round(stayVat * DEPOSIT / 100)) + ' y hospedaje ' + money(round(ish * DEPOSIT / 100)) : 'IVA ' + money(round(stayVat * DEPOSIT / 100)),
+sales: [
+...(lodges ? [{ name: 'Hospedaje', chips: charges ? [TAX, LODGE] : [TAX] }] : []),
+...(withMeals ? [{ name: 'Alimentos incluidos', chips: [TAX] }] : []),
+...(feeds ? [{ name: lodges ? 'Restaurante, en mesa o a la habitación' : 'Consumo en mesa', chips: [TAX] }] : []),
+...(lodges ? [{ name: 'Extras y servicios', chips: [TAX] }] : []),
+{ name: 'Propinas', chips: [FREE] }, { name: 'Eventos', chips: [EACH] }
+],
+...Object.fromEntries(s.platforms.map((p, i) => ['p' + i, { ...WAYS[p.way], used: p.used, unused: !p.used, checked: p.used ? 'true' : 'false', track: p.used ? '#0f766e' : '#94a3b8', knob: p.used ? 'flex-end' : 'flex-start', useText: p.used ? 'Encendida' : 'Apagada', toggle: () => change(i, { used: !p.used }), asks: p.way !== 'hotel',
+ways: options([['hotel', 'El hotel, cuando llega'], ['collects', p.name + ', y luego me deposita'], ['resells', p.name + ', porque revende la noche']], p.way, way => change(i, { way, ...(way === 'hotel' ? { payer: 'hotel' } : {}) })),
+payers: options([['hotel', 'Yo'], ['platform', p.name]], p.payer, payer => change(i, { payer })) }])),
+status: missing || (s.saved ? 'Guardado' : ''), blocked: !!missing, save: () => this.setState({ saved: true }), go: e => e.preventDefault()
+};
+}
+}
+</script>
+</body>
+</html>

@@ -172,6 +172,7 @@ public sealed class ActiveBookingsExport(IDbContextFactory<AppDbContext> dbFacto
         {
             D.BookingSource.BookingIcal => "Sin datos · reserva de Booking",
             D.BookingSource.AirbnbIcal => "Sin datos · reserva de Airbnb",
+            D.BookingSource.Expedia => "Sin datos · reserva de Expedia",
             _ => "Sin datos del huésped"
         };
     }

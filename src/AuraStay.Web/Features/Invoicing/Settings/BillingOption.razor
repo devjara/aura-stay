@@ -1,0 +1,13 @@
+<label class="billing-option @(Disabled ? "billing-option--off" : null)">
+    <input type="radio" class="form-check-input" name="@Name" checked="@Checked" disabled="@Disabled" @onchange="OnPick" />
+    <span><strong>@Title</strong>@if (Help is not null) { <small>@Help</small> }</span>
+</label>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public bool Checked { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnPick { get; set; }
+}

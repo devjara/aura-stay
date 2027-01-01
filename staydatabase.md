@@ -604,6 +604,10 @@ Migración `InvoiceParts`: `Invoices.Part` (`int`, 1 por defecto) numera los doc
 
 Migración `InvoiceAddendas`: `core.InvoiceAddendas` guarda las empresas que piden datos extra, una por identificador fiscal y propiedad, con sus datos en JSON (`Fields`). `Invoices.Extras` (JSON) conserva los que llevó cada factura.
 
+Migración `SalesPlatforms`: `core.PropertyPlatforms` guarda las plataformas que usa el negocio, con clave propiedad y `Source` (el mismo de la reserva): `Collection` (`hotel`, `platform`, `resale`) y `PaysLodgingTax`. El origen de la reserva añade `expedia`.
+
+Migración `TaxSettings`: `PropertyBilling` añade `Sells` (`both`, `lodging`, `restaurant`), `BorderNotice` y `LodgingTaxLaw`; `Properties` añade `MealsPerGuestNight`; `Bookings` añade `MealsAmount`, `0` en las que ya existían.
+
 Migración `InvoicePdfRequest`: `PropertyBilling` añade el PDF propio que pide el negocio: `PdfRequestNotes`, cuándo y quién.
 
 Migración `InvoiceLineTaxes`: `core.InvoiceLineTaxes` guarda los impuestos de cada renglón (`Kind`: `vat` o `lodging_tax`; `Rate`, `BaseAmount`, `Amount`), con clave renglón, tipo y tasa, y se borra con él. Sustituye a `InvoiceLines.VatAmount` y `LodgingTaxAmount`, cuyos importes traslada. También añade las tasas de `Bookings`: toma la del negocio si reproduce el importe, si no un porcentaje entero, y si ninguna cuadra queda `NULL`.

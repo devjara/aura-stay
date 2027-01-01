@@ -16,18 +16,32 @@
     </div>
 </div>
 
-<div class="mb-3"><AppTabs TValue="bool" Id="billing-tabs" Label="@Get("UiBillingLink")" Items="Tabs" Value="_addendas" ValueChanged="value => _addendas = value" /></div>
+<div class="mb-3"><AppTabs TValue="Tab" Id="billing-tabs" Label="@Get("UiBillingLink")" Items="Tabs" Value="_tab" ValueChanged="value => _tab = value" /></div>
 
-<div id="billing-panel" role="tabpanel" aria-labelledby="@(_addendas ? "billing-tab-addendas" : "billing-tab-data")">
-    @if (_addendas) { <AddendaSettings /> } else { <BillingSettings /> }
+<div id="billing-panel" class="pb-3" role="tabpanel" aria-labelledby="@($"billing-tab-{_tab.ToString().ToLowerInvariant()}")">
+    @switch (_tab)
+    {
+        case Tab.Taxes: <TaxSettings /> break;
+        case Tab.Addendas: <AddendaSettings /> break;
+        default: <BillingSettings OnTaxes="() => _tab = Tab.Taxes" /> break;
+    }
 </div>
 
 @code {
-    private bool _addendas;
+    private enum Tab { Data, Taxes, Addendas }
 
-    private static IReadOnlyList<TabOption<bool>> Tabs =>
+    private Tab _tab;
+
+    /// <summary>La pestaña con que se abre, ej. <c>taxes</c>.</summary>
+    [SupplyParameterFromQuery(Name = "tab")]
+    public string? OpenTab { get; set; }
+
+    protected override void OnInitialized() => Enum.TryParse(OpenTab, true, out _tab);
+
+    private static IReadOnlyList<TabOption<Tab>> Tabs =>
     [
-        new(false, Get("UiAddendaTabData"), "ti ti-id-badge-2", Id: "billing-tab-data", PanelId: "billing-panel", Count: null),
-        new(true, Get("UiAddendaTab"), "ti ti-list-details", Id: "billing-tab-addendas", PanelId: "billing-panel", Count: null)
+        new(Tab.Data, Get("UiAddendaTabData"), "ti ti-id-badge-2", Id: "billing-tab-data", PanelId: "billing-panel", Count: null),
+        new(Tab.Taxes, Get("UiTaxTab"), "ti ti-receipt-tax", Id: "billing-tab-taxes", PanelId: "billing-panel", Count: null),
+        new(Tab.Addendas, Get("UiAddendaTab"), "ti ti-list-details", Id: "billing-tab-addendas", PanelId: "billing-panel", Count: null)
     ];
 }

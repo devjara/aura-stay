@@ -1,3 +1,4 @@
+using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.RateRules.Models;
 
 namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
@@ -71,4 +72,13 @@ public sealed record QuoteInputs(
 
     /// <summary>El impuesto de hospedaje que se suma, en fracción; 0 si no hay o ya va incluido.</summary>
     public decimal LodgingTaxRate { get; init; }
+
+    /// <summary>Los canales que pagan ellos el impuesto de hospedaje.</summary>
+    public IReadOnlyList<BookingSource> LodgingTaxCoveredBy { get; init; } = [];
+
+    /// <summary>La tasa que se suma en una reserva de ese canal.</summary>
+    public decimal LodgingTaxRateFor(BookingSource source) => LodgingTaxCoveredBy.Contains(source) ? 0m : LodgingTaxRate;
+
+    /// <summary>Los alimentos incluidos en la noche, por persona y sin IVA.</summary>
+    public decimal? MealsPerGuestNight { get; init; }
 }

@@ -300,6 +300,12 @@
     box-shadow: inset 3px 0 0 rgb(var(--pink-rgb));
 }
 
+.tape-expedia {
+    background: rgba(var(--purple-rgb), 0.16);
+    color: rgb(var(--purple-rgb));
+    box-shadow: inset 3px 0 0 rgb(var(--purple-rgb));
+}
+
 .tape-manual {
     background: rgba(var(--secondary-rgb), 0.16);
     color: rgb(var(--secondary-rgb));

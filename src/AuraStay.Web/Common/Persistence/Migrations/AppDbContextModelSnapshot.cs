@@ -318,6 +318,12 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<decimal>("MealsAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal>("PaidAmount")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
@@ -398,6 +404,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                             t.HasCheckConstraint("CK_Bookings_Amounts", "[SubtotalAmount] >= 0 AND [AddonsAmount] >= 0 AND [DiscountAmount] >= 0 AND [TaxAmount] >= 0 AND [ServicesAmount] >= 0 AND [TotalAmount] >= 0 AND [PaidAmount] >= 0");
 
                             t.HasCheckConstraint("CK_Bookings_LodgingTax", "[LodgingTaxAmount] >= 0");
+
+                            t.HasCheckConstraint("CK_Bookings_Meals", "[MealsAmount] >= 0");
 
                             t.HasCheckConstraint("CK_Bookings_Occupancy", "[Adults] >= 1 AND [Children] >= 0");
 
@@ -3531,6 +3539,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<decimal?>("MealsPerGuestNight")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -3575,6 +3587,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                             t.HasCheckConstraint("CK_Properties_LodgingTax", "([LodgingTaxMode] = 'none' AND [LodgingTaxPercent] = 0) OR ([LodgingTaxMode] IN ('included', 'added') AND [LodgingTaxPercent] > 0 AND [LodgingTaxPercent] <= 100)");
 
                             t.HasCheckConstraint("CK_Properties_LongStay", "[LongStayPercent] >= 0 AND [LongStayPercent] <= 50 AND [LongStayMinNights] BETWEEN 2 AND 365");
+
+                            t.HasCheckConstraint("CK_Properties_MealsPerGuestNight", "[MealsPerGuestNight] > 0");
                         });
                 });
 
@@ -3582,6 +3596,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                 {
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("BorderNotice")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Country")
                         .IsRequired()
@@ -3607,6 +3624,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("LodgingTaxLaw")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("PdfRequestNotes")
                         .HasMaxLength(1000)
@@ -3644,6 +3665,13 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<string>("SealTaxId")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Sells")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("both");
 
                     b.Property<string>("TaxId")
                         .IsRequired()
@@ -3895,6 +3923,28 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasKey("PropertyId", "ModuleKey");
 
                     b.ToTable("PropertyModules", "core");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyPlatform", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Collection")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<bool>("PaysLodgingTax")
+                        .HasColumnType("bit");
+
+                    b.HasKey("PropertyId", "Source");
+
+                    b.ToTable("PropertyPlatforms", "core");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PublishedEvent", b =>
@@ -7240,6 +7290,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyPlatform", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PublishedEvent", b =>

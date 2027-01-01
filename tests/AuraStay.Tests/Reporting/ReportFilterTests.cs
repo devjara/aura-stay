@@ -219,20 +219,21 @@ public class ReportFilterTests
     /// Los cuatro canales se distinguen, y solo las OTAs cobran comisión.
     /// </summary>
     [Fact]
-    public void Only_the_two_otas_charge_commission()
+    public void Only_the_otas_charge_commission()
     {
         Assert.False(BookingSource.WebDirect.ChargesCommission());
         Assert.False(BookingSource.Manual.ChargesCommission());
         Assert.True(BookingSource.BookingIcal.ChargesCommission());
         Assert.True(BookingSource.AirbnbIcal.ChargesCommission());
+        Assert.True(BookingSource.Expedia.ChargesCommission());
     }
 
     [Fact]
-    public void The_four_channels_differ_in_label_icon_and_colour()
+    public void The_channels_differ_in_label_icon_and_colour()
     {
-        Assert.Equal(4, ChannelText.All.Count);
-        Assert.Equal(4, ChannelText.All.Select(c => c.Label()).Distinct().Count());
-        Assert.Equal(4, ChannelText.All.Select(c => c.Icon()).Distinct().Count());
-        Assert.Equal(4, ChannelText.All.Select(c => c.BarClass()).Distinct().Count());
+        Assert.Equal(5, ChannelText.All.Count);
+        Assert.Equal(5, ChannelText.All.Select(c => c.Label()).Distinct().Count());
+        Assert.Equal(5, ChannelText.All.Select(c => c.Icon()).Distinct().Count());
+        Assert.Equal(5, ChannelText.All.Select(c => c.BarClass()).Distinct().Count());
     }
 }

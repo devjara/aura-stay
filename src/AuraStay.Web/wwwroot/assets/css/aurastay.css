@@ -1295,6 +1295,7 @@ html:has(.app-dialog[open]) { overflow: hidden; }
 .property-channel-visual { flex-direction: column; justify-content: center; align-items: stretch; min-height: 260px; }
 .property-channel-booking { background: rgb(var(--info-rgb)); }
 .property-channel-airbnb { background: rgb(var(--warning-rgb)); }
+.property-channel-expedia { background: rgb(var(--success-rgb)); }
 .property-channel-manual { background: rgb(var(--purple-rgb)); }
 @media (max-width: 575.98px) {
     .property-charts .card-header { min-height: 60px; }

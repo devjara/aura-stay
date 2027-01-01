@@ -62,6 +62,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<IcalFeed> IcalFeeds => Set<IcalFeed>();
     public DbSet<PropertyBilling> PropertyBilling => Set<PropertyBilling>();
+    public DbSet<PropertyPlatform> PropertyPlatforms => Set<PropertyPlatform>();
     public DbSet<InvoiceAddenda> InvoiceAddendas => Set<InvoiceAddenda>();
     public DbSet<InvoiceCustomerData> InvoiceCustomerData => Set<InvoiceCustomerData>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
@@ -201,6 +202,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
             _tenant.IsSuperAdmin || x.Endpoint!.PropertyId == _tenant.PropertyId);
 
         b.Entity<PropertyBilling>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<PropertyPlatform>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<InvoiceAddenda>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<InvoiceCustomerData>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Invoice>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

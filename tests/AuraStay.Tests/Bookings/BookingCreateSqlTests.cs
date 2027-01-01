@@ -261,7 +261,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         Assert.Equal(SeedIds.Management, entry.ChangedByUserId);
     }
 
-    /// <summary>Lejos de la semilla, que se calcula relativa a hoy.</summary>
+    /// <summary>Lejos de la semilla, cuyas reglas llegan hasta el final del año que viene: a partir de 131.</summary>
     private static DateOnly FarAway(int offset) => DateOnly.FromDateTime(DateTime.Today).AddDays(600 + offset);
 
     /// <summary>
@@ -312,7 +312,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Each_night_is_stored_with_its_rate_and_rule()
     {
-        var checkIn = FarAway(0);
+        var checkIn = FarAway(1600);
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(2), 3_333m);
 
         await using var db = database.CreateContext();
@@ -343,7 +343,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task A_rule_changed_after_quoting_refuses_the_booking()
     {
-        var checkIn = FarAway(20);
+        var checkIn = FarAway(1620);
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(2), 2_900m);
 
         await using var db = database.CreateContext();
@@ -372,7 +372,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task A_long_stay_discount_changed_after_quoting_refuses_the_booking()
     {
-        var checkIn = FarAway(40);
+        var checkIn = FarAway(1640);
         var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_500m);
 
         await using var db = database.CreateContext();
@@ -411,7 +411,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task A_tax_rate_changed_after_quoting_refuses_the_booking()
     {
-        var checkIn = FarAway(60);
+        var checkIn = FarAway(1660);
         var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_400m);
 
         await using var db = database.CreateContext();
@@ -432,7 +432,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Every_change_is_reported_at_once()
     {
-        var checkIn = FarAway(80);
+        var checkIn = FarAway(1680);
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_600m);
 
         await using var db = database.CreateContext();
@@ -463,7 +463,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Requoting_with_fresh_inputs_lets_the_booking_through()
     {
-        var checkIn = FarAway(100);
+        var checkIn = FarAway(1700);
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(2), 2_800m);
 
         await using var db = database.CreateContext();
@@ -524,6 +524,53 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         });
     }
 
+    /// <summary>Si la plataforma paga el impuesto de hospedaje, la reserva que llega por ella no lo suma.</summary>
+    [Fact]
+    public async Task A_platform_that_pays_the_lodging_tax_keeps_it_out_of_the_quote()
+    {
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        await WithPropertyAsync(p => (p.LodgingTaxMode, p.LodgingTaxPercent) = (AuraStay.Web.Common.Domain.LodgingTaxMode.Added, 3m), async () =>
+        {
+            db.PropertyPlatforms.Add(new E.PropertyPlatform
+            {
+                PropertyId = SeedIds.Property, Source = AuraStay.Web.Common.Domain.BookingSource.AirbnbIcal,
+                Collection = AuraStay.Web.Common.Domain.PlatformCollection.Platform, PaysLodgingTax = true
+            });
+            await db.SaveChangesAsync();
+            try
+            {
+                var inputs = await service.GetQuoteInputsAsync();
+                Assert.Equal((0m, 0.03m), (inputs.LodgingTaxRateFor(BookingSource.AirbnbIcal), inputs.LodgingTaxRateFor(BookingSource.Manual)));
+            }
+            finally { await db.PropertyPlatforms.IgnoreQueryFilters().Where(p => p.PropertyId == SeedIds.Property).ExecuteDeleteAsync(); }
+        });
+    }
+
+    /// <summary>Los alimentos incluidos bajan la base del impuesto de hospedaje, no lo que cuesta la noche.</summary>
+    [Fact]
+    public async Task Included_meals_are_quoted_out_of_the_lodging_tax_and_saved()
+    {
+        var checkIn = FarAway(150);
+        var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(2), 1_800m);
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var stale = await DraftAsync(service, db, unit, checkIn, checkIn.AddDays(2));
+
+        await WithPropertyAsync(p => (p.LodgingTaxMode, p.LodgingTaxPercent, p.MealsPerGuestNight) = (AuraStay.Web.Common.Domain.LodgingTaxMode.Added, 3m, 150m), async () =>
+        {
+            var inputs = await service.GetQuoteInputsAsync();
+            var quote = BookingQuoteEngine.Quote(inputs.Rules, unit, checkIn, checkIn.AddDays(2), [], 0m, inputs.TaxRate, inputs.LongStay, inputs.LodgingTaxRate,
+                BookingQuoteEngine.MealsFor(inputs.MealsPerGuestNight, stale.GuestCount, 2));
+            var created = await service.CreateAsync(stale.WithQuote(quote, null, inputs.TaxRate, inputs.LodgingTaxRate));
+
+            await using var check = database.CreateContext();
+            var row = await check.Bookings.IgnoreQueryFilters().SingleAsync(b => b.Id == created.Id);
+            Assert.Equal((3_600m, 600m, 90m, 4_266m), (row.SubtotalAmount, row.MealsAmount, row.LodgingTaxAmount, row.TotalAmount));
+            Assert.Equal(row.TotalAmount, created.Total);
+        });
+    }
+
     /// <summary>Cambia la propiedad sembrada mientras dura la prueba, y la deja como estaba.</summary>
     private async Task WithPropertyAsync(Action<E.Property> change, Func<Task> body)
     {
@@ -547,6 +594,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
             property.TaxRatePercent = tax;
             property.LongStayPercent = longStay;
             (property.LodgingTaxMode, property.LodgingTaxPercent) = (AuraStay.Web.Common.Domain.LodgingTaxMode.None, 0m);
+            property.MealsPerGuestNight = null;
             await restore.SaveChangesAsync();
         }
     }

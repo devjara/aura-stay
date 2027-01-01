@@ -505,6 +505,7 @@ public sealed class BookingService : IBookingStore
             LodgingTaxAmount = draft.LodgingTax,
             TaxRatePercent = draft.TaxRate * 100m,
             LodgingTaxPercent = draft.LodgingTaxRate * 100m,
+            MealsAmount = draft.MealsAmount,
             TotalAmount = draft.Total,
 
             PaidAmount = 0m,
@@ -838,8 +839,11 @@ public sealed class BookingService : IBookingStore
 
         var row = await db.Properties.AsNoTracking()
             .Where(p => p.Id == propertyId)
-            .Select(p => new { p.TaxRatePercent, p.LodgingTaxMode, p.LodgingTaxPercent, p.LongStayMinNights, p.LongStayPercent, p.DefaultCurrency })
+            .Select(p => new { p.TaxRatePercent, p.LodgingTaxMode, p.LodgingTaxPercent, p.MealsPerGuestNight, p.LongStayMinNights, p.LongStayPercent, p.DefaultCurrency })
             .FirstOrDefaultAsync(ct);
+
+        var covered = await db.PropertyPlatforms.AsNoTracking()
+            .Where(p => p.PropertyId == propertyId && p.PaysLodgingTax && p.Collection != D.PlatformCollection.Hotel).Select(p => p.Source).ToListAsync(ct);
 
         return row is null
             ? new QuoteInputs(rules, PropertyPolicy.Default.TaxRate, LongStayPolicy.None)
@@ -849,7 +853,9 @@ public sealed class BookingService : IBookingStore
                 new LongStayPolicy(row.LongStayMinNights, row.LongStayPercent))
                 {
                     Currency = row.DefaultCurrency.Trim(),
-                    LodgingTaxRate = row.LodgingTaxMode == D.LodgingTaxMode.Added ? row.LodgingTaxPercent / 100m : 0m
+                    LodgingTaxRate = row.LodgingTaxMode == D.LodgingTaxMode.Added ? row.LodgingTaxPercent / 100m : 0m,
+                    LodgingTaxCoveredBy = [.. covered.Select(BookingMapping.ToModel)],
+                    MealsPerGuestNight = row.MealsPerGuestNight
                 };
     }
 
@@ -876,7 +882,9 @@ public sealed class BookingService : IBookingStore
         if (draft.LongStayPercent != inputs.LongStay.PercentFor(draft.Nights))
             changes |= QuoteChange.LongStay;
 
-        if (draft.TaxRate != inputs.TaxRate || draft.LodgingTaxRate != inputs.LodgingTaxRate)
+        var meals = Math.Min(BookingQuoteEngine.MealsFor(inputs.MealsPerGuestNight, draft.GuestCount, draft.Nights), draft.RoomSubtotal - draft.DiscountAmount);
+
+        if (draft.TaxRate != inputs.TaxRate || draft.LodgingTaxRate != inputs.LodgingTaxRateFor(draft.Source) || draft.MealsAmount != meals)
             changes |= QuoteChange.TaxRate;
 
         if (changes != QuoteChange.None)

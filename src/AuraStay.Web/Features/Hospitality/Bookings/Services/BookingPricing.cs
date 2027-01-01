@@ -34,6 +34,8 @@ public static class BookingPricing
 
             TaxRate = taxRate,
 
-            LodgingTaxRate = lodgingTaxRate
+            LodgingTaxRate = lodgingTaxRate,
+
+            MealsAmount = quote.Meals
         };
 }

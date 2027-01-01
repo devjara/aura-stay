@@ -1568,6 +1568,8 @@ En `var verb = parts.Count > 1 || changes == QuoteChange.NightRates ? "cambiaron
 
 ## Pruebas
 
+`BookingCreateSqlTests.FarAway` cuenta desde 600 días, y la regla «Fin de Semana» de la semilla llega hasta el 31 de diciembre del año siguiente: hasta 730 días si hoy es 1 de enero. Por eso ninguna prueba usa menos de 131. Del 900 al 1100 son de bloqueos y reglas de tarifa, sobre las mismas unidades.
+
 ### Día de llegada y solo ver · 26 de diciembre de 2026
 
 - **`BookingArrivalDayTests`**: la regla sola, con sus bordes.
@@ -1808,6 +1810,10 @@ En `Assert.Equal(new TimeOnly(11, 0), model.EffectiveCheckOutTime);`:
 La salida no se pactó, así que sigue siendo la de la casa.
 
 ## Impuesto de hospedaje y tasas guardadas · 30 de diciembre de 2026
+
+### `MealsAmount`
+
+Los alimentos que ya iban en la noche al reservar, sin IVA: importe por persona × huéspedes (adultos y niños) × noches, sin pasar del hospedaje ya descontado. No cambian el total; solo bajan la base del impuesto de hospedaje. Si cambian entre cotizar y guardar, el alta pide volver a cotizar.
 
 ### `Booking.LodgingTax` y `LodgingTaxAmount`
 
