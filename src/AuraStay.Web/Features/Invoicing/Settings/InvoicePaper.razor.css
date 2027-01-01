@@ -1,24 +1,3 @@
-.paper { display: grid; gap: 1.1rem; width: 100%; max-width: 680px; margin: 0 auto; padding: 1.75rem; border-radius: 4px; background: #fff; color: #1e293b; font-size: 13px; line-height: 1.5; box-shadow: 0 1px 3px rgba(16, 24, 40, .16), 0 12px 28px -14px rgba(16, 24, 40, .3); overflow-wrap: anywhere; }
-.paper small { display: block; font-size: 12px; color: #51606d; }
-.paper strong { font-weight: 600; }
-.paper dl, .paper dd { margin: 0; }
-.paper dt { font-weight: 400; }
-.paper__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 1.5rem; }
-.paper__name { font-size: 18px; }
-.paper__what { text-align: right; }
-.paper__what strong { font-size: 15px; }
-.paper__two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .85rem 1.5rem; padding-top: 1rem; border-top: 1px solid #dfe6ea; }
-.paper__sums { display: grid; gap: .35rem; padding-top: 1rem; border-top: 1px solid #dfe6ea; }
-.paper__sums > div { display: flex; justify-content: space-between; gap: 1rem; }
-.paper__sums dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.paper__sums .paper__tax { color: #51606d; }
-.paper__sums .paper__total { font-size: 17px; }
-.paper .paper__total :is(dt, dd) { font-weight: 700; }
-.paper__extras { padding: .75rem .9rem; border-radius: .5rem; background: #ffe9c7; color: #6d4300; }
-.paper__extras dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .6rem 1.5rem; margin-top: .5rem; }
-.paper__extras dt { font-size: 12px; color: inherit; }
-.paper__extras dd { font-weight: 700; }
-.paper__extras dd[data-asked] { font-weight: 400; font-style: italic; }
-.paper__foot { display: flex; align-items: center; gap: .9rem; }
-.paper__qr { display: grid; place-items: center; flex-shrink: 0; width: 72px; height: 72px; border: 1.5px dashed #94a3b8; border-radius: 6px; font-size: 12px; color: #51606d; }
-@media (max-width: 575.98px) { .paper { padding: 1.15rem; } .paper__what { text-align: left; } }
+.paper { display: grid; gap: 1.1rem; width: 100%; max-width: 760px; margin: 0 auto; overflow-x: auto; }
+.paper__page { min-width: 520px; background: #fff; box-shadow: 0 1px 3px rgba(16, 24, 40, .16); }
+.paper__page ::deep svg { display: block; width: 100%; height: auto; }

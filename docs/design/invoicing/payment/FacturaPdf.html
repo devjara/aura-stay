@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>PDF de la factura</title>
+<meta name="claude:search" content="Propuesta de diseño del PDF de una factura de hotel en México, a tamaño carta. Se cambia entre una cuenta de restaurante, una estancia, un grupo con 14 conceptos en dos hojas y la misma factura ya timbrada, y se prueba con varios colores de marca. Maqueta de factura, CFDI, invoice template.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dfe9e7,#10201e);--ink:light-dark(#12302c,#e6f1ef);--soft:light-dark(#3d5a55,#a9c2bd);--on:light-dark(#0f5f58,#7fd6c9);--onink:light-dark(#fff,#0b1c1a);--btn:light-dark(#fff,#1a302d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:auto;padding:28px max(16px,3vw) 56px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px 36px;align-items:start}
+header{grid-column:1/-1}h1{margin:0 0 4px;font-size:34px;line-height:1.1;font-weight:650}header p{margin:0;color:var(--soft);max-width:62ch}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--btn);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--onink);font-weight:600}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.scroll{overflow-x:auto}.sheet+.sheet{margin-top:24px}.sheet{display:block;width:100%;min-width:560px;background:#fff;box-shadow:0 24px 50px -24px #0008}
+aside h2{font-size:18px;margin:0 0 10px}aside h2:not(:first-child){margin-top:26px}
+.dots{display:flex;gap:10px}.dots button{width:44px;padding:0;border-radius:50%;background:var(--c)}.dots button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:3px}
+ul{margin:0;padding-left:18px;display:grid;gap:9px}aside p{margin:10px 0 0;color:var(--soft)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<header><h1>PDF de la factura</h1><p>Hoja carta, con la letra y las medidas que ya usa AuraStay. Los datos son de ejemplo.</p><div class="pick" id="cases" role="group" aria-label="Ejemplo"></div></header>
+<div class="scroll"><div id="sheet"></div></div>
+<aside>
+<h2>Color del negocio</h2><div class="dots" id="dots" role="group" aria-label="Color del negocio"></div>
+<p>Se toma de Apariencia, igual que el logo. Sin logo salen las iniciales.</p>
+<h2>Qué cambia</h2>
+<ul><li>Hoja blanca con un solo trazo curvo de tu color. Casi no gasta tinta.</li><li>Fecha, pago y cuenta en una lista alineada.</li><li>Conceptos con líneas finas, sin recuadros. Si no caben, siguen en otra hoja.</li><li>El total es lo único en color dentro de la hoja.</li><li>Importe con letra, que hoy no sale.</li><li>Lo que pide la empresa va aparte.</li><li>Lugar reservado para el QR, el folio fiscal y los sellos.</li></ul>
+</aside></main>
+<script>{
+const cases={
+ 'Restaurante':{ref:'Brasa & Mar · CHK-0002',pay:'01 · Efectivo',rows:[['Alimentos','Brasa & Mar, mesa 4','90101501',2150],['Bebidas sin alcohol','Brasa & Mar, mesa 4','90101501',320],['Bebidas con alcohol','Brasa & Mar, mesa 4','90101501',633.45]],vat:496.55,ish:0,total:3600,words:'Tres mil seiscientos pesos 00/100 M.N.'},
+ 'Estancia':{ref:'Cabaña Dunas, 28 al 30 dic',pay:'04 · Tarjeta de crédito',rows:[['Hospedaje, 2 noches','Cabaña Dunas','90111501',4000],['Restaurante','Cena del 28 dic, a la habitación','90101501',500],['Servicio a la habitación','Desayuno del 29 dic','90101501',300]],vat:768,ish:120,total:5688,words:'Cinco mil seiscientos ochenta y ocho pesos 00/100 M.N.',extras:[['Orden de compra','OC-7714'],['Centro de costos','Viajes 2026']]},
+ 'Grupo, 14 conceptos':{ref:'Grupo de 7 cabañas, 28 al 30 dic',pay:'03 · Transferencia',rows:[...[['Dunas',4000],['Coral',4600],['Brisa',3800],['Palma',4200],['Marea',3800],['Arena',4000],['Laguna',4600]].map(([n,v])=>['Hospedaje, 2 noches','Cabaña '+n,'90111501',v]),...[['Comida del 28 dic',3200],['Cena del 28 dic',2850],['Desayuno del 29 dic',1750],['Comida del 29 dic',3400],['Cena del 29 dic',3050],['Desayuno del 30 dic',1750],['Café y pan para el camino',1000]].map(([n,v])=>['Restaurante',n,'90101501',v])],vat:7360,ish:870,total:54230,words:'Cincuenta y cuatro mil doscientos treinta pesos 00/100 M.N.',extras:[['Orden de compra','OC-7714'],['Centro de costos','Viajes 2026']]}
+};
+cases['Ya timbrada']={...cases.Restaurante,stamped:true};
+const colors=[['Verde profundo','#0f5c56'],['Azul marino','#1d3f66'],['Grafito','#3a4652'],['Vino','#6b2740']];
+let now='Restaurante',brand=colors[0][1];
+const $=i=>document.getElementById(i),hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const mix=(a,b,t)=>'#'+hex(a).map((v,i)=>Math.round(v*t+hex(b)[i]*(1-t)).toString(16).padStart(2,'0')).join('');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const T=(x,y,s,z=9,f='#51606d',b=0,end=0)=>`<text x="${x}" y="${y}" font-size="${z}" fill="${f}" font-weight="${b?700:400}" text-anchor="${end?'end':'start'}">${esc(s)}</text>`;
+const R=(x,y,w,h,f,r=0,more='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" rx="${r}" ${more}/>`;
+const money=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ink='#1b2733',soft='#51606d',rule='#e1e8ea';
+function draw(){
+ const c=cases[now],deep=brand,tint=mix(brand,'#ffffff',.2),pale=mix(brand,'#ffffff',.06);let o='';const first=c.rows.length>7?c.rows.slice(0,11):c.rows,rest=c.rows.slice(first.length),sheets=[],pages=rest.length?2:1;
+ o+=`<path d="M282 0C348 20 358 112 444 123C506 131 566 122 612 106V0Z" fill="${tint}"/><path d="M316 0C374 18 382 92 454 104C506 112 562 106 612 92V0Z" fill="${deep}"/>`;
+ o+=`<circle cx="64" cy="62" r="24" fill="${deep}"/><text x="64" y="68.5" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">AC</text>`;
+ o+=T(100,58,'Aura Cabañas',19,ink,1)+T(100,73,'ESCUELA KEMPER URGATE',8.5)+T(100,85,'EKU9003173C9 · Régimen fiscal 601',8.5)+T(100,97,'Lugar de expedición 42501',8.5);
+ o+=T(572,52,'Factura',22,'#fff',1,1)+T(572,68,'CFDI 4.0 · Ingreso',9,'#fff',0,1);
+ o+=T(40,160,'Facturado a',9)+T(40,178,'UNIVERSIDAD EJEMPLO',14,ink,1)+T(40,194,'URE180429TM6',9.5,ink)+T(40,208,'Régimen fiscal 601 · Código postal 86991')+T(40,221,'Uso G03 · Gastos en general');
+ [['Fecha de emisión','31 dic 2026, 19:59'],['Forma de pago',c.pay],['Método de pago','PUE · Una sola exhibición'],['Cuenta',c.ref]].forEach(([k,v],i)=>{const r=160+i*20.3;o+=T(330,r,k)+T(572,r,v,9.5,ink,i==0,1);if(i<3)o+=R(330,r+7,242,.6,rule)});
+ let y=252;
+ const head=()=>{o+=T(40,y+14,'Concepto',9,deep,1)+T(300,y+14,'Clave SAT',9,deep,1)+T(400,y+14,'Cant.',9,deep,1,1)+T(484,y+14,'Precio',9,deep,1,1)+T(572,y+14,'Importe',9,deep,1,1)+R(40,y+23,532,1.4,deep,.7);y+=25};
+ const list=rows=>{for(const [a,b,k,n] of rows){o+=T(40,y+17,a,10.5,ink,1)+T(40,y+29,b,8.5)+T(300,y+17,k,9.5,ink)+T(300,y+29,'E48 · Servicio',8.5)+T(400,y+17,'1',10,ink,0,1)+T(484,y+17,money(n),10,ink,0,1)+T(572,y+17,money(n),10,ink,0,1);y+=38;o+=R(40,y,532,.6,rule)}};
+ const foot=n=>{o+=T(40,750,'Gracias por tu visita',9.5,ink,1)+T(572,750,`Hoja ${n} de ${pages}`,8.5,soft,0,1);
+ o+=`<path d="M0 792V772C130 756 268 790 410 780S566 762 612 766V792Z" fill="${tint}"/><path d="M0 792V781C130 767 268 798 410 788S566 772 612 776V792Z" fill="${deep}"/>`;sheets.push(o);o=''};
+ head();list(first);
+ if(rest.length){o+=T(572,y+18,'Continúa en la hoja 2',9,soft,0,1);foot(1);
+  o+=`<path d="M392 0C440 10 452 52 508 56C548 59 584 54 612 47V0Z" fill="${tint}"/><path d="M420 0C464 9 474 42 524 45C558 47 588 43 612 37V0Z" fill="${deep}"/>`+T(40,46,'Aura Cabañas',13,ink,1)+T(40,61,'Factura a UNIVERSIDAD EJEMPLO · 31 dic 2026',9);y=84;head();list(rest)}
+ const net=c.rows.reduce((s,r)=>s+r[3],0);y+=16;const top=y;
+ const sum=(l,v)=>{o+=T(358,y+11,l,10)+T(572,y+11,money(v),10,ink,0,1);y+=19};
+ sum('Subtotal',net);sum('IVA 16 %',c.vat);if(c.ish)sum('Impuesto de hospedaje 3 %',c.ish);
+ y+=6;o+=R(340,y,232,38,deep,19)+T(358,y+24,'Total',12,'#fff',1)+T(556,y+25,money(c.total),16,'#fff',1,1);y+=38;
+ o+=T(40,top+11,'Importe con letra')+T(40,top+26,c.words,10,ink);
+ if(c.extras){y+=22;o+=R(40,y,532,50,pale,16)+T(58,y+19,'Datos que pide la empresa',9,deep,1);c.extras.forEach(([l,v],i)=>o+=T(58+i*250,y+36,l,9.5)+T(58+i*250+l.length*5+4,y+36,v,9.5,ink,1))}
+ const f=592;o+=R(40,f,532,.8,rule);
+ if(c.stamped){
+  let q='';for(let i=0;i<25;i++)for(let j=0;j<25;j++){const eye=(a,b)=>i>=a&&i<a+7&&j>=b&&j<b+7,ring=(a,b)=>{const p=i-a,r=j-b;return p==0||p==6||r==0||r==6||(p>1&&p<5&&r>1&&r<5)};const e=eye(0,0)?ring(0,0):eye(0,18)?ring(0,18):eye(18,0)?ring(18,0):(i*7+j*13+i*j*3)%5<2;if(e)q+=`M${40+j*4.2} ${f+16+i*4.2}h4.2v4.2h-4.2z`}
+  o+=`<path d="${q}" fill="${ink}"/>`+R(56,f+58,73,20,'#fff',4)+`<text x="92.5" y="${f+72}" font-size="11" font-weight="700" text-anchor="middle" fill="${ink}">EJEMPLO</text>`;
+  const bars=(yy,n)=>{let s='';for(let i=0;i<n;i++)s+=R(162,yy+i*7,i==n-1?250:410,3.4,'#d3dcdf',1.7);return s};
+  o+=T(162,f+25,'Folio fiscal',9,soft)+T(162,f+38,'00000000-0000-0000-0000-000000000000',10,ink,1);
+  o+=T(402,f+25,'Certificado el',9,soft)+T(402,f+38,'Fecha y hora del timbre',10,ink);
+  o+=T(162,f+56,'Sello del negocio',8.5,ink,1)+bars(f+61,2)+T(162,f+86,'Sello del SAT',8.5,ink,1)+bars(f+91,2)+T(162,f+116,'Cadena original',8.5,ink,1)+bars(f+121,1);
+  o+=T(40,f+141,'Este documento es una representación impresa de un CFDI.',8.5);
+ }else{
+  o+=`<rect x="40" y="${f+20}" width="88" height="88" rx="18" fill="none" stroke="${mix(brand,'#ffffff',.45)}" stroke-width="1" stroke-dasharray="3 4"/><text x="84" y="${f+68}" font-size="10" text-anchor="middle" fill="${soft}">QR</text>`;
+  o+=`<rect x="146" y="${f+20}" width="426" height="88" rx="18" fill="#fffaf0" stroke="#e3c78f" stroke-width="1"/>`+T(166,f+50,'Factura de prueba, sin validez fiscal',13,'#6b4a10',1)+T(166,f+68,'No se mandó al SAT. El código QR, el folio fiscal y los sellos',9.5,'#6b4a10')+T(166,f+82,'salen al timbrar.',9.5,'#6b4a10');
+ }
+ foot(pages);
+ $('sheet').innerHTML=sheets.map((s,i)=>`<svg class="sheet" viewBox="0 0 612 792" role="img" aria-label="Factura, hoja ${i+1} de ${pages}"><g font-family="Helvetica,Arial,sans-serif">${s}</g></svg>`).join('');
+ $('cases').innerHTML=Object.keys(cases).map(k=>`<button type="button" data-k="${k}" aria-pressed="${k==now}">${k}</button>`).join('');
+ $('dots').innerHTML=colors.map(([n,v])=>`<button type="button" data-v="${v}" aria-label="${n}" aria-pressed="${v==brand}" style="--c:${v}"></button>`).join('');
+}
+$('cases').onclick=e=>{const k=e.target.dataset.k;if(k){now=k;draw();document.querySelector(`[data-k="${k}"]`).focus()}};
+$('dots').onclick=e=>{const v=e.target.dataset.v;if(v){brand=v;draw();document.querySelector(`[data-v="${v}"]`).focus()}};
+draw();
+}</script></body></html>

@@ -50,6 +50,9 @@ public interface IImageStore
 
     /// <summary>Los bytes originales de una imagen pública, para usarla en el servidor.</summary>
     Task<byte[]?> DownloadAsync(string publicId, long version, CancellationToken ct = default);
+
+    /// <summary>La imagen en JPEG sobre fondo blanco, sin pasar de <paramref name="maxSide"/> píxeles por lado.</summary>
+    Task<byte[]?> DownloadJpegAsync(string publicId, long version, int maxSide, CancellationToken ct = default);
 }
 
 /// <summary>Las imágenes en Cloudinary.</summary>
@@ -145,11 +148,17 @@ public sealed class CloudinaryImageStore : IImageStore
         _cloudinary?.DownloadPrivate(publicId, attachment: false, format: Extension(contentType), type: "private",
             expiresAt: _clock.GetUtcNow().Add(lifetime).ToUnixTimeSeconds()) ?? "";
 
-    public async Task<byte[]?> DownloadAsync(string publicId, long version, CancellationToken ct = default)
+    public Task<byte[]?> DownloadAsync(string publicId, long version, CancellationToken ct = default) => GetAsync(publicId, version, null, ct);
+
+    public Task<byte[]?> DownloadJpegAsync(string publicId, long version, int maxSide, CancellationToken ct = default) =>
+        GetAsync(publicId, version, new Transformation().Width(maxSide).Height(maxSide).Crop("limit").Background("white").FetchFormat("jpg").Quality(90), ct);
+
+    private async Task<byte[]?> GetAsync(string publicId, long version, Transformation? transformation, CancellationToken ct)
     {
         if (_cloudinary is null) return null;
 
-        var url = _cloudinary.Api.UrlImgUp.Version(version.ToString()).BuildUrl(publicId);
+        var source = _cloudinary.Api.UrlImgUp.Version(version.ToString());
+        var url = (transformation is null ? source : source.Transform(transformation)).BuildUrl(publicId);
         using var response = await _http.CreateClient(HttpClientName).GetAsync(url, ct);
         if (!response.IsSuccessStatusCode)
         {

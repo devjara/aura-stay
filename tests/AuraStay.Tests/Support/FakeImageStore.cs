@@ -34,4 +34,6 @@ public sealed class FakeImageStore : IImageStore
 
     public Task<byte[]?> DownloadAsync(string publicId, long version, CancellationToken ct = default) =>
         Task.FromResult(Stored.TryGetValue(publicId, out var image) ? image.Content : null);
+
+    public Task<byte[]?> DownloadJpegAsync(string publicId, long version, int maxSide, CancellationToken ct = default) => DownloadAsync(publicId, version, ct);
 }

@@ -1,5 +1,4 @@
 @using AuraStay.Web.Common.Persistence
-@using AuraStay.Web.Common.Ui.Dialogs
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Features.Configuration.Appearance.Services
 @inject BrandingCache Brands
@@ -36,12 +35,7 @@
 
 @if (_big)
 {
-    <AppDialog Id="preview-big" Title="@($"{Company}: {Get("UiAddendaPreview").ToLower()}")" SizeClass="app-dialog-wide" OnClose="() => _big = false">
-        <div class="modal-body preview__big">
-            <div>@Paper</div>
-            <div>@File</div>
-        </div>
-    </AppDialog>
+    <InvoiceFilesDialog Id="preview-big" Title="@($"{Company}: {Get("UiAddendaPreview").ToLower()}")" Paper="Paper" File="File" OnClose="() => _big = false" />
 }
 @if (_asking)
 {
@@ -51,6 +45,7 @@
 @code {
     private bool _file, _custom, _big, _asking;
     private BrandSnapshot _brand = BrandSnapshot.None;
+    private PrintLogo? _logo;
     private InvoicePdfRequest? _request;
 
     [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
@@ -72,10 +67,15 @@
 
     private RenderFragment Paper => _custom
         ? @<InvoicePaperCustom PropertyName="@Billing.PropertyName" Issuer="Billing.Issuer" Document="Document" Extras="Extras" Country="@Billing.Country" Currency="@Billing.Rules!.Currency" Brand="_brand" />
-        : @<InvoicePaper PropertyName="@Billing.PropertyName" Issuer="Billing.Issuer" Document="Document" Extras="Extras" Country="@Billing.Country" Currency="@Billing.Rules!.Currency" />;
+        : @<InvoicePaper Print="Print" />;
+
+    private InvoicePrint Print => new(Billing.PropertyName, Billing.Issuer, Document, Billing.Country, Billing.Rules!.Currency, DateTime.Now)
+    {
+        Account = Get("UiPreviewSample"), Extras = Extras, Rules = Billing.Rules!.Print, IsSample = true, Brand = _brand, Logo = _logo
+    };
 
     private RenderFragment File => @<text>
-        <InvoiceFileView Lines="Rules.Write(Billing.Issuer, Document, Extras, DateTime.Now)" Country="@Billing.Country" Company="@Company" />
+        <InvoiceFileView Lines="Rules.Write(new InvoiceFileRequest(Billing.Issuer, Document, DateTime.Now) { Extras = Extras })" Country="@Billing.Country" Company="@Company" />
         <p class="preview__note">@Get($"UiFileNote_{Billing.Country}")</p>
     </text>;
 
@@ -84,6 +84,7 @@
         try
         {
             _brand = await Brands.ForAsync(Tenant.PropertyId);
+            _logo = await Brands.PrintLogoAsync(Tenant.PropertyId);
             _request = await Requests.GetAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { Log.LogError(ex, "No se pudo leer la marca o la solicitud de PDF."); }

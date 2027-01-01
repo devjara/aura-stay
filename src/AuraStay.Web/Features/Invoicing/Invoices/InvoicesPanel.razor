@@ -136,6 +136,7 @@ else
                     @foreach (var document in board.Together(invoice))
                     {
                         <InvoiceDocumentCard @key="document.Id" Document="document.Document" Country="@document.Country" Currency="@document.Currency" Extras="document.Extras" Plain="true" />
+                        <InvoiceFileActions @key="@($"files-{document.Id}")" Invoice="document" PropertyName="@board.Billing.PropertyName" />
                     }
                     <section class="invoice-history">
                         <h3>@Get("UiHistory")</h3>

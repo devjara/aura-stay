@@ -665,6 +665,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         public ISealRules? Seal => null;
         public IGlobalInvoiceRules? Global => null;
         public IInvoiceFileRules? File => null;
+        public IInvoicePrintRules? Print => null;
     }
 
     /// <summary>Parte cada cuenta en dos documentos iguales, sin impuestos.</summary>

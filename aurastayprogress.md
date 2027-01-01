@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 31 de diciembre de 2026 · apartado 222, impuestos con base y tasa.
-**Base integrada:** `develop` hasta el PR #74: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/invoicing-contracts`, apartado 221, PR #75 a `develop`; encima, `feature/invoicing-taxes`, apartado 222, sin PR. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 3046 pruebas correctas en local (31 de diciembre), con el apartado 222.
-**Dónde empezar:** «Sigue» del apartado 222, «Para retomar el 31 de diciembre» del 220 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 31 de diciembre de 2026 · apartado 230, lo que falta para facturar en pruebas.
+**Base integrada:** `develop` hasta el PR #81: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
+**Trabajo en curso:** `feature/invoice-files`, apartado 229, PR #82 a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 3222 pruebas correctas en local (31 de diciembre), con el apartado 229.
+**Dónde empezar:** «Para retomar el 1 de enero de 2027» del apartado 230 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -12292,3 +12292,39 @@ El usuario pidió que todo lo de impuestos viva en un solo lugar. Aprobó la maq
 **No está:** la factura del hotel a la plataforma que revende, las retenciones, y la pregunta «hotel o casa», que no cambia nada mientras no haya tasas por estado.
 
 **Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
+
+## 229. Ver y descargar cada factura · Claude · 31 de diciembre de 2026
+
+El usuario preguntó dónde estaba el XML de su factura de prueba: no existía. Rama `feature/invoice-files`.
+
+- **Ver PDF y XML** en grande y **descargarlos** desde cada factura, también las globales y las notas de crédito. Marcados como prueba. No se guardan: se arman al pedirlos.
+- **PDF sin biblioteca** (`PdfWriter`), por las licencias. Sin QR todavía.
+- **Diseño del PDF:** aprobado con maqueta tras una primera versión que le pareció poco seria. Sobrio y con curvas, con el logo y el color de Apariencia, claves del SAT e importe con letra. La pantalla y el archivo salen del mismo dibujo.
+- **CI del #81:** falló una prueba de reservas que dependía de la fecha; reservaba a 600 días y la regla de la semilla llega hasta el final del año siguiente. Ahora usan fechas que nadie más ocupa.
+
+**Sigue:** guardar el XML timbrado, cuando haya proveedor, y decidir si la factura detalla más los conceptos (por cabaña o por consumo); hoy los agrupa.
+
+## 230. Lo que falta para facturar en pruebas · Claude · 31 de diciembre de 2026
+
+El usuario pidió analizar qué falta para hacer facturas de prueba «pero bien» y dejarlo escrito. **El detalle, con archivos, reglas y fuentes, está en `docs/technical/modules/invoicing.md`, «Plan para timbrar en pruebas».** PR #81 fusionado; PR #82 (ver y descargar, apartado 229) abierto.
+
+### Para retomar el 1 de enero de 2027
+
+1. Fusionar el PR #82, cuando el usuario lo apruebe.
+2. **Corregir el XML** en una rama nueva: público en general, país del extranjero, claves, relaciones y adenda.
+3. **Firmarlo** con un sello oficial de prueba y validarlo contra las reglas del SAT.
+4. **Timbrar en pruebas:** maqueta de los estados, guardar el XML timbrado, no repetir envíos, QR y folio en el PDF, y cancelar.
+5. Después, cuentas con saldo y complementos de pago.
+
+Los pasos 2 y 3 no necesitan la cuenta del proveedor.
+
+### Depende del usuario
+
+- Pedir la cuenta de pruebas a SW sapien y preguntarles precio, timbres de prueba e impuesto de hospedaje.
+- Decidir dónde vive el sello de un hotel real: cifrado en AuraStay, o pedirlo cada vez.
+- Decidir si la factura detalla los conceptos por cabaña o por consumo.
+- Decir si busco la tasa y el artículo del impuesto de hospedaje de Hidalgo; hoy está en «No lo cobro».
+- El correo donde llegan las solicitudes de PDF personalizado, y las respuestas de su hermana.
+- Ver el PDF con un logo de verdad y el teclado del portal en sus teléfonos.
+
+**Datos de prueba en la base `AuraStay`:** la factura de CHK-0002 va a nombre de «UNIVERSIDAD EJEMPLO», que el SAT rechazaría; para timbrar hay que corregirla.
