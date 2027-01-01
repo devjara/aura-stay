@@ -217,6 +217,15 @@ builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.Tax
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoiceAddendas>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Settings.Services.InvoicePdfRequests>();
+builder.Services.Configure<AuraStay.Web.Features.Invoicing.Stamping.Services.SwOptions>(
+    builder.Configuration.GetSection(AuraStay.Web.Features.Invoicing.Stamping.Services.SwOptions.Section));
+builder.Services.AddHttpClient(AuraStay.Web.Features.Invoicing.Stamping.Services.SwStampingProvider.ClientName, c =>
+    {
+        c.Timeout = TimeSpan.FromSeconds(60);
+        c.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+    })
+    .RemoveAllLoggers();
+builder.Services.AddSingleton<AuraStay.Web.Features.Invoicing.Stamping.Services.IStampingProvider, AuraStay.Web.Features.Invoicing.Stamping.Services.SwStampingProvider>();
 builder.Services.AddScoped<TwoPinVerifier>();
 
 builder.Services.AddScoped<CashShiftStore>();

@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 1 de enero de 2027 · apartado 231, el XML corregido.
+**Última actualización:** 1 de enero de 2027 · apartado 232, la firma.
 **Base integrada:** `develop` hasta el PR #82: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/invoicing-xml-fixes`, apartado 231, con PR a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 3238 pruebas correctas en local (1 de enero de 2027), con el apartado 231.
-**Dónde empezar:** el apartado 231, «Para retomar el 1 de enero de 2027» del 230 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Trabajo en curso:** `feature/invoicing-xml-fixes`, apartado 231, en el PR #83 a `develop`, y `feature/invoicing-signing`, apartado 232, que sale de ella y todavía no tiene PR. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 3271 pruebas correctas en local (1 de enero de 2027), con el apartado 232.
+**Dónde empezar:** los apartados 232 y 231, «Para retomar el 1 de enero de 2027» del 230 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -170,7 +170,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 31 de diciembre de 2026 | 223 – 225 · Forma y método de pago, el cliente pide su factura, y vista previa con PDF personalizado · 3119 pruebas | PR #77 a #79 |
 | 31 de diciembre de 2026 | 226 – 228 · Pruebas con los sellos del SAT, tarjeta del sello y pestaña Impuestos · 3145 pruebas | PR #80 y #81 |
 | 31 de diciembre de 2026 | 229 – 230 · Ver y descargar cada factura, y plan para timbrar en pruebas · 3222 pruebas | PR #82 |
-| 1 de enero de 2027 | 231 · El XML corregido · 3238 pruebas | `feature/invoicing-xml-fixes` |
+| 1 de enero de 2027 | 231 · El XML corregido · 3238 pruebas | PR #83 |
+| 1 de enero de 2027 | 232 · La firma de la factura · 3271 pruebas | `feature/invoicing-signing` |
 
 ---
 
@@ -12369,3 +12370,24 @@ El usuario aprobó corregir la bitácora y empezar el plan del apartado 230. Est
 **Por cotejar:** las reglas salen del Anexo 29 de 2026; desde el 1 de enero rige la Resolución de 2027.
 
 **Sigue:** firmar con un sello de prueba y validar contra las reglas del SAT (parte B).
+
+## 232. La firma de la factura · Claude · 1 de enero de 2027
+
+Parte B del plan, en `feature/invoicing-signing`. El detalle, en `docs/technical/modules/invoicing.md`.
+
+- **AuraStay ya firma el XML** con el sello del negocio, con la hoja oficial del SAT. Ninguna pantalla lo usa todavía y no se guarda la llave ni la contraseña.
+- **Validado en local con las reglas del SAT:** hospedaje, cuenta con varios cargos, global, nota de crédito, sustitución y cliente de fuera. También con el sello de prueba oficial. Eso no gasta timbres.
+- **Arreglo:** la barra `|` en un texto habría hecho rechazar la factura; ahora se cambia por un espacio.
+- **SW sapien:** el usuario pidió la cuenta de pruebas. Trae 10 timbres. La contraseña va en los secretos locales, nunca en el chat ni en el repositorio.
+
+**Comprobado:** 3271 pruebas correctas.
+
+**Sin comprobar con SW:** la factura global, la nota de crédito, la sustitución y el cliente de fuera.
+
+**Maqueta de los estados**, aprobada con las tarjetas del sistema: preparada, timbrando, timbrada, rechazada y en espera. Está en `docs/design/invoicing/stamping`.
+
+**Conexión con SW**, programada y sin usar en pantalla. El token quedó en los secretos locales y SW contestó: 10 timbres, ninguno usado.
+
+**Primera factura timbrada en pruebas**, aceptada al primer intento: hospedaje, restaurante y lavandería, con impuesto de hospedaje. Quedan 9 timbres. Confirma la ruta, el redondeo y el total.
+
+**Sigue:** la tabla de timbres con su migración, la cola de envíos y los estados en Facturas.

@@ -2,7 +2,7 @@
 
 ## Estado · 31 de diciembre de 2026
 
-Hechas las reglas de México, los datos fiscales, las reglas del negocio y la comprobación del sello (Datos de facturación), los impuestos, los datos que manda el cliente, y Facturas con la factura global, las correcciones y la descarga en PDF y XML. Todo en `develop` hasta el PR #82 y en modo de prueba. El XML ya está corregido, en `feature/invoicing-xml-fixes`. Falta firmarlo y timbrarlo: **nada se emite todavía**. Lo que sigue está en «Plan para timbrar en pruebas».
+Hechas las reglas de México, los datos fiscales, las reglas del negocio y la comprobación del sello (Datos de facturación), los impuestos, los datos que manda el cliente, y Facturas con la factura global, las correcciones y la descarga en PDF y XML. Todo en `develop` hasta el PR #82 y en modo de prueba. El XML ya está corregido (PR #83) y se firma con un sello de prueba, en `feature/invoicing-signing`. Falta timbrarlo: **nada se emite todavía**. Lo que sigue está en «Plan para timbrar en pruebas».
 
 ## `AuraStay.Invoicing`
 
@@ -446,7 +446,7 @@ Lo pidió el usuario el 31 de diciembre de 2026. **Hecho:** slice `Features/Invo
 
 ### Plan para timbrar en pruebas
 
-Escrito el 31 de diciembre de 2026, tras comparar nuestro XML con el Anexo 20 y el Anexo 29 de 2026. **Programada la parte A; lo demás, no.** Falta cotejar las reglas con los anexos de 2027.
+Escrito el 31 de diciembre de 2026, tras comparar nuestro XML con el Anexo 20 y el Anexo 29 de 2026. **Programadas las partes A y B; lo demás, no.** Falta cotejar las reglas con los anexos de 2027.
 
 **A. Corregir el XML.** Hecho el 1 de enero de 2027, salvo lo que se indica:
 
@@ -460,24 +460,36 @@ Escrito el 31 de diciembre de 2026, tras comparar nuestro XML con el Anexo 20 y 
 | Eventos, extras y servicios usaban `01010101` | Una clave por tipo de cargo (`MexicoPrint.CodesOf`) | Catálogo del SAT |
 | Nombre, código postal y RFC del receptor deben coincidir con los del SAT | **Pendiente, son datos de prueba:** usar `URE180429TM6`, `UNIVERSIDAD ROBOTICA ESPAÑOLA`, CP 86991; `UNIVERSIDAD EJEMPLO` no pasa | Anexo 20, nodo Receptor |
 
-Sin comprobar: la tolerancia de redondeo de los impuestos y si cuadra el total con `implocal`. Lo dirá el ambiente de pruebas. En otra moneda se exige `TipoCambio`, pero hoy no se puede: `CheckCurrency` rechaza lo que no sea pesos.
+El redondeo y el total con `implocal` los aceptó SW en pruebas. En otra moneda se exige `TipoCambio`, pero hoy no se puede: `CheckCurrency` rechaza lo que no sea pesos.
 
-**B. Firmar.** Poner `NoCertificado`, `Certificado` y `Sello`, armar la cadena original con la hoja oficial del SAT (`cadenaoriginal_4_0.xslt`) y validar contra `cfdv40.xsd` antes de mandar. `SealReader` ya abre el sello. Se prueba con los sellos oficiales de `docs/CSD`, solo en local.
+**B. Firmar.** Hecho el 1 de enero de 2027. Ninguna pantalla lo usa todavía.
 
-**C. Timbrar en pruebas.**
+- **`SealReader.Sign`** recibe lo que da `ToSign`, pone `NoCertificado`, `Certificado` y `Sello`, y devuelve también la cadena original. El RFC del sello se compara con el del emisor escrito en el archivo. No guarda la llave ni la contraseña.
+- **`OriginalString`** usa las hojas del SAT, copiadas sin cambios en `Countries/Mexico/Sat` y dentro de la DLL: no sale a internet. Las de complementos que no usamos se cargan vacías. **Al agregar un complemento, como el de pagos, hay que copiar también su hoja**; sin ella sus datos faltarían en la cadena y el sello no valdría.
+- **La barra `|`** separa los datos de la cadena y el SAT no la admite en los textos: se cambia por un espacio en todo el archivo (`MexicoFile.Value`).
+- **El esquema se valida en las pruebas, no en la aplicación.** `cfdv40.xsd` depende de un catálogo de 6 MB que el SAT actualiza; una copia vieja rechazaría facturas buenas. En producción valida el proveedor.
 
-1. Una interfaz del proveedor con su adaptador, detrás de la configuración del ambiente. La clave va en los secretos locales, nunca en el repositorio.
+**C. Timbrar en pruebas.** La conexión está hecha desde el 1 de enero de 2027, en `Features/Invoicing/Stamping`. **Nada la llama todavía.**
+
+- **`IStampingProvider`** es la interfaz y `SwStampingProvider`, el adaptador de SW. Recibe el archivo firmado, nunca el sello. De fábrica apunta a los servidores de pruebas.
+- **El token** va en `Invoicing:Sw:Token`, en los secretos locales. Si lo guardado no tiene tres partes o lleva espacios, `SwOptions.Enabled` es falso y no se manda nada: una vez se guardó el comando en lugar del token.
+- **Cuatro resultados** (`StampOutcome`): timbrada, rechazada, sin respuesta y sin autorización. Solo es rechazo un 400 con motivo; todo lo dudoso se trata como sin respuesta, porque la factura pudo haberse timbrado, y se repite con la misma clave.
+- **`customid`** es el id de la factura. Si el envío ya se había timbrado, SW contesta error 400 pero trae el timbre: cuenta como timbrada.
+- **`ISealRules.Attach`** pone el timbre en el XML firmado, sin cambiar lo que se firmó. Lo rechaza si el `SelloCFD` no es el de esa factura.
+- **Comprobado con un timbre real de prueba** el 1 de enero de 2027, al primer intento: folio `0FEAD468-FF52-49A0-A389-E457C793F462`, con hospedaje, restaurante, lavandería, centavos sueltos e impuesto de hospedaje en `implocal`. Confirma la ruta, el redondeo y los totales. El archivo está en `tests/AuraStay.Tests/Invoicing/Sat/stamped.xml`. Falta probar así la global, la nota de crédito, la sustitución y el cliente de fuera.
+
+1. Hecho: la interfaz del proveedor con su adaptador.
 2. Guardar el XML timbrado, el folio fiscal, la fecha y los sellos en `core.Invoices`. Pide migración, estados nuevos y decidir el respaldo de cinco años.
 3. Cola de envíos con clave repetible, para no timbrar dos veces si se corta la conexión.
-4. Estados en pantalla: timbrando, timbrada y rechazada, con el motivo en palabras claras. Maqueta primero.
+4. Estados en pantalla. Maqueta aprobada el 1 de enero de 2027, en `docs/design/invoicing/stamping`.
 5. QR, folio fiscal, sellos y cadena en el PDF; el lugar ya está reservado en `InvoiceSheet.Fiscal`.
 6. Cancelar con el proveedor: la cuenta se libera cuando el SAT confirma, no al pedirlo.
 
 **D. Después de la primera factura:** cuentas con saldo, complementos de pago y pagos antes de llegar. Obligatorio antes de cobrar anticipos con clientes reales.
 
-**Proveedor para probar: SW sapien (recomendado, sin elegir).** Su servicio *Stamp* recibe el XML ya firmado, así que la llave no sale de AuraStay y cambiar de proveedor cuesta poco. Detecta envíos repetidos por sello o por `customid`, que vale 72 horas, y permite cancelar. Pruebas en `services.test.sw.com.mx`. **Falta preguntarles:** precio, timbres de prueba, `implocal` y la ruta exacta. Facturama tiene pruebas gratis, pero lo leído pide subirles la llave y la contraseña. Finkok no se pudo leer.
+**Proveedor para probar: SW sapien.** La cuenta de pruebas se pidió el 1 de enero de 2027 y trae 10 timbres; más, con su ejecutiva. Contratarlo para producción sigue sin decidir. Su servicio *Stamp* recibe el XML ya firmado, así que la llave no sale de AuraStay y cambiar de proveedor cuesta poco. Detecta envíos repetidos por sello o por `customid`, que vale 72 horas, y permite cancelar. Pruebas en `services.test.sw.com.mx`. El acceso da un token de dos horas, o uno sin vencimiento desde su administrador. También acepta la cancelación ya firmada. **Falta preguntarles:** precio y si una cuenta timbra para varios RFC. Facturama tiene pruebas gratis, pero lo leído pide subirles la llave y la contraseña. Finkok no se pudo leer.
 
-**Depende del usuario:** pedir la cuenta de pruebas a SW y decidir dónde vive el sello de un hotel real. Firmar sin pedirlo cada vez obliga a guardarlo cifrado, y hoy la regla es no guardarlo. No frena las pruebas.
+**Depende del usuario:** decidir dónde vive el sello de un hotel real. Firmar sin pedirlo cada vez obliga a guardarlo cifrado, y hoy la regla es no guardarlo. No frena las pruebas.
 
 Fuentes: [Anexo 29 de 2026](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/anexos/Anexo_29_RMF2026-09012026.pdf), [Anexo 20 de 2022 (copia de un tercero)](https://www.gncys.com/anexo20/docs/Anexo20_2022.pdf), [Stamp de SW](https://developers.sw.com.mx/knowledge-base/stamp/), [customid](https://developers.sw.com.mx/knowledge-base/stamp-v4-customid/), [cancelación](https://developers.sw.com.mx/knowledge-base/cancellation-of-cfdi/), [cuenta de pruebas](https://developers.sw.com.mx/knowledge-base/usuario-de-prueba/) y [sellos en Facturama](https://facturama.mx/docs/es/catalogos/csds-pruebas).
 
@@ -496,7 +508,7 @@ Fuentes: [Anexo 29 de 2026](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGC
 
 ## Pruebas
 
-`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SatSealTests` recorre los sellos y las e.firmas de prueba que publica el SAT, si están en `docs/CSD`; sin esa carpeta se saltan, como en GitHub Actions. La carpeta lleva llaves y contraseña y git la ignora: no se sube aunque sea de prueba. El nombre del archivo no dice si es sello o e.firma (hay sellos renombrados): lo dice su carpeta. `SealTests` inventa sus certificados. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `A_started_country_invoices_nothing` y `A_country_with_other_pieces_needs_no_change_in_the_services` usan un país inventado: uno empezado, y uno que separa la cuenta en dos y no tiene sello, global ni adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SatSealTests` recorre los sellos y las e.firmas de prueba que publica el SAT, si están en `docs/CSD`; sin esa carpeta se saltan, como en GitHub Actions. La carpeta lleva llaves y contraseña y git la ignora: no se sube aunque sea de prueba. El nombre del archivo no dice si es sello o e.firma (hay sellos renombrados): lo dice su carpeta. `SealTests` inventa sus certificados. `SignedInvoiceTests` firma cada tipo de factura, comprueba el sello con la llave pública y valida el resultado contra el esquema y los catálogos del SAT, guardados en `tests/AuraStay.Tests/Invoicing/Sat` (bajados el 1 de enero de 2027; `catCFDI.xsd` va comprimido). `SwStampingTests` prueba el envío con respuestas inventadas, sin salir a internet. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `A_started_country_invoices_nothing` y `A_country_with_other_pieces_needs_no_change_in_the_services` usan un país inventado: uno empezado, y uno que separa la cuenta en dos y no tiene sello, global ni adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
 
 `The_payment_form_follows_the_payments_of_the_account` cubre la forma de pago al preparar, corregir y devolver.
 

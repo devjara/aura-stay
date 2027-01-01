@@ -2,12 +2,13 @@ using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Xml.Linq;
 using AuraStay.Invoicing.Contracts;
 using AuraStay.Invoicing.Models;
 
 namespace AuraStay.Invoicing.Countries.Mexico;
 
-/// <summary>Lee el sello digital (CSD) en memoria y dice si sirve. No guarda nada.</summary>
+/// <summary>Lee el sello digital (CSD) en memoria, dice si sirve y firma con él. No guarda nada.</summary>
 internal sealed class SealReader : ISealRules
 {
     private const string TaxIdOid = "2.5.4.45";
@@ -27,19 +28,40 @@ internal sealed class SealReader : ISealRules
     public SealCheck Check(byte[] certificate, byte[] privateKey, string password, string taxId, DateTime nowUtc)
     {
         using var seal = Read(certificate);
-        var problem = ProblemOf(seal, taxId, nowUtc);
-        if (seal is null || problem is not null)
-            return Fail(problem!);
-
         using var key = RSA.Create();
+        return Open(seal, key, privateKey, password, taxId, nowUtc) is { } problem
+            ? new SealCheck(null, problem)
+            : new SealCheck(new SealFacts(Rfc.Clean(taxId), Serial(seal!), seal!.NotAfter.ToUniversalTime()), null);
+    }
+
+    public SignedFile Sign(string file, byte[] certificate, byte[] privateKey, string password, DateTime nowUtc)
+    {
+        var voucher = XElement.Parse(file);
+        using var seal = Read(certificate);
+        using var key = RSA.Create();
+        if (Open(seal, key, privateKey, password, (string?)voucher.Element(MexicoFile.Cfdi + "Emisor")?.Attribute("Rfc") ?? "", nowUtc) is { } problem)
+            return new SignedFile(null, null, problem);
+
+        voucher.SetAttributeValue("NoCertificado", Serial(seal!));
+        voucher.SetAttributeValue("Certificado", Convert.ToBase64String(seal!.RawData));
+        var original = OriginalString.Of(voucher);
+        voucher.SetAttributeValue("Sello", Convert.ToBase64String(key.SignData(Encoding.UTF8.GetBytes(original), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)));
+        return new SignedFile($"{MexicoFile.Declaration}\n{voucher}", original, null);
+    }
+
+    public StampedFile? Attach(string signedFile, string stamp) => MexicoStamp.Attach(signedFile, stamp);
+
+    /// <summary>Abre la llave y comprueba que el sello sirva. Devuelve el problema, o nada.</summary>
+    private static string? Open(X509Certificate2? seal, RSA key, byte[] privateKey, string password, string taxId, DateTime nowUtc)
+    {
+        if (ProblemOf(seal, taxId, nowUtc) is { } problem)
+            return problem;
+
         try { key.ImportEncryptedPkcs8PrivateKey(password, privateKey, out _); }
-        catch (CryptographicException) { return Fail("SealPasswordInvalid"); }
+        catch (CryptographicException) { return "SealPasswordInvalid"; }
 
-        using var expected = seal.GetRSAPublicKey();
-        if (expected is null || !expected.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(key.ExportSubjectPublicKeyInfo()))
-            return Fail("SealKeyMismatch");
-
-        return new SealCheck(new SealFacts(Rfc.Clean(taxId), Serial(seal), seal.NotAfter.ToUniversalTime()), null);
+        using var expected = seal!.GetRSAPublicKey();
+        return expected is not null && expected.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(key.ExportSubjectPublicKeyInfo()) ? null : "SealKeyMismatch";
     }
 
     private static X509Certificate2? Read(byte[] certificate)
@@ -88,6 +110,4 @@ internal sealed class SealReader : ISealRules
         var bytes = seal.SerialNumberBytes.ToArray();
         return bytes.All(b => b is >= (byte)'0' and <= (byte)'9') ? Encoding.ASCII.GetString(bytes) : seal.SerialNumber;
     }
-
-    private static SealCheck Fail(string key) => new(null, key);
 }

@@ -9,7 +9,7 @@ namespace AuraStay.Invoicing.Countries.Mexico;
 /// <summary>El XML del CFDI 4.0 sin sello ni timbre.</summary>
 internal sealed class MexicoFile : IInvoiceFileRules
 {
-    private const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+    internal const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
     private const string VatCode = "002";
     private const int MaxReference = 100;
     private const string Taxed = "02";
@@ -17,7 +17,7 @@ internal sealed class MexicoFile : IInvoiceFileRules
     private const decimal SamplePaid = 4640m;
 
     private static readonly MexicoPrint Print = new();
-    private static readonly XNamespace Cfdi = "http://www.sat.gob.mx/cfd/4";
+    internal static readonly XNamespace Cfdi = "http://www.sat.gob.mx/cfd/4";
     private static readonly XNamespace Local = "http://www.sat.gob.mx/implocal";
     private static readonly XNamespace Schema = "http://www.w3.org/2001/XMLSchema-instance";
 
@@ -118,7 +118,7 @@ internal sealed class MexicoFile : IInvoiceFileRules
             vat.Count > 0 ? new XElement(Cfdi + "Impuestos", Transfers(vat)) : null);
     }
 
-    private static string Reference(string label) => label.Replace('|', ' ') is { Length: > MaxReference } cut ? cut[..MaxReference] : label.Replace('|', ' ');
+    private static string Reference(string label) => label.Length > MaxReference ? label[..MaxReference] : label;
 
     private static XElement Transfers(IEnumerable<InvoiceTax> taxes) => new(Cfdi + "Traslados", taxes.Select(t => new XElement(Cfdi + "Traslado",
         Value("Base", Money(t.Base)), Value("Impuesto", VatCode), Value("TipoFactor", "Tasa"),
@@ -142,10 +142,10 @@ internal sealed class MexicoFile : IInvoiceFileRules
         lines.Add(new InvoiceFileLine(depth, $"</{tag}", [], ">") { IsExtra = isExtra });
     }
 
-    /// <summary>Un atributo sin los caracteres que un XML no admite.</summary>
+    /// <summary>Un atributo sin los caracteres que un XML no admite ni la barra, que el SAT usa para separar los datos al firmar.</summary>
     private static XAttribute Value(string name, string? value, bool asked = false)
     {
-        var attribute = new XAttribute(name, string.Concat((value ?? "").Where(XmlConvert.IsXmlChar)));
+        var attribute = new XAttribute(name, string.Concat((value ?? "").Replace('|', ' ').Where(XmlConvert.IsXmlChar)));
         if (asked)
             attribute.AddAnnotation(new Asked());
         return attribute;

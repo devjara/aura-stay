@@ -61,3 +61,14 @@ Si los alimentos quedan fuera del impuesto de hospedaje depende de la ley de cad
 ### Cambios de la solicitud
 
 Cambios que pidió el usuario el mismo día: el enlace (`Cliente`, `ClienteListo` y `ClienteVencido`) usa **la misma vista que el portal**, sin PIN y sin nombre ni correo escritos; y al cliente **ya no se le pregunta para qué usará la factura**. El uso depende del régimen: AuraStay pone G03 si lo admite y S01 si no, y recepción puede cambiarlo.
+
+### Estados al timbrar
+
+Carpeta `stamping`, aprobada el 1 de enero de 2027, sin programar: https://claude.ai/artifact/CuK1qKkv9A99wTyFYC6aYV. Datos de ejemplo.
+
+- `Main.dc.html`: lista para timbrar; el botón pasa por «Timbrando» hasta «Timbrada».
+- `Timbrada.dc.html`: folio fiscal, QR y archivos. Ya no se edita: se cancela o se sustituye.
+- `Rechazada.dc.html` y `Celular.dc.html`: el motivo en palabras claras y el dato por corregir ahí mismo.
+- `Espera.dc.html`: el proveedor no responde; se reintenta sola.
+
+«Preparada» pasa de verde a azul, porque el verde queda para la timbrada. El usuario pidió homologar las tarjetas: se programan con `KpiCard`.
