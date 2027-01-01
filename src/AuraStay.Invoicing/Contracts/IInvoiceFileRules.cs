@@ -13,4 +13,7 @@ public interface IInvoiceFileRules
 
     /// <summary>El mismo archivo completo, para descargarlo. Lleva escrito que es de prueba.</summary>
     string Text(InvoiceFileRequest request);
+
+    /// <summary>Solo lo que se firma y se manda a timbrar, sin lo que pide la empresa.</summary>
+    string ToSign(InvoiceFileRequest request);
 }

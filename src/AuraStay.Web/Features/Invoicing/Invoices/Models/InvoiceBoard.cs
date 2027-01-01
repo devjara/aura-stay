@@ -71,6 +71,9 @@ public sealed record InvoiceView(Guid Id, InvoiceStatus Status, string AccountNa
     /// <summary>El periodo que junta. Solo en la factura global.</summary>
     public GlobalPeriod? Period { get; init; }
 
+    /// <summary>La factura de la que resta o a la que sustituye.</summary>
+    public InvoiceRelation? Related { get; init; }
+
     /// <summary>De qué cuenta es, si es una factura suelta.</summary>
     public InvoiceRef? Account { get; init; }
 

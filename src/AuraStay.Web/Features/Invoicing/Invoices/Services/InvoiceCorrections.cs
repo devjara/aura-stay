@@ -81,7 +81,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
-        return InvoiceRows.View(row);
+        return InvoiceRows.View(row, replaces: true);
     }
 
     /// <summary>La nota de crédito de un reembolso ya hecho en Pagos.</summary>
@@ -177,7 +177,9 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
 
     private static async Task<InvoiceView?> RepeatedAsync(AppDbContext db, Guid command, Guid originalId, CancellationToken ct) =>
         await InvoiceService.FindAsync(db, command, ct) is { } row
-            ? row.OriginalInvoiceId == originalId ? InvoiceRows.View(row) : throw Refused("ErrTaken")
+            ? row.OriginalInvoiceId == originalId
+                ? InvoiceRows.View(row, await db.Invoices.AnyAsync(i => i.Id == originalId && i.CancelReason == CancelReason.Replaced, ct))
+                : throw Refused("ErrTaken")
             : null;
 
     /// <summary>Los cobros como estaban al facturar: lo devuelto después lleva su nota de crédito.</summary>

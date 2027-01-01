@@ -9,6 +9,9 @@
   <data name="ChargesInvalid" xml:space="preserve"><value>La cuenta no tiene cargos que se puedan facturar.</value></data>
   <data name="ResidenceMissing" xml:space="preserve"><value>Elige dónde vive el cliente.</value></data>
   <data name="NameMissing" xml:space="preserve"><value>Escribe el nombre o la razón social.</value></data>
+  <data name="NameIsPublic" xml:space="preserve"><value>Escribe el nombre del cliente: «Público en general» solo va en la factura global.</value></data>
+  <data name="ErrRelatedUnstamped" xml:space="preserve"><value>Primero hay que timbrar la factura original.</value></data>
+  <data name="UiRelatedPending" xml:space="preserve"><value>(folio fiscal de la factura original)</value></data>
   <data name="NameHasSuffix" xml:space="preserve"><value>Quita «S.A. de C.V.» o similar: el SAT pide el nombre sin el tipo de sociedad.</value></data>
   <data name="ForeignIdMissing" xml:space="preserve"><value>Escribe su pasaporte o su identificación fiscal.</value></data>
   <data name="RfcMissing" xml:space="preserve"><value>Escribe el RFC.</value></data>
@@ -116,7 +119,7 @@
   <data name="UiUse" xml:space="preserve"><value>Uso</value></data>
   <data name="UiChoose" xml:space="preserve"><value>Elige…</value></data>
   <data name="UiHintLocal_MX" xml:space="preserve"><value>El nombre, el régimen y el código postal deben ser iguales a los de su constancia del SAT.</value></data>
-  <data name="UiHintPublic_MX" xml:space="preserve"><value>Sin RFC, la factura sale a «Público en general».</value></data>
+  <data name="UiHintPublic_MX" xml:space="preserve"><value>Sin RFC, la factura sale a su nombre con el RFC genérico.</value></data>
   <data name="UiHintAbroad_MX" xml:space="preserve"><value>No necesita RFC: AuraStay pone el genérico para extranjeros. Paga los mismos impuestos que un cliente de México.</value></data>
   <data name="UiPreviewTitle" xml:space="preserve"><value>Así saldrá</value></data>
   <data name="UiPreview" xml:space="preserve"><value>Vista previa</value></data>

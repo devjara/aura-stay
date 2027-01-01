@@ -32,8 +32,10 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         var (accounts, guests) = await CustomerRequests.AddAsync(db, listed, DateOnly.FromDateTime(Since), ct);
         var rows = await db.Invoices.AsNoTracking().Include(i => i.Lines)
             .Where(i => i.CreatedAtUtc >= Since).OrderByDescending(i => i.CreatedAtUtc).ToListAsync(ct);
+        var originals = rows.Where(r => r.Type == InvoiceType.Invoice && r.OriginalInvoiceId is not null).Select(r => r.OriginalInvoiceId!.Value).ToList();
+        var replaced = await db.Invoices.Where(i => originals.Contains(i.Id) && i.CancelReason == CancelReason.Replaced).Select(i => i.Id).ToListAsync(ct);
 
-        return new InvoiceBoard(billing, accounts, [.. rows.Select(InvoiceRows.View)], await access.AllowsAsync(ModuleAccess.Payments))
+        return new InvoiceBoard(billing, accounts, [.. rows.Select(r => InvoiceRows.View(r, r.OriginalInvoiceId is { } id && replaced.Contains(id)))], await access.AllowsAsync(ModuleAccess.Payments))
         {
             Guests = guests,
             Addendas = await InvoiceAddendas.ListAsync(db, ct)

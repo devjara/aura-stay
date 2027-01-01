@@ -9,6 +9,9 @@
   <data name="ChargesInvalid" xml:space="preserve"><value>A conta não tem valores que possam ser faturados.</value></data>
   <data name="ResidenceMissing" xml:space="preserve"><value>Escolha onde o cliente mora.</value></data>
   <data name="NameMissing" xml:space="preserve"><value>Escreva o nome ou a razão social.</value></data>
+  <data name="NameIsPublic" xml:space="preserve"><value>Escreva o nome do cliente: «Público en general» só vai na nota global.</value></data>
+  <data name="ErrRelatedUnstamped" xml:space="preserve"><value>Primeiro é preciso autorizar a nota original.</value></data>
+  <data name="UiRelatedPending" xml:space="preserve"><value>(folio fiscal da nota original)</value></data>
   <data name="NameHasSuffix" xml:space="preserve"><value>Tire «S.A. de C.V.» ou similar: o SAT pede o nome sem o tipo de sociedade.</value></data>
   <data name="ForeignIdMissing" xml:space="preserve"><value>Escreva o passaporte ou a identificação fiscal.</value></data>
   <data name="RfcMissing" xml:space="preserve"><value>Escreva o RFC.</value></data>
@@ -116,7 +119,7 @@
   <data name="UiUse" xml:space="preserve"><value>Uso</value></data>
   <data name="UiChoose" xml:space="preserve"><value>Escolha…</value></data>
   <data name="UiHintLocal_MX" xml:space="preserve"><value>Nome, regime e código postal devem ser iguais aos da constancia do SAT.</value></data>
-  <data name="UiHintPublic_MX" xml:space="preserve"><value>Sem RFC, a nota sai para «Público en general».</value></data>
+  <data name="UiHintPublic_MX" xml:space="preserve"><value>Sem RFC, a nota sai em seu nome com o RFC genérico.</value></data>
   <data name="UiHintAbroad_MX" xml:space="preserve"><value>Não precisa de RFC: o AuraStay usa o genérico para estrangeiros. Paga os mesmos impostos que um cliente do México.</value></data>
   <data name="UiPreviewTitle" xml:space="preserve"><value>Como vai ficar</value></data>
   <data name="UiPreview" xml:space="preserve"><value>Pré-visualização</value></data>

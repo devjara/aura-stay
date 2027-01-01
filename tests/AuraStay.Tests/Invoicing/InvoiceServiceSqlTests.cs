@@ -301,7 +301,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
             var account = (await Service().BoardAsync()).Accounts.Single(a => a.Id == check);
             Assert.Equal((InvoiceSource.Table, 580m, "Laura Soto"), (account.Source, account.Total, account.Name));
 
-            var table6 = new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.Table, check, 580m, new InvoiceCustomer { Residence = "MX" });
+            var table6 = new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.Table, check, 580m, new InvoiceCustomer { Residence = "MX", Name = "Laura Soto" });
             await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareAsync(table6));
             var saved = await Service().PrepareAsync(table6 with { Card = CardKind.Debit });
             Assert.Equal((new PaymentTerms("28", "PUE"), CardKind.Debit), (saved.Document.Payment, saved.Card));
@@ -343,6 +343,8 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         var board = await Service().BoardAsync();
         Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.Replaced), Of(board, saved.Id));
         Assert.Equal(command, Assert.Single(board.Prepared).Id);
+        Assert.All(fixedOnes.Append(board.Prepared.Single()), i => Assert.Equal(RelationKind.Replacement, i.Related?.Kind));
+        Assert.Null(board.Invoices.Single(i => i.Id == saved.Id).Related);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, Abroad));
     }
 
@@ -403,6 +405,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
 
         Assert.Equal((InvoiceType.CreditNote, 1000m, 160m, 1160m), (note.Type, note.Document.Net, note.Document.Vat, note.Document.Total));
         Assert.Equal([new InvoiceTax(TaxKind.Vat, 1000m, 16m, 160m)], (await Service().BoardAsync()).Prepared.Single(i => i.Id == note.Id).Document.Taxes);
+        Assert.Equal(RelationKind.Credit, note.Related?.Kind);
         Assert.Empty(await Corrections().RefundsAsync(saved.Id));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CreditAsync(Guid.CreateVersion7(), saved.Id, refund));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CancelAsync(saved.Id, CancelReason.Duplicate));
@@ -436,6 +439,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         Assert.Equal((InvoiceType.Invoice, "X1234567", 1160m), (own.Type, own.Document.Recipient.ForeignTaxId, own.Document.Total));
         Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.SplitFromGlobal), Of(board, global.Id));
         var rest = Assert.Single(board.Prepared, i => i.Type == InvoiceType.Global);
+        Assert.All(board.Prepared, i => Assert.Null(i.Related));
         Assert.Equal(_booking, Assert.Single(rest.Sales).Ref.Id);
         Assert.Equal([new InvoiceTax(TaxKind.Vat, 4000m, 16m, 640m)], rest.Document.Taxes);
     }
@@ -552,7 +556,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
             async Task<InvoiceAccount> SecondAsync() => (await Service().BoardAsync()).Accounts.Single(a => a.Id == second);
             Assert.Equal((mail, null), ((await SecondAsync()).Email, (await SecondAsync()).Past));
 
-            var generic = await Service().PrepareAsync(await DraftAsync() with { Customer = new InvoiceCustomer { Residence = "MX" } });
+            var generic = await Service().PrepareAsync(await DraftAsync() with { Customer = new InvoiceCustomer { Residence = "MX", Name = "Laura Soto" } });
             Assert.Null((await SecondAsync()).Past);
             await Service().DiscardAsync(generic.Id);
 

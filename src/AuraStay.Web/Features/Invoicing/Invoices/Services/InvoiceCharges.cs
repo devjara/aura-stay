@@ -49,7 +49,7 @@ public static class InvoiceCharges
         InvoiceCharge[] charges =
         [
             new(ChargeKind.Lodging, InvoicingTexts.Get("UiChargeEventLodging"), stay) { Rates = rates },
-            new(ChargeKind.Other, InvoicingTexts.Get("UiChargeEvent"), amount - stay) { Rates = rates }
+            new(ChargeKind.Event, InvoicingTexts.Get("UiChargeEvent"), amount - stay) { Rates = rates }
         ];
 
         return [.. charges.Where(c => c.Paid != 0m)];

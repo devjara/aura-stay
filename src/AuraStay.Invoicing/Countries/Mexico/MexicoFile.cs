@@ -9,6 +9,7 @@ namespace AuraStay.Invoicing.Countries.Mexico;
 /// <summary>El XML del CFDI 4.0 sin sello ni timbre.</summary>
 internal sealed class MexicoFile : IInvoiceFileRules
 {
+    private const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
     private const string VatCode = "002";
     private const int MaxReference = 100;
     private const string Taxed = "02";
@@ -31,13 +32,20 @@ internal sealed class MexicoFile : IInvoiceFileRules
     public IReadOnlyList<InvoiceFileLine> Write(InvoiceFileRequest request)
     {
         var lines = new List<InvoiceFileLine>();
-        Flatten(Voucher(request), 0, false, lines);
+        Flatten(WithAddenda(request), 0, false, lines);
         return lines;
     }
 
-    public string Text(InvoiceFileRequest request)
+    public string Text(InvoiceFileRequest request) =>
+        $"{Declaration}\n{new XComment($" {InvoicingTexts.Get("UiFileTest")} ")}\n{Declare(WithAddenda(request))}\n";
+
+    public string ToSign(InvoiceFileRequest request) => request.Related is { FiscalId: null }
+        ? throw new InvalidOperationException(InvoicingTexts.Get("ErrRelatedUnstamped"))
+        : $"{Declaration}\n{Declare(Voucher(request))}";
+
+    /// <summary>Le pone al archivo los esquemas que usa.</summary>
+    private static XElement Declare(XElement root)
     {
-        var root = Voucher(request);
         var places = $"{Cfdi} http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd";
         if (root.Descendants(Local + "ImpuestosLocales").Any())
         {
@@ -45,13 +53,21 @@ internal sealed class MexicoFile : IInvoiceFileRules
             places += $" {Local} http://www.sat.gob.mx/sitio_internet/cfd/implocal/implocal.xsd";
         }
         root.Add(new XAttribute(XNamespace.Xmlns + "cfdi", Cfdi), new XAttribute(XNamespace.Xmlns + "xsi", Schema), new XAttribute(Schema + "schemaLocation", places));
-        return $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{new XComment($" {InvoicingTexts.Get("UiFileTest")} ")}\n{root}\n";
+        return root;
+    }
+
+    /// <summary>Lo que recibe el cliente: el comprobante y, fuera de lo que se firma, lo que pide su empresa.</summary>
+    private static XElement WithAddenda(InvoiceFileRequest request)
+    {
+        var root = Voucher(request);
+        if (request.Extras is { Count: > 0 } extras)
+            root.Add(new XElement(Cfdi + "Addenda", extras.Select(x => new XElement("Dato", Value("nombre", x.Label), Value("valor", x.Value ?? InvoicingTexts.Get("UiAddendaAskedFile"), x.Value is null)))));
+        return root;
     }
 
     private static XElement Voucher(InvoiceFileRequest request)
     {
         var (issuer, document, issuedAt) = request;
-        var extras = request.Extras;
         var to = document.Recipient;
         var vat = document.Taxes.Where(t => t.Kind == TaxKind.Vat).ToList();
         var root = new XElement(Cfdi + "Comprobante",
@@ -66,9 +82,11 @@ internal sealed class MexicoFile : IInvoiceFileRules
             document.Payment is { } method ? Value("MetodoPago", method.Method) : null,
             Value("LugarExpedicion", issuer.PostalCode),
             request.Period is { } period ? Global(period) : null,
+            request.Related is { } related ? Relation(related) : null,
             new XElement(Cfdi + "Emisor", Value("Rfc", Rfc.Clean(issuer.TaxId)), Value("Nombre", FiscalData.CleanName(issuer.Name)), Value("RegimenFiscal", issuer.Regime)),
             new XElement(Cfdi + "Receptor", Value("Rfc", to.TaxId), Value("Nombre", to.Name), Value("DomicilioFiscalReceptor", to.PostalCode),
-                to.ForeignCountry is { } country ? Value("ResidenciaFiscal", country) : null, to.ForeignTaxId is { } foreign ? Value("NumRegIdTrib", foreign) : null,
+                to.ForeignCountry is { } country ? Value("ResidenciaFiscal", SatCountries.CodeOf(country)) : null,
+                to.ForeignTaxId is { } foreign && SatCountries.AcceptsTaxId(to.ForeignCountry, foreign) ? Value("NumRegIdTrib", foreign) : null,
                 Value("RegimenFiscalReceptor", to.Regime), Value("UsoCFDI", to.Use)),
             new XElement(Cfdi + "Conceptos", document.Lines.Select(line => Concept(line, request.Kind))));
 
@@ -76,10 +94,12 @@ internal sealed class MexicoFile : IInvoiceFileRules
             root.Add(new XElement(Cfdi + "Impuestos", Value("TotalImpuestosTrasladados", Money(vat.Sum(t => t.Amount))), Transfers(vat)));
         if (document.Taxes.Where(t => t.Kind == TaxKind.LodgingTax).ToList() is { Count: > 0 } lodging)
             root.Add(new XElement(Cfdi + "Complemento", LocalTaxes(lodging)));
-        if (extras.Count > 0)
-            root.Add(new XElement(Cfdi + "Addenda", extras.Select(x => new XElement("Dato", Value("nombre", x.Label), Value("valor", x.Value ?? InvoicingTexts.Get("UiAddendaAskedFile"), x.Value is null)))));
         return root;
     }
+
+    private static XElement Relation(InvoiceRelation related) => new(Cfdi + "CfdiRelacionados",
+        Value("TipoRelacion", related.Kind == RelationKind.Credit ? "01" : "04"),
+        new XElement(Cfdi + "CfdiRelacionado", Value("UUID", related.FiscalId ?? InvoicingTexts.Get("UiRelatedPending"), related.FiscalId is null)));
 
     private static XElement Global(GlobalPeriod period) => new(Cfdi + "InformacionGlobal",
         Value("Periodicidad", period.Length switch { GlobalPeriodLength.Day => "01", GlobalPeriodLength.Week => "02", _ => "04" }),

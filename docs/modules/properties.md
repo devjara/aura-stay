@@ -78,7 +78,7 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 
 ## Impuesto de hospedaje
 
-Cada negocio decide: no se cobra, va incluido en el precio o se suma, con el porcentaje que toque. Los datos fiscales están en [Facturación](invoicing.md).
+Cada negocio decide: no se cobra, va incluido en el precio o se suma, con el porcentaje que toque. Se cambia en [Facturación](invoicing.md) › Datos › Impuestos, junto con el IVA; en Propiedad queda un renglón con enlace.
 
 ## Referencias de implementación
 

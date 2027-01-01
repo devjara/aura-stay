@@ -1,6 +1,6 @@
 namespace AuraStay.Invoicing.Models;
 
-public enum ChargeKind { Lodging, Restaurant, Other }
+public enum ChargeKind { Lodging, Restaurant, Event, Other }
 
 /// <summary>El negocio que factura.</summary>
 public sealed record InvoiceIssuer(string TaxId, string Name, string Regime, string PostalCode, InvoiceRates Rates);
@@ -18,6 +18,9 @@ public sealed record InvoiceCustomer
     public string? Regime { get; init; }
     public string? Use { get; init; }
     public string? PostalCode { get; init; }
+
+    /// <summary>Todos los que no pidieron factura. Solo en la global.</summary>
+    public bool IsGeneralPublic { get; init; }
 
     /// <summary>Lo que se escribió de los datos que pide su empresa. No es fiscal ni cambia el importe.</summary>
     public IReadOnlyList<InvoiceExtra> Extras { get; init; } = [];

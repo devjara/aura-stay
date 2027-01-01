@@ -2,7 +2,7 @@
 
 ## Estado · 31 de diciembre de 2026
 
-Hechas las reglas de México, los datos fiscales, las reglas del negocio y la comprobación del sello (Datos de facturación), y Facturas con la factura global y las correcciones. Todo en modo de prueba. Falta el proveedor que timbra: **nada se emite todavía**.
+Hechas las reglas de México, los datos fiscales, las reglas del negocio y la comprobación del sello (Datos de facturación), los impuestos, los datos que manda el cliente, y Facturas con la factura global, las correcciones y la descarga en PDF y XML. Todo en `develop` hasta el PR #82 y en modo de prueba. El XML ya está corregido, en `feature/invoicing-xml-fixes`. Falta firmarlo y timbrarlo: **nada se emite todavía**. Lo que sigue está en «Plan para timbrar en pruebas».
 
 ## `AuraStay.Invoicing`
 
@@ -121,7 +121,8 @@ Entra cómo se ha pagado la cuenta y el país devuelve sus claves. `PaymentMeans
 | --- | --- |
 | `MexicoInvoicing` | Solo reúne las piezas |
 | `MexicoInvoices` | Revisa al negocio y arma el CFDI, la nota de crédito y la clave de cancelación |
-| `MexicoRecipient` | El receptor: público en general, quien vive fuera o cliente con RFC |
+| `MexicoRecipient` | El receptor: persona sin RFC, quien vive fuera, cliente con RFC o, en la global, público en general |
+| `SatCountries` | La clave del país y qué identificadores extranjeros acepta |
 | `MexicoTaxes` | Separa lo pagado en base e impuestos |
 | `MexicoPayments` | La forma y el método de pago |
 | `FiscalData` | Nombre y código postal, iguales para negocio y cliente |
@@ -132,7 +133,7 @@ Entra cómo se ha pagado la cuenta y el país devuelve sus claves. `PaymentMeans
 
 - Hospedaje y restaurante van en un solo CFDI 4.0. El impuesto de hospedaje se calcula solo sobre el hospedaje.
 - **Vive fuera:** RFC `XEXX010101000`, régimen 616, uso S01 y el código postal del negocio. Se guardan su país y su documento.
-- **Persona sin RFC:** `XAXX010101000`, «PUBLICO EN GENERAL».
+- **Persona sin RFC:** `XAXX010101000` con su nombre. «PUBLICO EN GENERAL» solo va en la global (`InvoiceCustomer.IsGeneralPublic`): en una factura suelta de ingreso el SAT exigiría `InformacionGlobal` (Anexo 29 de 2026, VI.1, punto 5).
 - **Empresa:** el nombre va sin «S.A. de C.V.» y en mayúsculas, como lo pide el CFDI 4.0.
 
 ### `MexicoPayments`
@@ -315,7 +316,7 @@ Pestaña de Datos de facturación, aprobada con maqueta el 30 de diciembre de 20
 
 Aprobada con maqueta el 31 de diciembre de 2026 (`docs/design/invoicing/payment/Extra*.dc.html`). Enseña la factura de una venta de ejemplo, con los datos y las tasas del negocio, mientras se escribe.
 
-- **`MexicoFile`** arma el CFDI con `XElement`: por renglones para verlo (`Write`) y entero para descargarlo (`Text`, con los espacios de nombres). Es la base del paso 3; faltan sello, certificado, folio y la validación. `Sample` admite datos a medio escribir, por eso no pasa por `Plan`.
+- **`MexicoFile`** arma el CFDI con `XElement`: por renglones para verlo (`Write`) y entero para descargarlo (`Text`, con los espacios de nombres). `ToSign` da solo lo que se firma: sin adenda, y falla si la factura original no tiene folio fiscal. Es la base del paso 3; faltan sello, certificado, folio y la validación. `Sample` admite datos a medio escribir, por eso no pasa por `Plan`.
 - **Impuesto de hospedaje:** va en el complemento de impuestos locales (`implocal`). **Falta confirmarlo con el proveedor**, igual que las claves de producto de `Concept`.
 - **`<Dato nombre valor>`** dentro de `Addenda` es un formato nuestro, no uno oficial.
 - **`InvoiceFileView`:** estilo consola, lo pidió el usuario. La adenda lleva fondo y título propios para que el encargado no la confunda.
@@ -338,8 +339,10 @@ Pedido el 31 de diciembre de 2026. Cada documento preparado se ve en grande y se
 - **No se guardan:** se arman al pedirlos con lo que quedó en `core.Invoices`, también el emisor de ese día. Al timbrar sí habrá que guardar el XML que devuelva el proveedor, porque es el que vale.
 - **Siempre dicen que son de prueba:** una marca en cada hoja del PDF, un comentario en el XML y el nombre del archivo, que no lleva datos del cliente.
 - **Factura global:** `InformacionGlobal`, clave `01010101`, unidad `ACT`, «Venta» y la cuenta en `NoIdentificacion`.
-- **Nota de crédito:** tipo `E` y clave `84111506`. **Falta `CfdiRelacionados`**, igual que al sustituir: pide el folio fiscal de la otra, que no existe hasta timbrar.
-- **Por cotejar antes de timbrar:** esas claves con la guía vigente. Una factura suelta a `PUBLICO EN GENERAL` exige `InformacionGlobal` y hoy no lo lleva: ver «Plan para timbrar en pruebas».
+- **Nota de crédito:** tipo `E` y clave `84111506`.
+- **`InvoiceRelation`:** la nota de crédito (01) y la que sustituye (04) llevan `CfdiRelacionados`. El folio fiscal de la otra no existe hasta timbrar; mientras, el archivo de prueba enseña un texto en su lugar. La venta que sale de una global no lleva relación.
+- **Claves de cada cargo:** hospedaje `90111501`, restaurante `90101501`, evento `80141902` («Reuniones y eventos») y extras o servicios `90111500` (la clase «Hoteles y moteles y pensiones»). Están en el catálogo; **falta que la contadora confirme las dos últimas**.
+- **`ChargeKind.Event`** se guarda como `event`, sin migración. Los eventos facturados antes siguen como `other`.
 
 ### PDF personalizado: `InvoicePdfRequests`
 
@@ -379,7 +382,7 @@ Lista del usuario revisada el 31 de diciembre de 2026 contra la Resolución Misc
    - Cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
    - La pestaña única.
    - El **enlace para que el cliente llene sus datos de facturación**. **Hecho,** también en el portal: ver «Enlace de datos del cliente».
-3. **XML, sellado y validación local.**
+3. **XML, sellado y validación local.** Es lo siguiente: ver «Plan para timbrar en pruebas».
 4. **PAC, cancelaciones reales y pruebas.**
 5. **OTAs, autofacturación y división de cuentas.**
 
@@ -397,7 +400,7 @@ Lo pidió el usuario el 31 de diciembre de 2026. **Hecho:** slice `Features/Invo
 
 **El uso del CFDI no se pregunta.** AuraStay toma el primero de `UsesFor(régimen)`, y recepción puede cambiarlo.
 
-**Sin identificador no se guarda.** En el panel, una persona sin RFC sale a «Público en general». Quien pide factura la quiere a su nombre.
+**Sin identificador no se guarda.** En el panel, una persona sin RFC sale con su nombre y el RFC genérico. Quien pide factura la quiere a su nombre.
 
 **Sin sesión del panel.** `CustomerDataService` no tiene propiedad en sesión: consulta con `IgnoreQueryFilters()` y la propiedad escrita en cada consulta. `OfStayAsync` y `SendForStayAsync` son internos porque confían en que `PortalInvoiceService` ya comprobó la sesión del huésped.
 
@@ -443,18 +446,19 @@ Lo pidió el usuario el 31 de diciembre de 2026. **Hecho:** slice `Features/Invo
 
 ### Plan para timbrar en pruebas
 
-Escrito el 31 de diciembre de 2026, tras comparar nuestro XML con el Anexo 20 y el Anexo 29 de 2026. **Nada de esto está programado.**
+Escrito el 31 de diciembre de 2026, tras comparar nuestro XML con el Anexo 20 y el Anexo 29 de 2026. **Programada la parte A; lo demás, no.** Falta cotejar las reglas con los anexos de 2027.
 
-**A. Corregir el XML.** Lo que el SAT rechazaría:
+**A. Corregir el XML.** Hecho el 1 de enero de 2027, salvo lo que se indica:
 
-| Problema | Dónde | Arreglo | Regla |
-| --- | --- | --- | --- |
-| `XAXX010101000` con nombre `PUBLICO EN GENERAL` exige `InformacionGlobal`, también en una factura suelta | `MexicoRecipient`, `MexicoFile` | Llevar el nodo o usar el nombre del huésped. Por decidir | Anexo 29, VI.1, punto 5 |
-| `ResidenciaFiscal` lleva ISO-2 (`US`) y el catálogo usa ISO-3 (`USA`) | `MexicoRecipient.Abroad`, `MexicoFile` | Pasarlo a ISO-3 al escribir el XML | Anexo 20, `ResidenciaFiscal` |
-| Nombre, código postal y RFC del receptor deben coincidir con los del SAT | Datos de prueba | El receptor de prueba es `URE180429TM6`, `UNIVERSIDAD ROBOTICA ESPAÑOLA`, CP 86991; `UNIVERSIDAD EJEMPLO` no pasa | Anexo 20, nodo Receptor |
-| Falta `CfdiRelacionados` en notas de crédito (01) y sustituciones (04) | `MexicoFile` | Guardar el folio fiscal y ligarlo | Anexo 20 |
-| La adenda está dentro del XML que se mandaría | `MexicoFile.Voucher` | Agregarla después de timbrar; fuera de lo que se firma | Por confirmar con el proveedor |
-| Extras y servicios usan la clave genérica `01010101` | `MexicoPrint.CodesOf` | Una clave por tipo de cargo, cotejada con el catálogo | Catálogo del SAT |
+| Problema | Arreglo | Regla |
+| --- | --- | --- |
+| Una factura suelta a `PUBLICO EN GENERAL` exigía `InformacionGlobal` | Lleva el nombre del huésped (`MexicoRecipient`) | Anexo 29, VI.1, punto 5 |
+| `ResidenciaFiscal` llevaba ISO-2 (`US`) | ISO-3 al escribir el XML (`SatCountries.CodeOf`); en la base sigue ISO-2 | Anexo 20, `ResidenciaFiscal` |
+| De Estados Unidos y Canadá, `NumRegIdTrib` debe tener nueve dígitos, y un pasaporte puede no cumplirlo | Si no cumple, no se escribe (`SatCountries.AcceptsTaxId`). Solo es obligatorio con comercio exterior | Anexo 20, `NumRegIdTrib`, y `c_Pais` |
+| Faltaba `CfdiRelacionados` en notas de crédito (01) y sustituciones (04) | `InvoiceRelation`. **Falta guardar el folio fiscal**, en la parte C | Anexo 20 |
+| La adenda iba dentro del XML que se mandaría | `ToSign` no la lleva; se agrega después de timbrar | Por confirmar con el proveedor |
+| Eventos, extras y servicios usaban `01010101` | Una clave por tipo de cargo (`MexicoPrint.CodesOf`) | Catálogo del SAT |
+| Nombre, código postal y RFC del receptor deben coincidir con los del SAT | **Pendiente, son datos de prueba:** usar `URE180429TM6`, `UNIVERSIDAD ROBOTICA ESPAÑOLA`, CP 86991; `UNIVERSIDAD EJEMPLO` no pasa | Anexo 20, nodo Receptor |
 
 Sin comprobar: la tolerancia de redondeo de los impuestos y si cuadra el total con `implocal`. Lo dirá el ambiente de pruebas. En otra moneda se exige `TipoCambio`, pero hoy no se puede: `CheckCurrency` rechaza lo que no sea pesos.
 
@@ -486,7 +490,6 @@ Fuentes: [Anexo 29 de 2026](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGC
 - **Proveedor de timbrado (PAC).**
 - **Propinas:** no se facturan; quien arme los cargos debe dejarlas fuera. No forman parte de la base del IVA (criterio 30/IVA/N).
 - **Antes de timbrar de verdad**, confirmar con el SAT o el proveedor:
-  - Qué lleva una factura suelta a «PUBLICO EN GENERAL»: ya se confirmó que exige los datos de factura global.
   - El uso G02 de la nota de crédito.
   - Los anticipos de un evento cuando el negocio es persona física: la regla 3.2.24 es para personas morales.
 - **Aceptación del cliente en las cancelaciones:** hoy la pantalla solo lo avisa. La regla ya se conoce; se programa con el PAC.

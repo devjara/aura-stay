@@ -81,6 +81,7 @@ public static class EnumMaps
     public static readonly ValueConverter<AuraStay.Invoicing.Models.ChargeKind, string> InvoiceChargeKind = For(
         (AuraStay.Invoicing.Models.ChargeKind.Lodging, "lodging"),
         (AuraStay.Invoicing.Models.ChargeKind.Restaurant, "restaurant"),
+        (AuraStay.Invoicing.Models.ChargeKind.Event, "event"),
         (AuraStay.Invoicing.Models.ChargeKind.Other, "other"));
 
     public static readonly ValueConverter<AuraStay.Invoicing.Models.TaxKind, string> InvoiceTaxKind = For(

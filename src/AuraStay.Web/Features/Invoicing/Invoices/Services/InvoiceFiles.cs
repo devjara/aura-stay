@@ -19,7 +19,8 @@ public static class InvoiceFiles
         Kind = KindOf(invoice),
         Currency = invoice.Currency,
         Extras = invoice.Extras,
-        Period = invoice.Period
+        Period = invoice.Period,
+        Related = invoice.Related
     };
 
     public static byte[] Xml(InvoiceView invoice, IInvoiceFileRules rules) => Encoding.UTF8.GetBytes(rules.Text(RequestOf(invoice)));

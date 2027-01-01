@@ -124,7 +124,8 @@ internal static class InvoiceRows
         Payment = row.PaymentForm.Length > 0 ? new PaymentTerms(row.PaymentForm, row.PaymentMethod) : null
     };
 
-    public static InvoiceView View(E.Invoice row)
+    /// <summary>Con <paramref name="replaces"/>, la factura sustituye a otra que tenía un dato mal.</summary>
+    public static InvoiceView View(E.Invoice row, bool replaces = false)
     {
         var sales = row.Type != InvoiceType.Global ? [] : row.Lines.OrderBy(l => l.Position).GroupBy(RefOf)
             .Select(g => (Ref: g.Key, First: g.First(), Lines: g.ToList(), Sum: InvoiceLine.Combine(g.First().Kind, g.First().AccountLabel ?? "", [.. g.Select(Read)]))).ToList();
@@ -143,6 +144,7 @@ internal static class InvoiceRows
             Country = row.Country,
             Issuer = new InvoiceIssuer(row.IssuerTaxId, row.IssuerName, row.IssuerRegime, row.IssuerPostalCode, new InvoiceRates(0m, 0m)),
             Period = row is { Period: { } length, PeriodFrom: { } from } ? new GlobalPeriod(length switch { InvoicePeriod.Day => GlobalPeriodLength.Day, InvoicePeriod.Week => GlobalPeriodLength.Week, _ => GlobalPeriodLength.Month }, from) : null,
+            Related = row.Type == InvoiceType.CreditNote ? new InvoiceRelation(RelationKind.Credit) : replaces ? new InvoiceRelation(RelationKind.Replacement) : null,
             Extras = BillingRows.Read(row.Extras),
             Account = row.Type == InvoiceType.Invoice ? RefOf(row) : null,
             Card = row.PaymentCard,

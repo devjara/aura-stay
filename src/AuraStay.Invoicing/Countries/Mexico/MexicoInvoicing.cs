@@ -22,6 +22,6 @@ public sealed class MexicoInvoicing : ICountryInvoicing
     /// <summary>La global va a quien vive en México y no da sus datos.</summary>
     private sealed class PublicInvoice : IGlobalInvoiceRules
     {
-        public InvoiceCustomer Customer { get; } = new() { Residence = Iso };
+        public InvoiceCustomer Customer { get; } = new() { Residence = Iso, Name = MexicoRecipient.PublicName, IsGeneralPublic = true };
     }
 }
