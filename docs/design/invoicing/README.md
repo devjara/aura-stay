@@ -40,6 +40,24 @@ Aprobada por el usuario el 31 de diciembre de 2026. Datos de ejemplo.
 
 Aprobada por el usuario el 31 de diciembre de 2026: `ExtraPdf.dc.html`, `ExtraXml.dc.html` (estilo consola, con la adenda aparte), `ExtraGrande.dc.html` y `ExtraCelular.dc.html`. El ejemplo de PDF personalizado y su botón los pidió después y no están en la maqueta. En el celular quedaron dos botones, «Datos» y «Vista previa», en vez de tres.
 
+### Impuestos en Facturación
+
+Propuesta del 31 de diciembre de 2026, pendiente de aprobación. El usuario pidió juntar lo de impuestos en un solo lugar y que se respete lo que dicta Hacienda.
+
+- `ImpuestosCiudad.dc.html`: la pestaña, con la tasa del estado ya puesta y su ley.
+- `ImpuestosFrontera.dc.html`: IVA de 8 % con el aviso del SAT, y un estado cuya tasa no está confirmada.
+- `ImpuestosRestaurante.dc.html`: un negocio sin hospedaje; desaparecen el impuesto de hospedaje y las plataformas.
+- `ImpuestosPropiedad.dc.html`: el renglón que queda en Propiedad, sin campos.
+- `ImpuestosCelular.dc.html`: la pestaña en el celular.
+
+Segunda versión, del mismo día, con lo que preguntó el usuario: qué vende el negocio, alimentos incluidos en el precio de la noche, anticipo por porcentaje y reservas de plataformas. Por plataforma bastan dos datos: cómo se cobra, que ya dice quién factura, y quién paga el impuesto de hospedaje.
+
+Tercera versión: el usuario pidió los logos de las plataformas y tarjetas más atractivas, menos burocráticas. Una tarjeta por plataforma. Los logos de Airbnb, Booking y Expedia salen de Simple Icons y son marcas de sus dueños.
+
+Cuarta versión: al usuario le gustaron las tarjetas de plataformas y pidió quitar las ilustraciones del resto, porque los impuestos se toman con seriedad. Quedan iconos de línea, tasas en grande y botones.
+
+Si los alimentos quedan fuera del impuesto de hospedaje depende de la ley de cada estado. El impuesto de las bebidas alcohólicas (IEPS) está sin revisar y no sale en la maqueta. La tasa de la Ciudad de México es un ejemplo sacado de fuentes secundarias. Antes de programar hay que cotejar cada estado con su ley de 2027.
+
 ### Cambios de la solicitud
 
 Cambios que pidió el usuario el mismo día: el enlace (`Cliente`, `ClienteListo` y `ClienteVencido`) usa **la misma vista que el portal**, sin PIN y sin nombre ni correo escritos; y al cliente **ya no se le pregunta para qué usará la factura**. El uso depende del régimen: AuraStay pone G03 si lo admite y S01 si no, y recepción puede cambiarlo.

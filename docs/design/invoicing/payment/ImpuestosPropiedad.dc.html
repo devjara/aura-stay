@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Propiedad: el renglón que queda</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57;font-weight:600}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.16);border-radius:14px;min-width:0;padding:20px;display:flex;flex-direction:column;gap:14px}
+.btn{font:inherit;cursor:pointer;border-radius:10px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;border:1px solid #cbd5e1;background:#fff;color:#334155}.btn:hover{background:#f1f5f9}
+.main{background:#0f766e;border-color:#0f766e;color:#fff}.main:hover{background:#0b5f58}.main:disabled{background:#e2e8f0;border-color:#e2e8f0;color:#64748b;cursor:default}
+.in{font:inherit;font-weight:400;font-size:15px;min-height:44px;box-sizing:border-box;width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;background:#fff;color:#1e293b}
+.fl{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px;min-width:0}
+h1{margin:0;font-size:24px;letter-spacing:-.01em}h2{margin:0;font-size:18px}
+.muted{color:#475569;font-size:14px;line-height:1.5;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tab{font-size:14px;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;display:inline-flex;align-items:center;color:#475569}
+.tab[aria-selected=true]{background:#d9eeeb;color:#0b4741}
+.opt{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 16px;border:1.5px solid;border-radius:12px;cursor:pointer;font-size:15px}
+.opt input{width:18px;height:18px;margin:0;accent-color:#0f766e;grid-row:1}.opt small{grid-column:2/-1;font-size:14px;line-height:1.5;color:#475569}
+.pct{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.law{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.5}
+.law>div{flex:1 1 220px;min-width:0}.law strong{display:block;font-size:15px}
+.check{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;cursor:pointer}.check input{width:20px;height:20px;margin:0;flex:none;accent-color:#0f766e}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.sum{display:flex;justify-content:space-between;gap:16px;font-size:15px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sale{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;font-size:14px;padding:10px 0;border-top:1px solid #e8edf2}
+.badge{font-size:13px;font-weight:600;border-radius:999px;padding:4px 12px;white-space:nowrap}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #48a69b;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 22px 24px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<header><h1>Propiedad</h1><p class="muted">Hospedaje › Propiedad</p></header>
+<section class="card" aria-labelledby="ops"><h2 id="ops">Operación</h2><div class="grid"><label class="fl">Hora de entrada<input class="in" value="3:00 p. m." readonly></label><label class="fl">Hora de salida<input class="in" value="11:00 a. m." readonly></label><label class="fl">Anticipo<input class="in" value="30 %" readonly></label><label class="fl">Descuento por estancia larga<input class="in" value="10 %" readonly></label><label class="fl">Estancia mínima<input class="in" value="7 noches" readonly></label></div>
+<div class="row" style="background: #e9f4f2; border-radius: 12px; padding: 8px 8px 8px 16px"><span style="font-size: 15px"><strong>Impuestos:</strong> IVA 16 % · Impuesto de hospedaje 3.5 %, se suma al precio</span><button type="button" class="btn">Cambiar en Facturación</button></div></section></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":270}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
