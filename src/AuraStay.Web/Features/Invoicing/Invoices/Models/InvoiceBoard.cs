@@ -2,6 +2,7 @@ using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Invoicing.Requests.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
+using AuraStay.Web.Features.Invoicing.Stamping.Models;
 
 namespace AuraStay.Web.Features.Invoicing.Invoices.Models;
 
@@ -61,6 +62,15 @@ public sealed record InvoiceView(Guid Id, InvoiceStatus Status, string AccountNa
     DateTime CreatedAt, DateTime? DiscardedAt, InvoiceDocument Document)
 {
     public InvoiceType Type { get; init; }
+
+    /// <summary>En qué va su timbre. <c>null</c> si no se ha mandado.</summary>
+    public StampView? Stamp { get; init; }
+
+    /// <summary>En qué va, mientras la factura siga vigente.</summary>
+    public StampState? Stamping => Status == InvoiceStatus.Prepared ? Stamp?.State : null;
+
+    /// <summary>Se puede descartar, corregir o mandar a timbrar.</summary>
+    public bool IsOpen => Status == InvoiceStatus.Prepared && Stamp is null or { State: StampState.Rejected };
 
     /// <summary>El país con cuyas reglas se preparó.</summary>
     public string Country { get; init; } = "";

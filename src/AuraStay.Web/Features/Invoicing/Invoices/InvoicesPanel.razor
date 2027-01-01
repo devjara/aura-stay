@@ -1,5 +1,10 @@
 @using AuraStay.Web.Common.Security
+@using AuraStay.Web.Features.Invoicing.Stamping.Models
+@using AuraStay.Web.Features.Invoicing.Stamping.Services
+@implements IDisposable
 @inject InvoiceService Store
+@inject InvoiceCorrections Corrections
+@inject InvoiceStampingService Stamping
 @inject ILogger<InvoicesPanel> Log
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 
@@ -16,16 +21,27 @@ else
     @if (board.Billing.Rules is { } country)
     {
         <div class="alert alert-light border d-flex justify-content-between flex-wrap gap-2 py-2 fs-12 mb-3" role="status">
-            <span><i class="ti ti-flask me-1" aria-hidden="true"></i>@country.Text("UiTestBanner")</span>
+            <span><i class="ti ti-flask me-1" aria-hidden="true"></i>@(HasStamps ? Get("UiStampBanner") : country.Text("UiTestBanner"))</span>
+            @if (_balance is { IsUnlimited: false } balance) { <strong>@Get("UiStampsLeft", balance.Available, balance.Available + balance.Used)</strong> }
             <AuthorizeView Policy="@ModuleAccess.ViewProperties"><a class="alert-link" href="/invoicing/settings">@Get("UiBillingLink")</a></AuthorizeView>
         </div>
     }
 
     <KpiGrid Label="@Get("UiSummary")">
+        @{ var ready = shown.Prepared.Where(IsReady).ToList(); }
         <KpiCard Label="@Get("UiToInvoice")" Icon="ti ti-file-invoice" Tone="@(shown.Accounts.Count > 0 ? KpiTone.Orange : KpiTone.Neutral)" Value="@shown.Accounts.Count.ToString()"
                  Period="@RangeLabel" Caption="@Get("UiToInvoiceCaption")" Details="@Totals(shown.Accounts.Select(a => (a.Currency, a.Total)))" />
-        <KpiCard Label="@Get("UiPrepared")" Icon="ti ti-file-check" Tone="@(shown.Prepared.Any() ? KpiTone.Success : KpiTone.Neutral)" Value="@shown.Prepared.Count().ToString()"
-                 Period="@RangeLabel" Caption="@board.Billing.Rules?.Text("UiPreparedCaption")" Details="@Totals(shown.Prepared.Select(i => (i.Currency, i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total)))" />
+        <KpiCard Label="@Get("UiPrepared")" Icon="ti ti-file-check" Tone="@(ready.Count > 0 ? KpiTone.Info : KpiTone.Neutral)" Value="@ready.Count.ToString()"
+                 Period="@RangeLabel" Caption="@(HasStamps ? Get("UiPreparedToStamp") : board.Billing.Rules?.Text("UiPreparedCaption"))" Details="@Totals(ready.Select(Signed))" />
+        @if (HasStamps)
+        {
+            var stamped = shown.Prepared.Where(i => i.Stamping == StampState.Stamped).ToList();
+            var (rejected, waiting) = (shown.Prepared.Count(i => i.Stamping == StampState.Rejected), shown.Prepared.Count(i => i.Stamping == StampState.Waiting));
+            <KpiCard Label="@Get("UiStampedAll")" Icon="ti ti-circle-check" Tone="@(stamped.Count > 0 ? KpiTone.Success : KpiTone.Neutral)" Value="@stamped.Count.ToString()"
+                     Period="@RangeLabel" Caption="@Get("UiStampedCaption")" Details="@Totals(stamped.Select(Signed))" />
+            <KpiCard Label="@Get("UiAttention")" Icon="ti ti-alert-triangle" Tone="@(rejected + waiting > 0 ? KpiTone.Danger : KpiTone.Neutral)" Value="@((rejected + waiting).ToString())"
+                     Attention="@(rejected + waiting > 0 ? Get("UiReview") : null)" Period="@RangeLabel" Details="@([new KpiDetail(Get("UiStampRejectedAll"), rejected.ToString()), new KpiDetail(Get("UiStampWaiting"), waiting.ToString())])" />
+        }
     </KpiGrid>
 
     @if (!board.Billing.IsReady)
@@ -35,7 +51,7 @@ else
         </div>
     }
 
-    <InvoiceFilterBar Filter="_filter" FilterChanged="Apply" Today="Today" />
+    <InvoiceFilterBar HasStamps="HasStamps" Filter="_filter" FilterChanged="Apply" Today="Today" />
 
     <div class="invoice-desk" data-open="@(IsOpen ? "" : null)">
     <div class="card custom-card">
@@ -81,7 +97,7 @@ else
                                 @if (!IsOpen) { <td>@row.Document</td> }
                                 <td>@if (DataOf(row) is var (css, icon, text, note)) { <span class="badge @css"><i class="@icon me-1" aria-hidden="true"></i>@text</span><span class="d-block text-muted fs-11 mt-1">@note</span> } else { <span class="text-muted">—</span> }</td>
                                 <td class="text-end fw-semibold">@Money.FormatExact(row.Total, row.Currency)</td>
-                                <td><InvoiceStatePill Status="row.Status" Staying="row.Guest?.IsStaying" /><span class="d-block text-muted fs-11 mt-1">@row.Note</span></td>
+                                <td><InvoiceStatePill Status="row.Status" Stamp="row.Invoice?.Stamping" Staying="row.Guest?.IsStaying" /><span class="d-block text-muted fs-11 mt-1">@row.Note</span></td>
                                 <td class="text-end"><RowActions MenuLabel="@($"{Get("UiActions")}: {row.Label}")" Actions="[ActionFor(row)]" /></td>
                             </tr>
                         }
@@ -124,7 +140,7 @@ else
     else if (Selected is { } invoice)
     {
         <InvoiceSidePanel @key="@("one")" Title="@invoice.AccountName" Subtitle="@invoice.AccountLabel" Position="Position" Count="Walk.Count" OnMove="Move" OnClose="Close">
-            <Status><InvoiceStatePill Status="invoice.Status" /></Status>
+            <Status><InvoiceStatePill Status="invoice.Status" Stamp="invoice.Stamping" /></Status>
             <ChildContent>
                 @if (_correcting)
                 {
@@ -135,6 +151,11 @@ else
                 {
                     @foreach (var document in board.Together(invoice))
                     {
+                        if (document.Status == InvoiceStatus.Prepared && (document.Stamp is not null || (_canStamp && board.CanEdit)))
+                        {
+                            <InvoiceStampCard @key="@($"stamp-{document.Id}-{document.Stamping}")" Invoice="document" CanReplace="CanCorrect(document)" Busy="@(_busy || !board.CanEdit || _sending.Contains(document.Id))"
+                                              OnStamp="() => StampAsync(document.Id)" OnFix="value => FixAsync(document, value)" />
+                        }
                         <InvoiceDocumentCard @key="document.Id" Document="document.Document" Country="@document.Country" Currency="@document.Currency" Extras="document.Extras" Plain="true" />
                         <InvoiceFileActions @key="@($"files-{document.Id}")" Invoice="document" PropertyName="@board.Billing.PropertyName" />
                     }
@@ -146,11 +167,11 @@ else
                     {
                         <button type="button" class="btn btn-primary invoice-next" @onclick="() => Open(following.Id)">@Get("UiNextPending", following.Name)<i class="ti ti-arrow-right ms-1" aria-hidden="true"></i></button>
                     }
-                    @if (board.CanEdit && invoice.Status == InvoiceStatus.Prepared)
+                    @if (board.CanEdit && (invoice.IsOpen || invoice.Stamping == StampState.Stamped))
                     {
                         <div class="invoice-actions">
                             @if (CanCorrect(invoice)) { <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => _correcting = true"><i class="ti ti-pencil me-1" aria-hidden="true"></i>@Get("UiCorrect")</button> }
-                            <button type="button" class="btn btn-danger-light" disabled="@_busy" @onclick="() => DiscardAsync(invoice)"><i class="ti ti-trash me-1" aria-hidden="true"></i>@Get("UiDiscard")</button>
+                            @if (invoice.IsOpen) { <button type="button" class="btn btn-danger-light" disabled="@_busy" @onclick="() => DiscardAsync(invoice)"><i class="ti ti-trash me-1" aria-hidden="true"></i>@Get("UiDiscard")</button> }
                         </div>
                     }
                 }
@@ -187,6 +208,16 @@ else
     /// <summary>Recepción prefirió escribir los datos de la cuenta abierta.</summary>
     private bool _writing;
 
+    /// <summary>Hay proveedor y sello para timbrar.</summary>
+    private bool _canStamp;
+
+    private StampBalance? _balance;
+
+    /// <summary>Las que se están mandando desde esta pantalla.</summary>
+    private readonly HashSet<Guid> _sending = [];
+
+    private readonly CancellationTokenSource _closed = new();
+
     private int _page = 1;
     private bool _busy;
 
@@ -209,7 +240,71 @@ else
     private int Position => Walk.ToList().FindIndex(r => r.Id == _selected) + 1;
     private PageSlice<Row> Slice => PageSlice<Row>.Of(_rows, _page, PageSize);
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private bool HasStamps => _canStamp || _board?.Invoices.Any(i => i.Stamp is not null) == true;
+
+    /// <summary>Falta timbrarla, o va en camino.</summary>
+    private static bool IsReady(InvoiceView i) => i.Stamping is null or StampState.Sending;
+
+    private static (string Currency, decimal Total) Signed(InvoiceView i) => (i.Currency, i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (_board?.Billing is { IsReady: true } billing)
+        {
+            try { _canStamp = await Stamping.CanStampAsync(billing.Country, billing.TaxId); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { Log.LogError(ex, "No se pudo saber si se puede timbrar."); }
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) _ = WatchAsync();
+    }
+
+    /// <summary>Mientras haya una en camino, mira si ya contestó el proveedor.</summary>
+    private async Task WatchAsync()
+    {
+        try
+        {
+            await InvokeAsync(ReadBalanceAsync);
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+                await InvokeAsync(RefreshStampsAsync);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { }
+    }
+
+    private async Task ReadBalanceAsync()
+    {
+        try
+        {
+            _balance = await Stamping.BalanceAsync(_closed.Token);
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Log.LogWarning(ex, "No se pudo leer el saldo de timbres."); }
+    }
+
+    private async Task RefreshStampsAsync()
+    {
+        var moving = _board?.Invoices.Where(i => i.Stamping is StampState.Sending or StampState.Waiting).Select(i => i.Id).ToList() ?? [];
+        if (moving.Count == 0) return;
+        try
+        {
+            var now = await Stamping.StatesAsync(moving, _closed.Token);
+            if (_board is not { } board || !board.Invoices.Any(i => now.TryGetValue(i.Id, out var stamp) && stamp != i.Stamp)) return;
+            _board = board with { Invoices = [.. board.Invoices.Select(i => now.TryGetValue(i.Id, out var stamp) ? i with { Stamp = stamp } : i)] };
+            Arrange();
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Log.LogWarning(ex, "No se pudo refrescar en qué van los timbres."); }
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
 
     private async Task LoadAsync()
     {
@@ -226,13 +321,21 @@ else
     {
         if (_board?.Between(_filter.From, _filter.To) is not { } board) return;
         _shown = board;
-        IEnumerable<Row> pending = _filter.Show == InvoiceShow.Prepared ? [] : board.Accounts.Where(a => _filter.Show != InvoiceShow.Requested || a.Request is not null).Select(PendingRow);
+        IEnumerable<Row> pending = _filter.Show is InvoiceShow.Prepared or InvoiceShow.Stamped or InvoiceShow.Attention ? [] : board.Accounts.Where(a => _filter.Show != InvoiceShow.Requested || a.Request is not null).Select(PendingRow);
         IEnumerable<Row> guests = _filter.Show is InvoiceShow.All or InvoiceShow.Requested ? board.Guests.Select(GuestRow) : [];
-        IEnumerable<Row> saved = _filter.Show is InvoiceShow.Pending or InvoiceShow.Requested ? [] : board.Invoices.Where(i => _filter.Show == InvoiceShow.All || i.Status == InvoiceStatus.Prepared).Select(SavedRow);
+        IEnumerable<Row> saved = _filter.Show is InvoiceShow.Pending or InvoiceShow.Requested ? [] : board.Invoices.Where(IsShown).Select(SavedRow);
         var search = _filter.Search?.Trim() ?? "";
         _rows = [.. guests.Concat(pending).Concat(saved).Where(r => search.Length == 0 || $"{r.Name} {r.TaxId} {r.Label}".Contains(search, StringComparison.CurrentCultureIgnoreCase))];
         _page = Slice.Page;
     }
+
+    private bool IsShown(InvoiceView i) => _filter.Show switch
+    {
+        InvoiceShow.All => true,
+        InvoiceShow.Stamped => i.Stamping == StampState.Stamped,
+        InvoiceShow.Attention => i.Stamping is StampState.Rejected or StampState.Waiting,
+        _ => i.Status == InvoiceStatus.Prepared && IsReady(i)
+    };
 
     private Row PendingRow(InvoiceAccount a) => new(a.Id, a.Name, "", null, a.Label, "—", a.Total, a.Currency, null,
         _board!.Billing.Rules is null || CanInvoice(a) ? Get("UiClosedOn", Day(a.ClosedOn.ToDateTime(TimeOnly.MinValue))) : Get("ErrCurrency", a.Currency, _board.Billing.Rules.Currency), a, null);
@@ -259,10 +362,12 @@ else
         i.Type == InvoiceType.CreditNote ? -i.Document.Total : i.Document.Total, i.Currency,
         i.Status,
         i.CancelledAt is { } cancelled ? Get("UiCancelledOn", Reason(i.CancelReason), Day(cancelled))
-            : i.DiscardedAt is { } discarded ? Get("UiDiscardedOn", Day(discarded)) : Get("UiPreparedOn", Day(i.CreatedAt)), null, i);
+            : i.DiscardedAt is { } discarded ? Get("UiDiscardedOn", Day(discarded)) : i.Stamp?.StampedAt is { } stamped ? Get("UiStampedOnDay", Day(stamped)) : Get("UiPreparedOn", Day(i.CreatedAt)), null, i);
 
     private RowAction ActionFor(Row row) => row.Account is { } account
         ? new(Get("UiInvoice"), "ti ti-file-invoice", ActionTone.Positive, () => OpenAsync(row.Id), Disabled: !CanOpen(account), AriaLabel: $"{Get("UiInvoice")}: {row.Label}")
+        : row.Invoice is { Stamping: StampState.Rejected } ? new(Get("UiCorrect"), "ti ti-pencil", ActionTone.Edit, () => OpenAsync(row.Id), AriaLabel: $"{Get("UiCorrect")}: {row.Label}")
+        : _canStamp && _board is { CanEdit: true } && row.Invoice is { IsOpen: true } ? new(Get("UiStamp"), "ti ti-rubber-stamp", ActionTone.Positive, () => OpenAsync(row.Id), AriaLabel: $"{Get("UiStamp")}: {row.Label}")
         : new(Get(row.Guest is null ? "UiView" : "UiViewData"), "ti ti-eye", ActionTone.View, () => OpenAsync(row.Id), AriaLabel: $"{Get("UiView")}: {row.Label}");
 
     /// <summary>El botón vive en otro componente, así que hay que pedir que se repinte.</summary>
@@ -277,6 +382,12 @@ else
     {
         if (i.CancelledAt is { } cancelled) yield return (cancelled, $"{Get("UiCancelled")} · {Reason(i.CancelReason)}");
         else if (i.DiscardedAt is { } discarded) yield return (discarded, Get("UiDiscarded"));
+        if (i.Stamp is { } stamp)
+        {
+            if (stamp.StampedAt is { } at) yield return (at, Get("UiStamped"));
+            else if (stamp.State == StampState.Rejected) yield return (stamp.SentAt, Get("UiStampRejected"));
+            yield return (stamp.SentAt, Get("UiStampRequested"));
+        }
         yield return (i.CreatedAt, Get("UiPreparedOne"));
     }
 
@@ -285,7 +396,7 @@ else
         CancelReason.Replaced => "UiReasonReplaced", CancelReason.Duplicate => "UiReasonDuplicate", CancelReason.NotDone => "UiReasonNotDone", _ => "UiReasonSplit"
     });
 
-    private bool CanCorrect(InvoiceView invoice) => _board is { CanEdit: true, Billing.IsReady: true } && invoice.Status == InvoiceStatus.Prepared && invoice.Type != InvoiceType.CreditNote;
+    private bool CanCorrect(InvoiceView invoice) => _board is { CanEdit: true, Billing.IsReady: true } && (invoice.IsOpen || invoice.Stamping == StampState.Stamped) && invoice.Type != InvoiceType.CreditNote;
 
     private bool CanInvoice(InvoiceAccount account) => account.Currency == _board?.Billing.Rules?.Currency;
 
@@ -356,6 +467,48 @@ else
     {
         await LoadAsync();
         (_selected, _correcting) = (saved?.Id ?? _selected, false);
+    }
+
+    /// <summary>Firma y manda. Si se cierra la pantalla, la sigue el trabajo en segundo plano.</summary>
+    private async Task StampAsync(Guid id)
+    {
+        if (!_sending.Add(id)) return;
+        try
+        {
+            await Stamping.BeginAsync(id);
+            await LoadAsync();
+            StateHasChanged();
+            await Stamping.SendAsync(id);
+            await LoadAsync();
+            await ReadBalanceAsync();
+            if (_board?.Invoices.FirstOrDefault(i => i.Id == id)?.Stamping == StampState.Stamped) Toasts.Success(Get("UiStampedToast"));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
+        finally { _sending.Remove(id); StateHasChanged(); }
+    }
+
+    /// <summary>Rehace la factura rechazada con el dato corregido y la manda.</summary>
+    private async Task FixAsync(InvoiceView invoice, string value)
+    {
+        if (_busy) return;
+        _busy = true;
+        Guid? fixedOne = null;
+        try
+        {
+            var to = invoice.Document.Recipient;
+            var isName = invoice.Stamp?.Field == InvoiceField.Name;
+            var customer = new InvoiceCustomer
+            {
+                Kind = invoice.CustomerKind, Residence = invoice.Country, TaxId = to.TaxId, Name = isName ? value : to.Name, Regime = to.Regime, Use = to.Use,
+                PostalCode = isName ? to.PostalCode : value, Extras = invoice.Extras
+            };
+            fixedOne = (await Corrections.ReplaceAsync(Guid.CreateVersion7(), invoice.Id, customer, invoice.Card)).Id;
+            await LoadAsync();
+            _selected = fixedOne;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
+        finally { _busy = false; StateHasChanged(); }
+        if (fixedOne is { } id) await StampAsync(id);
     }
 
     private async Task DiscardAsync(InvoiceView invoice)

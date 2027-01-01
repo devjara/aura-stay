@@ -604,6 +604,8 @@ Migración `InvoiceParts`: `Invoices.Part` (`int`, 1 por defecto) numera los doc
 
 Migración `InvoiceAddendas`: `core.InvoiceAddendas` guarda las empresas que piden datos extra, una por identificador fiscal y propiedad, con sus datos en JSON (`Fields`). `Invoices.Extras` (JSON) conserva los que llevó cada factura.
 
+Migración `InvoiceStamps`: `core.InvoiceStamps` guarda el envío a timbrar, una fila por factura (`InvoiceId`, `Cascade`). `State`: `sending`, `waiting`, `stamped` o `rejected`. `SendKey` evita timbrar dos veces; `SignedFile` es lo que se manda y `StampedFile`, lo que volvió. `FiscalId` es único. `CK_InvoiceStamps_Stamped`: solo la timbrada lleva archivo, folio y fecha. `NextAttemptAtUtc` vacío significa que ya hay respuesta. No guarda el sello ni su contraseña.
+
 Migración `SalesPlatforms`: `core.PropertyPlatforms` guarda las plataformas que usa el negocio, con clave propiedad y `Source` (el mismo de la reserva): `Collection` (`hotel`, `platform`, `resale`) y `PaysLodgingTax`. El origen de la reserva añade `expedia`.
 
 Migración `TaxSettings`: `PropertyBilling` añade `Sells` (`both`, `lodging`, `restaurant`), `BorderNotice` y `LodgingTaxLaw`; `Properties` añade `MealsPerGuestNight`; `Bookings` añade `MealsAmount`, `0` en las que ya existían.

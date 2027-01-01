@@ -13,7 +13,4 @@ public interface ISealRules
 
     /// <summary>Firma el archivo de una factura. El sello debe ser de quien la emite, y no se guarda.</summary>
     SignedFile Sign(string file, byte[] certificate, byte[] privateKey, string password, DateTime nowUtc);
-
-    /// <summary>Pone en el archivo firmado el timbre que dio el proveedor. Nada si no es de esa factura.</summary>
-    StampedFile? Attach(string signedFile, string stamp);
 }

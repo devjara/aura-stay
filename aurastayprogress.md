@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 1 de enero de 2027 · apartado 232, la firma.
+**Última actualización:** 1 de enero de 2027 · apartado 233, timbrar desde la pantalla.
 **Base integrada:** `develop` hasta el PR #82: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/invoicing-xml-fixes`, apartado 231, en el PR #83 a `develop`, y `feature/invoicing-signing`, apartado 232, que sale de ella y todavía no tiene PR. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 3271 pruebas correctas en local (1 de enero de 2027), con el apartado 232.
-**Dónde empezar:** los apartados 232 y 231, «Para retomar el 1 de enero de 2027» del 230 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Trabajo en curso:** `feature/invoicing-xml-fixes`, apartado 231, en el PR #83 a `develop`, y `feature/invoicing-signing`, apartados 232 y 233, que sale de ella y todavía no tiene PR. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 3288 pruebas correctas en local (1 de enero de 2027), con el apartado 233.
+**Dónde empezar:** los apartados 233, 232 y 231, «Para retomar el 1 de enero de 2027» del 230 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -12390,4 +12390,20 @@ Parte B del plan, en `feature/invoicing-signing`. El detalle, en `docs/technical
 
 **Primera factura timbrada en pruebas**, aceptada al primer intento: hospedaje, restaurante y lavandería, con impuesto de hospedaje. Quedan 9 timbres. Confirma la ruta, el redondeo y el total.
 
-**Sigue:** la tabla de timbres con su migración, la cola de envíos y los estados en Facturas.
+**Sigue:** el apartado 233.
+
+## 233. Timbrar desde la pantalla · Claude · 1 de enero de 2027
+
+En `feature/invoicing-signing`. El detalle, en `docs/technical/modules/invoicing.md`, parte C.
+
+- **Facturas timbra en pruebas:** preparada, timbrando, timbrada, rechazada y en espera, como en la maqueta. Cuatro tarjetas y el saldo de timbres arriba.
+- **Si el servicio no responde**, la factura se reintenta sola y no se timbra dos veces.
+- **Si la rechazan**, dice qué dato es. El nombre y el código postal se corrigen ahí mismo.
+- **El PDF** lleva QR, folio fiscal, sellos y cadena original; el XML es el timbrado.
+- **Migración `InvoiceStamps`**, aplicada a la base de desarrollo `AuraStay`.
+
+**Comprobado en el navegador** con SW de verdad: el consumo `CHK-0002` salió rechazado por el nombre (`CFDI40145`), se corrigió en la pantalla y quedó timbrado. Quedan 8 timbres. 3288 pruebas correctas.
+
+**Sin comprobar:** la vista en el celular, «En espera» en el navegador (solo en pruebas automáticas) y, con SW, la global, la nota de crédito, la sustitución y el cliente de fuera.
+
+**Sigue:** cancelar con SW. Hasta entonces, una timbrada no se cancela ni se sustituye desde AuraStay. Depende del usuario: dónde vive el sello de un hotel real.

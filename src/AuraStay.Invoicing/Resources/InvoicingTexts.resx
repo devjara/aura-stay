@@ -579,4 +579,55 @@
   <data name="UiPdfContinues" xml:space="preserve"><value>Continúa en la hoja {0}</value></data>
   <data name="UiPdfPage" xml:space="preserve"><value>Hoja {0} de {1}</value></data>
   <data name="UiPdfTestNote_MX" xml:space="preserve"><value>No se mandó al SAT. El código QR, el folio fiscal y los sellos salen al timbrar.</value></data>
+  <data name="ErrStamped" xml:space="preserve"><value>La factura ya se mandó a timbrar: no se puede descartar ni cancelar desde aquí.</value></data>
+  <data name="ErrCannotStamp" xml:space="preserve"><value>Falta el proveedor o el sello del negocio para timbrar esta factura.</value></data>
+  <data name="UiStamp" xml:space="preserve"><value>Timbrar</value></data>
+  <data name="UiStampGo" xml:space="preserve"><value>Timbrar factura</value></data>
+  <data name="UiStampReady" xml:space="preserve"><value>Lista para timbrar</value></data>
+  <data name="UiStampReadyText" xml:space="preserve"><value>Revisa los datos: al timbrarla ya no se puede editar.</value></data>
+  <data name="UiStampSending" xml:space="preserve"><value>Timbrando</value></data>
+  <data name="UiStampSigned" xml:space="preserve"><value>Firmada con el sello del negocio</value></data>
+  <data name="UiStampSent" xml:space="preserve"><value>Enviada; esperando la respuesta</value></data>
+  <data name="UiStampMayClose" xml:space="preserve"><value>Puedes cerrarla: sigue sola.</value></data>
+  <data name="UiStampWaiting" xml:space="preserve"><value>En espera</value></data>
+  <data name="UiStampWaitingTitle" xml:space="preserve"><value>El servicio de timbrado no responde</value></data>
+  <data name="UiStampWaitingText" xml:space="preserve"><value>Tu factura está guardada y se vuelve a enviar sola.</value></data>
+  <data name="UiStampNext" xml:space="preserve"><value>Próximo intento: {0}.</value></data>
+  <data name="UiStampNotTwice" xml:space="preserve"><value>No hagas otra: esta no se timbra dos veces.</value></data>
+  <data name="UiStampNow" xml:space="preserve"><value>Intentar ahora</value></data>
+  <data name="UiStampRejected" xml:space="preserve"><value>Rechazada</value></data>
+  <data name="UiStampRejectedAll" xml:space="preserve"><value>Rechazadas</value></data>
+  <data name="UiStampRejectedName" xml:space="preserve"><value>El nombre no coincide con el del SAT</value></data>
+  <data name="UiStampRejectedPostalCode" xml:space="preserve"><value>El código postal no es el que tiene el SAT</value></data>
+  <data name="UiStampRejectedRegime" xml:space="preserve"><value>El régimen fiscal no es el del cliente</value></data>
+  <data name="UiStampRejectedUse" xml:space="preserve"><value>El uso de la factura no va con su régimen</value></data>
+  <data name="UiStampRejectedTaxId" xml:space="preserve"><value>El RFC no está dado de alta en el SAT</value></data>
+  <data name="UiStampRejectedOther" xml:space="preserve"><value>No se pudo timbrar</value></data>
+  <data name="UiStampRejectedText" xml:space="preserve"><value>Pídele al cliente su Constancia de Situación Fiscal y copia el dato tal como viene.</value></data>
+  <data name="UiStampRejectedOtherText" xml:space="preserve"><value>Mira la respuesta completa, corrige lo que haga falta y vuelve a intentarlo.</value></data>
+  <data name="UiStampFix" xml:space="preserve"><value>Guardar y volver a timbrar</value></data>
+  <data name="UiStampAgain" xml:space="preserve"><value>Volver a timbrar</value></data>
+  <data name="UiStampAnswer" xml:space="preserve"><value>Ver la respuesta completa</value></data>
+  <data name="UiStamped" xml:space="preserve"><value>Timbrada</value></data>
+  <data name="UiStampedAll" xml:space="preserve"><value>Timbradas</value></data>
+  <data name="UiStampedCaption" xml:space="preserve"><value>Ya tienen folio fiscal</value></data>
+  <data name="UiStampedOn" xml:space="preserve"><value>Timbrada el</value></data>
+  <data name="UiStampedOnDay" xml:space="preserve"><value>Timbrada el {0}</value></data>
+  <data name="UiStampedToast" xml:space="preserve"><value>Factura timbrada.</value></data>
+  <data name="UiStampRequested" xml:space="preserve"><value>Enviada a timbrar</value></data>
+  <data name="UiStampedLater" xml:space="preserve"><value>Ya está timbrada: cancelarla o sustituirla todavía no se puede desde AuraStay.</value></data>
+  <data name="UiFiscalId" xml:space="preserve"><value>Folio fiscal</value></data>
+  <data name="UiStampQr" xml:space="preserve"><value>Código QR para comprobar la factura en el SAT</value></data>
+  <data name="UiStampCheck" xml:space="preserve"><value>Comprobar la factura en el SAT (se abre en otra pestaña)</value></data>
+  <data name="UiStampBanner" xml:space="preserve"><value>Ambiente de pruebas: estas facturas no tienen validez fiscal.</value></data>
+  <data name="UiStampsLeft" xml:space="preserve"><value>Quedan {0} de {1} timbres</value></data>
+  <data name="UiPreparedToStamp" xml:space="preserve"><value>Falta timbrarlas</value></data>
+  <data name="UiAttention" xml:space="preserve"><value>Necesitan atención</value></data>
+  <data name="UiReview" xml:space="preserve"><value>Revisar</value></data>
+  <data name="UiFileStamped" xml:space="preserve"><value>Timbrada</value></data>
+  <data name="UiPdfIssuerSerial" xml:space="preserve"><value>Certificado del emisor</value></data>
+  <data name="UiPdfStampSerial" xml:space="preserve"><value>Certificado del SAT</value></data>
+  <data name="UiPdfIssuerSeal" xml:space="preserve"><value>Sello digital del CFDI</value></data>
+  <data name="UiPdfStampSeal" xml:space="preserve"><value>Sello digital del SAT</value></data>
+  <data name="UiPdfOriginal" xml:space="preserve"><value>Cadena original del complemento de certificación digital del SAT</value></data>
 </root>

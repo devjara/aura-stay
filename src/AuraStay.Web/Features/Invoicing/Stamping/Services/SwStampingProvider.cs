@@ -19,6 +19,9 @@ public sealed class SwOptions
     public string StampUrl { get; set; } = "https://services.test.sw.com.mx/";
     public string AccountUrl { get; set; } = "https://api.test.sw.com.mx/";
 
+    /// <summary>Solo los servidores de producción timbran de verdad. Cualquier otro es de pruebas.</summary>
+    public bool IsTest => !Uri.TryCreate(StampUrl, UriKind.Absolute, out var url) || !url.Host.Equals("services.sw.com.mx", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Si lo guardado tiene forma de token: tres partes y sin espacios.</summary>
     public bool Enabled => Token.Trim() is var token && !token.Any(char.IsWhiteSpace) && token.Split('.') is { Length: 3 } parts && parts.All(p => p.Length > 0);
 }
@@ -29,6 +32,8 @@ public sealed partial class SwStampingProvider(IHttpClientFactory factory, IOpti
     public const string ClientName = "sw-stamping";
 
     public bool IsEnabled => options.Value.Enabled;
+
+    public bool IsTest => options.Value.IsTest;
 
     public async Task<StampReply> StampAsync(string signedFile, Guid key, CancellationToken ct = default)
     {

@@ -48,6 +48,20 @@ public sealed class InvoiceSheetTests
         Assert.All(sheet.Pages, page => Assert.All(Texts(page), t => Assert.InRange(t.Y, 0, Sheet.Height)));
     }
 
+    /// <summary>Con el timbre más largo, el folio, los sellos y la cadena caben arriba del pie.</summary>
+    [Fact]
+    public void The_stamp_fits_above_the_footer()
+    {
+        var facts = new MexicoInvoicing().Stamp!.Read(SatSchema.RealStamped());
+        var texts = Texts(InvoiceSheet.Draw(Print(3) with { Stamp = facts }).Last);
+        var fiscal = texts.Where(t => t.Y > FiscalTop && t.Size < 9 && t.X < 200).ToList();
+
+        Assert.Contains(texts, t => t.Text.Contains(facts.FiscalId));
+        Assert.Contains(texts, t => t.Text == InvoicingTexts.Get("UiFileTest"));
+        Assert.InRange(fiscal.Where(t => t.X > 100).Max(t => t.Y), FiscalTop + 60, 716);
+        Assert.DoesNotContain(Texts(InvoiceSheet.Draw(Print(40) with { Stamp = facts, IsTest = false }).Pages[0]), t => t.Text == InvoicingTexts.Get("UiFileTest"));
+    }
+
     /// <summary>Cada hoja dice que es de prueba y qué número es.</summary>
     [Fact]
     public void Every_page_is_marked_and_numbered()

@@ -29,10 +29,13 @@ internal sealed class MexicoFile : IInvoiceFileRules
         return new InvoiceDocument("CFDI 4.0", recipient, [MexicoTaxes.Split(charge, issuer.Rates)]) { Payment = new PaymentTerms("04", SatCatalog.OnePayment) };
     }
 
-    public IReadOnlyList<InvoiceFileLine> Write(InvoiceFileRequest request)
+    public IReadOnlyList<InvoiceFileLine> Write(InvoiceFileRequest request) => Lines(WithAddenda(request));
+
+    /// <summary>Un archivo renglón por renglón.</summary>
+    internal static IReadOnlyList<InvoiceFileLine> Lines(XElement root)
     {
         var lines = new List<InvoiceFileLine>();
-        Flatten(WithAddenda(request), 0, false, lines);
+        Flatten(root, 0, false, lines);
         return lines;
     }
 
@@ -57,10 +60,11 @@ internal sealed class MexicoFile : IInvoiceFileRules
     }
 
     /// <summary>Lo que recibe el cliente: el comprobante y, fuera de lo que se firma, lo que pide su empresa.</summary>
-    private static XElement WithAddenda(InvoiceFileRequest request)
+    private static XElement WithAddenda(InvoiceFileRequest request) => AddAddenda(Voucher(request), request.Extras);
+
+    internal static XElement AddAddenda(XElement root, IReadOnlyList<InvoiceExtra> extras)
     {
-        var root = Voucher(request);
-        if (request.Extras is { Count: > 0 } extras)
+        if (extras.Count > 0)
             root.Add(new XElement(Cfdi + "Addenda", extras.Select(x => new XElement("Dato", Value("nombre", x.Label), Value("valor", x.Value ?? InvoicingTexts.Get("UiAddendaAskedFile"), x.Value is null)))));
         return root;
     }
@@ -130,9 +134,10 @@ internal sealed class MexicoFile : IInvoiceFileRules
 
     private static void Flatten(XElement element, int depth, bool extra, List<InvoiceFileLine> lines)
     {
-        var tag = element.Name.Namespace == Cfdi ? $"cfdi:{element.Name.LocalName}" : element.Name.Namespace == Local ? $"implocal:{element.Name.LocalName}" : element.Name.LocalName;
+        var tag = element.Name.Namespace == Cfdi ? $"cfdi:{element.Name.LocalName}" : element.Name.Namespace == Local ? $"implocal:{element.Name.LocalName}"
+            : element.Name.Namespace == MexicoStamp.Stamp ? $"tfd:{element.Name.LocalName}" : element.Name.LocalName;
         var isExtra = extra || element.Name == Cfdi + "Addenda";
-        var values = element.Attributes().Select(a => new InvoiceFileValue(a.Name.LocalName, a.ToString()[(a.Name.LocalName.Length + 1)..]) { IsAsked = a.Annotation<Asked>() is not null }).ToList();
+        var values = element.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.Namespace != Schema).Select(a => new InvoiceFileValue(a.Name.LocalName, a.ToString()[(a.Name.LocalName.Length + 1)..]) { IsAsked = a.Annotation<Asked>() is not null }).ToList();
         lines.Add(new InvoiceFileLine(depth, $"<{tag}", values, element.HasElements ? ">" : "/>") { IsExtra = isExtra });
         if (!element.HasElements)
             return;

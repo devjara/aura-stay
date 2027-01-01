@@ -9,6 +9,7 @@ using AuraStay.Web.Features.Invoicing.Invoices.Models;
 using AuraStay.Web.Features.Invoicing.Requests.Services;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Services;
+using AuraStay.Web.Features.Invoicing.Stamping.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using static AuraStay.Web.Features.Invoicing.Invoices.Services.InvoiceRows;
@@ -18,7 +19,7 @@ using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 
 /// <summary>
-/// Las facturas del negocio. No habla con ningún proveedor: todo queda en AuraStay.
+/// Las facturas del negocio. No habla con ningún proveedor: de eso se encarga <see cref="InvoiceStampingService"/>.
 /// </summary>
 public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries)
 {
@@ -34,8 +35,9 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
             .Where(i => i.CreatedAtUtc >= Since).OrderByDescending(i => i.CreatedAtUtc).ToListAsync(ct);
         var originals = rows.Where(r => r.Type == InvoiceType.Invoice && r.OriginalInvoiceId is not null).Select(r => r.OriginalInvoiceId!.Value).ToList();
         var replaced = await db.Invoices.Where(i => originals.Contains(i.Id) && i.CancelReason == CancelReason.Replaced).Select(i => i.Id).ToListAsync(ct);
+        var stamps = await StampRows.ViewsAsync(db, countries, s => s.Invoice!.CreatedAtUtc >= Since, ct);
 
-        return new InvoiceBoard(billing, accounts, [.. rows.Select(r => InvoiceRows.View(r, r.OriginalInvoiceId is { } id && replaced.Contains(id)))], await access.AllowsAsync(ModuleAccess.Payments))
+        return new InvoiceBoard(billing, accounts, [.. rows.Select(r => InvoiceRows.View(r, r.OriginalInvoiceId is { } id && replaced.Contains(id)) with { Stamp = stamps.GetValueOrDefault(r.Id) })], await access.AllowsAsync(ModuleAccess.Payments))
         {
             Guests = guests,
             Addendas = await InvoiceAddendas.ListAsync(db, ct)
@@ -125,6 +127,7 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         var invoice = await FindAsync(db, id, ct) ?? throw Refused("ErrMissing");
         var ids = (await InvoiceRows.TogetherAsync(db, invoice, ct)).Select(i => i.Id).ToList();
         await InvoiceCorrections.CheckCreditsAsync(db, ids, ct);
+        await StampRows.CheckUntouchedAsync(db, ids, ct);
         await db.Invoices.Where(i => ids.Contains(i.Id) && i.Status == InvoiceStatus.Prepared)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(i => i.Status, InvoiceStatus.Discarded)

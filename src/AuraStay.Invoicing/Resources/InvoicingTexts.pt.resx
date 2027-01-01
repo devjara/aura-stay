@@ -579,4 +579,55 @@
   <data name="UiPdfContinues" xml:space="preserve"><value>Continua na folha {0}</value></data>
   <data name="UiPdfPage" xml:space="preserve"><value>Folha {0} de {1}</value></data>
   <data name="UiPdfTestNote_MX" xml:space="preserve"><value>Não foi enviada ao SAT. O código QR, o folio fiscal e os selos saem ao timbrar.</value></data>
+  <data name="ErrStamped" xml:space="preserve"><value>A nota já foi enviada para autenticação: não pode ser descartada nem cancelada por aqui.</value></data>
+  <data name="ErrCannotStamp" xml:space="preserve"><value>Falta o provedor ou o certificado do negócio para autenticar esta nota.</value></data>
+  <data name="UiStamp" xml:space="preserve"><value>Autenticar</value></data>
+  <data name="UiStampGo" xml:space="preserve"><value>Autenticar nota</value></data>
+  <data name="UiStampReady" xml:space="preserve"><value>Pronta para autenticar</value></data>
+  <data name="UiStampReadyText" xml:space="preserve"><value>Confira os dados: depois de autenticada, não pode mais ser editada.</value></data>
+  <data name="UiStampSending" xml:space="preserve"><value>Autenticando</value></data>
+  <data name="UiStampSigned" xml:space="preserve"><value>Assinada com o certificado do negócio</value></data>
+  <data name="UiStampSent" xml:space="preserve"><value>Enviada; aguardando a resposta</value></data>
+  <data name="UiStampMayClose" xml:space="preserve"><value>Pode fechá-la: continua sozinha.</value></data>
+  <data name="UiStampWaiting" xml:space="preserve"><value>Em espera</value></data>
+  <data name="UiStampWaitingTitle" xml:space="preserve"><value>O serviço de autenticação não responde</value></data>
+  <data name="UiStampWaitingText" xml:space="preserve"><value>Sua nota está salva e será reenviada sozinha.</value></data>
+  <data name="UiStampNext" xml:space="preserve"><value>Próxima tentativa: {0}.</value></data>
+  <data name="UiStampNotTwice" xml:space="preserve"><value>Não faça outra: esta não é autenticada duas vezes.</value></data>
+  <data name="UiStampNow" xml:space="preserve"><value>Tentar agora</value></data>
+  <data name="UiStampRejected" xml:space="preserve"><value>Rejeitada</value></data>
+  <data name="UiStampRejectedAll" xml:space="preserve"><value>Rejeitadas</value></data>
+  <data name="UiStampRejectedName" xml:space="preserve"><value>O nome não coincide com o do SAT</value></data>
+  <data name="UiStampRejectedPostalCode" xml:space="preserve"><value>O código postal não é o que o SAT tem</value></data>
+  <data name="UiStampRejectedRegime" xml:space="preserve"><value>O regime fiscal não é o do cliente</value></data>
+  <data name="UiStampRejectedUse" xml:space="preserve"><value>O uso da nota não combina com o regime</value></data>
+  <data name="UiStampRejectedTaxId" xml:space="preserve"><value>O RFC não está registrado no SAT</value></data>
+  <data name="UiStampRejectedOther" xml:space="preserve"><value>Não foi possível autenticar</value></data>
+  <data name="UiStampRejectedText" xml:space="preserve"><value>Peça ao cliente a Constancia de Situación Fiscal e copie o dado exatamente como aparece.</value></data>
+  <data name="UiStampRejectedOtherText" xml:space="preserve"><value>Veja a resposta completa, corrija o necessário e tente de novo.</value></data>
+  <data name="UiStampFix" xml:space="preserve"><value>Salvar e autenticar de novo</value></data>
+  <data name="UiStampAgain" xml:space="preserve"><value>Autenticar de novo</value></data>
+  <data name="UiStampAnswer" xml:space="preserve"><value>Ver a resposta completa</value></data>
+  <data name="UiStamped" xml:space="preserve"><value>Autenticada</value></data>
+  <data name="UiStampedAll" xml:space="preserve"><value>Autenticadas</value></data>
+  <data name="UiStampedCaption" xml:space="preserve"><value>Já têm folio fiscal</value></data>
+  <data name="UiStampedOn" xml:space="preserve"><value>Autenticada em</value></data>
+  <data name="UiStampedOnDay" xml:space="preserve"><value>Autenticada em {0}</value></data>
+  <data name="UiStampedToast" xml:space="preserve"><value>Nota autenticada.</value></data>
+  <data name="UiStampRequested" xml:space="preserve"><value>Enviada para autenticação</value></data>
+  <data name="UiStampedLater" xml:space="preserve"><value>Já está autenticada: ainda não é possível cancelá-la ou substituí-la pelo AuraStay.</value></data>
+  <data name="UiFiscalId" xml:space="preserve"><value>Folio fiscal</value></data>
+  <data name="UiStampQr" xml:space="preserve"><value>Código QR para conferir a nota no SAT</value></data>
+  <data name="UiStampCheck" xml:space="preserve"><value>Conferir a nota no SAT (abre em outra aba)</value></data>
+  <data name="UiStampBanner" xml:space="preserve"><value>Ambiente de testes: estas notas não têm validade fiscal.</value></data>
+  <data name="UiStampsLeft" xml:space="preserve"><value>Restam {0} de {1} selos</value></data>
+  <data name="UiPreparedToStamp" xml:space="preserve"><value>Falta autenticá-las</value></data>
+  <data name="UiAttention" xml:space="preserve"><value>Precisam de atenção</value></data>
+  <data name="UiReview" xml:space="preserve"><value>Revisar</value></data>
+  <data name="UiFileStamped" xml:space="preserve"><value>Autenticada</value></data>
+  <data name="UiPdfIssuerSerial" xml:space="preserve"><value>Certificado do emissor</value></data>
+  <data name="UiPdfStampSerial" xml:space="preserve"><value>Certificado do SAT</value></data>
+  <data name="UiPdfIssuerSeal" xml:space="preserve"><value>Selo digital do CFDI</value></data>
+  <data name="UiPdfStampSeal" xml:space="preserve"><value>Selo digital do SAT</value></data>
+  <data name="UiPdfOriginal" xml:space="preserve"><value>Cadeia original do complemento de certificação digital do SAT</value></data>
 </root>

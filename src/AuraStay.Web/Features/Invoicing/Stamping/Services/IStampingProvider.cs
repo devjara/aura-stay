@@ -7,6 +7,9 @@ public interface IStampingProvider
 {
     bool IsEnabled { get; }
 
+    /// <summary>Lo que timbra no tiene validez fiscal.</summary>
+    bool IsTest { get; }
+
     /// <summary>Manda a timbrar. Repetir con la misma <paramref name="key"/> devuelve el timbre que ya existía.</summary>
     Task<StampReply> StampAsync(string signedFile, Guid key, CancellationToken ct = default);
 

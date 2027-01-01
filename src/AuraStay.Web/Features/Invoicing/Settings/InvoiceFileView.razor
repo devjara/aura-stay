@@ -1,5 +1,5 @@
 <div class="file" role="region" aria-label="@Get("UiFormatXml")" tabindex="0">
-    <div class="file__bar"><span>factura.xml</span><span>@Get("UiFileUnsigned")</span></div>
+    <div class="file__bar"><span>factura.xml</span><span>@Get(IsStamped ? "UiFileStamped" : "UiFileUnsigned")</span></div>
     <p class="file__mark">@Get($"UiFileFiscal_{Country}")</p>
     <ol>
         @for (var i = 0; i < Lines.Count; i++)
@@ -20,6 +20,9 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<InvoiceFileLine> Lines { get; set; } = [];
     [Parameter, EditorRequired] public string Country { get; set; } = "";
+
+    /// <summary>Es el archivo ya timbrado.</summary>
+    [Parameter] public bool IsStamped { get; set; }
 
     /// <summary>La empresa que pide los datos.</summary>
     [Parameter, EditorRequired] public string Company { get; set; } = "";

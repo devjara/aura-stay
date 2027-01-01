@@ -10,6 +10,11 @@
                     <option value="@InvoiceShow.Requested">@Get("UiRequested")</option>
                     <option value="@InvoiceShow.Pending">@Get("UiToInvoice")</option>
                     <option value="@InvoiceShow.Prepared">@Get("UiPrepared")</option>
+                    @if (HasStamps)
+                    {
+                        <option value="@InvoiceShow.Stamped">@Get("UiStampedAll")</option>
+                        <option value="@InvoiceShow.Attention">@Get("UiAttention")</option>
+                    }
                 </select>
             </div>
             <div class="col-xl-2 col-lg-3 col-md-6 invoice-filter-day">
@@ -35,6 +40,9 @@
     [Parameter, EditorRequired] public InvoiceFilter Filter { get; set; } = default!;
     [Parameter] public EventCallback<InvoiceFilter> FilterChanged { get; set; }
     [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    /// <summary>El negocio timbra, o ya tiene facturas mandadas.</summary>
+    [Parameter] public bool HasStamps { get; set; }
 
     private Task EmitAsync(InvoiceFilter next) => FilterChanged.InvokeAsync(next);
 

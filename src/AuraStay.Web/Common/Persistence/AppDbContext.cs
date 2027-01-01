@@ -67,6 +67,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<InvoiceCustomerData> InvoiceCustomerData => Set<InvoiceCustomerData>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLineRow> InvoiceLines => Set<InvoiceLineRow>();
+    public DbSet<InvoiceStamp> InvoiceStamps => Set<InvoiceStamp>();
 
     public DbSet<CmsPage> CmsPages => Set<CmsPage>();
     public DbSet<CmsBlock> CmsBlocks => Set<CmsBlock>();
@@ -206,6 +207,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<InvoiceAddenda>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<InvoiceCustomerData>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Invoice>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<InvoiceStamp>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<InvoiceLineRow>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.Invoice!.PropertyId == _tenant.PropertyId);
 
         b.Entity<LuggageTag>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

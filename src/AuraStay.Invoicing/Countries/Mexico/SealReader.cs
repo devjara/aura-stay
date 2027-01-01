@@ -49,8 +49,6 @@ internal sealed class SealReader : ISealRules
         return new SignedFile($"{MexicoFile.Declaration}\n{voucher}", original, null);
     }
 
-    public StampedFile? Attach(string signedFile, string stamp) => MexicoStamp.Attach(signedFile, stamp);
-
     /// <summary>Abre la llave y comprueba que el sello sirva. Devuelve el problema, o nada.</summary>
     private static string? Open(X509Certificate2? seal, RSA key, byte[] privateKey, string password, string taxId, DateTime nowUtc)
     {

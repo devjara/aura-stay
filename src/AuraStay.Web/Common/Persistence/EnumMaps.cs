@@ -35,6 +35,12 @@ public static class EnumMaps
         (Domain.InvoiceStatus.Discarded, "discarded"),
         (Domain.InvoiceStatus.Cancelled, "cancelled"));
 
+    public static readonly ValueConverter<StampState, string> StampState = For(
+        (Domain.StampState.Sending, "sending"),
+        (Domain.StampState.Waiting, "waiting"),
+        (Domain.StampState.Stamped, "stamped"),
+        (Domain.StampState.Rejected, "rejected"));
+
     public static readonly ValueConverter<InvoiceType, string> InvoiceType = For(
         (Domain.InvoiceType.Invoice, "invoice"),
         (Domain.InvoiceType.Global, "global"),

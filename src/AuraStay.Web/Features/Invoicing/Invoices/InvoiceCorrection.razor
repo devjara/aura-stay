@@ -54,7 +54,7 @@ else
             @if (_choice != Choice.Refund) { <p class="alert alert-light border py-2 fs-12 mb-0">@Rules.Text("UiMayWait")</p> }
             <div class="correction-code"><span>@Rules.Text("UiCorrectSat")</span><strong>@Code</strong></div>
             @if (_error is not null) { <div class="alert alert-danger mb-0" role="alert">@_error</div> }
-            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="GoAsync">@(_busy ? Get("UiWorking") : Go)</button>
+            <button type="button" class="btn btn-primary" disabled="@(_busy || !Options.Any(o => o.Choice == _choice && o.Enabled))" @onclick="GoAsync">@(_busy ? Get("UiWorking") : Go)</button>
         </section>
     </div>
 }
@@ -79,16 +79,19 @@ else
     private bool _busy;
 
     private ICountryInvoicing Rules => Billing.Rules!;
+    /// <summary>Por qué no se puede cancelar: ya está timbrada.</summary>
+    private string? Later => Invoice.Stamping == StampState.Stamped ? Get("UiStampedLater") : null;
+
     private bool IsGlobal => Invoice.Type == InvoiceType.Global;
 
     private IEnumerable<(Choice Choice, string Label, string Note, bool Enabled)> Options
     {
         get
         {
-            if (IsGlobal) yield return (Choice.Split, Get("UiSplit"), Get("UiSplitNote"), true);
-            else yield return (Choice.Replace, Get("UiWrongData"), Rules.Text("UiWrongDataNote"), true);
-            yield return (Choice.Duplicate, Get("UiDuplicate"), Get("UiDuplicateNote"), true);
-            yield return (Choice.NotDone, Get("UiNotDone"), Get("UiNotDoneNote"), true);
+            if (IsGlobal) yield return (Choice.Split, Get("UiSplit"), Later ?? Get("UiSplitNote"), Later is null);
+            else yield return (Choice.Replace, Get("UiWrongData"), Later ?? Rules.Text("UiWrongDataNote"), Later is null);
+            yield return (Choice.Duplicate, Get("UiDuplicate"), Later ?? Get("UiDuplicateNote"), Later is null);
+            yield return (Choice.NotDone, Get("UiNotDone"), Later ?? Get("UiNotDoneNote"), Later is null);
             yield return (Choice.Refund, Get("UiRefunded"), Get(_refunds is { Count: 0 } ? "UiRefundedNone" : "UiRefundedNote"), _refunds is { Count: > 0 });
         }
     }
@@ -118,7 +121,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _choice = IsGlobal ? Choice.Split : Choice.Replace;
+        _choice = Later is not null ? Choice.Refund : IsGlobal ? Choice.Split : Choice.Replace;
         try
         {
             _refunds = await Store.RefundsAsync(Invoice.Id);

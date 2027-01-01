@@ -6,6 +6,7 @@ using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Invoicing.Invoices.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Services;
+using AuraStay.Web.Features.Invoicing.Stamping.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using static AuraStay.Web.Features.Invoicing.Settings.Services.BillingRows;
@@ -168,6 +169,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
             throw Refused("ErrNotLive");
 
         await CheckCreditsAsync(db, [invoice.Id], ct);
+        await StampRows.CheckUntouchedAsync(db, [invoice.Id], ct);
         await db.Invoices.Where(i => i.Id == invoice.Id).ExecuteUpdateAsync(set => set
             .SetProperty(i => i.Status, InvoiceStatus.Cancelled)
             .SetProperty(i => i.CancelReason, reason)

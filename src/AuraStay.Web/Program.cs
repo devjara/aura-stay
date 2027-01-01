@@ -226,6 +226,11 @@ builder.Services.AddHttpClient(AuraStay.Web.Features.Invoicing.Stamping.Services
     })
     .RemoveAllLoggers();
 builder.Services.AddSingleton<AuraStay.Web.Features.Invoicing.Stamping.Services.IStampingProvider, AuraStay.Web.Features.Invoicing.Stamping.Services.SwStampingProvider>();
+builder.Services.Configure<AuraStay.Web.Features.Invoicing.Stamping.Services.TestSealOptions>(builder.Configuration.GetSection(AuraStay.Web.Features.Invoicing.Stamping.Services.TestSealOptions.Section));
+builder.Services.AddSingleton<AuraStay.Web.Features.Invoicing.Stamping.Services.ISealSource, AuraStay.Web.Features.Invoicing.Stamping.Services.TestSealFolder>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Stamping.Services.StampSender>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Stamping.Services.InvoiceStampingService>();
+builder.Services.AddHostedService<AuraStay.Web.Features.Invoicing.Stamping.Services.StampWorker>();
 builder.Services.AddScoped<TwoPinVerifier>();
 
 builder.Services.AddScoped<CashShiftStore>();

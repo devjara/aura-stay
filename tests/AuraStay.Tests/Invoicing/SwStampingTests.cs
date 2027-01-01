@@ -94,7 +94,7 @@ public sealed class SwStampingTests
     public void The_stamp_goes_inside_its_own_invoice(int lodgingTax)
     {
         var (signed, seal) = Signed(lodgingTax);
-        var stamped = new MexicoInvoicing().Seal!.Attach(signed, Stamp(seal))!;
+        var stamped = new MexicoInvoicing().Stamp!.Attach(signed, Stamp(seal))!;
         var file = XDocument.Parse(stamped.Text).Root!;
         XNamespace cfdi = "http://www.sat.gob.mx/cfd/4";
 
@@ -112,18 +112,54 @@ public sealed class SwStampingTests
         var file = XElement.Parse(SatSchema.RealStamped());
         var stamp = file.Descendants(tfd + "TimbreFiscalDigital").Single();
         stamp.Remove();
-        var stamped = new MexicoInvoicing().Seal!.Attach(file.ToString(), stamp.ToString())!;
+        var stamped = new MexicoInvoicing().Stamp!.Attach(file.ToString(), stamp.ToString())!;
 
         Assert.Equal(("0FEAD468-FF52-49A0-A389-E457C793F462", new DateTime(2027, 1, 1, 13, 17, 52)), (stamped.FiscalId, stamped.StampedAt));
         Assert.Empty(SatSchema.ProblemsOf(SatSchema.RealStamped()));
         Assert.Empty(SatSchema.ProblemsOf(stamped.Text));
     }
 
+    /// <summary>Lo impreso sale del archivo timbrado, y el enlace del QR lleva lo que pide el SAT.</summary>
+    [Fact]
+    public void The_printed_data_and_the_delivered_file_come_from_the_stamped_one()
+    {
+        var rules = new MexicoInvoicing().Stamp!;
+        var facts = rules.Read(SatSchema.RealStamped());
+        var tail = Uri.EscapeDataString(facts.IssuerSeal[^8..]);
+
+        Assert.Equal($"https://verificacfdi.facturaelectronica.sat.gob.mx/default.aspx?id=0FEAD468-FF52-49A0-A389-E457C793F462&re=EKU9003173C9&rr=URE180429TM6&tt=5073.33&fe={tail}", facts.CheckUrl);
+        Assert.StartsWith("||1.1|0fead468-ff52-49a0-a389-e457c793f462|2027-01-01T13:17:52|SPR190613I52|", facts.Original, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("|30001000000500003456||", facts.Original);
+        Assert.Equal((new DateTime(2027, 1, 1, 13, 14, 44), "30001000000500003416"), (facts.IssuedAt, facts.IssuerSerial));
+
+        InvoiceExtra[] extras = [new("Orden", "OC-77")];
+        var delivered = XElement.Parse(rules.Text(SatSchema.RealStamped(), extras));
+        Assert.Equal("Addenda", delivered.Elements().Last().Name.LocalName);
+        Assert.Equal(facts, rules.Read(delivered.ToString()));
+        Assert.Contains(rules.Write(SatSchema.RealStamped(), extras), l => l.Open == "<tfd:TimbreFiscalDigital");
+    }
+
+    [Theory]
+    [InlineData("El campo DomicilioFiscalReceptor del receptor, debe pertenecer al nombre", InvoiceField.PostalCode)]
+    [InlineData("El campo Nombre del receptor, debe pertenecer al RFC", InvoiceField.Name)]
+    [InlineData("La clave del campo RegimenFiscalReceptor", InvoiceField.Regime)]
+    [InlineData("El Rfc del receptor no existe", InvoiceField.TaxId)]
+    [InlineData("El campo Nombre del emisor", null)]
+    [InlineData("", null)]
+    public void A_rejection_points_at_the_customer_data_it_names(string reason, InvoiceField? field) => Assert.Equal(field, new MexicoInvoicing().Stamp!.FieldOf(reason));
+
+    /// <summary>Solo el servidor de producción timbra de verdad.</summary>
+    [Theory]
+    [InlineData("https://services.test.sw.com.mx/", true)]
+    [InlineData("https://services.sw.com.mx", false)]
+    [InlineData("", true)]
+    public void Anything_but_the_production_server_is_a_test(string url, bool isTest) => Assert.Equal(isTest, new SwOptions { StampUrl = url }.IsTest);
+
     [Fact]
     public void A_stamp_from_another_invoice_or_unreadable_is_refused()
     {
         var (signed, seal) = Signed(3);
-        var rules = new MexicoInvoicing().Seal!;
+        var rules = new MexicoInvoicing().Stamp!;
 
         Assert.Null(rules.Attach(signed, Stamp("otro")));
         Assert.Null(rules.Attach(signed, Stamp(seal).Replace("5fb2822e", "x")));

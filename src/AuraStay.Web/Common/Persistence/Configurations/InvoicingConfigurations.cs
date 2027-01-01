@@ -112,6 +112,32 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
     }
 }
 
+public sealed class InvoiceStampConfiguration : IEntityTypeConfiguration<InvoiceStamp>
+{
+    public void Configure(EntityTypeBuilder<InvoiceStamp> b)
+    {
+        b.ToTable("InvoiceStamps", "core", t => t.HasCheckConstraint("CK_InvoiceStamps_Stamped",
+            "([State] = 'stamped' AND [StampedFile] IS NOT NULL AND [FiscalId] IS NOT NULL AND [StampedAt] IS NOT NULL) OR ([State] <> 'stamped' AND [StampedFile] IS NULL AND [FiscalId] IS NULL AND [StampedAt] IS NULL)"));
+        b.HasKey(x => x.InvoiceId);
+        b.Property(x => x.InvoiceId).ValueGeneratedNever();
+        b.Property(x => x.State).HasConversion(EnumMaps.StampState).HasMaxLength(10).IsRequired();
+        b.Property(x => x.SignedFile).IsRequired();
+        b.Property(x => x.IssuedAt).HasColumnType("datetime2(0)");
+        b.Property(x => x.StampedAt).HasColumnType("datetime2(0)");
+        b.Property(x => x.RequestedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.NextAttemptAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.FiscalId).HasMaxLength(64);
+        b.Property(x => x.Reason).HasMaxLength(1000);
+        b.Property(x => x.Detail).HasMaxLength(2000);
+        b.HasIndex(x => x.FiscalId).IsUnique().HasFilter("[FiscalId] IS NOT NULL");
+        b.HasIndex(x => x.NextAttemptAtUtc).HasFilter("[NextAttemptAtUtc] IS NOT NULL");
+        b.HasIndex(x => x.PropertyId);
+        b.HasOne(x => x.Invoice).WithOne().HasForeignKey<InvoiceStamp>(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class InvoiceAddendaConfiguration : IEntityTypeConfiguration<InvoiceAddenda>
 {
     public void Configure(EntityTypeBuilder<InvoiceAddenda> b)
