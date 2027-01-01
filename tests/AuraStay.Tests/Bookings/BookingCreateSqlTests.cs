@@ -261,8 +261,8 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         Assert.Equal(SeedIds.Management, entry.ChangedByUserId);
     }
 
-    /// <summary>Lejos de la semilla, que se calcula relativa a hoy.</summary>
-    private static DateOnly FarAway(int offset) => DateOnly.FromDateTime(DateTime.Today).AddDays(600 + offset);
+    /// <summary>Lejos de la semilla, cuyas reglas llegan hasta el final del año que viene.</summary>
+    private static DateOnly FarAway(int offset) => DateOnly.FromDateTime(DateTime.Today).AddDays(750 + offset);
 
     /// <summary>
     /// Al cambiar las letras, la vista previa anuncia el código que sale de verdad, aunque el servicio ya hubiera
