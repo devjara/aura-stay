@@ -339,7 +339,7 @@ Pedido el 31 de diciembre de 2026. Cada documento preparado se ve en grande y se
 - **Siempre dicen que son de prueba:** una marca en cada hoja del PDF, un comentario en el XML y el nombre del archivo, que no lleva datos del cliente.
 - **Factura global:** `InformacionGlobal`, clave `01010101`, unidad `ACT`, «Venta» y la cuenta en `NoIdentificacion`.
 - **Nota de crédito:** tipo `E` y clave `84111506`. **Falta `CfdiRelacionados`**, igual que al sustituir: pide el folio fiscal de la otra, que no existe hasta timbrar.
-- **Por cotejar antes de timbrar:** esas claves con la guía vigente. Y una factura suelta a `PUBLICO EN GENERAL` también pediría `InformacionGlobal`; hoy no lo lleva.
+- **Por cotejar antes de timbrar:** esas claves con la guía vigente. Una factura suelta a `PUBLICO EN GENERAL` exige `InformacionGlobal` y hoy no lo lleva: ver «Plan para timbrar en pruebas».
 
 ### PDF personalizado: `InvoicePdfRequests`
 
@@ -441,6 +441,42 @@ Lo pidió el usuario el 31 de diciembre de 2026. **Hecho:** slice `Features/Invo
 
 **Sin confirmar:** precios y contrato de los PAC, el manifiesto y la tasa fronteriza del 8 %.
 
+### Plan para timbrar en pruebas
+
+Escrito el 31 de diciembre de 2026, tras comparar nuestro XML con el Anexo 20 y el Anexo 29 de 2026. **Nada de esto está programado.**
+
+**A. Corregir el XML.** Lo que el SAT rechazaría:
+
+| Problema | Dónde | Arreglo | Regla |
+| --- | --- | --- | --- |
+| `XAXX010101000` con nombre `PUBLICO EN GENERAL` exige `InformacionGlobal`, también en una factura suelta | `MexicoRecipient`, `MexicoFile` | Llevar el nodo o usar el nombre del huésped. Por decidir | Anexo 29, VI.1, punto 5 |
+| `ResidenciaFiscal` lleva ISO-2 (`US`) y el catálogo usa ISO-3 (`USA`) | `MexicoRecipient.Abroad`, `MexicoFile` | Pasarlo a ISO-3 al escribir el XML | Anexo 20, `ResidenciaFiscal` |
+| Nombre, código postal y RFC del receptor deben coincidir con los del SAT | Datos de prueba | El receptor de prueba es `URE180429TM6`, `UNIVERSIDAD ROBOTICA ESPAÑOLA`, CP 86991; `UNIVERSIDAD EJEMPLO` no pasa | Anexo 20, nodo Receptor |
+| Falta `CfdiRelacionados` en notas de crédito (01) y sustituciones (04) | `MexicoFile` | Guardar el folio fiscal y ligarlo | Anexo 20 |
+| La adenda está dentro del XML que se mandaría | `MexicoFile.Voucher` | Agregarla después de timbrar; fuera de lo que se firma | Por confirmar con el proveedor |
+| Extras y servicios usan la clave genérica `01010101` | `MexicoPrint.CodesOf` | Una clave por tipo de cargo, cotejada con el catálogo | Catálogo del SAT |
+
+Sin comprobar: la tolerancia de redondeo de los impuestos y si cuadra el total con `implocal`. Lo dirá el ambiente de pruebas. En otra moneda se exige `TipoCambio`, pero hoy no se puede: `CheckCurrency` rechaza lo que no sea pesos.
+
+**B. Firmar.** Poner `NoCertificado`, `Certificado` y `Sello`, armar la cadena original con la hoja oficial del SAT (`cadenaoriginal_4_0.xslt`) y validar contra `cfdv40.xsd` antes de mandar. `SealReader` ya abre el sello. Se prueba con los sellos oficiales de `docs/CSD`, solo en local.
+
+**C. Timbrar en pruebas.**
+
+1. Una interfaz del proveedor con su adaptador, detrás de la configuración del ambiente. La clave va en los secretos locales, nunca en el repositorio.
+2. Guardar el XML timbrado, el folio fiscal, la fecha y los sellos en `core.Invoices`. Pide migración, estados nuevos y decidir el respaldo de cinco años.
+3. Cola de envíos con clave repetible, para no timbrar dos veces si se corta la conexión.
+4. Estados en pantalla: timbrando, timbrada y rechazada, con el motivo en palabras claras. Maqueta primero.
+5. QR, folio fiscal, sellos y cadena en el PDF; el lugar ya está reservado en `InvoiceSheet.Fiscal`.
+6. Cancelar con el proveedor: la cuenta se libera cuando el SAT confirma, no al pedirlo.
+
+**D. Después de la primera factura:** cuentas con saldo, complementos de pago y pagos antes de llegar. Obligatorio antes de cobrar anticipos con clientes reales.
+
+**Proveedor para probar: SW sapien (recomendado, sin elegir).** Su servicio *Stamp* recibe el XML ya firmado, así que la llave no sale de AuraStay y cambiar de proveedor cuesta poco. Detecta envíos repetidos por sello o por `customid`, que vale 72 horas, y permite cancelar. Pruebas en `services.test.sw.com.mx`. **Falta preguntarles:** precio, timbres de prueba, `implocal` y la ruta exacta. Facturama tiene pruebas gratis, pero lo leído pide subirles la llave y la contraseña. Finkok no se pudo leer.
+
+**Depende del usuario:** pedir la cuenta de pruebas a SW y decidir dónde vive el sello de un hotel real. Firmar sin pedirlo cada vez obliga a guardarlo cifrado, y hoy la regla es no guardarlo. No frena las pruebas.
+
+Fuentes: [Anexo 29 de 2026](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/anexos/Anexo_29_RMF2026-09012026.pdf), [Anexo 20 de 2022 (copia de un tercero)](https://www.gncys.com/anexo20/docs/Anexo20_2022.pdf), [Stamp de SW](https://developers.sw.com.mx/knowledge-base/stamp/), [customid](https://developers.sw.com.mx/knowledge-base/stamp-v4-customid/), [cancelación](https://developers.sw.com.mx/knowledge-base/cancellation-of-cfdi/), [cuenta de pruebas](https://developers.sw.com.mx/knowledge-base/usuario-de-prueba/) y [sellos en Facturama](https://facturama.mx/docs/es/catalogos/csds-pruebas).
+
 ## Textos
 
 `Resources/InvoicingTexts.resx` es el castellano, que también se usa si falta un idioma; `InvoicingTexts.pt.resx` es el portugués. Los nombres de los regímenes son oficiales y no se traducen. `InvoicingTextsTests` falla si a un idioma le falta un texto.
@@ -450,7 +486,7 @@ Lo pidió el usuario el 31 de diciembre de 2026. **Hecho:** slice `Features/Invo
 - **Proveedor de timbrado (PAC).**
 - **Propinas:** no se facturan; quien arme los cargos debe dejarlas fuera. No forman parte de la base del IVA (criterio 30/IVA/N).
 - **Antes de timbrar de verdad**, confirmar con el SAT o el proveedor:
-  - Si una factura suelta a «PUBLICO EN GENERAL» necesita los datos de factura global.
+  - Qué lleva una factura suelta a «PUBLICO EN GENERAL»: ya se confirmó que exige los datos de factura global.
   - El uso G02 de la nota de crédito.
   - Los anticipos de un evento cuando el negocio es persona física: la regla 3.2.24 es para personas morales.
 - **Aceptación del cliente en las cancelaciones:** hoy la pantalla solo lo avisa. La regla ya se conoce; se programa con el PAC.
