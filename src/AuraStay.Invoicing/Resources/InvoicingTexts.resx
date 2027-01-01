@@ -262,6 +262,13 @@
   <data name="UiSealCheckedOn" xml:space="preserve"><value>Se comprobó</value></data>
   <data name="UiSealStaleText_MX" xml:space="preserve"><value>Venció o es de otro RFC. Comprueba el sello vigente.</value></data>
   <data name="UiSealFirst" xml:space="preserve"><value>Primero guarda los datos del negocio.</value></data>
+  <data name="UiSealReading" xml:space="preserve"><value>Leyendo el archivo…</value></data>
+  <data name="UiSealCheckingText" xml:space="preserve"><value>Leemos los archivos, abrimos la llave con tu contraseña y vemos que sea de {0}.</value></data>
+  <data name="UiSealDay" xml:space="preserve"><value>día de vigencia</value></data>
+  <data name="UiSealDays" xml:space="preserve"><value>días de vigencia</value></data>
+  <data name="UiSealKept" xml:space="preserve"><value>No guardamos los archivos ni la contraseña.</value></data>
+  <data name="UiSealKeepCurrent" xml:space="preserve"><value>Dejar el actual</value></data>
+  <data name="UiSealSoonText_MX" xml:space="preserve"><value>Está por vencer. Renuévalo en el SAT y comprueba aquí el nuevo.</value></data>
   <data name="UiSealToast" xml:space="preserve"><value>El sello sirve. No se guardaron los archivos.</value></data>
   <data name="UiStampsTitle" xml:space="preserve"><value>Timbres</value></data>
   <data name="UiStampsNone" xml:space="preserve"><value>Sin proveedor</value></data>

@@ -137,6 +137,13 @@ Solo devuelve RFC, número y vencimiento. `CheckSealAsync` borra los archivos de
 
 `ProblemOf` revisa cada archivo al elegirlo, sin contraseña: terminación, contenido y, en el certificado, dueño, vencimiento y que no sea la e.firma. De la llave solo comprueba que tenga la forma de una llave cifrada. El que no sirve no se queda puesto. El `accept` del navegador no basta: se salta con «Todos los archivos».
 
+### `SealCard`
+
+- **Espera:** al elegir un archivo se ve «Leyendo el archivo…», y al comprobar, un aviso encima del formulario. El formulario no se quita: si se va el `InputFile`, el navegador ya no entrega el archivo.
+- **`ShortestWait`:** la comprobación tarda tan poco que el aviso parpadeaba. Se ve 0.9 s como mínimo, también cuando falla.
+- **Sello cargado:** RFC, razón social y los días de vigencia. En ámbar desde 30 días antes de vencer, y también si venció o es de otro RFC.
+- **«Dejar el actual»** cierra el formulario sin tocar el sello comprobado.
+
 ### `FieldTyping` y `FiscalInput`
 
 Lo que un campo fiscal deja escribir. El país lo define (`ITaxIdRules.Typing`) y `FiscalInput` lo aplica en el navegador (`attachTyping`, en `input-guard.js`) y otra vez en el servidor.

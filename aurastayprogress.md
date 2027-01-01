@@ -12254,3 +12254,17 @@ El usuario descargó el material de prueba del SAT en `docs/CSD`. Está en `feat
 - **Ojo con las fechas:** estos sellos vencen en 2027, algunos en enero. La prueba usa una fecha fija y no se rompe, pero la pantalla sí los dará por vencidos.
 
 **Falta ver:** el sello completo en la pantalla. El certificado se cargó bien; la llave la tiene que elegir una persona, porque la automatización del navegador no carga archivos `.key`. El usuario lo hará en la siguiente rama, junto con el correo de las solicitudes de PDF.
+
+## 227. La espera y la tarjeta del sello · Claude · 31 de diciembre de 2026
+
+El usuario probó el sello completo en la pantalla y funcionó. Pidió que se vea qué está pasando y mejorar la tarjeta del sello ya cargado. Está en `feature/invoicing-seal-card`, sin subir.
+
+- **Espera:** aviso al leer cada archivo y al comprobar el sello.
+- **Sello cargado:** RFC, razón social y días de vigencia, con aviso 30 días antes de vencer.
+- **«Dejar el actual»:** antes no se podía salir de «Comprobar otro».
+
+**Comprobado:** las pruebas de facturación y de arquitectura. En el navegador, la tarjeta en claro, oscuro y ancho de celular. **Falta ver:** la espera con archivos reales, que necesita la llave; su diseño se revisó colocándolo a mano.
+
+**Depende del usuario:** el correo de las solicitudes de PDF.
+
+**Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.
