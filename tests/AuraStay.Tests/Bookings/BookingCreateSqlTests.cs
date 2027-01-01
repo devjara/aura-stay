@@ -261,8 +261,8 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         Assert.Equal(SeedIds.Management, entry.ChangedByUserId);
     }
 
-    /// <summary>Lejos de la semilla, cuyas reglas llegan hasta el final del año que viene.</summary>
-    private static DateOnly FarAway(int offset) => DateOnly.FromDateTime(DateTime.Today).AddDays(750 + offset);
+    /// <summary>Lejos de la semilla, cuyas reglas llegan hasta el final del año que viene: a partir de 131.</summary>
+    private static DateOnly FarAway(int offset) => DateOnly.FromDateTime(DateTime.Today).AddDays(600 + offset);
 
     /// <summary>
     /// Al cambiar las letras, la vista previa anuncia el código que sale de verdad, aunque el servicio ya hubiera
@@ -312,7 +312,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Each_night_is_stored_with_its_rate_and_rule()
     {
-        var checkIn = FarAway(0);
+        var checkIn = FarAway(1600);
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(2), 3_333m);
 
         await using var db = database.CreateContext();
@@ -343,7 +343,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task A_rule_changed_after_quoting_refuses_the_booking()
     {
-        var checkIn = FarAway(20);
+        var checkIn = FarAway(1620);
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(2), 2_900m);
 
         await using var db = database.CreateContext();
@@ -372,7 +372,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task A_long_stay_discount_changed_after_quoting_refuses_the_booking()
     {
-        var checkIn = FarAway(40);
+        var checkIn = FarAway(1640);
         var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_500m);
 
         await using var db = database.CreateContext();
@@ -411,7 +411,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task A_tax_rate_changed_after_quoting_refuses_the_booking()
     {
-        var checkIn = FarAway(60);
+        var checkIn = FarAway(1660);
         var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_400m);
 
         await using var db = database.CreateContext();
@@ -432,7 +432,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Every_change_is_reported_at_once()
     {
-        var checkIn = FarAway(80);
+        var checkIn = FarAway(1680);
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_600m);
 
         await using var db = database.CreateContext();
@@ -463,7 +463,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Requoting_with_fresh_inputs_lets_the_booking_through()
     {
-        var checkIn = FarAway(100);
+        var checkIn = FarAway(1700);
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(2), 2_800m);
 
         await using var db = database.CreateContext();

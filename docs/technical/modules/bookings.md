@@ -1568,7 +1568,7 @@ En `var verb = parts.Count > 1 || changes == QuoteChange.NightRates ? "cambiaron
 
 ## Pruebas
 
-`BookingCreateSqlTests.FarAway` empieza a 750 días porque la regla «Fin de Semana» de la semilla llega hasta el 31 de diciembre del año siguiente. Con 600, las pruebas fallaban desde el 1 de enero.
+`BookingCreateSqlTests.FarAway` cuenta desde 600 días, y la regla «Fin de Semana» de la semilla llega hasta el 31 de diciembre del año siguiente: hasta 730 días si hoy es 1 de enero. Por eso ninguna prueba usa menos de 131. Del 900 al 1100 son de bloqueos y reglas de tarifa, sobre las mismas unidades.
 
 ### Día de llegada y solo ver · 26 de diciembre de 2026
 
