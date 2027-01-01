@@ -110,9 +110,9 @@ else
             <h2 id="billing-steps">@Get("UiStepsTitle")</h2>
             <ol>
                 <li data-done="@(_saved.IsReady ? "" : null)"><strong>@Get("UiStepData")</strong><span>@Get(_saved.IsReady ? "UiStepDataDone" : "UiStepDataMissing")</span></li>
-                <li><strong>@Get("UiStepRules")</strong><span>@Get("UiStepRulesText")</span></li>
+                <li data-done="@(_saved.HasRules ? "" : null)"><strong>@Get("UiStepRules")</strong><span>@RulesSummary(_saved)</span></li>
                 @if (steps.Seal is not null) { <li data-done="@(_saved.IsSealed ? "" : null)"><strong>@steps.Text("UiStepSeal")</strong><span>@Get("UiStepSealText")</span></li> }
-                <li><strong>@Get("UiStepTest")</strong><span>@Get("UiStepTestText")</span></li>
+                <li data-done="@(_saved.HasInvoices ? "" : null)"><strong>@Get("UiStepTest")</strong><span>@Get(_saved.HasInvoices ? "UiStepTestDone" : "UiStepTestText")</span></li>
             </ol>
         </aside>
         <section class="card custom-card" aria-labelledby="billing-stamps">
@@ -188,6 +188,12 @@ else
     }
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+
+    /// <summary>Las reglas con que se factura hoy, o lo que falta.</summary>
+    private static string RulesSummary(BillingProfile billing) =>
+        !billing.IsReady ? Get("UiStepRulesText")
+        : billing.TaxProblem ?? $"{Get("UiVat")} {Percent(billing.Rates.Vat)}. " + (billing.Rates.LodgingTax > 0m
+            ? $"{Get("UiLodgingTax")} {Percent(billing.Rates.LodgingTax)}." : Get("UiStepNoLodgingTax"));
 
     private static string Percent(decimal value) => value.ToString("0.##", Money.Culture) + " %";
 

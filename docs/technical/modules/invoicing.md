@@ -101,6 +101,7 @@ Desde el 31 de diciembre de 2026 se cambian en **Facturación › Datos › Impu
   - **Le deposita al hotel (`Platform`):** factura el hotel, por lo que pagó el huésped. La reserva se captura con ese precio, no con el depósito.
   - **La plataforma paga el impuesto de hospedaje:** no se suma al cotizar ni se separa en la factura.
   - **Retenciones de la plataforma:** sin hacer, falta cotejarlas.
+- **Pasos de «Antes de emitir la primera»:** «Reglas de tu negocio» se marca con los datos completos y sin nada pendiente en Impuestos (`BillingProfile.HasRules`), y enseña las tasas vigentes. «Factura de prueba», cuando ya se preparó alguna, aunque se descartara. AuraStay no sabe si al negocio le toca cobrar impuesto de hospedaje: por eso el paso dice si no lo cobra.
 
 ### `InvoiceRates.LodgingTax`
 

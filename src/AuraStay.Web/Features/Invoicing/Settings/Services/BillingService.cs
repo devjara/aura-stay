@@ -21,8 +21,15 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
 
     public async Task<BillingProfile> GetAsync(CancellationToken ct = default)
     {
+        var propertyId = access.Property();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await BillingRows.BillingAsync(db, countries, access.Property(), ct);
+        var billing = await BillingRows.BillingAsync(db, countries, propertyId, ct);
+        var taxes = await BillingRows.TaxesAsync(db, countries, propertyId, ct);
+        return billing with
+        {
+            TaxProblem = taxes.ProblemsOn(TaxSettingsService.Today) is [var problem, ..] ? problem.Message : null,
+            HasInvoices = await db.Invoices.IgnoreQueryFilters().AnyAsync(i => i.PropertyId == propertyId, ct)
+        };
     }
 
     /// <summary>El borrador con otro país, para enseñar lo que se pide ahí antes de guardar.</summary>

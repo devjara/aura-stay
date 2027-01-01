@@ -12286,6 +12286,9 @@ El usuario pidió que todo lo de impuestos viva en un solo lugar. Aprobó la maq
 - **Expedia** es un origen de reserva nuevo. Una versión anterior de la aplicación sobre la misma base no lo sabe leer.
 - **Espacio al pie** de las tres pestañas de Datos: la última tarjeta tocaba el borde.
 
+- **Pasos de «Antes de emitir la primera»:** el 2 y el 4 eran texto fijo y nunca se marcaban. Ahora siguen lo guardado: impuestos completos y una factura preparada.
+- **Factura de prueba en pantalla:** cuenta CHK-0002 del restaurante, $3,103.45 más $496.55 de IVA, $3,600. Suite: 3145 correctas.
+
 **No está:** la factura del hotel a la plataforma que revende, las retenciones, y la pregunta «hotel o casa», que no cambia nada mientras no haya tasas por estado.
 
 **Sigue:** cuentas con saldo, complementos de pago y la regla de los pagos antes de llegar.

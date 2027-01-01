@@ -84,7 +84,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await Service().PrepareAsync(await DraftAsync()));
 
         await Billing().SaveAsync(board.Billing with { Country = "MX" });
-        Assert.Equal(billing, await Billing().GetAsync());
+        Assert.Equal(billing with { HasInvoices = true }, await Billing().GetAsync());
     }
 
     /// <summary>

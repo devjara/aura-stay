@@ -552,4 +552,6 @@
   <data name="UiPlatformDirectHelp" xml:space="preserve"><value>Como uma reserva direta.</value></data>
   <data name="UiPlatformDepositHelp" xml:space="preserve"><value>Pelo que o hóspede pagou, não pelo que depositam a você.</value></data>
   <data name="UiPlatformResaleHelp" xml:space="preserve"><value>A noite não aparece nas suas notas, nem a de estadias ainda sem nota. O que consumir no hotel, sim.</value></data>
+  <data name="UiStepNoLodgingTax" xml:space="preserve"><value>Sem imposto de hospedagem.</value></data>
+  <data name="UiStepTestDone" xml:space="preserve"><value>Você já preparou a primeira. Para emitir de verdade falta escolher o provedor.</value></data>
 </root>

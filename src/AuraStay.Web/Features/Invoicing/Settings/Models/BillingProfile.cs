@@ -35,6 +35,14 @@ public sealed record BillingProfile(string Country, string TaxId, string Name, s
 
     public IReadOnlyList<InvoiceProblem> Problems => Rules?.Invoices?.CheckIssuer(Issuer) ?? [];
 
+    /// <summary>Lo primero que falta en Impuestos. Solo lo trae Datos de facturación.</summary>
+    public string? TaxProblem { get; init; }
+
+    /// <summary>Ya se preparó alguna factura, aunque después se descartara.</summary>
+    public bool HasInvoices { get; init; }
+
+    public bool HasRules => IsReady && TaxProblem is null;
+
     public bool IsReady => Rules is not null && Problems.Count == 0;
 }
 

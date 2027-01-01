@@ -21,26 +21,7 @@ public sealed class TaxSettingsService(IDbContextFactory<AppDbContext> dbFactory
     {
         var propertyId = access.Property();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var property = await db.Properties.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(p => p.Id == propertyId, ct) ?? throw Refused("ErrNoProperty");
-        var row = await db.PropertyBilling.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(b => b.PropertyId == propertyId, ct)
-            ?? new E.PropertyBilling { Country = countries.Default.Country };
-        var country = countries.Find(row.Country);
-        var platforms = await BillingRows.PlatformsAsync(db, propertyId, ct);
-
-        return new TaxProfile(row.Country, row.PostalCode, property.TaxRatePercent)
-        {
-            Rules = country?.Rates,
-            PostalCodeLength = country?.Catalog.PostalCodeLength ?? 0,
-            Sells = row.Sells,
-            BorderNotice = row.BorderNotice,
-            LodgingTaxMode = property.LodgingTaxMode,
-            LodgingTaxPercent = property.LodgingTaxPercent,
-            LodgingTaxLaw = row.LodgingTaxLaw ?? "",
-            MealsPerGuestNight = property.MealsPerGuestNight,
-            Platforms = platforms,
-            DepositPercent = property.DepositPercent,
-            Currency = property.DefaultCurrency.Trim()
-        };
+        return await BillingRows.TaxesAsync(db, countries, propertyId, ct);
     }
 
     /// <summary>Guarda los impuestos para las ventas nuevas. Lo que no aplica a lo que vende el negocio se apaga.</summary>

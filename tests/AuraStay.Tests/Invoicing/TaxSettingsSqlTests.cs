@@ -32,6 +32,28 @@ public sealed partial class InvoiceServiceSqlTests
         finally { await Taxes().SaveAsync(before); }
     }
 
+    /// <summary>El paso de las reglas solo se marca con los impuestos completos, y el de prueba con una factura preparada.</summary>
+    [Fact]
+    public async Task The_setup_steps_follow_what_is_saved()
+    {
+        var start = await Billing().GetAsync();
+        Assert.Equal((true, false), (start.HasRules, start.HasInvoices));
+
+        await using var db = database.CreateContext();
+        var properties = db.Properties.IgnoreQueryFilters().Where(p => p.Id == SeedIds.Property);
+        await properties.ExecuteUpdateAsync(s => s.SetProperty(p => p.LodgingTaxMode, LodgingTaxMode.Added).SetProperty(p => p.LodgingTaxPercent, 3m));
+        try
+        {
+            var missing = await Billing().GetAsync();
+            Assert.Equal((true, false), (missing.IsReady, missing.HasRules));
+            Assert.NotNull(missing.TaxProblem);
+        }
+        finally { await properties.ExecuteUpdateAsync(s => s.SetProperty(p => p.LodgingTaxMode, LodgingTaxMode.None).SetProperty(p => p.LodgingTaxPercent, 0m)); }
+
+        await Service().PrepareAsync(await DraftAsync());
+        Assert.True((await Billing().GetAsync()).HasInvoices);
+    }
+
     /// <summary>Con la tasa de la frontera guardada, los datos del negocio no se pueden mudar fuera de la franja.</summary>
     [Fact]
     public async Task The_border_rate_ties_the_business_to_its_postal_code()

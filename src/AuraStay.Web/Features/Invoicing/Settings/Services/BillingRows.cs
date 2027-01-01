@@ -35,6 +35,30 @@ internal static class BillingRows
         }.In(row.Country, countries);
     }
 
+    public static async Task<TaxProfile> TaxesAsync(AppDbContext db, IInvoicingCountries countries, Guid propertyId, CancellationToken ct)
+    {
+        var property = await db.Properties.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(p => p.Id == propertyId, ct) ?? throw Refused("ErrNoProperty");
+        var row = await db.PropertyBilling.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(b => b.PropertyId == propertyId, ct)
+            ?? new E.PropertyBilling { Country = countries.Default.Country };
+        var country = countries.Find(row.Country);
+        var platforms = await PlatformsAsync(db, propertyId, ct);
+
+        return new TaxProfile(row.Country, row.PostalCode, property.TaxRatePercent)
+        {
+            Rules = country?.Rates,
+            PostalCodeLength = country?.Catalog.PostalCodeLength ?? 0,
+            Sells = row.Sells,
+            BorderNotice = row.BorderNotice,
+            LodgingTaxMode = property.LodgingTaxMode,
+            LodgingTaxPercent = property.LodgingTaxPercent,
+            LodgingTaxLaw = row.LodgingTaxLaw ?? "",
+            MealsPerGuestNight = property.MealsPerGuestNight,
+            Platforms = platforms,
+            DepositPercent = property.DepositPercent,
+            Currency = property.DefaultCurrency.Trim()
+        };
+    }
+
     public static async Task<SalesPlatforms> PlatformsAsync(AppDbContext db, Guid propertyId, CancellationToken ct) =>
         SalesPlatforms.From(await db.PropertyPlatforms.IgnoreQueryFilters().AsNoTracking().Where(p => p.PropertyId == propertyId).ToListAsync(ct));
 
