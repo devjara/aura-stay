@@ -111,3 +111,4 @@ Falta para que «personalizado» sea completo: sacar a configuración los textos
 6. Confirmar el modelo de Hetzner y llevar ahí el demo, con dominio.
 7. Copia de los respaldos fuera del servidor.
 8. Publicar la imagen desde GitHub Actions, para no pasarla a mano.
+9. **Antes de cargar el sello de un hotel real en Linux:** cifrar las claves de Data Protection (certificado o volumen cifrado) y conservarlas entre actualizaciones. Su copia va separada de la copia de la base: juntas abren el sello.

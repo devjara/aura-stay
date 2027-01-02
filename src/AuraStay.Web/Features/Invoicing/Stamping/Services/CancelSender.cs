@@ -131,7 +131,7 @@ public sealed class CancelSender(IDbContextFactory<AppDbContext> dbFactory, ISta
     private async Task<(string? File, string? Problem)> SignAsync(AppDbContext db, InvoiceCancellation row, string fiscalId, CancellationToken ct)
     {
         var invoice = row.Invoice!;
-        if (countries.Find(invoice.Country)?.Cancel is not { } rules || await seals.FindAsync(invoice.IssuerTaxId, ct) is not { } seal)
+        if (countries.Find(invoice.Country)?.Cancel is not { } rules || await seals.FindAsync(row.PropertyId, invoice.IssuerTaxId, ct) is not { } seal)
             return (null, InvoicingTexts.Get("ErrCannotCancel"));
 
         var replacement = row.Reason != CancelReason.Replaced ? null

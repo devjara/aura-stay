@@ -139,7 +139,7 @@
   <data name="UiStepDataDone" xml:space="preserve"><value>Completos</value></data>
   <data name="UiStepDataMissing" xml:space="preserve"><value>Faltam dados</value></data>
   <data name="UiStepSeal_MX" xml:space="preserve"><value>Selo digital (CSD) do SAT</value></data>
-  <data name="UiStepSealText" xml:space="preserve"><value>Verifique que é o correto e não está vencido.</value></data>
+  <data name="UiStepSealText" xml:space="preserve"><value>Com ele suas faturas são assinadas. É guardado criptografado.</value></data>
   <data name="UiStepTest" xml:space="preserve"><value>Nota de teste</value></data>
   <data name="UiStepTestText" xml:space="preserve"><value>Você já pode prepará-la em Facturas. Para emitir de verdade falta escolher o provedor.</value></data>
   <data name="UiTaxesTitle" xml:space="preserve"><value>Impostos separados</value></data>
@@ -252,27 +252,37 @@
   <data name="UiSealKey_MX" xml:space="preserve"><value>Chave privada (.key)</value></data>
   <data name="UiSealPassword" xml:space="preserve"><value>Senha da chave</value></data>
   <data name="UiSealPick" xml:space="preserve"><value>Escolher arquivo</value></data>
-  <data name="UiSealPrivacy" xml:space="preserve"><value>O AuraStay lê os arquivos para verificá-los e os esquece: não guarda nem os arquivos nem a senha. Ao conectar o provedor, será preciso carregá-los de novo.</value></data>
-  <data name="UiSealCheck" xml:space="preserve"><value>Verificar selo</value></data>
-  <data name="UiSealChecking" xml:space="preserve"><value>Verificando…</value></data>
-  <data name="UiSealChange" xml:space="preserve"><value>Verificar outro</value></data>
-  <data name="UiSealReady" xml:space="preserve"><value>Verificado</value></data>
-  <data name="UiSealMissing" xml:space="preserve"><value>Falta verificar</value></data>
+  <data name="UiSealPrivacy" xml:space="preserve"><value>É guardado criptografado e só é aberto para assinar suas faturas e cancelamentos. Ninguém pode baixá-lo do AuraStay, nem a senha.</value></data>
+  <data name="UiSealCheck" xml:space="preserve"><value>Salvar selo</value></data>
+  <data name="UiSealChecking" xml:space="preserve"><value>Salvando…</value></data>
+  <data name="UiSealChange" xml:space="preserve"><value>Trocar selo</value></data>
+  <data name="UiSealReady" xml:space="preserve"><value>Carregado</value></data>
+  <data name="UiSealMissing" xml:space="preserve"><value>Falta carregar</value></data>
   <data name="UiSealStale" xml:space="preserve"><value>Não serve mais</value></data>
   <data name="UiSealOwner_MX" xml:space="preserve"><value>RFC do selo</value></data>
   <data name="UiSealSerial" xml:space="preserve"><value>Número de série</value></data>
   <data name="UiSealExpires" xml:space="preserve"><value>Vence</value></data>
   <data name="UiSealCheckedOn" xml:space="preserve"><value>Verificado em</value></data>
-  <data name="UiSealStaleText_MX" xml:space="preserve"><value>Venceu ou é de outro RFC. Verifique o selo vigente.</value></data>
+  <data name="UiSealStaleText_MX" xml:space="preserve"><value>Venceu ou é de outro RFC. Carregue o selo vigente.</value></data>
   <data name="UiSealFirst" xml:space="preserve"><value>Primeiro salve os dados do negócio.</value></data>
   <data name="UiSealReading" xml:space="preserve"><value>Lendo o arquivo…</value></data>
-  <data name="UiSealCheckingText" xml:space="preserve"><value>Lemos os arquivos, abrimos a chave com a sua senha e vemos se é de {0}.</value></data>
+  <data name="UiSealCheckingText" xml:space="preserve"><value>Lemos os arquivos, abrimos a chave com a sua senha, vemos se é de {0} e o guardamos criptografado.</value></data>
   <data name="UiSealDay" xml:space="preserve"><value>dia de validade</value></data>
   <data name="UiSealDays" xml:space="preserve"><value>dias de validade</value></data>
-  <data name="UiSealKept" xml:space="preserve"><value>Não guardamos os arquivos nem a senha.</value></data>
+  <data name="UiSealKept" xml:space="preserve"><value>Guardado com criptografia. Não pode ser baixado.</value></data>
   <data name="UiSealKeepCurrent" xml:space="preserve"><value>Manter o atual</value></data>
-  <data name="UiSealSoonText_MX" xml:space="preserve"><value>Está para vencer. Renove no SAT e verifique aqui o novo.</value></data>
-  <data name="UiSealToast" xml:space="preserve"><value>O selo é válido. Os arquivos não foram guardados.</value></data>
+  <data name="UiSealSoonText_MX" xml:space="preserve"><value>Está para vencer. Renove no SAT e carregue aqui o novo.</value></data>
+  <data name="UiSealToast" xml:space="preserve"><value>O selo é válido e ficou guardado.</value></data>
+  <data name="UiSealStoredBy" xml:space="preserve"><value>Carregado por</value></data>
+  <data name="UiSealWillKeep" xml:space="preserve"><value>Será guardado criptografado e não poderá ser baixado.</value></data>
+  <data name="UiSealLoad" xml:space="preserve"><value>Carregar selo</value></data>
+  <data name="UiSealLostText" xml:space="preserve"><value>Faltam os arquivos do selo. Carregue-os para poder assinar.</value></data>
+  <data name="UiSealOwnerOnly" xml:space="preserve"><value>Quem carrega ou remove é o administrador do negócio, ou quem ele permitir, como o contador.</value></data>
+  <data name="UiSealRemove" xml:space="preserve"><value>Remover selo</value></data>
+  <data name="UiSealRemoveText" xml:space="preserve"><value>Sem selo não é possível timbrar nem cancelar faturas. As já timbradas não mudam. Para voltar a usá-lo será preciso carregar os arquivos de novo.</value></data>
+  <data name="UiSealRemoved" xml:space="preserve"><value>O selo foi removido.</value></data>
+  <data name="ErrSealOwner" xml:space="preserve"><value>Só o administrador do negócio, ou quem tiver a permissão «Sello fiscal», pode carregar ou remover o selo.</value></data>
+  <data name="ErrSealInUse" xml:space="preserve"><value>Há um cancelamento pendente que é assinado com este selo. Remova-o quando tiver saído.</value></data>
   <data name="UiStampsTitle" xml:space="preserve"><value>Timbres</value></data>
   <data name="UiStampsNone" xml:space="preserve"><value>Sem provedor</value></data>
   <data name="UiStampsText" xml:space="preserve"><value>Cada nota, nota global ou nota de crédito gastará um. O saldo aparecerá aqui ao conectar o provedor.</value></data>
@@ -585,8 +595,14 @@
   <data name="UiStampReady" xml:space="preserve"><value>Pronta para autenticar</value></data>
   <data name="UiStampReadyText" xml:space="preserve"><value>Confira os dados: depois de autenticada, não pode mais ser editada.</value></data>
   <data name="UiStampSending" xml:space="preserve"><value>Autenticando</value></data>
-  <data name="UiStampSigned" xml:space="preserve"><value>Assinada com o certificado do negócio</value></data>
-  <data name="UiStampSent" xml:space="preserve"><value>Enviada; aguardando a resposta</value></data>
+  <data name="UiStampStepSign" xml:space="preserve"><value>Assinar com o selo do negócio</value></data>
+  <data name="UiStampStepSend" xml:space="preserve"><value>Enviar ao serviço de timbrado</value></data>
+  <data name="UiStampStepFolio" xml:space="preserve"><value>Receber o folio fiscal</value></data>
+  <data name="UiStampSlow" xml:space="preserve"><value>Está demorando mais que o normal. Continua em andamento: não faça outra fatura.</value></data>
+  <data name="UiStampFailed" xml:space="preserve"><value>Não foi possível timbrar</value></data>
+  <data name="UiStampFailedText" xml:space="preserve"><value>Nada foi enviado e nenhum timbre foi gasto. A fatura continua pronta.</value></data>
+  <data name="UiStampUnsure" xml:space="preserve"><value>Foi interrompido durante o timbrado</value></data>
+  <data name="UiStampUnsureText" xml:space="preserve"><value>Não faça outra: o AuraStay verifica sozinho se foi timbrada e atualiza esta tela.</value></data>
   <data name="UiStampMayClose" xml:space="preserve"><value>Pode fechá-la: continua sozinha.</value></data>
   <data name="UiStampWaiting" xml:space="preserve"><value>Em espera</value></data>
   <data name="UiStampWaitingTitle" xml:space="preserve"><value>O serviço de autenticação não responde</value></data>

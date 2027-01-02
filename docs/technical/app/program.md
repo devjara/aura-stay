@@ -40,7 +40,8 @@ máquina; para varias instancias o para mover las claves de
 servidor hace falta un certificado (ProtectKeysWithCertificate).
 
 Perder esta carpeta no rompe datos guardados: solo obliga a todos
-a volver a iniciar sesión y a pedir PIN nuevo. Por eso los mensajes
+a volver a iniciar sesión, a pedir PIN nuevo y a cargar otra vez el
+sello de facturación y los secretos de los webhooks. Por eso los mensajes
 NO se cifran con estas claves: perderlas dejaría ilegible el
 historial. El cifrado en reposo de la base es cosa de SQL Server
 (TDE y respaldos cifrados).

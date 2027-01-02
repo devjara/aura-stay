@@ -34,6 +34,21 @@ public sealed class PropertyBillingConfiguration : IEntityTypeConfiguration<Prop
     }
 }
 
+public sealed class PropertySealConfiguration : IEntityTypeConfiguration<PropertySeal>
+{
+    public void Configure(EntityTypeBuilder<PropertySeal> b)
+    {
+        b.ToTable("PropertySeals", "core");
+        b.HasKey(x => x.PropertyId);
+        b.Property(x => x.PropertyId).ValueGeneratedNever();
+        b.Property(x => x.TaxId).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Content).IsRequired();
+        b.Property(x => x.StoredAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.StoredByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class PropertyPlatformConfiguration : IEntityTypeConfiguration<PropertyPlatform>
 {
     public void Configure(EntityTypeBuilder<PropertyPlatform> b)

@@ -152,16 +152,35 @@ Reglas de la [guía de llenado del CFDI 4.0](https://bhrmx.com/wp-content/upload
 
 Comprueba el sello (CSD) en memoria: que los archivos se lean, que la contraseña abra la llave, que la llave sea de ese certificado, que no sea la e.firma, que sea del RFC del negocio y que no esté vencido. La e.firma se distingue porque su certificado no trae sucursal (`OU`).
 
-Solo devuelve RFC, número y vencimiento. `CheckSealAsync` borra los archivos de la memoria al terminar y **nunca se guardan ni el certificado, ni la llave, ni la contraseña**. Por eso, al conectar el proveedor habrá que cargarlos otra vez. Probado con certificados inventados; falta uno real del SAT.
+Solo devuelve RFC, número y vencimiento. Guardarlo es cosa de `SealVault`. `SaveSealAsync` borra los archivos de la memoria al terminar.
 
 `ProblemOf` revisa cada archivo al elegirlo, sin contraseña: terminación, contenido y, en el certificado, dueño, vencimiento y que no sea la e.firma. De la llave solo comprueba que tenga la forma de una llave cifrada. El que no sirve no se queda puesto. El `accept` del navegador no basta: se salta con «Todos los archivos».
+
+### `SealVault`: el sello guardado
+
+Lo decidió el usuario el 1 de enero de 2027, y sustituye a la regla de no guardarlo nunca: sin él no se firma solo, ni se reintenta una cancelación de madrugada.
+
+- **`core.PropertySeals`**, una fila por propiedad: certificado, llave y contraseña **cifrados juntos** con Data Protection. Va aparte de `PropertyBilling` para que leer los datos del negocio no arrastre el sello.
+- **La clave no está en la base.** Vive en `DataProtection:KeysPath`; con una copia de la base sola no se abre. Por eso las dos copias no deben guardarse juntas.
+- **Atado a su propiedad:** el identificador entra en el cifrado. Otra propiedad no lo abre ni copiando la fila, y `ISealSource.FindAsync` pide la propiedad: antes bastaba escribir el RFC de otro.
+- **Lo carga el negocio, no AuraStay.** Lo decidió el usuario el 1 de enero de 2027: el administrador, o a quien él se lo permita, como su contador. Es el permiso «Sello fiscal» (`ModuleAccess.Seal`), que pide `SealEditorAsync`. Recepción edita los datos del negocio, pero no la firma.
+- **La cuenta de AuraStay** (`SuperAdmin`) no lo carga, no lo quita, no factura, no timbra y no cancela: `InvoicingAccess.IsVendor` la rechaza aunque tenga una propiedad. Si un cliente lo autoriza por escrito, es él quien da de alta a esa persona en su negocio con el perfil Contador; no hay un atajo en el código.
+- **Cada cambio** queda en la bitácora del equipo, con quién lo hizo.
+- **Perfil «Contador»:** edita Pagos, Propiedad y Sello fiscal, y ve Reportes. La migración `SealPermission` lo crea en los negocios que no tengan un perfil con ese nombre; las instalaciones nuevas lo traen en `RoleTemplates`.
+- **No se descarga:** ninguna pantalla ni método de la interfaz lo devuelve. `BusinessSeal.ToString()` no enseña nada, por si llega a un registro.
+- **Si se pierden las claves, o se carga en otro equipo,** no se cae: la tarjeta dice «Falta cargarlo» y se suben los archivos otra vez. DEV instalada y Visual Studio comparten la base pero no las claves, así que el sello solo firma donde se cargó.
+- **Quitarlo se rechaza** si hay una cancelación pedida sin firmar (`ErrSealInUse`).
+- **`StoredSeals`** es la fuente al firmar. En desarrollo, si no hay sello guardado, usa `TestSealFolder`.
+
+**Antes de producción en Linux:** allí las claves de Data Protection quedan en disco sin cifrar. En Windows las protege la máquina (DPAPI). Hace falta un certificado o un volumen cifrado: ver `aurastayinfrastructure.md`, apartado 9.
 
 ### `SealCard`
 
 - **Espera:** al elegir un archivo se ve «Leyendo el archivo…», y al comprobar, un aviso encima del formulario. El formulario no se quita: si se va el `InputFile`, el navegador ya no entrega el archivo.
 - **`ShortestWait`:** la comprobación tarda tan poco que el aviso parpadeaba. Se ve 0.9 s como mínimo, también cuando falla.
 - **Sello cargado:** RFC, razón social y los días de vigencia. En ámbar desde 30 días antes de vencer, y también si venció o es de otro RFC.
-- **«Dejar el actual»** cierra el formulario sin tocar el sello comprobado.
+- **«Dejar el actual»** cierra el formulario sin tocar el sello cargado.
+- **Los comprobados antes del 1 de enero de 2027** no tienen archivos: salen como «Falta cargarlo».
 
 ### `FieldTyping` y `FiscalInput`
 
@@ -445,7 +464,7 @@ Lo pidió el usuario el 31 de diciembre de 2026. **Hecho:** slice `Features/Invo
 
 - Repetir un envío sin timbrar dos veces, y saber qué pasó cuando el proveedor no contestó.
 - Saldo de timbres **central**: hay un contenedor por cliente y una sola bolsa. Quedarse sin timbres no debe frenar una salida.
-- Guardar el sello cifrado **contradice lo decidido** (no guardarlo nunca). Si el PAC acepta un XML ya sellado, la llave no sale de AuraStay. Falta que lo decida el usuario.
+- Guardar el sello cifrado. **Hecho:** ver `SealVault`. La llave no sale de AuraStay.
 
 **Sin confirmar:** precios y contrato de los PAC, el manifiesto y la tasa fronteriza del 8 %.
 
@@ -489,14 +508,18 @@ El redondeo y el total con `implocal` los aceptó SW en pruebas. En otra moneda 
 - **Lo mandado no se toca:** `StampRows.CheckUntouchedAsync` impide descartar lo mandado, salvo si fue rechazado; cancelar y sustituir, mientras no haya respuesta. La nota de crédito sí se puede, y para timbrarla la original debe estar timbrada.
 - **El motivo del rechazo** se reconoce por el campo que nombra el mensaje (`FieldOf`), no por el número: las fuentes se contradicen en varios códigos. `CFDI40145`, el nombre, se comprobó con un rechazo real.
 - **Corregir ahí mismo** sirve para el nombre y el código postal. Sale una factura nueva y la rechazada queda cancelada. No lleva relación con ella, porque nunca existió para el SAT.
-- **El sello:** `ISealSource`. Hoy solo existe `TestSealFolder`, que lee los sellos del SAT de `docs/CSD`, únicamente en desarrollo y con un proveedor de pruebas. Sin sello o sin token, la pantalla queda como antes y no ofrece timbrar.
+- **El sello:** `ISealSource`. `StoredSeals` usa el que cargó el negocio; si no hay, `TestSealFolder` lee los del SAT de `docs/CSD`, únicamente en desarrollo y con un proveedor de pruebas. Sin sello o sin token, la pantalla queda como antes y no ofrece timbrar.
+- **Mientras se timbra:** `StampProgress` enseña el paso en que va, animado, desde el clic. A los 12 segundos avisa que está tardando. Con `prefers-reduced-motion` no se mueve lo decorativo.
+- **Si algo falla,** el motivo se queda en la tarjeta, además del aviso. Si falló al firmar, no se envió nada y se puede repetir. Si falló ya enviada, pide no hacer otra: se comprueba sola.
+- **Un fallo inesperado al enviar, o un timbre ilegible,** cuenta como sin respuesta (`StampSender.AskAsync` y `Attach`): queda en espera y se reintenta con la misma clave, así que no se timbra dos veces.
+- **Un rechazo sin campo conocido** abre solo la respuesta completa; antes había que buscarla.
 - **El PDF y el XML** de una timbrada salen del archivo guardado (`IStampRules.Read` y `Text`). La adenda se agrega después, fuera de lo firmado.
 
 **Falta:** decidir el respaldo de cinco años.
 
 #### Cancelar lo timbrado
 
-Programado el 1 de enero de 2027. **Comprobado con una cancelación real de prueba** el mismo día: `1551BC01-306D-45A0-98CA-532B92BBEDF1`, motivo 02. El SAT de pruebas contestó 201 con su acuse y quedó «En proceso», esperando al cliente.
+Programado el 1 de enero de 2027. **Comprobado con una cancelación real de prueba** el mismo día: `1551BC01-306D-45A0-98CA-532B92BBEDF1`, motivo 02. El SAT de pruebas contestó 201 con su acuse, quedó «En proceso» y una hora después la confirmó.
 
 - **`core.InvoiceCancellations`** guarda una fila por solicitud, porque un cliente puede decir que no y se vuelve a pedir. La factura sigue en `prepared` (vigente) hasta que el SAT confirma; ahí `CancelSender.ConfirmAsync` la cancela y libera la cuenta.
 - **Estados** (`CancelState`): `Held`, espera a que se timbre la que la sustituye; `Sending`, pidiéndose; `Asking`, espera al cliente; `Refused`, no aceptó o venció el plazo; `Failed`, no se recibió; `Kept`, se dejó vigente; `Cancelled`.
@@ -512,15 +535,13 @@ Programado el 1 de enero de 2027. **Comprobado con una cancelación real de prue
 - **Dejarla vigente** descarta la que esperaba su lugar. Si la sustituta ya está timbrada no se ofrece: las dos están vigentes y hay que insistir.
 - **Pantalla:** `InvoiceCancelCard` dice en qué va, `InvoiceCorrection` avisa si el cliente tiene que aceptar e `InvoiceTimeline` es el historial de todas las facturas.
 
-**Timbres:** el saldo de pruebas no bajó ni con el rechazo ni al recibir la cancelación (8 antes y después). La contadora del usuario dice que cancelar sí gasta timbre: falta volver a mirarlo cuando se complete y preguntarle a SW por producción.
+**Timbres:** el saldo de pruebas no bajó ni con el rechazo ni al recibir la cancelación (8 antes y después). La contadora del usuario dice que cancelar sí gasta timbre: al confirmarse tampoco bajó: quedan 7 por otra factura timbrada ese día. Falta preguntarle a SW por producción.
 
-**Sin comprobar con SW:** la confirmación final, el motivo 01 con folio de sustitución, y si en pruebas se puede simular que el cliente acepta o rechaza.
+**Sin comprobar con SW:** el motivo 01 con folio de sustitución, y si en pruebas se puede simular que el cliente acepta o rechaza.
 
 **D. Después de la primera factura:** cuentas con saldo, complementos de pago y pagos antes de llegar. Obligatorio antes de cobrar anticipos con clientes reales.
 
 **Proveedor para probar: SW sapien.** La cuenta de pruebas se pidió el 1 de enero de 2027 y trae 10 timbres; más, con su ejecutiva. Contratarlo para producción sigue sin decidir. Su servicio *Stamp* recibe el XML ya firmado, así que la llave no sale de AuraStay y cambiar de proveedor cuesta poco. Detecta envíos repetidos por sello o por `customid`, que vale 72 horas, y permite cancelar. Pruebas en `services.test.sw.com.mx`. El acceso da un token de dos horas, o uno sin vencimiento desde su administrador. También acepta la cancelación ya firmada. **Falta preguntarles:** precio y si una cuenta timbra para varios RFC. Facturama tiene pruebas gratis, pero lo leído pide subirles la llave y la contraseña. Finkok no se pudo leer.
-
-**Depende del usuario:** decidir dónde vive el sello de un hotel real. Firmar sin pedirlo cada vez obliga a guardarlo cifrado, y hoy la regla es no guardarlo. No frena las pruebas.
 
 Fuentes: [Anexo 29 de 2026](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/anexos/Anexo_29_RMF2026-09012026.pdf), [Anexo 20 de 2022 (copia de un tercero)](https://www.gncys.com/anexo20/docs/Anexo20_2022.pdf), [Stamp de SW](https://developers.sw.com.mx/knowledge-base/stamp/), [customid](https://developers.sw.com.mx/knowledge-base/stamp-v4-customid/), [cancelación](https://developers.sw.com.mx/knowledge-base/cancellation-of-cfdi/), [cuenta de pruebas](https://developers.sw.com.mx/knowledge-base/usuario-de-prueba/) y [sellos en Facturama](https://facturama.mx/docs/es/catalogos/csds-pruebas).
 

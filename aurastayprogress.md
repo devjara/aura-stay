@@ -12430,4 +12430,21 @@ El usuario aprobó la maqueta, con el historial en línea de tiempo. En `feature
 
 **Orden que fijó el usuario el 1 de enero:** primero lo pendiente de facturación (sello cifrado del hotel, cuentas con saldo y complementos de pago). Al último, iCal y el sitio web con reserva directa. Lo que depende de él lo atiende el 2 de enero.
 
-**Sigue:** guardar cifrado el sello del hotel, y ver cómo termina esa cancelación.
+**Sigue:** el sello del hotel (apartado 235).
+
+## 235. El sello del hotel, guardado con cifrado · Claude · 1 de enero de 2027
+
+En `feature/invoicing-signing`. El detalle, en `docs/technical/modules/invoicing.md`, «`SealVault`».
+
+- **Datos de facturación guarda el sello** cifrado. La clave que lo abre está fuera de la base.
+- **Lo carga, lo cambia o lo quita el administrador del negocio o su contador**, y queda registrado quién fue. AuraStay no puede, ni tampoco timbrar por el cliente. Lo decidió el usuario.
+- **Permiso nuevo «Sello fiscal»** y perfil «Contador». El administrador decide a quién se lo da.
+- **Al timbrar hay una espera animada** con los pasos. Si algo falla, la tarjeta dice qué pasó y si se puede repetir; un fallo inesperado ya no pierde ni duplica la factura.
+- **Nadie lo descarga** desde AuraStay, y otra propiedad no puede firmar con él.
+- **Migraciones `PropertySeals` y `SealPermission`**, aplicadas a la base de desarrollo `AuraStay`.
+
+**Comprobado:** 3347 pruebas correctas. En el navegador, con un proveedor simulado y sin gastar timbres: la espera y el rechazo. La cancelación de `CHK-0002` ya quedó confirmada por el SAT de pruebas, sin gastar timbre.
+
+**Sin comprobar:** cargar el sello desde la pantalla con esta versión; en la base todavía no hay ninguno guardado. Tampoco se vio en pantalla el aviso de un fallo al firmar.
+
+**Sigue:** cuentas con saldo y complementos de pago. La tarjeta «Timbres» de Datos de facturación todavía dice «Sin proveedor».

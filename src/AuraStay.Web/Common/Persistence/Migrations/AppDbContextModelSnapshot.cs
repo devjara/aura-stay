@@ -4113,6 +4113,33 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("PropertyPlatforms", "core");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertySeal", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTime>("StoredAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("StoredByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TaxId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("PropertyId");
+
+                    b.HasIndex("StoredByUserId");
+
+                    b.ToTable("PropertySeals", "core");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PublishedEvent", b =>
                 {
                     b.Property<string>("EventType")
@@ -7519,6 +7546,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertySeal", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StoredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PublishedEvent", b =>

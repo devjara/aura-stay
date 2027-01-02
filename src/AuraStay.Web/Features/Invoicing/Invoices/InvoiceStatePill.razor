@@ -26,7 +26,7 @@
         },
         InvoiceStatus.Prepared => Stamp switch
         {
-            StampState.Sending => ("bg-info-transparent", "ti ti-send", "UiStampSending"),
+            StampState.Sending => ("bg-info-transparent", "spinner-border spinner-border-sm", "UiStampSending"),
             StampState.Waiting => ("bg-warning-transparent", "ti ti-clock", "UiStampWaiting"),
             StampState.Stamped => ("bg-success-transparent", "ti ti-circle-check", "UiStamped"),
             StampState.Rejected => ("bg-danger-transparent", "ti ti-alert-triangle", "UiStampRejected"),

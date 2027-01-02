@@ -1,11 +1,12 @@
 @using System.Security.Cryptography
 @using Microsoft.AspNetCore.Components.Forms
+@using AuraStay.Web.Common.Ui.Dialogs
 @inject BillingService Store
 @inject ILogger<SealCard> Log
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 
 <section class="card custom-card seal" aria-labelledby="seal-title">
-    <header><h2 id="seal-title">@Billing.Rules!.Text("UiSealTitle")</h2><span class="badge @(Billing.IsSealed ? "bg-success-transparent" : "bg-warning-transparent")"><i class="ti @(Billing.IsSealed ? "ti-circle-check" : "ti-clock") me-1" aria-hidden="true"></i>@Get(Billing.IsSealed ? "UiSealReady" : Billing.Seal is null ? "UiSealMissing" : "UiSealStale")</span></header>
+    <header><h2 id="seal-title">@Billing.Rules!.Text("UiSealTitle")</h2><span class="badge @(Billing.IsSealed ? "bg-success-transparent" : "bg-warning-transparent")"><i class="ti @(Billing.IsSealed ? "ti-circle-check" : "ti-clock") me-1" aria-hidden="true"></i>@Get(Billing.IsSealed ? "UiSealReady" : Billing.Seal is null || Billing.IsSealCurrent ? "UiSealMissing" : "UiSealStale")</span></header>
     @if (Billing.Seal is { } seal && !_changing)
     {
         <div class="seal-pass" data-state="@(!Billing.IsSealed ? "bad" : EndsSoon ? "soon" : null)">
@@ -13,18 +14,19 @@
             <div class="seal-pass__owner">
                 <span>@Billing.Rules!.Text("UiSealOwner")</span>
                 <strong>@seal.TaxId</strong>
-                @if (Billing.IsSealed) { <span>@Billing.Name</span> }
+                @if (Billing.IsSealCurrent) { <span>@Billing.Name</span> }
             </div>
-            @if (Billing.IsSealed) { <div class="seal-pass__days"><strong>@DaysLeft</strong><span>@Get(DaysLeft == 1 ? "UiSealDay" : "UiSealDays")</span></div> }
+            @if (Billing.IsSealCurrent) { <div class="seal-pass__days"><strong>@DaysLeft</strong><span>@Get(DaysLeft == 1 ? "UiSealDay" : "UiSealDays")</span></div> }
         </div>
         <dl>
             <div><dt>@Get("UiSealSerial")</dt><dd>@seal.Serial</dd></div>
             <div><dt>@Get("UiSealExpires")</dt><dd>@Day(seal.ExpiresAt)</dd></div>
-            <div><dt>@Get("UiSealCheckedOn")</dt><dd>@Day(seal.CheckedAt)</dd></div>
+            <div><dt>@Get(seal.IsStored ? "UiSealStoredBy" : "UiSealCheckedOn")</dt><dd>@(seal.StoredBy is { } by ? $"{by}, {Day(seal.StoredAt)}" : Day(seal.StoredAt))</dd></div>
         </dl>
-        @if (!Billing.IsSealed) { <p class="alert alert-warning py-2">@Billing.Rules!.Text("UiSealStaleText")</p> }
+        @if (Billing.IsSealCurrent && !seal.IsStored) { <p class="alert alert-warning py-2">@Get("UiSealLostText")</p> }
+        else if (!Billing.IsSealed) { <p class="alert alert-warning py-2">@Billing.Rules!.Text("UiSealStaleText")</p> }
         else if (EndsSoon) { <p class="alert alert-warning py-2">@Billing.Rules!.Text("UiSealSoonText")</p> }
-        <footer><span class="seal-kept"><i class="ti ti-shield-lock me-1" aria-hidden="true"></i>@Get("UiSealKept")</span><button type="button" class="btn @(Billing.IsSealed ? "btn-light" : "btn-primary")" disabled="@(!CanEdit)" @onclick="() => _changing = true">@Get("UiSealChange")</button></footer>
+        <footer><span class="seal-kept"><i class="ti ti-shield-lock me-1" aria-hidden="true"></i>@Get(!CanEdit ? "UiSealOwnerOnly" : seal.IsStored ? "UiSealKept" : "UiSealWillKeep")</span>@if (CanEdit) { <button type="button" class="btn btn-outline-danger" disabled="@_busy" @onclick="() => _removing = true">@Get("UiSealRemove")</button> }<button type="button" class="btn @(Billing.IsSealed ? "btn-light" : "btn-primary")" disabled="@(!CanEdit)" @onclick="() => _changing = true">@Get(seal.IsStored ? "UiSealChange" : "UiSealLoad")</button></footer>
     }
     else
     {
@@ -57,21 +59,26 @@
         }
         </div>
         <p class="alert alert-light border py-2 fs-12 mt-3"><i class="ti ti-shield-lock me-1" aria-hidden="true"></i><span>@Get("UiSealPrivacy")</span></p>
-        @if (!Billing.IsReady) { <p>@Get("UiSealFirst")</p> }
+        @if (!CanEdit) { <p>@Get("UiSealOwnerOnly")</p> }
+        else if (!Billing.IsReady) { <p>@Get("UiSealFirst")</p> }
         @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
         <footer>
             @if (_changing) { <button type="button" class="btn btn-light" disabled="@(_busy || _reading is not null)" @onclick="KeepCurrent">@Get("UiSealKeepCurrent")</button> }
-            <button type="button" class="btn btn-primary" disabled="@(!CanEdit || _busy || _reading is not null || !Billing.IsReady || _certificate is null || _key is null || _password.Length == 0)" @onclick="CheckAsync">@if (_busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }@Get(_busy ? "UiSealChecking" : "UiSealCheck")</button>
+            <button type="button" class="btn btn-primary" disabled="@(!CanEdit || _busy || _reading is not null || !Billing.IsReady || _certificate is null || _key is null || _password.Length == 0)" @onclick="StoreAsync">@if (_busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }@Get(_busy ? "UiSealChecking" : "UiSealCheck")</button>
         </footer>
     }
 </section>
+
+<ConfirmModal IsOpen="_removing" Title="@Get("UiSealRemove")" Message="@Get("UiSealRemoveText")" ConfirmText="@Get("UiSealRemove")" ConfirmClass="btn-danger"
+              OnCancel="() => _removing = false" OnConfirm="RemoveAsync" />
 
 @code {
     /// <summary>Los datos ya guardados, no los que se están escribiendo.</summary>
     [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
 
+    /// <summary>Tiene el permiso del sello.</summary>
     [Parameter] public bool CanEdit { get; set; }
-    [Parameter] public EventCallback<BillingSeal> OnChecked { get; set; }
+    [Parameter] public EventCallback<BillingSeal?> OnChanged { get; set; }
 
     /// <summary>Lo mínimo que se ve la espera: más corta parece un parpadeo.</summary>
     private static readonly TimeSpan ShortestWait = TimeSpan.FromMilliseconds(900);
@@ -82,7 +89,7 @@
     private IBrowserFile? _certificate, _key;
     private string _password = "";
     private string? _error;
-    private bool _busy, _changing;
+    private bool _busy, _changing, _removing;
     private SealFile? _reading;
 
     private int DaysLeft => Billing.Seal is { } seal ? (seal.ExpiresAt.Date - DateTime.Today).Days : 0;
@@ -135,7 +142,7 @@
         else _key = chosen;
     }
 
-    private async Task CheckAsync()
+    private async Task StoreAsync()
     {
         if (_busy || _certificate is null || _key is null) return;
         _busy = true;
@@ -143,13 +150,13 @@
         var wait = Task.Delay(ShortestWait);
         try
         {
-            var seal = await Store.CheckSealAsync(await ReadAsync(_certificate), await ReadAsync(_key), _password);
+            var seal = await Store.SaveSealAsync(await ReadAsync(_certificate), await ReadAsync(_key), _password);
             await wait;
             _changing = false;
             Toasts.Success(Get("UiSealToast"));
-            await OnChecked.InvokeAsync(seal);
+            await OnChanged.InvokeAsync(seal);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) 
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await wait;
             _error = Log.ReportAction(ex);
@@ -160,6 +167,21 @@
             _rounds[0]++;
             _rounds[1]++;
         }
+    }
+
+    private async Task RemoveAsync()
+    {
+        _removing = false;
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Store.RemoveSealAsync();
+            Toasts.Success(Get("UiSealRemoved"));
+            await OnChanged.InvokeAsync(null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
+        finally { _busy = false; }
     }
 
     private static async Task<byte[]> ReadAsync(IBrowserFile file)

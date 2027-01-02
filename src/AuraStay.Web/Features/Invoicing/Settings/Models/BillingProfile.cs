@@ -4,8 +4,14 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Invoicing.Settings.Models;
 
-/// <summary>El sello comprobado. AuraStay no tiene los archivos.</summary>
-public sealed record BillingSeal(string TaxId, string Serial, DateTime ExpiresAt, DateTime CheckedAt);
+/// <summary>Lo que se puede enseñar del sello: de quién es, su número, cuándo vence y quién lo cargó.</summary>
+public sealed record BillingSeal(string TaxId, string Serial, DateTime ExpiresAt, DateTime StoredAt)
+{
+    public string? StoredBy { get; init; }
+
+    /// <summary>Está guardado y este equipo lo puede abrir. Solo lo trae Datos de facturación.</summary>
+    public bool IsStored { get; init; }
+}
 
 /// <summary>Los datos fiscales del negocio, con las tasas que tiene hoy en Propiedad.</summary>
 public sealed record BillingProfile(string Country, string TaxId, string Name, string Regime, string PostalCode, InvoiceRates Rates)
@@ -21,8 +27,11 @@ public sealed record BillingProfile(string Country, string TaxId, string Name, s
     public InvoicePeriod GlobalPeriod { get; init; } = InvoicePeriod.Month;
     public BillingSeal? Seal { get; init; }
 
-    /// <summary>El sello es de este RFC y no ha vencido.</summary>
-    public bool IsSealed => Seal is { } seal && seal.TaxId == TaxId && seal.ExpiresAt > DateTime.Now;
+    /// <summary>El sello es de este RFC y no ha vencido, aunque falten sus archivos.</summary>
+    public bool IsSealCurrent => Seal is { } seal && seal.TaxId == TaxId && seal.ExpiresAt > DateTime.Now;
+
+    /// <summary>Hay sello para firmar.</summary>
+    public bool IsSealed => IsSealCurrent && Seal!.IsStored;
 
     /// <summary>Las reglas de <see cref="Country"/>. <c>null</c> mientras ahí no se pueda facturar.</summary>
     public ICountryInvoicing? Rules { get; init; }

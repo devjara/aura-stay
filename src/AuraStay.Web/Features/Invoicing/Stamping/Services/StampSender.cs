@@ -1,4 +1,5 @@
 using AuraStay.Invoicing.Contracts;
+using AuraStay.Invoicing.Models;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Invoicing.Stamping.Models;
@@ -51,10 +52,10 @@ public sealed class StampSender(IDbContextFactory<AppDbContext> dbFactory, IStam
             return;
 
         var sent = await stamps.AsNoTracking().Select(s => new { s.SignedFile, s.SendKey, s.Attempts, s.Invoice!.Country }).SingleAsync(ct);
-        var reply = await provider.StampAsync(sent.SignedFile, sent.SendKey, ct);
+        var reply = await AskAsync(id, sent.SignedFile, sent.SendKey, ct);
         var mine = stamps.Where(s => s.SendKey == sent.SendKey && s.State == StampState.Sending);
 
-        if (reply.Outcome == StampOutcome.Stamped && countries.Find(sent.Country)?.Stamp?.Attach(sent.SignedFile, reply.Stamp!) is { } stamped)
+        if (reply.Outcome == StampOutcome.Stamped && Attach(id, sent.Country, sent.SignedFile, reply.Stamp!) is { } stamped)
         {
             await mine.ExecuteUpdateAsync(set => set
                 .SetProperty(s => s.State, StampState.Stamped)
@@ -77,6 +78,28 @@ public sealed class StampSender(IDbContextFactory<AppDbContext> dbFactory, IStam
             .SetProperty(s => s.NextAttemptAtUtc, next)
             .SetProperty(s => s.Reason, Cut(reply.Message, MaxReason))
             .SetProperty(s => s.Detail, Cut(reply.Detail, MaxDetail)), CancellationToken.None);
+    }
+
+    /// <summary>Lo que falle al mandarla cuenta como sin respuesta: se reintenta con la misma clave, que no timbra dos veces.</summary>
+    private async Task<StampReply> AskAsync(Guid id, string signedFile, Guid key, CancellationToken ct)
+    {
+        try { return await provider.StampAsync(signedFile, key, ct); }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogError(ex, "Falló el envío a timbrar de la factura {Invoice}; se reintenta.", id);
+            return new StampReply(StampOutcome.Unavailable);
+        }
+    }
+
+    /// <summary>El archivo con su timbre, o nada si lo que llegó no se puede leer o es de otra factura.</summary>
+    private StampedFile? Attach(Guid id, string country, string signedFile, string stamp)
+    {
+        try { return countries.Find(country)?.Stamp?.Attach(signedFile, stamp); }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "No se pudo leer el timbre de la factura {Invoice}.", id);
+            return null;
+        }
     }
 
     private static string? Cut(string? text, int length) => text?.Length > length ? text[..length] : text;

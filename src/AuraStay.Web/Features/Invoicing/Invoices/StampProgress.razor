@@ -1,0 +1,24 @@
+<section class="sending" role="status">
+    <span class="sending__mark" aria-hidden="true"><i class="ti ti-rubber-stamp"></i></span>
+    <div>
+        <h3>@Get("UiStampSending")…</h3>
+        <ol>
+            @for (var i = 0; i < Steps.Length; i++)
+            {
+                var state = i < Now ? "done" : i == Now ? "now" : null;
+                <li @key="i" data-state="@state"><i class="@(state == "done" ? "ti ti-circle-check" : state == "now" ? "spinner-border spinner-border-sm" : "ti ti-circle-dashed")" aria-hidden="true"></i>@Get(Steps[i])</li>
+            }
+        </ol>
+        <p>@Get("UiStampMayClose")</p>
+        <p class="sending__slow">@Get("UiStampSlow")</p>
+    </div>
+</section>
+
+@code {
+    private static readonly string[] Steps = ["UiStampStepSign", "UiStampStepSend", "UiStampStepFolio"];
+
+    /// <summary>Ya se firmó y va en camino.</summary>
+    [Parameter] public bool IsSigned { get; set; }
+
+    private int Now => IsSigned ? 1 : 0;
+}

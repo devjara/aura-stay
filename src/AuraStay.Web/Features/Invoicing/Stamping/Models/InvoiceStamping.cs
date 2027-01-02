@@ -3,9 +3,6 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Invoicing.Stamping.Models;
 
-/// <summary>El sello con el que firma un negocio. Solo pasa por memoria.</summary>
-public sealed record BusinessSeal(byte[] Certificate, byte[] PrivateKey, string Password);
-
 /// <summary>En qué va el timbre de una factura.</summary>
 public sealed record StampView(StampState State, DateTime SentAt)
 {

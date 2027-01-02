@@ -7,6 +7,22 @@
 
 @switch (Invoice.Stamping)
 {
+    case null or StampState.Sending or StampState.Waiting or StampState.Rejected when Sending:
+        <StampProgress IsSigned="@(Invoice.Stamping == StampState.Sending)" />
+        break;
+
+    case null when Problem is not null:
+        <section class="stamp stamp--danger" role="alert">
+            <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+            <div>
+                <h3>@Get("UiStampFailed")</h3>
+                <p>@Problem</p>
+                <p>@Get("UiStampFailedText")</p>
+                <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnStamp"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiStampAgain")</button>
+            </div>
+        </section>
+        break;
+
     case null when Invoice.WaitsForCancel:
         <section class="stamp stamp--warning" role="status">
             <i class="ti ti-clock" aria-hidden="true"></i>
@@ -26,17 +42,14 @@
         break;
 
     case StampState.Sending:
-        <section class="stamp stamp--info" role="status">
-            <i class="ti ti-send" aria-hidden="true"></i>
-            <div>
-                <h3>@Get("UiStampSending")</h3>
-                <ul>
-                    <li><i class="ti ti-check me-1" aria-hidden="true"></i>@Get("UiStampSigned")</li>
-                    <li><i class="ti ti-clock me-1" aria-hidden="true"></i>@Get("UiStampSent")</li>
-                </ul>
-                <p>@Get("UiStampMayClose")</p>
-            </div>
-        </section>
+        @if (Problem is not null)
+        {
+            <section class="stamp stamp--warning" role="alert">
+                <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+                <div><h3>@Get("UiStampUnsure")</h3><p>@Problem</p><p><strong>@Get("UiStampUnsureText")</strong></p></div>
+            </section>
+        }
+        <StampProgress IsSigned="true" />
         break;
 
     case StampState.Waiting:
@@ -110,6 +123,12 @@
 
     [Parameter] public bool Busy { get; set; }
 
+    /// <summary>Se está timbrando desde esta pantalla, aunque la base todavía no lo diga.</summary>
+    [Parameter] public bool Sending { get; set; }
+
+    /// <summary>Lo que falló en el último intento desde esta pantalla.</summary>
+    [Parameter] public string? Problem { get; set; }
+
     /// <summary>Timbrar, o volver a mandarla.</summary>
     [Parameter] public EventCallback OnStamp { get; set; }
 
@@ -131,7 +150,7 @@
 
     private RenderFragment Answer => @<text>@if (Invoice.Stamp is { Reason: { Length: > 0 } reason } stamp)
     {
-        <details><summary>@Get("UiStampAnswer")</summary><p>@reason</p>@if (!string.IsNullOrWhiteSpace(stamp.Detail)) { <p>@stamp.Detail</p> }</details>
+        <details open="@(stamp.State == StampState.Rejected && stamp.Field is null)"><summary>@Get("UiStampAnswer")</summary><p>@reason</p>@if (!string.IsNullOrWhiteSpace(stamp.Detail)) { <p>@stamp.Detail</p> }</details>
     }</text>;
 
     protected override void OnInitialized() => _fix = Current;

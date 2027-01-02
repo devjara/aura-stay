@@ -101,7 +101,7 @@ else
                                 @if (!IsOpen) { <td>@row.Document</td> }
                                 <td>@if (DataOf(row) is var (css, icon, text, note)) { <span class="badge @css"><i class="@icon me-1" aria-hidden="true"></i>@text</span><span class="d-block text-muted fs-11 mt-1">@note</span> } else { <span class="text-muted">—</span> }</td>
                                 <td class="text-end fw-semibold">@Money.FormatExact(row.Total, row.Currency)</td>
-                                <td><InvoiceStatePill Status="row.Status" Stamp="row.Invoice?.Stamping" Cancel="row.Invoice?.Cancelling" Staying="row.Guest?.IsStaying" /><span class="d-block text-muted fs-11 mt-1">@row.Note</span></td>
+                                <td><InvoiceStatePill Status="row.Status" Stamp="@(_sending.Contains(row.Id) ? StampState.Sending : row.Invoice?.Stamping)" Cancel="row.Invoice?.Cancelling" Staying="row.Guest?.IsStaying" /><span class="d-block text-muted fs-11 mt-1">@row.Note</span></td>
                                 <td class="text-end"><RowActions MenuLabel="@($"{Get("UiActions")}: {row.Label}")" Actions="[ActionFor(row)]" /></td>
                             </tr>
                         }
@@ -144,7 +144,7 @@ else
     else if (Selected is { } invoice)
     {
         <InvoiceSidePanel @key="@("one")" Title="@invoice.AccountName" Subtitle="@invoice.AccountLabel" Position="Position" Count="Walk.Count" OnMove="Move" OnClose="Close">
-            <Status><InvoiceStatePill Status="invoice.Status" Stamp="invoice.Stamping" Cancel="invoice.Cancelling" /></Status>
+            <Status><InvoiceStatePill Status="invoice.Status" Stamp="@(_sending.Contains(invoice.Id) ? StampState.Sending : invoice.Stamping)" Cancel="invoice.Cancelling" /></Status>
             <ChildContent>
                 @if (_correcting)
                 {
@@ -159,6 +159,7 @@ else
                         if (document.Cancelling is null && document.Status == InvoiceStatus.Prepared && (document.Stamp is not null || (_canStamp && board.CanEdit)))
                         {
                             <InvoiceStampCard @key="@($"stamp-{document.Id}-{document.Stamping}")" Invoice="document" CanReplace="CanCorrect(document)" Busy="@(_busy || !board.CanEdit || _sending.Contains(document.Id))"
+                                              Sending="@_sending.Contains(document.Id)" Problem="@_stampProblems.GetValueOrDefault(document.Id)"
                                               OnStamp="() => StampAsync(document.Id)" OnFix="value => FixAsync(document, value)" />
                         }
                         if (document.Cancellations.Count > 0 || credit is not null)
@@ -227,6 +228,9 @@ else
 
     /// <summary>Las que se están mandando desde esta pantalla.</summary>
     private readonly HashSet<Guid> _sending = [];
+
+    /// <summary>Por qué no salió el último intento de cada una.</summary>
+    private readonly Dictionary<Guid, string> _stampProblems = [];
 
     private readonly CancellationTokenSource _closed = new();
 
@@ -541,6 +545,8 @@ else
     private async Task StampAsync(Guid id)
     {
         if (!_sending.Add(id)) return;
+        _stampProblems.Remove(id);
+        StateHasChanged();
         try
         {
             await Stamping.BeginAsync(id);
@@ -557,7 +563,13 @@ else
                 await LoadAsync();
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { Toasts.Error(Log.ReportAction(ex)); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var problem = Log.ReportAction(ex);
+            _stampProblems[id] = problem;
+            Toasts.Error(problem);
+            await LoadAsync();
+        }
         finally { _sending.Remove(id); StateHasChanged(); }
     }
 

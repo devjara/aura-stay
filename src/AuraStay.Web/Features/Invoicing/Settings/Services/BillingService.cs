@@ -12,12 +12,15 @@ using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 namespace AuraStay.Web.Features.Invoicing.Settings.Services;
 
 /// <summary>Los datos fiscales del negocio y su sello digital.</summary>
-public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries)
+public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries, SealVault vault)
 {
     /// <summary>Lo más que pesa un archivo del sello, en bytes.</summary>
     public const int MaxSealFile = 20 * 1024;
 
     public Task<bool> CanEditAsync() => access.AllowsAsync(ModuleAccess.Properties);
+
+    /// <summary>Si quien está en sesión puede cargar o quitar el sello.</summary>
+    public Task<bool> CanSealAsync() => access.CanSealAsync();
 
     public async Task<BillingProfile> GetAsync(CancellationToken ct = default)
     {
@@ -27,6 +30,7 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
         var taxes = await BillingRows.TaxesAsync(db, countries, propertyId, ct);
         return billing with
         {
+            Seal = await SealAsync(db, propertyId, billing.Seal, ct),
             TaxProblem = taxes.ProblemsOn(TaxSettingsService.Today) is [var problem, ..] ? problem.Message : null,
             HasInvoices = await db.Invoices.IgnoreQueryFilters().AnyAsync(i => i.PropertyId == propertyId, ct)
         };
@@ -77,14 +81,15 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
     }
 
     /// <summary>
-    /// Comprueba el sello y guarda solo de quién es, su número y cuándo vence. Los archivos se borran de la memoria al terminar.
+    /// Comprueba el sello y lo guarda cifrado, en lugar del que hubiera. Los archivos se borran de la memoria al terminar.
     /// </summary>
-    public async Task<BillingSeal> CheckSealAsync(byte[] certificate, byte[] privateKey, string password, CancellationToken ct = default)
+    public async Task<BillingSeal> SaveSealAsync(byte[] certificate, byte[] privateKey, string password, CancellationToken ct = default)
     {
         try
         {
-            var propertyId = await access.BillingEditorAsync();
+            var propertyId = await access.SealEditorAsync();
             await using var db = await dbFactory.CreateDbContextAsync(ct);
+            await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
             var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
             if (billing.Rules!.Seal is not { } rules)
                 throw Refused("ErrCountry");
@@ -95,11 +100,20 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
             if (check.Facts is not { } facts)
                 throw Refused(check.Problem!);
 
+            var now = DateTime.UtcNow;
             var row = await db.PropertyBilling.FirstAsync(b => b.PropertyId == propertyId, ct);
             (row.SealTaxId, row.SealSerial, row.SealExpiresAtUtc) = (facts.TaxId, facts.Serial, facts.ExpiresAtUtc);
-            (row.SealCheckedAtUtc, row.SealCheckedByUserId) = (DateTime.UtcNow, access.UserId);
+            (row.SealCheckedAtUtc, row.SealCheckedByUserId) = (now, access.UserId);
+
+            var kept = await db.PropertySeals.FirstOrDefaultAsync(s => s.PropertyId == propertyId, ct);
+            if (kept is null)
+                db.PropertySeals.Add(kept = new E.PropertySeal { PropertyId = propertyId });
+            (kept.TaxId, kept.Content) = (facts.TaxId, vault.Lock(propertyId, new BusinessSeal(certificate, privateKey, password)));
+            (kept.StoredAtUtc, kept.StoredByUserId) = (now, access.UserId);
+            Audit(db, propertyId, now, $"Cargó el sello digital {facts.Serial}");
             await db.SaveChangesAsync(ct);
-            return (await BillingRows.BillingAsync(db, countries, propertyId, ct)).Seal!;
+            await turn.CommitAsync(ct);
+            return (await SealAsync(db, propertyId, (await BillingRows.BillingAsync(db, countries, propertyId, ct)).Seal, ct))!;
         }
         finally
         {
@@ -107,6 +121,49 @@ public sealed class BillingService(IDbContextFactory<AppDbContext> dbFactory, In
             CryptographicOperations.ZeroMemory(privateKey);
         }
     }
+
+    /// <summary>Borra el sello. No se puede mientras falte firmar una cancelación ya pedida.</summary>
+    public async Task RemoveSealAsync(CancellationToken ct = default)
+    {
+        var propertyId = await access.SealEditorAsync();
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
+        if (await db.InvoiceCancellations.AnyAsync(c => c.SignedFile == null && (c.State == CancelState.Held || c.State == CancelState.Sending), ct))
+            throw Refused("ErrSealInUse");
+
+        var row = await db.PropertyBilling.FirstOrDefaultAsync(b => b.PropertyId == propertyId, ct);
+        if (row?.SealSerial is not { } serial)
+            return;
+
+        await db.PropertySeals.Where(s => s.PropertyId == propertyId).ExecuteDeleteAsync(ct);
+        (row.SealTaxId, row.SealSerial, row.SealExpiresAtUtc, row.SealCheckedAtUtc, row.SealCheckedByUserId) = (null, null, null, null, null);
+        Audit(db, propertyId, DateTime.UtcNow, $"Quitó el sello digital {serial}");
+        await db.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
+    }
+
+    /// <summary>El sello con quién lo cargó, y si de verdad se puede abrir aquí.</summary>
+    private async Task<BillingSeal?> SealAsync(AppDbContext db, Guid propertyId, BillingSeal? seal, CancellationToken ct)
+    {
+        if (seal is null)
+            return null;
+
+        var kept = await db.PropertySeals.AsNoTracking().Where(s => s.PropertyId == propertyId && s.TaxId == seal.TaxId)
+            .Select(s => new { s.Content, By = db.Users.IgnoreQueryFilters().Where(u => u.Id == s.StoredByUserId).Select(u => u.FullName).FirstOrDefault() }).FirstOrDefaultAsync(ct);
+        return seal with { StoredBy = kept?.By, IsStored = kept is not null && vault.Open(propertyId, kept.Content) is not null };
+    }
+
+    private void Audit(AppDbContext db, Guid propertyId, DateTime now, string action) => db.AuditEntries.Add(new E.AuditEntry
+    {
+        Id = Guid.CreateVersion7(),
+        PropertyId = propertyId,
+        ActorUserId = access.UserId,
+        ActorName = access.UserName,
+        ActorRole = "",
+        Module = ModuleAccess.Seal,
+        Action = action,
+        AtUtc = now
+    });
 
     private static string Upper(string? value) => (InputSanitizer.Text(value) ?? "").ToUpperInvariant();
 }

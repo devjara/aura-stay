@@ -21,7 +21,7 @@ public sealed class InvoiceStampingService(IDbContextFactory<AppDbContext> dbFac
 
     /// <summary>Si hay proveedor, reglas y sello para timbrar las facturas de ese negocio.</summary>
     public async Task<bool> CanStampAsync(string country, string taxId, CancellationToken ct = default) =>
-        provider.IsEnabled && countries.Find(country) is { Stamp: not null, Seal: not null, File: not null } && await seals.FindAsync(taxId, ct) is not null;
+        provider.IsEnabled && countries.Find(country) is { Stamp: not null, Seal: not null, File: not null } && await seals.FindAsync(access.Property(), taxId, ct) is not null;
 
     /// <summary>Los timbres que quedan, o nada si no se sabe.</summary>
     public async Task<StampBalance?> BalanceAsync(CancellationToken ct = default)
@@ -58,7 +58,7 @@ public sealed class InvoiceStampingService(IDbContextFactory<AppDbContext> dbFac
             await CancelRows.CheckIdleAsync(db, credited, ct);
 
         var rules = countries.Find(invoice.Country);
-        var seal = provider.IsEnabled && rules is { Stamp: not null, Seal: not null, File: not null } ? await seals.FindAsync(invoice.IssuerTaxId, ct) : null;
+        var seal = provider.IsEnabled && rules is { Stamp: not null, Seal: not null, File: not null } ? await seals.FindAsync(propertyId, invoice.IssuerTaxId, ct) : null;
         if (seal is null)
             throw Refused("ErrCannotStamp");
 

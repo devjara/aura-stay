@@ -1,0 +1,19 @@
+.sending { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; padding: 1.1rem 1rem; border: 1px solid rgba(var(--info-rgb), .45); border-radius: .85rem; background: rgba(var(--info-rgb), .1); overflow: hidden; }
+.sending::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: linear-gradient(90deg, transparent, var(--primary-color), transparent) 0 0 / 40% 100% no-repeat; animation: sending-run 1.4s ease-in-out infinite; }
+.sending__mark { position: relative; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--custom-white); color: var(--primary-color); font-size: 1.5rem; }
+.sending__mark::before { content: ""; position: absolute; inset: -4px; border: 3px solid color-mix(in srgb, var(--primary-color) 22%, transparent); border-top-color: var(--primary-color); border-radius: 50%; animation: sending-turn .9s linear infinite; }
+.sending__mark i { animation: sending-press 1.4s ease-in-out infinite; }
+.sending h3 { margin: 0 0 .5rem; font-size: 15px; font-weight: 600; }
+.sending ol { display: grid; gap: .4rem; margin: 0 0 .7rem; padding: 0; list-style: none; }
+.sending li { display: flex; align-items: center; gap: .5rem; color: var(--text-muted); }
+.sending li i { flex: none; width: 1rem; height: 1rem; font-size: 1rem; line-height: 1; }
+.sending li[data-state="now"] { color: inherit; font-weight: 600; }
+.sending li[data-state="now"] i { border-width: 2px; color: var(--primary-color); }
+.sending li[data-state="done"] i { color: rgb(var(--success-rgb)); }
+.sending p { margin: 0; }
+.sending__slow { visibility: hidden; max-height: 0; font-weight: 600; animation: sending-late 0s 12s forwards; }
+@keyframes sending-turn { to { transform: rotate(1turn); } }
+@keyframes sending-run { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+@keyframes sending-press { 50% { transform: translateY(-3px); } }
+@keyframes sending-late { to { visibility: visible; max-height: 6rem; margin-top: .5rem; } }
+@media (prefers-reduced-motion: reduce) { .sending::after, .sending__mark::before, .sending__mark i { animation: none; } }

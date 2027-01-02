@@ -29,6 +29,9 @@ public static class ModuleAccess
     public const string Cleaning = "cleaning";
     public const string Supplies = "supplies";
     public const string Payments = "payments";
+    /// <summary>Cargar, cambiar y quitar el sello con que firma el negocio. Ver quién lo cargó es de Propiedad.</summary>
+    public const string Seal = "seal";
+
     public const string Ical = "ical";
     public const string Reports = "reports";
     public const string Cms = "cms";
@@ -48,7 +51,7 @@ public static class ModuleAccess
     public const string Categories = "categories";
 
     public static readonly IReadOnlyList<string> Keys =
-        [Bookings, Pricing, Properties, Units, Cleaning, Supplies, Payments, Ical, Reports, Cms, Events, Restaurant, Kitchen, Luggage, LostProperty, Notifications, Devices, Users, Appearance];
+        [Bookings, Pricing, Properties, Units, Cleaning, Supplies, Payments, Seal, Ical, Reports, Cms, Events, Restaurant, Kitchen, Luggage, LostProperty, Notifications, Devices, Users, Appearance];
 
     public const string Prefix = "module:";
 

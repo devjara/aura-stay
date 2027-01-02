@@ -11,9 +11,9 @@
 
     case CancelState.Sending:
         <section class="cancel cancel--info" role="status">
-            <i class="ti ti-send" aria-hidden="true"></i>
+            <i class="spinner-border spinner-border-sm mt-1" aria-hidden="true"></i>
             <div>
-                <h3>@Get("UiCancelSending")</h3>
+                <h3>@Get("UiCancelSending")…</h3>
                 <p>@Get("UiCancelSendingText")</p>
                 @Answer
                 <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCheck"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiCancelCheck")</button>

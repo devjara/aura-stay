@@ -4,6 +4,7 @@ using AuraStay.Invoicing.Models;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Invoicing.Invoices.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
 using AuraStay.Web.Features.Invoicing.Stamping.Models;
 using AuraStay.Web.Features.Invoicing.Stamping.Services;
 using Microsoft.EntityFrameworkCore;
@@ -62,15 +63,38 @@ public sealed partial class InvoiceServiceSqlTests
         Assert.Single(_provider.Sent.Distinct());
     }
 
+    /// <summary>Un fallo inesperado, o un timbre que no se puede leer, queda en espera: no se pierde ni se duplica.</summary>
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "<esto no es un timbre")]
+    public async Task Anything_odd_leaves_the_invoice_waiting(bool breaks, string? stamp)
+    {
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        await Stamping().BeginAsync(saved.Id);
+        _provider.Breaks = breaks;
+        _provider.Reply = stamp is null ? null : new StampReply(StampOutcome.Stamped, stamp);
+        await Stamping().SendAsync(saved.Id);
+
+        var waiting = (await StampOfAsync(saved.Id))!;
+        Assert.Equal(StampState.Waiting, waiting.State);
+        Assert.NotNull(waiting.NextAttemptAt);
+
+        (_provider.Breaks, _provider.Reply) = (false, null);
+        await Stamping().SendAsync(saved.Id);
+        Assert.Equal(StampState.Stamped, (await StampOfAsync(saved.Id))!.State);
+        Assert.Single(_provider.Sent.Select(s => s.Key).Distinct());
+    }
+
     /// <summary>Si la aplicación se detuvo a medio envío, el trabajo en segundo plano la retoma al vencer su turno.</summary>
     [Fact]
     public async Task An_interrupted_send_is_resumed_and_never_doubled()
     {
         var saved = await Service().PrepareAsync(await DraftAsync());
         await Stamping().BeginAsync(saved.Id);
-        _provider.Breaks = true;
-        await Assert.ThrowsAsync<IOException>(() => Stamping().SendAsync(saved.Id));
-        _provider.Breaks = false;
+        using var stop = new CancellationTokenSource();
+        _provider.Stop = stop;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Stamping().SendAsync(saved.Id, stop.Token));
+        _provider.Stop = null;
 
         await Sender().SendAsync(saved.Id, now: true);
         Assert.Single(_provider.Sent);
@@ -148,7 +172,7 @@ public sealed partial class InvoiceServiceSqlTests
     {
         private static readonly BusinessSeal Seal = TestSeal.Create("EKU9003173C9") is var (certificate, key, password) ? new(certificate, key, password) : null!;
 
-        public Task<BusinessSeal?> FindAsync(string taxId, CancellationToken ct = default) => Task.FromResult(taxId == "EKU9003173C9" ? Seal : null);
+        public Task<BusinessSeal?> FindAsync(Guid propertyId, string taxId, CancellationToken ct = default) => Task.FromResult(taxId == "EKU9003173C9" ? Seal : null);
     }
 
     private sealed class MovingClock : TimeProvider
@@ -166,6 +190,10 @@ public sealed partial class InvoiceServiceSqlTests
         public bool IsEnabled { get; set; } = true;
         public bool IsTest => true;
         public bool Breaks { get; set; }
+
+        /// <summary>Apaga la aplicación a medio envío.</summary>
+        public CancellationTokenSource? Stop { get; set; }
+
         public StampReply? Reply { get; set; }
         public List<(string File, Guid Key)> Sent { get; } = [];
         public const string Receipt = "<Acuse/>";
@@ -187,6 +215,8 @@ public sealed partial class InvoiceServiceSqlTests
         public Task<StampReply> StampAsync(string signedFile, Guid key, CancellationToken ct = default)
         {
             lock (Sent) Sent.Add((signedFile, key));
+            Stop?.Cancel();
+            ct.ThrowIfCancellationRequested();
             if (Breaks) throw new IOException("se cortó");
             return Task.FromResult(Reply ?? new StampReply(StampOutcome.Stamped, $"""
                 <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="{FolioOf(key)}" FechaTimbrado="2027-01-01T12:30:00" RfcProvCertif="SPR190613I52" SelloCFD="{XElement.Parse(signedFile).Attribute("Sello")!.Value}" NoCertificadoSAT="30001000000500003456" SelloSAT="sat" />

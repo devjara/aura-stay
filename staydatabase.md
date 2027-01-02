@@ -608,6 +608,10 @@ Migración `InvoiceStamps`: `core.InvoiceStamps` guarda el envío a timbrar, una
 
 Migración `InvoiceCancellations`: `core.InvoiceCancellations` guarda cada vez que se pide cancelar una factura timbrada, con motivo, quién la pidió, la solicitud firmada (`SignedFile`), el acuse (`Receipt`) y la respuesta. `State`: `held`, `sending`, `asking`, `refused`, `failed`, `kept` o `cancelled`. `ReplacementInvoiceId` es la que ocupa su lugar. `UX_InvoiceCancellations_Moving`: una sola solicitud en marcha por factura. `Invoices.IsSuperseded` marca la que tiene otra en camino, y los índices únicos por cuenta la dejan fuera.
 
+Migración `PropertySeals`: `core.PropertySeals` guarda el sello con que firma el negocio, una fila por propiedad: `TaxId`, `Content` (certificado, llave y contraseña, cifrados) y quién lo cargó y cuándo. La clave que lo abre no está en la base.
+
+Migración `SealPermission`: solo datos. Crea el perfil «Contador», con el permiso `seal`, en cada negocio que no tenga uno con ese nombre.
+
 Migración `SalesPlatforms`: `core.PropertyPlatforms` guarda las plataformas que usa el negocio, con clave propiedad y `Source` (el mismo de la reserva): `Collection` (`hotel`, `platform`, `resale`) y `PaysLodgingTax`. El origen de la reserva añade `expedia`.
 
 Migración `TaxSettings`: `PropertyBilling` añade `Sells` (`both`, `lodging`, `restaurant`), `BorderNotice` y `LodgingTaxLaw`; `Properties` añade `MealsPerGuestNight`; `Bookings` añade `MealsAmount`, `0` en las que ya existían.

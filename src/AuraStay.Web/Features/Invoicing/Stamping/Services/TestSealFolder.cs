@@ -1,5 +1,5 @@
 using System.Text;
-using AuraStay.Web.Features.Invoicing.Stamping.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
 using Microsoft.Extensions.Options;
 
 namespace AuraStay.Web.Features.Invoicing.Stamping.Services;
@@ -14,7 +14,7 @@ public sealed class TestSealOptions
 }
 
 /// <summary>Los sellos de prueba, leídos del disco cada vez que se firma. Nunca con un proveedor de verdad.</summary>
-public sealed class TestSealFolder(IOptions<TestSealOptions> options, IStampingProvider provider, IHostEnvironment host) : ISealSource
+public sealed class TestSealFolder(IOptions<TestSealOptions> options, IStampingProvider provider, IHostEnvironment host)
 {
     public async Task<BusinessSeal?> FindAsync(string taxId, CancellationToken ct = default)
     {
