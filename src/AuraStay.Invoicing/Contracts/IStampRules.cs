@@ -17,6 +17,9 @@ public interface IStampRules
     /// <summary>El archivo timbrado que recibe el cliente, con lo que pide su empresa fuera de lo firmado.</summary>
     string Text(string stampedFile, IReadOnlyList<InvoiceExtra> extras);
 
-    /// <summary>Qué dato del cliente señala un rechazo. Nada si no es de sus datos.</summary>
-    InvoiceField? FieldOf(string reason);
+    /// <summary>Qué quiere decir un rechazo y dónde se arregla. Nada si no se conoce: entonces se enseña tal como llegó.</summary>
+    StampIssue? IssueOf(string reason, string? detail);
+
+    /// <summary>Si ese cliente, por no tener identificación propia, lleva el código postal del negocio.</summary>
+    bool SharesPlace(string taxId);
 }

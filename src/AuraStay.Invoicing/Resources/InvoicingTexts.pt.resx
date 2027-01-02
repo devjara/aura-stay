@@ -612,13 +612,51 @@
   <data name="UiStampNow" xml:space="preserve"><value>Tentar agora</value></data>
   <data name="UiStampRejected" xml:space="preserve"><value>Rejeitada</value></data>
   <data name="UiStampRejectedAll" xml:space="preserve"><value>Rejeitadas</value></data>
-  <data name="UiStampRejectedName" xml:space="preserve"><value>O nome não coincide com o do SAT</value></data>
-  <data name="UiStampRejectedPostalCode" xml:space="preserve"><value>O código postal não é o que o SAT tem</value></data>
-  <data name="UiStampRejectedRegime" xml:space="preserve"><value>O regime fiscal não é o do cliente</value></data>
-  <data name="UiStampRejectedUse" xml:space="preserve"><value>O uso da nota não combina com o regime</value></data>
-  <data name="UiStampRejectedTaxId" xml:space="preserve"><value>O RFC não está registrado no SAT</value></data>
+  <data name="IssueName" xml:space="preserve"><value>O nome não coincide com o do SAT</value></data>
+  <data name="IssueNameText" xml:space="preserve"><value>Peça ao cliente a Constancia de Situación Fiscal e copie o nome como aparece, sem «S.A. de C.V.».</value></data>
+  <data name="IssuePostalCode" xml:space="preserve"><value>O código postal não é o que o SAT tem</value></data>
+  <data name="IssuePostalCodeText" xml:space="preserve"><value>Peça ao cliente a Constancia de Situación Fiscal e copie o código postal do domicílio fiscal.</value></data>
+  <data name="IssueRegime" xml:space="preserve"><value>O regime fiscal não é o do cliente</value></data>
+  <data name="IssueRegimeText" xml:space="preserve"><value>Escolha o que aparece na Constancia de Situación Fiscal. Se houver vários, pergunte com qual ele quer a nota.</value></data>
+  <data name="IssueUse" xml:space="preserve"><value>O uso da nota não combina com o regime</value></data>
+  <data name="IssueUseText" xml:space="preserve"><value>Pergunte ao cliente para que vai usá-la. Aqui só aparecem os usos que o regime permite.</value></data>
+  <data name="IssueTaxId" xml:space="preserve"><value>O RFC não está registrado no SAT</value></data>
+  <data name="IssueTaxIdText" xml:space="preserve"><value>Confira com a Constancia de Situación Fiscal do cliente e corrija com o botão «Corrigir».</value></data>
+  <data name="IssueAbroad" xml:space="preserve"><value>Os dados do cliente do exterior não coincidem</value></data>
+  <data name="IssueAbroadText" xml:space="preserve"><value>Confira o país onde mora e a identificação fiscal. Mude com o botão «Corrigir».</value></data>
+  <data name="IssueBusinessName" xml:space="preserve"><value>O nome do seu negócio não coincide com o do SAT</value></data>
+  <data name="IssueBusinessNameText" xml:space="preserve"><value>Copie da Constancia de Situación Fiscal do negócio em Dados de faturamento. Depois autentique de novo: sairá corrigida.</value></data>
+  <data name="IssueBusinessRegime" xml:space="preserve"><value>O regime do seu negócio não é o que o SAT tem</value></data>
+  <data name="IssueBusinessRegimeText" xml:space="preserve"><value>Corrija em Dados de faturamento. Depois autentique de novo: sairá corrigida.</value></data>
+  <data name="IssueBusinessPostalCode" xml:space="preserve"><value>O código postal do seu negócio não existe para o SAT</value></data>
+  <data name="IssueBusinessPostalCodeText" xml:space="preserve"><value>Corrija em Dados de faturamento. Depois autentique de novo: sairá corrigida.</value></data>
+  <data name="IssueBusinessBlocked" xml:space="preserve"><value>O SAT não deixa seu negócio emitir notas</value></data>
+  <data name="IssueBusinessBlockedText" xml:space="preserve"><value>O RFC não aparece na lista de quem pode emitir. Peça ao contador que verifique com o SAT; se o selo é novo, pode demorar a ser ativado.</value></data>
+  <data name="IssueSealRevoked" xml:space="preserve"><value>O selo do negócio foi cancelado</value></data>
+  <data name="IssueSealRevokedText" xml:space="preserve"><value>O administrador ou o contador precisa tirar um novo no SAT e carregá-lo em Dados de faturamento. Depois autentique de novo.</value></data>
+  <data name="IssueSealExpired" xml:space="preserve"><value>O selo do negócio venceu ou o SAT ainda não o ativou</value></data>
+  <data name="IssueSealExpiredText" xml:space="preserve"><value>Se venceu, o administrador ou o contador carrega um novo em Dados de faturamento. Se é novo, espere algumas horas e autentique de novo.</value></data>
+  <data name="IssueSealInvalid" xml:space="preserve"><value>O selo não serve para este negócio</value></data>
+  <data name="IssueSealInvalidText" xml:space="preserve"><value>Precisa ser o selo digital (CSD) do mesmo RFC que emite, não a e.firma. Quem carrega é o administrador ou o contador em Dados de faturamento.</value></data>
+  <data name="IssueChargeZero" xml:space="preserve"><value>Há uma cobrança zerada</value></data>
+  <data name="IssueChargeZeroText" xml:space="preserve"><value>O SAT não aceita cobranças sem valor. Corrija na conta, descarte esta nota e prepare-a de novo.</value></data>
+  <data name="IssueChargeTax" xml:space="preserve"><value>O imposto de uma cobrança não é válido para o SAT</value></data>
+  <data name="IssueChargeTaxText" xml:space="preserve"><value>Revise os impostos do negócio com o contador. Depois descarte esta nota e prepare-a de novo.</value></data>
+  <data name="IssueChargePayment" xml:space="preserve"><value>A forma de pagamento não é válida para o SAT</value></data>
+  <data name="IssueChargePaymentText" xml:space="preserve"><value>Revise como o pagamento da conta foi registrado. Depois descarte esta nota e prepare-a de novo.</value></data>
+  <data name="IssueChargeLimit" xml:space="preserve"><value>O total passa do limite do SAT</value></data>
+  <data name="IssueChargeLimitText" xml:space="preserve"><value>Para um valor assim, o serviço de autenticação precisa dar uma chave de confirmação. Escreva à AuraStay para solicitá-la.</value></data>
+  <data name="IssuePeriod" xml:space="preserve"><value>O período da nota global não é válido</value></data>
+  <data name="IssuePeriodText" xml:space="preserve"><value>Descarte e prepare de novo com as datas corretas.</value></data>
+  <data name="IssueDate" xml:space="preserve"><value>A data da nota não serve mais</value></data>
+  <data name="IssueDateText" xml:space="preserve"><value>O SAT dá 72 horas para autenticá-la. Autentique de novo e sairá com a data de hoje.</value></data>
+  <data name="IssueNoStamps" xml:space="preserve"><value>Acabaram os créditos de autenticação</value></data>
+  <data name="IssueNoStampsText" xml:space="preserve"><value>A nota não tem nenhum erro. Sairá sozinha assim que houver créditos.</value></data>
+  <data name="IssueAccess" xml:space="preserve"><value>O AuraStay não conseguiu entrar no serviço de autenticação</value></data>
+  <data name="IssueAccessText" xml:space="preserve"><value>A nota não tem nenhum erro. Escreva à AuraStay para verificar a conta.</value></data>
+  <data name="IssueOurs" xml:space="preserve"><value>O erro é do AuraStay, não seu</value></data>
+  <data name="IssueOursText" xml:space="preserve"><value>Não peça nada ao cliente nem mude os dados dele. Envie-nos a resposta completa abaixo para corrigirmos.</value></data>
   <data name="UiStampRejectedOther" xml:space="preserve"><value>Não foi possível autenticar</value></data>
-  <data name="UiStampRejectedText" xml:space="preserve"><value>Peça ao cliente a Constancia de Situación Fiscal e copie o dado exatamente como aparece.</value></data>
   <data name="UiStampRejectedOtherText" xml:space="preserve"><value>Veja a resposta completa, corrija o necessário e tente de novo.</value></data>
   <data name="UiStampFix" xml:space="preserve"><value>Salvar e autenticar de novo</value></data>
   <data name="UiStampAgain" xml:space="preserve"><value>Autenticar de novo</value></data>

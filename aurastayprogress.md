@@ -12447,4 +12447,38 @@ En `feature/invoicing-signing`. El detalle, en `docs/technical/modules/invoicing
 
 **Sin comprobar:** cargar el sello desde la pantalla con esta versión; en la base todavía no hay ninguno guardado. Tampoco se vio en pantalla el aviso de un fallo al firmar.
 
-**Sigue:** cuentas con saldo y complementos de pago. La tarjeta «Timbres» de Datos de facturación todavía dice «Sin proveedor».
+**Integrado en `develop`** con el PR #84, que incluye el #83.
+
+## 236. Cada rechazo del SAT, explicado · Claude · 1 de enero de 2027
+
+En `feature/invoicing-stamp-reasons`. El detalle, en `docs/technical/modules/invoicing.md`, «El motivo del rechazo».
+
+- **Se leyó la matriz oficial del SAT** y la lista de SW. Los rechazos posibles en hospedaje, restaurante y eventos dicen qué está mal, dónde se arregla y quién lo arregla. Los demás enseñan el texto oficial.
+- **El régimen y el uso** se corrigen en la misma tarjeta, como el nombre y el código postal.
+- **Si el error es de AuraStay,** lo dice y pide no molestar al cliente.
+- **Sin timbres** la factura espera y sale sola; antes quedaba como rechazada.
+- **Corregido:** si el rechazo era por los datos del negocio, volver a timbrar mandaba los viejos.
+- **Antes de timbrar** ya se revisa lo que se puede saber sin el SAT: forma del RFC, régimen, uso, forma del código postal, cargos en cero, forma de pago y tasas. Que el nombre o el código postal sean los del RFC solo lo sabe el SAT.
+
+**Comprobado:** 3396 pruebas correctas. En el navegador, con respuestas simuladas y sin gastar timbres, el rechazo por régimen con sus dos listas. Los demás motivos se revisaron con pruebas, no en pantalla. AuraStay-DEV se actualizó bien con el #84.
+
+### Para verificar el 2 de enero
+
+Del usuario:
+
+- [ ] Cargar el sello en Datos de facturación con la versión nueva: en la base no hay ninguno.
+- [ ] Dar el perfil «Contador» a alguien de prueba y revisar que pueda cargar el sello.
+- [ ] Ver la cancelación de `CHK-0002`, ya confirmada, y descargar su acuse.
+- [ ] Probar un rechazo real por régimen o código postal. Un rechazo no gastó timbre la vez anterior; quedan 7.
+- [ ] Preguntar a SW: precio en producción, si cancelar cuesta, si una cuenta sirve para varios RFC y si se puede simular la respuesta del cliente.
+- [ ] Que la contadora confirme las claves de eventos y de extras.
+- [ ] Revisar las facturas en un teléfono.
+
+De Claude:
+
+- [ ] Ver en pantalla el aviso de un fallo al firmar.
+- [ ] Timbrar en pruebas la global, la nota de crédito, la sustitución y el cliente de fuera, con permiso para gastar timbres.
+- [ ] Cuentas con saldo y complementos de pago.
+- [ ] La tarjeta «Timbres» de Datos de facturación todavía dice «Sin proveedor».
+- [ ] Proteger la clave del sello antes de un cliente real en Linux.
+- [ ] Al último: iCal y el sitio web con reserva directa.

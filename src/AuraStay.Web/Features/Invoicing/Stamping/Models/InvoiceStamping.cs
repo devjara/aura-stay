@@ -15,8 +15,8 @@ public sealed record StampView(StampState State, DateTime SentAt)
 
     public string? Detail { get; init; }
 
-    /// <summary>El dato del cliente que señala el rechazo.</summary>
-    public InvoiceField? Field { get; init; }
+    /// <summary>El motivo explicado, si se conoce.</summary>
+    public StampIssue? Issue { get; init; }
 
     public DateTime? NextAttemptAt { get; init; }
 

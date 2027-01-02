@@ -62,13 +62,14 @@ public sealed partial class SwStampingProvider(IHttpClientFactory factory, IOpti
                 return new StampReply(StampOutcome.Stamped, stamp);
 
             var (message, detail) = (Text(body?.RootElement, "message"), Text(body?.RootElement, "messageDetail"));
+            var code = message is null ? null : ProviderCode().Match(message) is { Success: true } match ? match.Value : null;
             var outcome = status switch
             {
+                _ when code is not null && AccountCode().IsMatch(code) => StampOutcome.NotAuthorized,
                 HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => StampOutcome.NotAuthorized,
                 HttpStatusCode.BadRequest when message is not null => StampOutcome.Rejected,
                 _ => StampOutcome.Unavailable
             };
-            var code = message is null ? null : ProviderCode().Match(message) is { Success: true } match ? match.Value : null;
             log.LogWarning("SW no timbró la factura {Key}: {Status} {Code}.", key, (int?)status, code);
             return new StampReply(outcome, Code: code, Message: message, Detail: detail);
         }
@@ -173,6 +174,10 @@ public sealed partial class SwStampingProvider(IHttpClientFactory factory, IOpti
     private static int? Number(JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
 
-    [GeneratedRegex(@"^[A-Z]{2,8}\d{2,6}")]
+    [GeneratedRegex(@"^(?:[A-Z]{1,8}\d{2,6}|\d{3}\b)")]
     private static partial Regex ProviderCode();
+
+    /// <summary>El problema es de la cuenta de timbrado, no de la factura: sin timbres o sin acceso.</summary>
+    [GeneratedRegex(@"^(?:AU|S)\d")]
+    private static partial Regex AccountCode();
 }
