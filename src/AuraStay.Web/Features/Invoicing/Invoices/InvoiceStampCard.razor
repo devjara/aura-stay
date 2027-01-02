@@ -56,7 +56,8 @@
         <section class="stamp stamp--warning" role="status">
             <i class="ti ti-clock" aria-hidden="true"></i>
             <div>
-                <h3>@Get("UiStampWaitingTitle")</h3>
+                <h3>@(Account?.Title ?? Get("UiStampWaitingTitle"))</h3>
+                @if (Account is { } account) { <p>@account.Help</p> }
                 <p>@Get("UiStampWaitingText") @(Invoice.Stamp!.NextAttemptAt is { } next ? Get("UiStampNext", next.ToString("HH:mm", Money.Culture)) : "")</p>
                 <p><strong>@Get("UiStampNotTwice")</strong></p>
                 @Answer
@@ -69,24 +70,39 @@
         <section class="stamp stamp--danger" aria-labelledby="@TitleId">
             <i class="ti ti-alert-triangle" aria-hidden="true"></i>
             <div>
-                <h3 id="@TitleId">@Get(Invoice.Stamp!.Field is { } field ? $"UiStampRejected{field}" : "UiStampRejectedOther")</h3>
-                <p>@Get(Invoice.Stamp.Field is null ? "UiStampRejectedOtherText" : "UiStampRejectedText")</p>
+                <h3 id="@TitleId">@(Issue?.Title ?? Get("UiStampRejectedOther"))</h3>
+                <p>@(Issue?.Help ?? Get("UiStampRejectedOtherText"))</p>
                 @if (CanFix)
                 {
-                    <label class="form-label" for="@FixId">@Get(Invoice.Stamp.Field == InvoiceField.Name ? "UiName" : "UiPostalCode")</label>
-                    @if (Invoice.Stamp.Field == InvoiceField.Name)
+                    @switch (Issue!.Field)
                     {
-                        <input id="@FixId" class="form-control" maxlength="254" autocomplete="off" disabled="@Busy" @bind="_fix" @bind:event="oninput" />
+                        case InvoiceField.Name:
+                            <label class="form-label" for="@FixId">@Get("UiName")</label>
+                            <input id="@FixId" class="form-control" maxlength="254" autocomplete="off" disabled="@Busy" @bind="_name" @bind:event="oninput" />
+                            break;
+                        case InvoiceField.PostalCode:
+                            <label class="form-label" for="@FixId">@Get("UiPostalCode")</label>
+                            <FiscalInput id="@FixId" class="form-control" Typing="FieldTyping.Digits(Catalog.PostalCodeLength)" inputmode="numeric" disabled="@Busy" Value="@_fix.PostalCode" ValueChanged="value => _fix = _fix with { PostalCode = value }" />
+                            break;
+                        default:
+                            <label class="form-label" for="@FixId">@Get("UiRegime")</label>
+                            <select id="@FixId" class="form-select" disabled="@Busy" value="@_fix.Regime" @onchange="PickRegime">
+                                @foreach (var option in Catalog.RegimesFor(Invoice.CustomerKind)) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
+                            </select>
+                            <label class="form-label" for="@($"{FixId}-use")">@Get("UiUse")</label>
+                            <select id="@($"{FixId}-use")" class="form-select" disabled="@Busy" value="@_fix.Use" @onchange="e => _fix = _fix with { Use = Text(e) }">
+                                @foreach (var option in Catalog.UsesFor(_fix.Regime)) { <option value="@option.Code" @key="option.Code">@option.Label</option> }
+                            </select>
+                            break;
                     }
-                    else
-                    {
-                        <FiscalInput id="@FixId" class="form-control" Typing="FieldTyping.Digits(Countries.Find(Invoice.Country)!.Catalog.PostalCodeLength)" inputmode="numeric" disabled="@Busy" @bind-Value="_fix" />
-                    }
-                    <button type="button" class="btn btn-primary" disabled="@(Busy || !IsChanged)" @onclick="() => OnFix.InvokeAsync(_fix.Trim())">@Get("UiStampFix")</button>
+                    <button type="button" class="btn btn-primary" disabled="@(Busy || !IsChanged)" @onclick="() => OnFix.InvokeAsync(Fix)">@Get("UiStampFix")</button>
                 }
                 else
                 {
-                    <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnStamp"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiStampAgain")</button>
+                    <div class="stamp__ways">
+                        @if (SettingsLink is { } link) { <a class="btn btn-primary" href="@link"><i class="ti ti-settings me-1" aria-hidden="true"></i>@Get("UiBillingLink")</a> }
+                        @if (CanRetry) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnStamp"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiStampAgain")</button> }
+                    </div>
                 }
                 @Answer
             </div>
@@ -133,27 +149,56 @@
     [Parameter] public EventCallback OnStamp { get; set; }
 
     /// <summary>El dato rechazado, ya corregido.</summary>
-    [Parameter] public EventCallback<string> OnFix { get; set; }
+    [Parameter] public EventCallback<InvoiceFix> OnFix { get; set; }
 
     private StampFacts? _facts;
     private string? _read;
-    private string _fix = "";
+    private InvoiceFix _fix = new("", "", "", "");
+    private string _name = "";
 
     private string TitleId => $"stamp-{Invoice.Id:N}";
     private string FixId => $"stamp-fix-{Invoice.Id:N}";
 
-    private bool CanFix => CanReplace && Invoice is { Type: InvoiceType.Invoice, Document.Recipient.ForeignCountry: null, Stamp.Field: InvoiceField.Name or InvoiceField.PostalCode };
+    private StampIssue? Issue => Invoice.Stamp?.Issue;
 
-    private string Current => Invoice.Stamp?.Field == InvoiceField.Name ? Invoice.Document.Recipient.Name : Invoice.Document.Recipient.PostalCode;
+    /// <summary>Está en espera por la cuenta de timbrado, no por la conexión.</summary>
+    private StampIssue? Account => Issue is { Place: StampPlace.Provider } issue ? issue : null;
 
-    private bool IsChanged => !string.IsNullOrWhiteSpace(_fix) && !string.Equals(_fix.Trim(), Current, StringComparison.OrdinalIgnoreCase);
+    private ITaxCatalog Catalog => Countries.Find(Invoice.Country)!.Catalog;
+
+    private bool CanFix => CanReplace && Invoice is { Type: InvoiceType.Invoice, Document.Recipient.ForeignCountry: null }
+        && Issue?.Field is InvoiceField.Name or InvoiceField.PostalCode or InvoiceField.Regime or InvoiceField.Use;
+
+    /// <summary>Repetirla sin cambiar nada solo sirve si el arreglo está fuera de la factura.</summary>
+    private bool CanRetry => Issue?.Place is not (StampPlace.Charges or StampPlace.Period) && !(Issue?.Place == StampPlace.Customer && CanReplace);
+
+    private string? SettingsLink => Issue switch
+    {
+        { Place: StampPlace.Business or StampPlace.Seal } => "/invoicing/settings",
+        { Key: "ChargeTax" } => "/invoicing/settings?tab=taxes",
+        _ => null
+    };
+
+    private InvoiceFix Current => new(Invoice.Document.Recipient.Name, Invoice.Document.Recipient.PostalCode, Invoice.Document.Recipient.Regime, Invoice.Document.Recipient.Use);
+
+    private InvoiceFix Fix => _fix with { Name = _name.Trim().ToUpperInvariant() };
+
+    private bool IsChanged => Fix.Name.Length > 0 && Fix.PostalCode.Length == Catalog.PostalCodeLength && Fix != Current with { Name = Current.Name.ToUpperInvariant() };
+
+    private void PickRegime(ChangeEventArgs e)
+    {
+        var uses = Catalog.UsesFor(Text(e));
+        _fix = _fix with { Regime = Text(e), Use = uses.Any(u => u.Code == _fix.Use) ? _fix.Use : uses[0].Code };
+    }
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
 
     private RenderFragment Answer => @<text>@if (Invoice.Stamp is { Reason: { Length: > 0 } reason } stamp)
     {
-        <details open="@(stamp.State == StampState.Rejected && stamp.Field is null)"><summary>@Get("UiStampAnswer")</summary><p>@reason</p>@if (!string.IsNullOrWhiteSpace(stamp.Detail)) { <p>@stamp.Detail</p> }</details>
+        <details open="@(stamp.State == StampState.Rejected && stamp.Issue is null or { Place: StampPlace.Ours })"><summary>@Get("UiStampAnswer")</summary><p>@reason</p>@if (!string.IsNullOrWhiteSpace(stamp.Detail)) { <p>@stamp.Detail</p> }</details>
     }</text>;
 
-    protected override void OnInitialized() => _fix = Current;
+    protected override void OnInitialized() => (_fix, _name) = (Current, Current.Name);
 
     protected override async Task OnParametersSetAsync()
     {

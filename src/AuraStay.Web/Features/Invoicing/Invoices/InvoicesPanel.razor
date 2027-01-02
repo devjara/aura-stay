@@ -160,7 +160,7 @@ else
                         {
                             <InvoiceStampCard @key="@($"stamp-{document.Id}-{document.Stamping}")" Invoice="document" CanReplace="CanCorrect(document)" Busy="@(_busy || !board.CanEdit || _sending.Contains(document.Id))"
                                               Sending="@_sending.Contains(document.Id)" Problem="@_stampProblems.GetValueOrDefault(document.Id)"
-                                              OnStamp="() => StampAsync(document.Id)" OnFix="value => FixAsync(document, value)" />
+                                              OnStamp="() => StampAsync(document.Id)" OnFix="fix => FixAsync(document, fix)" />
                         }
                         if (document.Cancellations.Count > 0 || credit is not null)
                         {
@@ -574,7 +574,7 @@ else
     }
 
     /// <summary>Rehace la factura rechazada con el dato corregido y la manda.</summary>
-    private async Task FixAsync(InvoiceView invoice, string value)
+    private async Task FixAsync(InvoiceView invoice, InvoiceFix fix)
     {
         if (_busy) return;
         _busy = true;
@@ -582,11 +582,10 @@ else
         try
         {
             var to = invoice.Document.Recipient;
-            var isName = invoice.Stamp?.Field == InvoiceField.Name;
             var customer = new InvoiceCustomer
             {
-                Kind = invoice.CustomerKind, Residence = invoice.Country, TaxId = to.TaxId, Name = isName ? value : to.Name, Regime = to.Regime, Use = to.Use,
-                PostalCode = isName ? to.PostalCode : value, Extras = invoice.Extras
+                Kind = invoice.CustomerKind, Residence = invoice.Country, TaxId = to.TaxId, Name = fix.Name.Trim(), Regime = fix.Regime, Use = fix.Use,
+                PostalCode = fix.PostalCode, Extras = invoice.Extras
             };
             fixedOne = (await Corrections.ReplaceAsync(Guid.CreateVersion7(), invoice.Id, customer, invoice.Card)).Id;
             await LoadAsync();

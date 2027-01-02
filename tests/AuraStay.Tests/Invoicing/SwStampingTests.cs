@@ -55,6 +55,8 @@ public sealed class SwStampingTests
     [InlineData(HttpStatusCode.OK, "{}", StampOutcome.Unavailable)]
     [InlineData(HttpStatusCode.BadRequest, "<html>", StampOutcome.Unavailable)]
     [InlineData(HttpStatusCode.Unauthorized, """{"message":"AU4000 - No fue posible validar el token."}""", StampOutcome.NotAuthorized)]
+    [InlineData(HttpStatusCode.BadRequest, """{"message":"S2000 - El saldo del cliente se ha agotado"}""", StampOutcome.NotAuthorized)]
+    [InlineData(HttpStatusCode.BadRequest, """{"message":"AU2001 - El usuario no tiene saldo en timbres."}""", StampOutcome.NotAuthorized)]
     [InlineData(HttpStatusCode.Unauthorized, "", StampOutcome.NotAuthorized)]
     [InlineData(null, "", StampOutcome.Unavailable)]
     public async Task An_unclear_answer_is_not_a_rejection(HttpStatusCode? status, string body, StampOutcome outcome) =>
@@ -138,15 +140,6 @@ public sealed class SwStampingTests
         Assert.Equal(facts, rules.Read(delivered.ToString()));
         Assert.Contains(rules.Write(SatSchema.RealStamped(), extras), l => l.Open == "<tfd:TimbreFiscalDigital");
     }
-
-    [Theory]
-    [InlineData("El campo DomicilioFiscalReceptor del receptor, debe pertenecer al nombre", InvoiceField.PostalCode)]
-    [InlineData("El campo Nombre del receptor, debe pertenecer al RFC", InvoiceField.Name)]
-    [InlineData("La clave del campo RegimenFiscalReceptor", InvoiceField.Regime)]
-    [InlineData("El Rfc del receptor no existe", InvoiceField.TaxId)]
-    [InlineData("El campo Nombre del emisor", null)]
-    [InlineData("", null)]
-    public void A_rejection_points_at_the_customer_data_it_names(string reason, InvoiceField? field) => Assert.Equal(field, new MexicoInvoicing().Stamp!.FieldOf(reason));
 
     /// <summary>Solo el servidor de producción timbra de verdad.</summary>
     [Theory]

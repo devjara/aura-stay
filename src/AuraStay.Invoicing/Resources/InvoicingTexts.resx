@@ -612,13 +612,51 @@
   <data name="UiStampNow" xml:space="preserve"><value>Intentar ahora</value></data>
   <data name="UiStampRejected" xml:space="preserve"><value>Rechazada</value></data>
   <data name="UiStampRejectedAll" xml:space="preserve"><value>Rechazadas</value></data>
-  <data name="UiStampRejectedName" xml:space="preserve"><value>El nombre no coincide con el del SAT</value></data>
-  <data name="UiStampRejectedPostalCode" xml:space="preserve"><value>El código postal no es el que tiene el SAT</value></data>
-  <data name="UiStampRejectedRegime" xml:space="preserve"><value>El régimen fiscal no es el del cliente</value></data>
-  <data name="UiStampRejectedUse" xml:space="preserve"><value>El uso de la factura no va con su régimen</value></data>
-  <data name="UiStampRejectedTaxId" xml:space="preserve"><value>El RFC no está dado de alta en el SAT</value></data>
+  <data name="IssueName" xml:space="preserve"><value>El nombre no coincide con el del SAT</value></data>
+  <data name="IssueNameText" xml:space="preserve"><value>Pídele al cliente su Constancia de Situación Fiscal y copia el nombre tal como viene, sin «S.A. de C.V.».</value></data>
+  <data name="IssuePostalCode" xml:space="preserve"><value>El código postal no es el que tiene el SAT</value></data>
+  <data name="IssuePostalCodeText" xml:space="preserve"><value>Pídele al cliente su Constancia de Situación Fiscal y copia el código postal de su domicilio fiscal.</value></data>
+  <data name="IssueRegime" xml:space="preserve"><value>El régimen fiscal no es el del cliente</value></data>
+  <data name="IssueRegimeText" xml:space="preserve"><value>Elige el que viene en su Constancia de Situación Fiscal. Si tiene varios, pregúntale con cuál quiere su factura.</value></data>
+  <data name="IssueUse" xml:space="preserve"><value>El uso de la factura no va con su régimen</value></data>
+  <data name="IssueUseText" xml:space="preserve"><value>Pregúntale al cliente para qué la va a usar. Aquí solo salen los usos que admite su régimen.</value></data>
+  <data name="IssueTaxId" xml:space="preserve"><value>El RFC no está dado de alta en el SAT</value></data>
+  <data name="IssueTaxIdText" xml:space="preserve"><value>Revísalo con la Constancia de Situación Fiscal del cliente y corrígelo con el botón «Corregir».</value></data>
+  <data name="IssueAbroad" xml:space="preserve"><value>Los datos del cliente de fuera no coinciden</value></data>
+  <data name="IssueAbroadText" xml:space="preserve"><value>Revisa el país donde vive y su identificación fiscal. Se cambian con el botón «Corregir».</value></data>
+  <data name="IssueBusinessName" xml:space="preserve"><value>El nombre de tu negocio no coincide con el del SAT</value></data>
+  <data name="IssueBusinessNameText" xml:space="preserve"><value>Cópialo de la Constancia de Situación Fiscal del negocio en Datos de facturación. Después vuelve a timbrarla: saldrá ya corregida.</value></data>
+  <data name="IssueBusinessRegime" xml:space="preserve"><value>El régimen de tu negocio no es el que tiene el SAT</value></data>
+  <data name="IssueBusinessRegimeText" xml:space="preserve"><value>Corrígelo en Datos de facturación. Después vuelve a timbrarla: saldrá ya corregida.</value></data>
+  <data name="IssueBusinessPostalCode" xml:space="preserve"><value>El código postal de tu negocio no existe para el SAT</value></data>
+  <data name="IssueBusinessPostalCodeText" xml:space="preserve"><value>Corrígelo en Datos de facturación. Después vuelve a timbrarla: saldrá ya corregida.</value></data>
+  <data name="IssueBusinessBlocked" xml:space="preserve"><value>El SAT no deja facturar a tu negocio</value></data>
+  <data name="IssueBusinessBlockedText" xml:space="preserve"><value>Su RFC no aparece en la lista de quienes pueden emitir facturas. Que tu contador lo revise con el SAT; si el sello es nuevo, puede tardar en activarse.</value></data>
+  <data name="IssueSealRevoked" xml:space="preserve"><value>El sello del negocio está dado de baja</value></data>
+  <data name="IssueSealRevokedText" xml:space="preserve"><value>El administrador o el contador tiene que sacar uno nuevo en el SAT y cargarlo en Datos de facturación. Después vuelve a timbrarla.</value></data>
+  <data name="IssueSealExpired" xml:space="preserve"><value>El sello del negocio está vencido o el SAT aún no lo activa</value></data>
+  <data name="IssueSealExpiredText" xml:space="preserve"><value>Si venció, el administrador o el contador carga uno nuevo en Datos de facturación. Si es nuevo, espera unas horas y vuelve a timbrarla.</value></data>
+  <data name="IssueSealInvalid" xml:space="preserve"><value>El sello no sirve para este negocio</value></data>
+  <data name="IssueSealInvalidText" xml:space="preserve"><value>Tiene que ser el sello digital (CSD) del mismo RFC que factura, no la e.firma. Lo carga el administrador o el contador en Datos de facturación.</value></data>
+  <data name="IssueChargeZero" xml:space="preserve"><value>Hay un cargo en cero</value></data>
+  <data name="IssueChargeZeroText" xml:space="preserve"><value>El SAT no acepta cargos sin importe. Corrígelo en la cuenta, descarta esta factura y prepárala otra vez.</value></data>
+  <data name="IssueChargeTax" xml:space="preserve"><value>El impuesto de un cargo no es válido para el SAT</value></data>
+  <data name="IssueChargeTaxText" xml:space="preserve"><value>Revisa los impuestos del negocio con tu contador. Después descarta esta factura y prepárala otra vez.</value></data>
+  <data name="IssueChargePayment" xml:space="preserve"><value>La forma de pago no es válida para el SAT</value></data>
+  <data name="IssueChargePaymentText" xml:space="preserve"><value>Revisa cómo se registró el pago de la cuenta. Después descarta esta factura y prepárala otra vez.</value></data>
+  <data name="IssueChargeLimit" xml:space="preserve"><value>El total pasa del límite del SAT</value></data>
+  <data name="IssueChargeLimitText" xml:space="preserve"><value>Para un importe así, el servicio de timbrado tiene que dar una clave de confirmación. Escríbele a AuraStay para tramitarla.</value></data>
+  <data name="IssuePeriod" xml:space="preserve"><value>El periodo de la factura global no es válido</value></data>
+  <data name="IssuePeriodText" xml:space="preserve"><value>Descártala y prepárala otra vez con las fechas correctas.</value></data>
+  <data name="IssueDate" xml:space="preserve"><value>La fecha de la factura ya no sirve</value></data>
+  <data name="IssueDateText" xml:space="preserve"><value>El SAT da 72 horas para timbrarla. Vuelve a timbrarla y saldrá con la fecha de hoy.</value></data>
+  <data name="IssueNoStamps" xml:space="preserve"><value>Se acabaron los timbres</value></data>
+  <data name="IssueNoStampsText" xml:space="preserve"><value>La factura no tiene ningún error. Saldrá sola en cuanto haya timbres.</value></data>
+  <data name="IssueAccess" xml:space="preserve"><value>AuraStay no pudo entrar al servicio de timbrado</value></data>
+  <data name="IssueAccessText" xml:space="preserve"><value>La factura no tiene ningún error. Escríbele a AuraStay para revisar la cuenta.</value></data>
+  <data name="IssueOurs" xml:space="preserve"><value>El error es de AuraStay, no tuyo</value></data>
+  <data name="IssueOursText" xml:space="preserve"><value>No le pidas nada al cliente ni cambies sus datos. Mándanos la respuesta completa de aquí abajo para corregirlo.</value></data>
   <data name="UiStampRejectedOther" xml:space="preserve"><value>No se pudo timbrar</value></data>
-  <data name="UiStampRejectedText" xml:space="preserve"><value>Pídele al cliente su Constancia de Situación Fiscal y copia el dato tal como viene.</value></data>
   <data name="UiStampRejectedOtherText" xml:space="preserve"><value>Mira la respuesta completa, corrige lo que haga falta y vuelve a intentarlo.</value></data>
   <data name="UiStampFix" xml:space="preserve"><value>Guardar y volver a timbrar</value></data>
   <data name="UiStampAgain" xml:space="preserve"><value>Volver a timbrar</value></data>

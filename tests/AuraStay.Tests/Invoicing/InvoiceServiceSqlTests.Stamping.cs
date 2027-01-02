@@ -105,6 +105,57 @@ public sealed partial class InvoiceServiceSqlTests
         Assert.Equal(2, _provider.Sent.Count);
     }
 
+    /// <summary>La factura guardó una copia de los datos del negocio: repetirla sin actualizarla daría el mismo rechazo.</summary>
+    [Fact]
+    public async Task A_rejection_about_the_business_is_sent_again_with_todays_data()
+    {
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        _provider.Reply = new StampReply(StampOutcome.Rejected, null, "CFDI40126", "CFDI40126 - El campo LugarExpedicion, no contiene un valor del catálogo c_CodigoPostal.");
+        await Stamping().BeginAsync(saved.Id);
+        await Stamping().SendAsync(saved.Id);
+        Assert.Equal(StampPlace.Business, (await StampOfAsync(saved.Id))!.Issue!.Place);
+
+        var billing = await Billing().GetAsync();
+        await Billing().SaveAsync(billing with { PostalCode = "06600" });
+        _provider.Reply = null;
+        await Stamping().BeginAsync(saved.Id);
+        await Stamping().SendAsync(saved.Id);
+
+        Assert.Equal(StampState.Stamped, (await StampOfAsync(saved.Id))!.State);
+        var file = XElement.Parse(_provider.Sent[^1].File);
+        Assert.Equal(("06600", billing.PostalCode), (file.Attribute("LugarExpedicion")!.Value, XElement.Parse(_provider.Sent[0].File).Attribute("LugarExpedicion")!.Value));
+        Assert.Empty(SatSchema.ProblemsOf((await Stamping().FileAsync(saved.Id))!));
+    }
+
+    /// <summary>Un rechazo por otra causa no cambia en silencio los datos con que se preparó.</summary>
+    [Fact]
+    public async Task Any_other_rejection_keeps_the_business_data_it_was_prepared_with()
+    {
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        var billing = await Billing().GetAsync();
+        _provider.Reply = new StampReply(StampOutcome.Rejected, null, "401", "401 - El rango de la fecha de generación no debe de ser mayor a 72 horas para la emisión del timbre.");
+        await Stamping().BeginAsync(saved.Id);
+        await Stamping().SendAsync(saved.Id);
+        await Billing().SaveAsync(billing with { PostalCode = "06600" });
+        await Stamping().BeginAsync(saved.Id);
+        await Stamping().SendAsync(saved.Id);
+
+        Assert.Equal(billing.PostalCode, XElement.Parse(_provider.Sent[^1].File).Attribute("LugarExpedicion")!.Value);
+    }
+
+    /// <summary>Sin timbres la factura no tiene la culpa: espera y sale sola cuando haya.</summary>
+    [Fact]
+    public async Task Without_stamps_left_it_waits_and_says_why()
+    {
+        var saved = await Service().PrepareAsync(await DraftAsync());
+        _provider.Reply = new StampReply(StampOutcome.NotAuthorized, null, "S2000", "S2000 - El saldo del cliente se ha agotado");
+        await Stamping().BeginAsync(saved.Id);
+        await Stamping().SendAsync(saved.Id);
+
+        var stamp = (await StampOfAsync(saved.Id))!;
+        Assert.Equal((StampState.Waiting, "NoStamps"), (stamp.State, stamp.Issue!.Key));
+    }
+
     /// <summary>El rechazo dice qué dato es. Al corregirlo sale otra factura, sin mencionar a la que nunca se timbró.</summary>
     [Fact]
     public async Task A_rejected_invoice_can_be_fixed_and_sent_again()
@@ -116,7 +167,7 @@ public sealed partial class InvoiceServiceSqlTests
         await Stamping().SendAsync(saved.Id);
 
         var stamp = (await StampOfAsync(saved.Id))!;
-        Assert.Equal((StampState.Rejected, (InvoiceField?)InvoiceField.Name, 2000), (stamp.State, stamp.Field, stamp.Detail!.Length));
+        Assert.Equal((StampState.Rejected, (InvoiceField?)InvoiceField.Name, 2000), (stamp.State, stamp.Issue?.Field, stamp.Detail!.Length));
 
         _provider.Reply = null;
         var again = await Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, company with { Name = "Universidad Robotica Española" });
@@ -135,7 +186,7 @@ public sealed partial class InvoiceServiceSqlTests
         _provider.Reply = new StampReply(StampOutcome.Rejected, null, null, "Sin timbres disponibles");
         await Stamping().BeginAsync(saved.Id);
         await Stamping().SendAsync(saved.Id);
-        Assert.Null((await StampOfAsync(saved.Id))!.Field);
+        Assert.Null((await StampOfAsync(saved.Id))!.Issue?.Field);
 
         await Stamping().BeginAsync(saved.Id);
         await Stamping().SendAsync(saved.Id);

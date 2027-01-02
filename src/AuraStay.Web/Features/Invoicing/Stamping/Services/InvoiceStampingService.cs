@@ -62,6 +62,9 @@ public sealed class InvoiceStampingService(IDbContextFactory<AppDbContext> dbFac
         if (seal is null)
             throw Refused("ErrCannotStamp");
 
+        if (stamp?.Reason is { } reason && rules!.Stamp!.IssueOf(reason, stamp.Detail)?.Place == StampPlace.Business)
+            await RefreshBusinessAsync(db, invoice, rules.Stamp, propertyId, ct);
+
         var now = clock.GetUtcNow().UtcDateTime;
         var issued = BillingRows.Local(now - ClockMargin);
         issued = issued.AddTicks(-(issued.Ticks % TimeSpan.TicksPerSecond));
@@ -76,6 +79,17 @@ public sealed class InvoiceStampingService(IDbContextFactory<AppDbContext> dbFac
         (stamp.RequestedAtUtc, stamp.RequestedByUserId, stamp.NextAttemptAtUtc, stamp.Reason, stamp.Detail) = (now, access.UserId, now, null, null);
         await db.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
+    }
+
+    /// <summary>Si la rechazaron por los datos del negocio, toma los de hoy: al prepararla se guardó una copia de los de entonces.</summary>
+    private async Task RefreshBusinessAsync(AppDbContext db, E.Invoice invoice, IStampRules rules, Guid propertyId, CancellationToken ct)
+    {
+        var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
+        if (billing.TaxId != invoice.IssuerTaxId)
+            return;
+        if (rules.SharesPlace(invoice.CustomerTaxId))
+            invoice.CustomerPostalCode = billing.PostalCode;
+        (invoice.IssuerName, invoice.IssuerRegime, invoice.IssuerPostalCode) = (billing.Name, billing.Regime, billing.PostalCode);
     }
 
     /// <summary>Manda una factura ya firmada sin esperar su turno.</summary>

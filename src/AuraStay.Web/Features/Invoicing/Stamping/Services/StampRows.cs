@@ -22,7 +22,7 @@ internal static class StampRows
         {
             SentById = s.RequestedByUserId, FiscalId = s.FiscalId, StampedAt = s.StampedAt, Reason = s.Reason, Detail = s.Detail, IsTest = s.IsTest,
             NextAttemptAt = s.NextAttemptAtUtc is { } next ? BillingRows.Local(next) : null,
-            Field = s.State == StampState.Rejected ? countries.Find(s.Country)?.Stamp?.FieldOf($"{s.Reason} {s.Detail}") : null
+            Issue = s is { State: StampState.Rejected or StampState.Waiting, Reason: { } reason } ? countries.Find(s.Country)?.Stamp?.IssueOf(reason, s.Detail) : null
         });
     }
 

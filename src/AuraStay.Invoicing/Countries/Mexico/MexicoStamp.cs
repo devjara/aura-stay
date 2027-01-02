@@ -52,17 +52,9 @@ internal sealed class MexicoStamp : IStampRules
 
     public string Text(string stampedFile, IReadOnlyList<InvoiceExtra> extras) => $"{MexicoFile.Declaration}\n{MexicoFile.AddAddenda(XElement.Parse(stampedFile), extras)}\n";
 
-    /// <summary>Se fía del atributo que nombra el motivo, no del número del error.</summary>
-    public InvoiceField? FieldOf(string reason)
-    {
-        bool Says(string text) => reason.Contains(text, StringComparison.OrdinalIgnoreCase);
-        return Says("DomicilioFiscalReceptor") ? InvoiceField.PostalCode
-            : Says("RegimenFiscalReceptor") || Says("RegimenFiscalR") ? InvoiceField.Regime
-            : Says("UsoCFDI") ? InvoiceField.Use
-            : !Says("receptor") ? null
-            : Says("Nombre") ? InvoiceField.Name
-            : Says("Rfc") ? InvoiceField.TaxId : null;
-    }
+    public StampIssue? IssueOf(string reason, string? detail) => MexicoStampIssues.Find(reason, detail);
+
+    public bool SharesPlace(string taxId) => Rfc.Parse(taxId) is { IsGeneric: true };
 
     private static DateTime? TimeOf(XElement element, string name = "FechaTimbrado") =>
         DateTime.TryParseExact((string?)element.Attribute(name), "yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;
