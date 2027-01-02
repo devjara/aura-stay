@@ -72,3 +72,15 @@ Carpeta `stamping`, aprobada y programada el 1 de enero de 2027: https://claude.
 - `Espera.dc.html`: el proveedor no responde; se reintenta sola.
 
 «Preparada» pasa de verde a azul, porque el verde queda para la timbrada. El usuario pidió homologar las tarjetas: usan `KpiCard`. Desvío: «Cancelar o sustituir» se llama «Corregir» y solo deja registrar un reembolso, hasta que se pueda cancelar con el proveedor.
+
+### Cancelar una factura timbrada
+
+Carpeta `cancel`, aprobada y programada el 1 de enero de 2027: https://claude.ai/artifact/KXPv6JeggohWLczg4MUFsF. Datos de ejemplo.
+
+- `Main.dc.html` y `Celular.dc.html`: qué pasó, qué va a pasar y si el cliente tiene que aceptar.
+- `Esperando.dc.html` y `CelularEspera.dc.html`: la cancelación pedida; la factura sigue vigente.
+- `NoAcepto.dc.html`: el cliente la rechazó.
+- `Cancelada.dc.html`: confirmada por el SAT, con su acuse.
+- `NotaViva.dc.html`: tiene una nota de crédito viva y no se puede cancelar todavía.
+
+La cancelación gustó; el usuario pidió mejorar el **Historial** y ahora es una línea de tiempo, de la familia de `StaffTimeline`: un icono con color por tipo de paso, quién y cuándo, el paso actual con un anillo y, si se espera algo, el siguiente en línea punteada con su fecha límite. Guarda todos los pasos, también los rechazos y las segundas solicitudes.

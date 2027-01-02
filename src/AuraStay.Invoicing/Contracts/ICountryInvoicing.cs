@@ -24,6 +24,9 @@ public interface ICountryInvoicing
     /// <summary>Lo que pone el proveedor al timbrar. <c>null</c> si el país no timbra.</summary>
     IStampRules? Stamp => null;
 
+    /// <summary>Cómo se pide cancelar una ya timbrada. <c>null</c> si el país no timbra.</summary>
+    ICancelRules? Cancel => null;
+
     /// <summary>La factura que junta las ventas sin cliente.</summary>
     IGlobalInvoiceRules? Global { get; }
 

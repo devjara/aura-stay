@@ -15,7 +15,7 @@ namespace AuraStay.Web.Features.Invoicing.Stamping.Services;
 public sealed class InvoiceStampingService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries, ISealSource seals, IStampingProvider provider, StampSender sender, TimeProvider clock)
 {
     /// <summary>Lo que se atrasa la fecha del archivo: un reloj adelantado haría que se rechace por venir del futuro.</summary>
-    private static readonly TimeSpan ClockMargin = TimeSpan.FromMinutes(1);
+    internal static readonly TimeSpan ClockMargin = TimeSpan.FromMinutes(1);
 
     public bool IsTest => provider.IsTest;
 
@@ -51,6 +51,11 @@ public sealed class InvoiceStampingService(IDbContextFactory<AppDbContext> dbFac
         var stamp = await db.InvoiceStamps.SingleOrDefaultAsync(s => s.InvoiceId == id, ct);
         if (stamp is { State: not StampState.Rejected })
             return;
+
+        if (await CancelRows.WaitsAsync(db, invoice, ct))
+            throw Refused("ErrWaitsCancel");
+        if (invoice is { Type: InvoiceType.CreditNote, OriginalInvoiceId: { } credited })
+            await CancelRows.CheckIdleAsync(db, credited, ct);
 
         var rules = countries.Find(invoice.Country);
         var seal = provider.IsEnabled && rules is { Stamp: not null, Seal: not null, File: not null } ? await seals.FindAsync(invoice.IssuerTaxId, ct) : null;
@@ -96,13 +101,10 @@ public sealed class InvoiceStampingService(IDbContextFactory<AppDbContext> dbFac
     /// <summary>La otra factura que nombra esta. Solo cuenta si llegó a timbrarse.</summary>
     private static async Task<InvoiceRelation?> RelatedAsync(AppDbContext db, E.Invoice invoice, CancellationToken ct)
     {
-        if (invoice.OriginalInvoiceId is not { } original)
-            return null;
-
-        var fiscalId = await db.InvoiceStamps.Where(s => s.InvoiceId == original).Select(s => s.FiscalId).FirstOrDefaultAsync(ct);
-        if (invoice.Type == InvoiceType.CreditNote)
-            return new InvoiceRelation(RelationKind.Credit, fiscalId);
-        return fiscalId is not null && await db.Invoices.AnyAsync(i => i.Id == original && i.CancelReason == CancelReason.Replaced, ct)
-            ? new InvoiceRelation(RelationKind.Replacement, fiscalId) : null;
+        var isCredit = invoice.Type == InvoiceType.CreditNote;
+        var named = isCredit ? invoice.OriginalInvoiceId
+            : await db.InvoiceCancellations.Where(c => c.ReplacementInvoiceId == invoice.Id && c.Reason == CancelReason.Replaced).Select(c => (Guid?)c.InvoiceId).FirstOrDefaultAsync(ct);
+        var fiscalId = named is null ? null : await db.InvoiceStamps.Where(s => s.InvoiceId == named).Select(s => s.FiscalId).FirstOrDefaultAsync(ct);
+        return isCredit ? new InvoiceRelation(RelationKind.Credit, fiscalId) : fiscalId is null ? null : new InvoiceRelation(RelationKind.Replacement, fiscalId);
     }
 }

@@ -128,7 +128,7 @@
             @if (documents.Count > 1) { <p class="invoice-hint">@Get("UiDocumentsMany", documents.Count)</p> }
             @foreach (var document in documents)
             {
-                <InvoiceDocumentCard Document="document" Country="@Billing.Country" Currency="@Account.Currency" Extras="Extras" />
+                <InvoiceDocumentCard Kind="CustomerLook.Of(_kind, null, null)" Document="document" Country="@Billing.Country" Currency="@Account.Currency" Extras="Extras" />
             }
             @if (MissingExtras is { Length: > 0 } missing) { <p class="alert alert-warning py-2 fs-12" role="status">@Get("UiExtrasMissing", missing)</p> }
         }

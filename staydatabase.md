@@ -606,6 +606,8 @@ Migración `InvoiceAddendas`: `core.InvoiceAddendas` guarda las empresas que pid
 
 Migración `InvoiceStamps`: `core.InvoiceStamps` guarda el envío a timbrar, una fila por factura (`InvoiceId`, `Cascade`). `State`: `sending`, `waiting`, `stamped` o `rejected`. `SendKey` evita timbrar dos veces; `SignedFile` es lo que se manda y `StampedFile`, lo que volvió. `FiscalId` es único. `CK_InvoiceStamps_Stamped`: solo la timbrada lleva archivo, folio y fecha. `NextAttemptAtUtc` vacío significa que ya hay respuesta. No guarda el sello ni su contraseña.
 
+Migración `InvoiceCancellations`: `core.InvoiceCancellations` guarda cada vez que se pide cancelar una factura timbrada, con motivo, quién la pidió, la solicitud firmada (`SignedFile`), el acuse (`Receipt`) y la respuesta. `State`: `held`, `sending`, `asking`, `refused`, `failed`, `kept` o `cancelled`. `ReplacementInvoiceId` es la que ocupa su lugar. `UX_InvoiceCancellations_Moving`: una sola solicitud en marcha por factura. `Invoices.IsSuperseded` marca la que tiene otra en camino, y los índices únicos por cuenta la dejan fuera.
+
 Migración `SalesPlatforms`: `core.PropertyPlatforms` guarda las plataformas que usa el negocio, con clave propiedad y `Source` (el mismo de la reserva): `Collection` (`hotel`, `platform`, `resale`) y `PaysLodgingTax`. El origen de la reserva añade `expedia`.
 
 Migración `TaxSettings`: `PropertyBilling` añade `Sells` (`both`, `lodging`, `restaurant`), `BorderNotice` y `LodgingTaxLaw`; `Properties` añade `MealsPerGuestNight`; `Bookings` añade `MealsAmount`, `0` en las que ya existían.

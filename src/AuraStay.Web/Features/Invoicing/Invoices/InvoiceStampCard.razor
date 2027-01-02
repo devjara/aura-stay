@@ -7,6 +7,13 @@
 
 @switch (Invoice.Stamping)
 {
+    case null when Invoice.WaitsForCancel:
+        <section class="stamp stamp--warning" role="status">
+            <i class="ti ti-clock" aria-hidden="true"></i>
+            <div><h3>@Get("UiStampWaits")</h3><p>@Get("ErrWaitsCancel")</p></div>
+        </section>
+        break;
+
     case null:
         <section class="stamp stamp--info" aria-labelledby="@TitleId">
             <i class="ti ti-rubber-stamp" aria-hidden="true"></i>

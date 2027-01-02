@@ -19,7 +19,7 @@ public sealed partial class InvoiceServiceSqlTests
     private readonly MovingClock _clock = new();
 
     [Fact]
-    public async Task A_stamped_invoice_keeps_its_file_and_can_no_longer_be_undone()
+    public async Task A_stamped_invoice_keeps_its_file_and_can_no_longer_be_discarded()
     {
         var saved = await Service().PrepareAsync(await DraftAsync());
         Assert.True(await Stamping().CanStampAsync("MX", "EKU9003173C9"));
@@ -35,8 +35,6 @@ public sealed partial class InvoiceServiceSqlTests
         Assert.Single(_provider.Sent);
         Assert.Empty(SatSchema.ProblemsOf((await Stamping().FileAsync(saved.Id))!));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Service().DiscardAsync(saved.Id));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CancelAsync(saved.Id, CancelReason.Duplicate));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, Abroad));
         Assert.DoesNotContain((await Service().BoardAsync()).Accounts, a => a.Id == _booking);
     }
 
@@ -50,6 +48,8 @@ public sealed partial class InvoiceServiceSqlTests
         await Stamping().SendAsync(saved.Id);
         Assert.Equal(StampState.Waiting, (await StampOfAsync(saved.Id))!.State);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Service().DiscardAsync(saved.Id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CancelAsync(saved.Id, CancelReason.Duplicate));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, Abroad));
 
         await Sender().RunAsync();
         Assert.Single(_provider.Sent);
@@ -168,13 +168,28 @@ public sealed partial class InvoiceServiceSqlTests
         public bool Breaks { get; set; }
         public StampReply? Reply { get; set; }
         public List<(string File, Guid Key)> Sent { get; } = [];
+        public const string Receipt = "<Acuse/>";
+        public CancelReply? CancelReply { get; set; }
+        public FiscalStatus? Status { get; set; } = new(true, false, CancelPath.NeedsCustomer, CancelProgress.None);
+        public List<string> Cancelled { get; } = [];
+
+        public Task<CancelReply> CancelAsync(string signedRequest, CancellationToken ct = default)
+        {
+            lock (Cancelled) Cancelled.Add(signedRequest);
+            return Task.FromResult(CancelReply ?? new CancelReply(CancelOutcome.Received, Receipt));
+        }
+
+        public Task<FiscalStatus?> StatusAsync(string query, CancellationToken ct = default) => Task.FromResult(Status);
+
+        /// <summary>La primera lleva siempre el mismo folio; las demás, uno propio.</summary>
+        private string FolioOf(Guid key) => key == Sent[0].Key ? Folio.ToLowerInvariant() : key.ToString("D");
 
         public Task<StampReply> StampAsync(string signedFile, Guid key, CancellationToken ct = default)
         {
             lock (Sent) Sent.Add((signedFile, key));
             if (Breaks) throw new IOException("se cortó");
             return Task.FromResult(Reply ?? new StampReply(StampOutcome.Stamped, $"""
-                <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="{Folio.ToLowerInvariant()}" FechaTimbrado="2027-01-01T12:30:00" RfcProvCertif="SPR190613I52" SelloCFD="{XElement.Parse(signedFile).Attribute("Sello")!.Value}" NoCertificadoSAT="30001000000500003456" SelloSAT="sat" />
+                <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="{FolioOf(key)}" FechaTimbrado="2027-01-01T12:30:00" RfcProvCertif="SPR190613I52" SelloCFD="{XElement.Parse(signedFile).Attribute("Sello")!.Value}" NoCertificadoSAT="30001000000500003456" SelloSAT="sat" />
                 """));
         }
 

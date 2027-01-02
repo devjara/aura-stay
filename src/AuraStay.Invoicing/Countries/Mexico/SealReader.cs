@@ -50,7 +50,7 @@ internal sealed class SealReader : ISealRules
     }
 
     /// <summary>Abre la llave y comprueba que el sello sirva. Devuelve el problema, o nada.</summary>
-    private static string? Open(X509Certificate2? seal, RSA key, byte[] privateKey, string password, string taxId, DateTime nowUtc)
+    internal static string? Open(X509Certificate2? seal, RSA key, byte[] privateKey, string password, string taxId, DateTime nowUtc)
     {
         if (ProblemOf(seal, taxId, nowUtc) is { } problem)
             return problem;
@@ -62,7 +62,7 @@ internal sealed class SealReader : ISealRules
         return expected is not null && expected.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(key.ExportSubjectPublicKeyInfo()) ? null : "SealKeyMismatch";
     }
 
-    private static X509Certificate2? Read(byte[] certificate)
+    internal static X509Certificate2? Read(byte[] certificate)
     {
         try { return X509CertificateLoader.LoadCertificate(certificate); }
         catch (CryptographicException) { return null; }

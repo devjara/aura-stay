@@ -16,17 +16,17 @@ internal static class StampRows
     public static async Task<IReadOnlyDictionary<Guid, StampView>> ViewsAsync(AppDbContext db, IInvoicingCountries countries, Expression<Func<InvoiceStamp, bool>> which, CancellationToken ct)
     {
         var rows = await db.InvoiceStamps.AsNoTracking().Where(which)
-            .Select(s => new { s.InvoiceId, s.State, s.FiscalId, s.StampedAt, s.Reason, s.Detail, s.NextAttemptAtUtc, s.RequestedAtUtc, s.IsTest, s.Invoice!.Country }).ToListAsync(ct);
+            .Select(s => new { s.InvoiceId, s.State, s.FiscalId, s.StampedAt, s.Reason, s.Detail, s.NextAttemptAtUtc, s.RequestedAtUtc, s.RequestedByUserId, s.IsTest, s.Invoice!.Country }).ToListAsync(ct);
 
         return rows.ToDictionary(s => s.InvoiceId, s => new StampView(s.State, BillingRows.Local(s.RequestedAtUtc))
         {
-            FiscalId = s.FiscalId, StampedAt = s.StampedAt, Reason = s.Reason, Detail = s.Detail, IsTest = s.IsTest,
+            SentById = s.RequestedByUserId, FiscalId = s.FiscalId, StampedAt = s.StampedAt, Reason = s.Reason, Detail = s.Detail, IsTest = s.IsTest,
             NextAttemptAt = s.NextAttemptAtUtc is { } next ? BillingRows.Local(next) : null,
             Field = s.State == StampState.Rejected ? countries.Find(s.Country)?.Stamp?.FieldOf($"{s.Reason} {s.Detail}") : null
         });
     }
 
-    /// <summary>Lo que se mandó a timbrar no se descarta ni se cancela: el SAT puede tenerlo ya.</summary>
+    /// <summary>Lo que se mandó a timbrar no se deshace sin más: el SAT puede tenerlo ya.</summary>
     public static async Task CheckUntouchedAsync(AppDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         if (await db.InvoiceStamps.AnyAsync(s => ids.Contains(s.InvoiceId) && s.State != StampState.Rejected, ct))

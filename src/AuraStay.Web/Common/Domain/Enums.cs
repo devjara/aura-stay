@@ -586,6 +586,31 @@ public enum StampState
     Rejected
 }
 
+/// <summary>En qué va la solicitud para cancelar una factura timbrada. La factura sigue vigente hasta <see cref="Cancelled"/>.</summary>
+public enum CancelState
+{
+    /// <summary>Espera a que se timbre la que la sustituye.</summary>
+    Held,
+
+    /// <summary>En camino, o recibida y sin respuesta.</summary>
+    Sending,
+
+    /// <summary>El cliente tiene que aceptar.</summary>
+    Asking,
+
+    /// <summary>El cliente no aceptó, o no contestó a tiempo.</summary>
+    Refused,
+
+    /// <summary>El proveedor o el SAT no recibieron la solicitud.</summary>
+    Failed,
+
+    /// <summary>No se logró y se decidió dejarla vigente.</summary>
+    Kept,
+
+    /// <summary>El SAT confirmó.</summary>
+    Cancelled
+}
+
 public enum InvoiceType
 {
     /// <summary>De una sola cuenta.</summary>

@@ -16,6 +16,7 @@ public sealed class MexicoInvoicing : ICountryInvoicing
     public IInvoiceRules? Invoices { get; } = new MexicoInvoices();
     public ISealRules? Seal { get; } = new SealReader();
     public IStampRules? Stamp { get; } = new MexicoStamp();
+    public ICancelRules? Cancel { get; } = new MexicoCancel(new MexicoInvoices());
     public IGlobalInvoiceRules? Global { get; } = new PublicInvoice();
     public IInvoiceFileRules? File { get; } = new MexicoFile();
     public IInvoicePrintRules? Print { get; } = new MexicoPrint();

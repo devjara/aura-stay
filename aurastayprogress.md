@@ -12407,3 +12407,27 @@ En `feature/invoicing-signing`. El detalle, en `docs/technical/modules/invoicing
 **Sin comprobar:** la vista en el celular, «En espera» en el navegador (solo en pruebas automáticas) y, con SW, la global, la nota de crédito, la sustitución y el cliente de fuera.
 
 **Sigue:** cancelar con SW. Hasta entonces, una timbrada no se cancela ni se sustituye desde AuraStay. Depende del usuario: dónde vive el sello de un hotel real.
+
+## 234. Cancelar una factura timbrada · Claude · 1 de enero de 2027
+
+El usuario aprobó la maqueta, con el historial en línea de tiempo. En `feature/invoicing-signing`, sin subir. El detalle, en `docs/technical/modules/invoicing.md`, «Cancelar lo timbrado».
+
+- **Facturas ya cancela:** dice qué va a pasar, si el cliente tiene que aceptar y hasta cuándo. Si no acepta, se pide otra vez o se deja vigente.
+- **La cuenta se libera cuando el SAT confirma**, no al pedirlo.
+- **Un dato mal:** primero se timbra la nueva y después se cancela la anterior. **RFC de otro cliente:** al revés, como pide el SAT.
+- **También** se cancelan las notas de crédito y las globales ya timbradas.
+- **Historial en línea de tiempo** en todas las facturas, con quién hizo cada paso y lo que falta.
+- **Avatar del cliente en Facturas**, a petición del usuario: dice si es persona, empresa o público en general, y la bandera en la esquina, de qué país son sus datos fiscales.
+- **Migración `InvoiceCancellations`**, aplicada a la base de desarrollo `AuraStay`.
+
+**Comprobado:** 3335 pruebas correctas. En el navegador, con un SAT simulado en la misma máquina: pedida, no aceptada, segunda solicitud y dejada vigente. Las solicitudes simuladas se borraron.
+
+**Primera cancelación real en SW de pruebas**, con permiso del usuario, sobre `CHK-0002`. La primera vez la rechazó por la forma del XML (`CA302`); se igualó a su ejemplo y el SAT de pruebas la recibió (201), con acuse. Espera la respuesta del cliente, a más tardar el 6 de enero.
+
+**Timbres:** el saldo sigue en 8. La contadora dice que cancelar gasta timbre; hay que volver a mirarlo cuando se complete y preguntarle a SW por producción.
+
+**Sin comprobar:** la confirmación final, la pantalla de «Factura cancelada» con su acuse, la sustitución desde la pantalla y el celular en un teléfono (solo se estrechó el panel).
+
+**Orden que fijó el usuario el 1 de enero:** primero lo pendiente de facturación (sello cifrado del hotel, cuentas con saldo y complementos de pago). Al último, iCal y el sitio web con reserva directa. Lo que depende de él lo atiende el 2 de enero.
+
+**Sigue:** guardar cifrado el sello del hotel, y ver cómo termina esa cancelación.

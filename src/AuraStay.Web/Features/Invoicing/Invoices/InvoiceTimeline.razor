@@ -1,0 +1,88 @@
+<section class="invoice-timeline" aria-labelledby="@TitleId">
+    <h3 id="@TitleId">@Get("UiHistory")</h3>
+    <ol>
+        @{ var steps = Steps; }
+        @for (var i = 0; i < steps.Count; i++)
+        {
+            var (step, isLast) = (steps[i], i == steps.Count - 1);
+            <li @key="@($"{i}-{step.Title}")" data-line="@(!isLast ? null : Next is null ? "none" : "next")" data-now="@(isLast ? "" : null)" aria-current="@(isLast ? "step" : null)">
+                <span class="invoice-timeline__dot invoice-timeline__dot--@step.Tone" aria-hidden="true"><i class="@step.Icon"></i></span>
+                <div>
+                    <div class="invoice-timeline__top"><strong>@step.Title</strong><time datetime="@step.At.ToString("yyyy-MM-ddTHH:mm")">@When(step.At)</time></div>
+                    @if (!string.IsNullOrEmpty(step.Note)) { <span>@step.Note</span> }
+                </div>
+            </li>
+        }
+        @if (Next is var (title, note, until))
+        {
+            <li data-line="none" class="invoice-timeline__next">
+                <span class="invoice-timeline__dot" aria-hidden="true"><i class="ti ti-clock"></i></span>
+                <div>
+                    <div class="invoice-timeline__top"><strong>@title</strong>@if (until is { } day) { <time datetime="@day.ToString("yyyy-MM-dd")">@Get("UiNextUntil", day.ToString("d MMM", Money.Culture))</time> }</div>
+                    <span>@note</span>
+                </div>
+            </li>
+        }
+    </ol>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceView Invoice { get; set; } = null!;
+
+    /// <summary>Sus notas de crédito vigentes.</summary>
+    [Parameter] public IEnumerable<InvoiceView> Credits { get; set; } = [];
+
+    [Parameter] public IReadOnlyDictionary<Guid, string> People { get; set; } = new Dictionary<Guid, string>();
+
+    private sealed record Step(DateTime At, string Title, string? Note, string Icon, string Tone);
+
+    private string TitleId => $"history-{Invoice.Id:N}";
+
+    private IReadOnlyList<Step> Steps => [.. All().Where(s => s is not null).Select(s => s!).OrderBy(s => s.At)];
+
+    /// <summary>Lo que falta que pase, si se espera a alguien.</summary>
+    private (string Title, string Note, DateOnly? Until)? Next => Invoice switch
+    {
+        { Stamping: StampState.Sending or StampState.Waiting } => (Get("UiNextStamp"), Get("UiNextStampNote"), null),
+        { Cancelling.State: CancelState.Held } => (Get("UiNextHeld"), Get("UiNextHeldNote"), null),
+        { Cancelling.State: CancelState.Sending } => (Get("UiNextConfirm"), Get("UiNextConfirmNote"), null),
+        { Cancelling: { State: CancelState.Asking } asking } => (Get("UiNextCustomer"), Get(Invoice.WasRefused ? "UiNextCustomerAgain" : "UiNextCustomerNote"), asking.AnswerBy),
+        _ => null
+    };
+
+    private IEnumerable<Step?> All()
+    {
+        yield return new(Invoice.CreatedAt, Get("UiStepPrepared"), By(Invoice.CreatedById), "ti ti-file-text", "info");
+        if (Invoice.Stamp is { } stamp)
+        {
+            if (stamp.StampedAt is { } stamped) yield return new(stamped < Invoice.CreatedAt ? Invoice.CreatedAt : stamped, Get("UiStamped"), Get("UiStepFolio", Short(stamp.FiscalId!)), "ti ti-circle-check", "success");
+            else yield return new(stamp.SentAt, Get(stamp.State == StampState.Rejected ? "UiStampRejected" : "UiStampRequested"), By(stamp.SentById), stamp.State == StampState.Rejected ? "ti ti-alert-triangle" : "ti ti-send", stamp.State == StampState.Rejected ? "danger" : "info");
+        }
+        foreach (var note in Credits)
+            yield return new(note.CreatedAt, Get("UiStepCredit"), Get("UiStepCreditNote", Money.FormatExact(note.Document.Total, note.Currency)), "ti ti-receipt-refund", "purple");
+
+        for (var i = 0; i < Invoice.Cancellations.Count; i++)
+        {
+            var asked = Invoice.Cancellations[i];
+            yield return new(asked.RequestedAt, Get("UiStepCancelAsked"), Join(By(asked.RequestedById), i > 0 && Invoice.Cancellations[i - 1].State == CancelState.Refused ? Get("UiStepCancelAgain") : InvoiceStates.ReasonOf(asked)), "ti ti-send", "warning");
+            if (asked is { AnsweredAt: { } answered })
+                yield return asked.State == CancelState.Cancelled ? new(answered, Get("UiCancelled"), asked.HasReceipt ? Get("UiStepReceipt") : null, "ti ti-ban", "secondary")
+                    : new(answered, Get(asked.Problem is not null || !asked.HasReceipt ? "UiStepFailed" : asked.IsExpired ? "UiStepExpired" : "UiStepRefused"), Get("UiStepStillLive"), "ti ti-alert-triangle", "danger");
+            if (asked is { KeptAt: { } kept })
+                yield return new(kept, Get("UiStepKept"), By(asked.KeptById), "ti ti-circle-check", "success");
+        }
+
+        if (Invoice.CancelledAt is { } cancelled && Invoice.Cancellations is not [.., { State: CancelState.Cancelled }])
+            yield return new(cancelled, Get("UiCancelled"), Join(By(Invoice.CancelledById), InvoiceStates.ReasonOf(Invoice)), "ti ti-ban", "secondary");
+        else if (Invoice.DiscardedAt is { } discarded)
+            yield return new(discarded, Get("UiDiscarded"), By(Invoice.DiscardedById), "ti ti-trash", "secondary");
+    }
+
+    private string? By(Guid? id) => id is { } one && People.TryGetValue(one, out var name) && name.Length > 0 ? Get("UiStepBy", name) : null;
+
+    private static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
+
+    private static string Short(string folio) => $"…{folio[^Math.Min(12, folio.Length)..]}";
+
+    private static string When(DateTime at) => at.ToString(at.Year == DateTime.Now.Year ? "d MMM · HH:mm" : "d MMM yyyy · HH:mm", Money.Culture);
+}

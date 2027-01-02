@@ -1,6 +1,10 @@
+@using AuraStay.Web.Features.Invoicing.Stamping.Models
 <span class="badge @Look.Css"><i class="@Look.Icon me-1" aria-hidden="true"></i>@Get(Look.Text)</span>
 
 @code {
+    /// <summary>En qué va su cancelación, si se pidió.</summary>
+    [Parameter] public CancelView? Cancel { get; set; }
+
     /// <summary>Sin estado es una cuenta que todavía no se factura.</summary>
     [Parameter] public InvoiceStatus? Status { get; set; }
 
@@ -14,6 +18,12 @@
     {
         null when Staying is { } staying => staying ? ("bg-purple-transparent", "ti ti-bed", "UiStaying") : ("bg-danger-transparent", "ti ti-cash", "UiOwes"),
         null => ("bg-warning-transparent", "ti ti-clock", "UiPending"),
+        InvoiceStatus.Prepared when Cancel is { } cancel => cancel.State switch
+        {
+            CancelState.Refused => ("bg-danger-transparent", "ti ti-alert-triangle", "UiCancelRefusedState"),
+            CancelState.Failed => ("bg-danger-transparent", "ti ti-alert-triangle", "UiCancelFailedState"),
+            _ => ("bg-warning-transparent", "ti ti-clock", "UiCancelState")
+        },
         InvoiceStatus.Prepared => Stamp switch
         {
             StampState.Sending => ("bg-info-transparent", "ti ti-send", "UiStampSending"),

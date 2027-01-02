@@ -82,7 +82,7 @@ public sealed class StampSender(IDbContextFactory<AppDbContext> dbFactory, IStam
     private static string? Cut(string? text, int length) => text?.Length > length ? text[..length] : text;
 }
 
-/// <summary>El trabajo en segundo plano que llama a <see cref="StampSender"/> cada minuto.</summary>
+/// <summary>El trabajo en segundo plano que cada minuto sigue con los timbres y las cancelaciones.</summary>
 public sealed class StampWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<StampWorker> log) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
@@ -97,10 +97,11 @@ public sealed class StampWorker(IServiceScopeFactory scopes, TimeProvider clock,
             {
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<StampSender>().RunAsync(stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<CancelSender>().RunAsync(stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
-                log.LogError(ex, "Falló la pasada de las facturas por timbrar; se reintenta en un minuto.");
+                log.LogError(ex, "Falló la pasada de los timbres y las cancelaciones; se reintenta en un minuto.");
             }
         }
     }

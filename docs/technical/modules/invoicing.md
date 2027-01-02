@@ -2,7 +2,7 @@
 
 ## Estado · 31 de diciembre de 2026
 
-Hechas las reglas de México, los datos fiscales, las reglas del negocio y la comprobación del sello (Datos de facturación), los impuestos, los datos que manda el cliente, y Facturas con la factura global, las correcciones y la descarga en PDF y XML. Todo en `develop` hasta el PR #82 y en modo de prueba. El XML ya está corregido (PR #83) y se firma con un sello de prueba, en `feature/invoicing-signing`. Falta timbrarlo: **nada se emite todavía**. Lo que sigue está en «Plan para timbrar en pruebas».
+Hechas las reglas de México, los datos fiscales, las reglas del negocio y la comprobación del sello (Datos de facturación), los impuestos, los datos que manda el cliente, y Facturas con la factura global, las correcciones y la descarga en PDF y XML. Todo en `develop` hasta el PR #82 y en modo de prueba. El XML ya está corregido (PR #83) y en `feature/invoicing-signing` las facturas se firman, se timbran y se cancelan con SW, **solo en su ambiente de pruebas: nada tiene validez fiscal**. Lo que sigue está en «Plan para timbrar en pruebas».
 
 ## `AuraStay.Invoicing`
 
@@ -233,6 +233,7 @@ Junta las ventas de un periodo a nombre de «PUBLICO EN GENERAL», con un rengl�
 Facturar, ver, corregir y la factura global se abren en un panel junto a la lista, nunca en otra pantalla.
 
 - **Se guarda el id abierto** (`_selected`), no el objeto: al recargar, el panel enseña lo que hay en la base.
+- **El avatar dice quién es y la bandera, de qué país son sus datos fiscales** (`CustomerAvatar`, `CustomerLook`). Persona, con sus iniciales; empresa, cuadrado con un edificio; público en general, gris con un grupo. Sin datos fiscales no lleva bandera y dice «Sin datos fiscales todavía». No es la nacionalidad del huésped.
 - **Las flechas siguen la lista filtrada** y cambian de página si hace falta. Se saltan las cuentas que no se pueden facturar.
 - **Al preparar** queda abierta la factura, con un botón a la siguiente cuenta por facturar. Al descartar vuelve a abrirse su cuenta.
 - **Pasar a otra cuenta borra lo tecleado** en la que estaba abierta.
@@ -290,6 +291,7 @@ El periodo se elige con las flechas o, fuera de ese recuadro, con un calendario 
 
 - Cada reembolso admite una sola nota. Cuentan los posteriores a la primera factura de la cadena, sin propinas.
 - Con una nota de crédito vigente, la factura no se cancela ni se descarta.
+- Una ya timbrada no cambia al momento: ver «Cancelar lo timbrado».
 - Repetir la misma operación devuelve lo que ya se hizo.
 
 ### `InvoiceCharges.ForStay()`
@@ -420,7 +422,10 @@ Lo pidió el usuario el 31 de diciembre de 2026. **Hecho:** slice `Features/Invo
 | PPD | El complemento de pago, a más tardar el día 5 del mes siguiente | RMF 2.7.1.31 |
 | PUE | Si se paga a más tardar el último día del mes de la factura. Si no se paga, o cambia la forma, se cancela y se sustituye | RMF 2.7.1.38 |
 | Cancelar con aceptación | El cliente tiene 3 días; si no contesta, se acepta. Antes se cancelan los documentos relacionados | RMF 2.7.1.33 |
-| Cancelar sin aceptación | Hasta $1,000, notas de crédito, público en general, extranjeros y hasta el día hábil siguiente, entre otros | RMF 2.7.1.34 |
+| Cancelar sin aceptación | Hasta $1,000, notas de crédito, público en general, extranjeros y dentro de las 24 horas, entre otros. La regla, según otra fuente, dice «día hábil siguiente»: no se calcula, se le pregunta al SAT en cada factura | RMF 2.7.1.35, [esquema del SAT 2026](https://www.sat.gob.mx/minisitio/Factura/documentos/Esquema_de_cancelacion_de_CFDI_2026.pdf) |
+| Cancelar con aceptación | El cliente tiene 3 días hábiles. Si no contesta, la primera solicitud se cancela sola; si ya rechazó una, las siguientes necesitan que acepte | RMF 2.7.1.34, [preguntas del SAT 2026](https://www.sat.gob.mx/minisitio/Factura/documentos/PreguntasFrecuentes_CancelacionFactura25082026.pdf) |
+| No cancelable | Con un documento relacionado vigente, como una nota de crédito. La sustitución no estorba: el vínculo se rompe al pedir la cancelación | Esquema del SAT 2026 |
+| RFC de otro cliente | El SAT pide motivo 02: primero se cancela y después se emite la correcta. La pantalla lo decide al comparar el RFC (`CancelRows.IsSameCustomer`) | Esquema y preguntas del SAT 2026 |
 | Plazo para cancelar | Hasta el mes de la declaración anual de ese ejercicio | CFF 29-A |
 | Hora del documento | El PAC rechaza más de 72 horas o una fecha futura, con el huso del código postal de expedición | RMF 2.7.2.9 |
 | Guardar los archivos | 5 años | CFF 30 |
@@ -469,7 +474,7 @@ El redondeo y el total con `implocal` los aceptó SW en pruebas. En otra moneda 
 - **La barra `|`** separa los datos de la cadena y el SAT no la admite en los textos: se cambia por un espacio en todo el archivo (`MexicoFile.Value`).
 - **El esquema se valida en las pruebas, no en la aplicación.** `cfdv40.xsd` depende de un catálogo de 6 MB que el SAT actualiza; una copia vieja rechazaría facturas buenas. En producción valida el proveedor.
 
-**C. Timbrar en pruebas.** Hecho el 1 de enero de 2027, en `Features/Invoicing/Stamping`, salvo cancelar.
+**C. Timbrar en pruebas.** Hecho el 1 de enero de 2027, en `Features/Invoicing/Stamping`.
 
 - **`IStampingProvider`** es la interfaz y `SwStampingProvider`, el adaptador de SW. Recibe el archivo firmado, nunca el sello. De fábrica apunta a los servidores de pruebas.
 - **El token** va en `Invoicing:Sw:Token`, en los secretos locales. Si lo guardado no tiene tres partes o lleva espacios, `SwOptions.Enabled` es falso y no se manda nada: una vez se guardó el comando en lugar del token.
@@ -481,13 +486,35 @@ El redondeo y el total con `implocal` los aceptó SW en pruebas. En otra moneda 
 - **`core.InvoiceStamps`** guarda el envío aparte de la factura: `Invoices.Status` sigue en `prepared`, que significa vigente, y las consultas de cuentas, reembolsos e índices no cambian. Sin fila, no se ha mandado.
 - **`InvoiceStampingService.BeginAsync`** firma y guarda el archivo antes de mandarlo, con el turno de Facturación de la propiedad. La fecha del archivo va un minuto atrás: un reloj adelantado haría que se rechace.
 - **`StampSender`** aparta la factura tres minutos (`Turn`), la manda y guarda la respuesta. Lo llaman la pantalla y `StampWorker`, cada minuto. Sin respuesta, reintenta al minuto y luego a los 2, 5, 15, 30 y 60. Reintentar siempre es seguro: manda el mismo archivo con la misma clave.
-- **Lo mandado no se toca:** `StampRows.CheckUntouchedAsync` impide descartar, cancelar o sustituir, salvo si fue rechazada. La nota de crédito sí se puede, y para timbrarla la original debe estar timbrada.
+- **Lo mandado no se toca:** `StampRows.CheckUntouchedAsync` impide descartar lo mandado, salvo si fue rechazado; cancelar y sustituir, mientras no haya respuesta. La nota de crédito sí se puede, y para timbrarla la original debe estar timbrada.
 - **El motivo del rechazo** se reconoce por el campo que nombra el mensaje (`FieldOf`), no por el número: las fuentes se contradicen en varios códigos. `CFDI40145`, el nombre, se comprobó con un rechazo real.
 - **Corregir ahí mismo** sirve para el nombre y el código postal. Sale una factura nueva y la rechazada queda cancelada. No lleva relación con ella, porque nunca existió para el SAT.
 - **El sello:** `ISealSource`. Hoy solo existe `TestSealFolder`, que lee los sellos del SAT de `docs/CSD`, únicamente en desarrollo y con un proveedor de pruebas. Sin sello o sin token, la pantalla queda como antes y no ofrece timbrar.
 - **El PDF y el XML** de una timbrada salen del archivo guardado (`IStampRules.Read` y `Text`). La adenda se agrega después, fuera de lo firmado.
 
-**Falta:** decidir el respaldo de cinco años, y cancelar: Cancelar con el proveedor: la cuenta se libera cuando el SAT confirma, no al pedirlo.
+**Falta:** decidir el respaldo de cinco años.
+
+#### Cancelar lo timbrado
+
+Programado el 1 de enero de 2027. **Comprobado con una cancelación real de prueba** el mismo día: `1551BC01-306D-45A0-98CA-532B92BBEDF1`, motivo 02. El SAT de pruebas contestó 201 con su acuse y quedó «En proceso», esperando al cliente.
+
+- **`core.InvoiceCancellations`** guarda una fila por solicitud, porque un cliente puede decir que no y se vuelve a pedir. La factura sigue en `prepared` (vigente) hasta que el SAT confirma; ahí `CancelSender.ConfirmAsync` la cancela y libera la cuenta.
+- **Estados** (`CancelState`): `Held`, espera a que se timbre la que la sustituye; `Sending`, pidiéndose; `Asking`, espera al cliente; `Refused`, no aceptó o venció el plazo; `Failed`, no se recibió; `Kept`, se dejó vigente; `Cancelled`.
+- **Un dato mal:** primero se timbra la nueva, con relación 04, y luego se cancela la anterior con motivo 01 y el folio de la nueva. **Con el RFC de otro cliente es al revés:** se cancela con motivo 02 y la nueva espera (`WaitsForCancel`), sin ligarse. La venta que sale de una global espera igual, con motivo 04.
+- **`Invoice.IsSuperseded`** marca la que tiene otra en camino. Deja que convivan la vieja y la nueva sin romper los índices únicos por cuenta.
+- **`MexicoCancel`** escribe y firma la solicitud a mano en la DLL (`rsa-sha1`, `c14n`, lo que pide el SAT), sin añadir un paquete. `CancelRequestTests` la comprueba con `SignedXml`. La llave no sale de AuraStay.
+- **`xmlns:xsd`, `xmlns:xsi` y `FolioSustitucion` van siempre**, este último vacío si no hay sustituta. Sin ellos la firma es válida, pero SW la rechazó con «CA302 - Sello mal formado»; con ellos, como en su ejemplo, la aceptó. Parece que SW rehace el XML antes de comprobarla.
+- **Se firma una sola vez** y se guarda: reintentar manda lo mismo. 201 y 202 son recibida; 205, que el SAT aún no la ve, se reintenta; lo dudoso también. Solo un motivo claro la detiene.
+- **Se pregunta al SAT, no a SW,** en qué va: su servicio de consulta no lleva token. El rechazo anterior sigue a la vista allí, así que en la segunda solicitud no cuenta hasta que cambie.
+- **El plazo de tres días hábiles** (`AnswerBy`) es orientativo: salta fines de semana y los días del artículo 12 del Código Fiscal, pero no los que el SAT declare inhábiles. Manda lo que conteste el SAT.
+- **`CancelRows`** son las reglas compartidas; **`InvoiceCancelService`**, lo que llama la pantalla. `StampWorker` sigue las cancelaciones cada minuto. `Attempts` es la marca de concurrencia: si dos envíos coinciden, el que llega tarde no pisa al otro.
+- **La nota de crédito timbrada** se cancela con motivo 02 y su reembolso queda otra vez pendiente.
+- **Dejarla vigente** descarta la que esperaba su lugar. Si la sustituta ya está timbrada no se ofrece: las dos están vigentes y hay que insistir.
+- **Pantalla:** `InvoiceCancelCard` dice en qué va, `InvoiceCorrection` avisa si el cliente tiene que aceptar e `InvoiceTimeline` es el historial de todas las facturas.
+
+**Timbres:** el saldo de pruebas no bajó ni con el rechazo ni al recibir la cancelación (8 antes y después). La contadora del usuario dice que cancelar sí gasta timbre: falta volver a mirarlo cuando se complete y preguntarle a SW por producción.
+
+**Sin comprobar con SW:** la confirmación final, el motivo 01 con folio de sustitución, y si en pruebas se puede simular que el cliente acepta o rechaza.
 
 **D. Después de la primera factura:** cuentas con saldo, complementos de pago y pagos antes de llegar. Obligatorio antes de cobrar anticipos con clientes reales.
 
@@ -508,11 +535,10 @@ Fuentes: [Anexo 29 de 2026](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGC
 - **Antes de timbrar de verdad**, confirmar con el SAT o el proveedor:
   - El uso G02 de la nota de crédito.
   - Los anticipos de un evento cuando el negocio es persona física: la regla 3.2.24 es para personas morales.
-- **Aceptación del cliente en las cancelaciones:** hoy la pantalla solo lo avisa. La regla ya se conoce; se programa con el PAC.
 
 ## Pruebas
 
-`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SatSealTests` recorre los sellos y las e.firmas de prueba que publica el SAT, si están en `docs/CSD`; sin esa carpeta se saltan, como en GitHub Actions. La carpeta lleva llaves y contraseña y git la ignora: no se sube aunque sea de prueba. El nombre del archivo no dice si es sello o e.firma (hay sellos renombrados): lo dice su carpeta. `SealTests` inventa sus certificados. `SignedInvoiceTests` firma cada tipo de factura, comprueba el sello con la llave pública y valida el resultado contra el esquema y los catálogos del SAT, guardados en `tests/AuraStay.Tests/Invoicing/Sat` (bajados el 1 de enero de 2027; `catCFDI.xsd` va comprimido). `SwStampingTests` prueba el envío con respuestas inventadas, sin salir a internet. `InvoiceServiceSqlTests.Stamping` recorre los estados: timbrada, sin respuesta, envío cortado, rechazo corregido y permisos. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `A_started_country_invoices_nothing` y `A_country_with_other_pieces_needs_no_change_in_the_services` usan un país inventado: uno empezado, y uno que separa la cuenta en dos y no tiene sello, global ni adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
+`InvoiceChargesTests` e `InvoiceServiceSqlTests`: cargos, doble clic, dos personas a la vez, descartar, moneda, permisos, eventos según el ajuste, factura global, sustituir, cancelar, nota de crédito y separar una venta. `SatSealTests` recorre los sellos y las e.firmas de prueba que publica el SAT, si están en `docs/CSD`; sin esa carpeta se saltan, como en GitHub Actions. La carpeta lleva llaves y contraseña y git la ignora: no se sube aunque sea de prueba. El nombre del archivo no dice si es sello o e.firma (hay sellos renombrados): lo dice su carpeta. `SealTests` inventa sus certificados. `SignedInvoiceTests` firma cada tipo de factura, comprueba el sello con la llave pública y valida el resultado contra el esquema y los catálogos del SAT, guardados en `tests/AuraStay.Tests/Invoicing/Sat` (bajados el 1 de enero de 2027; `catCFDI.xsd` va comprimido). `SwStampingTests` prueba el envío con respuestas inventadas, sin salir a internet. `InvoiceServiceSqlTests.Stamping` recorre los estados: timbrada, sin respuesta, envío cortado, rechazo corregido y permisos. `InvoiceServiceSqlTests.Cancelling` recorre la cancelación: confirmada, no aceptada y pedida otra vez, dejada vigente, sustitución, RFC de otro cliente, nota de crédito, global y dos envíos a la vez. `CancelRequestTests` cubre la firma, los plazos y las respuestas de SW y del SAT. `A_country_without_rules_is_saved_and_invoices_nothing` y `The_documents_of_an_account_go_together` cubren el país sin reglas y la cuenta en varios documentos. `A_company_is_not_invoiced_without_the_data_it_asks_for` cubre las adendas. `A_started_country_invoices_nothing` y `A_country_with_other_pieces_needs_no_change_in_the_services` usan un país inventado: uno empezado, y uno que separa la cuenta en dos y no tiene sello, global ni adendas. `Every_text_used_by_the_screens_exists` falla si una pantalla pide un texto que no está.
 
 `The_payment_form_follows_the_payments_of_the_account` cubre la forma de pago al preparar, corregir y devolver.
 

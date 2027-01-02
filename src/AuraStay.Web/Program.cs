@@ -230,6 +230,8 @@ builder.Services.Configure<AuraStay.Web.Features.Invoicing.Stamping.Services.Tes
 builder.Services.AddSingleton<AuraStay.Web.Features.Invoicing.Stamping.Services.ISealSource, AuraStay.Web.Features.Invoicing.Stamping.Services.TestSealFolder>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Stamping.Services.StampSender>();
 builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Stamping.Services.InvoiceStampingService>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Stamping.Services.CancelSender>();
+builder.Services.AddScoped<AuraStay.Web.Features.Invoicing.Stamping.Services.InvoiceCancelService>();
 builder.Services.AddHostedService<AuraStay.Web.Features.Invoicing.Stamping.Services.StampWorker>();
 builder.Services.AddScoped<TwoPinVerifier>();
 

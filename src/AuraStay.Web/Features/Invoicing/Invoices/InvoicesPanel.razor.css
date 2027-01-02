@@ -1,11 +1,6 @@
 .invoice-desk { display: grid; gap: 1rem; align-items: start; }
 .invoice-desk > .card { margin: 0; min-width: 0; }
 .invoice-return { justify-self: start; min-height: 40px; }
-.invoice-history h3 { margin: 0 0 .5rem; font-size: 14px; font-weight: 600; }
-.invoice-history dl { display: grid; gap: .4rem; margin: 0; }
-.invoice-history dl > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .75rem; }
-.invoice-history dt { font-weight: 400; color: var(--text-muted); }
-.invoice-history dd { margin: 0; }
 .invoice-next { min-height: 44px; }
 .invoice-actions { display: flex; gap: .5rem; }
 .invoice-actions .btn { flex: 1 1 0; min-height: 44px; }

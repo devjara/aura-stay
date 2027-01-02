@@ -33,10 +33,10 @@ internal static class InvoiceRows
             ? throw Refused("ErrTooLong") : plan.Documents;
     }
 
-    /// <summary>Los documentos vigentes de la misma cuenta. Una global o una nota de crédito va sola.</summary>
+    /// <summary>Los documentos vigentes de la misma cuenta. Una global, una nota de crédito o una que ya tiene quien la sustituya va sola.</summary>
     public static async Task<IReadOnlyList<E.Invoice>> TogetherAsync(AppDbContext db, E.Invoice invoice, CancellationToken ct) =>
-        invoice.Type != InvoiceType.Invoice || invoice.Status != InvoiceStatus.Prepared ? [invoice]
-            : await db.Invoices.AsNoTracking().Where(i => i.Type == InvoiceType.Invoice && i.Status == InvoiceStatus.Prepared
+        invoice.Type != InvoiceType.Invoice || invoice.Status != InvoiceStatus.Prepared || invoice.IsSuperseded ? [invoice]
+            : await db.Invoices.AsNoTracking().Where(i => i.Type == InvoiceType.Invoice && i.Status == InvoiceStatus.Prepared && !i.IsSuperseded
                 && i.BookingId == invoice.BookingId && i.TableCheckId == invoice.TableCheckId && i.InquiryId == invoice.InquiryId && i.PaymentId == invoice.PaymentId).ToListAsync(ct);
 
     public static InvoiceCustomer Clean(InvoiceCustomer customer) => customer with
@@ -150,6 +150,11 @@ internal static class InvoiceRows
             Card = row.PaymentCard,
             CustomerKind = row.CustomerKind,
             CancelReason = row.CancelReason,
+            OriginalId = row.OriginalInvoiceId,
+            IsSuperseded = row.IsSuperseded,
+            CreatedById = row.CreatedByUserId,
+            CancelledById = row.CancelledByUserId,
+            DiscardedById = row.DiscardedByUserId,
             CancelledAt = row.CancelledAtUtc is { } cancelled ? Local(cancelled) : null,
             Sales = [.. sales.Select(s => new InvoiceSale(s.Ref, s.First.AccountName ?? "", s.First.AccountLabel ?? "", s.Sum.Total, Settled(s.Lines)))]
         };

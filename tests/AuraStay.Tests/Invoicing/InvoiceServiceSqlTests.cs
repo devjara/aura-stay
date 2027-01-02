@@ -44,6 +44,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
     public async Task DisposeAsync()
     {
         await using var db = database.CreateContext();
+        await db.InvoiceCancellations.IgnoreQueryFilters().Where(c => c.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteUpdateAsync(s => s.SetProperty(i => i.OriginalInvoiceId, i => i.Type == InvoiceType.CreditNote ? i.OriginalInvoiceId : null));
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property && i.Type == InvoiceType.CreditNote).ExecuteDeleteAsync();
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
@@ -640,7 +641,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
 
     private InvoiceAddendas Addendas(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
 
-    private InvoiceCorrections Corrections(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
+    private InvoiceCorrections Corrections(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries, _clock);
 
     private InvoicingAccess Access(bool signedIn)
     {

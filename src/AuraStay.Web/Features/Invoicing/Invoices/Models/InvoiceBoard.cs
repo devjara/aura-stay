@@ -69,6 +69,28 @@ public sealed record InvoiceView(Guid Id, InvoiceStatus Status, string AccountNa
     /// <summary>En qué va, mientras la factura siga vigente.</summary>
     public StampState? Stamping => Status == InvoiceStatus.Prepared ? Stamp?.State : null;
 
+    /// <summary>Las veces que se ha pedido cancelarla, de la primera a la última.</summary>
+    public IReadOnlyList<CancelView> Cancellations { get; init; } = [];
+
+    /// <summary>La última solicitud de cancelación, mientras la factura siga vigente y nadie haya decidido dejarla así.</summary>
+    public CancelView? Cancelling => Status == InvoiceStatus.Prepared && Cancellations is [.., { State: not CancelState.Kept } last] ? last : null;
+
+    /// <summary>El cliente ya dijo que no una vez: la siguiente solicitud no se cancela sola.</summary>
+    public bool WasRefused => Cancellations.SkipLast(1).Any(c => c.AnsweredAt is not null && c.HasReceipt);
+
+    /// <summary>La factura de la que sale: a la que sustituye, de la que resta o de la que se separó.</summary>
+    public Guid? OriginalId { get; init; }
+
+    /// <summary>Otra ya ocupa su lugar.</summary>
+    public bool IsSuperseded { get; init; }
+
+    /// <summary>No se timbra hasta que el SAT confirme la cancelación de la anterior.</summary>
+    public bool WaitsForCancel { get; init; }
+
+    public Guid? CreatedById { get; init; }
+    public Guid? CancelledById { get; init; }
+    public Guid? DiscardedById { get; init; }
+
     /// <summary>Se puede descartar, corregir o mandar a timbrar.</summary>
     public bool IsOpen => Status == InvoiceStatus.Prepared && Stamp is null or { State: StampState.Rejected };
 
@@ -142,11 +164,17 @@ public sealed record InvoiceBoard(BillingProfile Billing, IReadOnlyList<InvoiceA
     /// <summary>Quienes ya mandaron sus datos y todavía no se pueden facturar.</summary>
     public IReadOnlyList<WaitingGuest> Guests { get; init; } = [];
 
+    /// <summary>El nombre de quienes han movido alguna factura.</summary>
+    public IReadOnlyDictionary<Guid, string> People { get; init; } = new Dictionary<Guid, string>();
+
+    /// <summary>Las notas de crédito vigentes de una factura. Mientras tenga una, no se puede cancelar.</summary>
+    public IEnumerable<InvoiceView> CreditsOf(InvoiceView invoice) => Prepared.Where(i => i.Type == InvoiceType.CreditNote && i.OriginalId == invoice.Id);
+
     public IEnumerable<InvoiceView> Prepared => Invoices.Where(i => i.Status == InvoiceStatus.Prepared);
 
     /// <summary>Todos los documentos vigentes de su cuenta: hay países que la separan en varios.</summary>
     public IReadOnlyList<InvoiceView> Together(InvoiceView invoice) =>
-        invoice is { Status: InvoiceStatus.Prepared, Account: { } account } && Prepared.Where(i => i.Account == account).ToList() is { Count: > 0 } all ? all : [invoice];
+        invoice is { Status: InvoiceStatus.Prepared, IsSuperseded: false, Account: { } account } && Prepared.Where(i => i.Account == account && !i.IsSuperseded).ToList() is { Count: > 0 } all ? all : [invoice];
 }
 
 /// <summary>Lo que se teclea para preparar una factura.</summary>

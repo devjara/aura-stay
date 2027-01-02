@@ -135,6 +135,9 @@ public class Invoice
     public Guid? CancelledByUserId { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
 
+    /// <summary>Otra factura ya ocupa su lugar, aunque todavía no se confirme su cancelación.</summary>
+    public bool IsSuperseded { get; set; }
+
     /// <summary>La clave de la forma de pago. Vacía si el país no la pide.</summary>
     public string PaymentForm { get; set; } = "";
 

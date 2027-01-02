@@ -9,6 +9,7 @@ public sealed record BusinessSeal(byte[] Certificate, byte[] PrivateKey, string 
 /// <summary>En qué va el timbre de una factura.</summary>
 public sealed record StampView(StampState State, DateTime SentAt)
 {
+    public Guid? SentById { get; init; }
     public string? FiscalId { get; init; }
     public DateTime? StampedAt { get; init; }
 

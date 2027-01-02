@@ -1,0 +1,16 @@
+.cancel { --tone: var(--secondary-rgb); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .85rem; padding: 1rem; border: 1px solid rgba(var(--tone), .45); border-radius: .85rem; background: rgba(var(--tone), .1); }
+.cancel--info { --tone: var(--info-rgb); }
+.cancel--warning { --tone: var(--warning-rgb); }
+.cancel--danger { --tone: var(--danger-rgb); }
+.cancel > i { font-size: 22px; line-height: 1.2; }
+.cancel h3 { margin: 0 0 .25rem; font-size: 15px; font-weight: 600; }
+.cancel p { margin: 0 0 .6rem; overflow-wrap: anywhere; }
+.cancel p:last-child { margin-bottom: 0; }
+.cancel dl { display: grid; gap: .35rem; margin: 0 0 .6rem; }
+.cancel dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.cancel dt { font-weight: 400; color: var(--text-muted); }
+.cancel dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.cancel summary { min-height: 32px; cursor: pointer; font-weight: 500; }
+.cancel .btn { min-height: 44px; }
+.cancel__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
+.cancel__actions .btn { flex: 1 1 10rem; }
