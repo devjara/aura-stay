@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 31 de diciembre de 2026 · apartado 230, lo que falta para facturar en pruebas.
-**Base integrada:** `develop` hasta el PR #81: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
-**Trabajo en curso:** `feature/invoice-files`, apartado 229, PR #82 a `develop`. `frontendhandoff.md` contiene el relevo de frontend.
-**Última validación registrada:** 3222 pruebas correctas en local (31 de diciembre), con el apartado 229.
-**Dónde empezar:** «Para retomar el 1 de enero de 2027» del apartado 230 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
+**Última actualización:** 1 de enero de 2027 · apartado 233, timbrar desde la pantalla.
+**Base integrada:** `develop` hasta el PR #82: paquete de observaciones del apartado 200, salvo lo que sigue pendiente, y Facturación para México en modo de prueba. Nada a UAT ni a producción.
+**Trabajo en curso:** `feature/invoicing-xml-fixes`, apartado 231, en el PR #83 a `develop`, y `feature/invoicing-signing`, apartados 232 y 233, que sale de ella y todavía no tiene PR. `frontendhandoff.md` contiene el relevo de frontend.
+**Última validación registrada:** 3288 pruebas correctas en local (1 de enero de 2027), con el apartado 233.
+**Dónde empezar:** los apartados 233, 232 y 231, «Para retomar el 1 de enero de 2027» del 230 y «Para continuar» del 198; después, apartado 194, **«Pendientes vigentes»** y **«Pendientes del usuario»**. Las listas «Para continuar» anteriores son históricas. Servidores, contenedores y decisiones técnicas: [`aurastayinfrastructure.md`](aurastayinfrastructure.md).
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -166,7 +166,12 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 29 de diciembre de 2026 | 198 – 212 · Avisos hacia n8n, limpieza de cabañas, Caja y Reportes, Restaurante y Servicio, solicitudes de eventos, avisos de cocina, responsables y participantes · 2847 pruebas | PR #55 (apartado 197) a #65; el 212 entra con el #66 |
 | 30 de diciembre de 2026 | 213 – 220 · Formularios homologados, mesas ilustradas, portal del huésped, reservar mesa y Facturación para México en modo de prueba · 3033 pruebas | PR #66 a #74, fusionadas |
 | 31 de diciembre de 2026 | 221 · Contratos de la DLL de facturación · 3041 pruebas | PR #75 |
-| 31 de diciembre de 2026 | 222 · Impuestos con base y tasa · 3046 pruebas | `feature/invoicing-taxes` |
+| 31 de diciembre de 2026 | 222 · Impuestos con base y tasa · 3046 pruebas | PR #76 |
+| 31 de diciembre de 2026 | 223 – 225 · Forma y método de pago, el cliente pide su factura, y vista previa con PDF personalizado · 3119 pruebas | PR #77 a #79 |
+| 31 de diciembre de 2026 | 226 – 228 · Pruebas con los sellos del SAT, tarjeta del sello y pestaña Impuestos · 3145 pruebas | PR #80 y #81 |
+| 31 de diciembre de 2026 | 229 – 230 · Ver y descargar cada factura, y plan para timbrar en pruebas · 3222 pruebas | PR #82 |
+| 1 de enero de 2027 | 231 · El XML corregido · 3238 pruebas | PR #83 |
+| 1 de enero de 2027 | 232 · La firma de la factura · 3271 pruebas | `feature/invoicing-signing` |
 
 ---
 
@@ -12152,7 +12157,7 @@ En este orden:
 
 ## 221. Contratos de la DLL de facturación · Claude · 31 de diciembre de 2026
 
-El usuario pidió revisar la estructura de `AuraStay.Invoicing` antes de seguir, para que crezca sin mezclar responsabilidades. Se acordaron tres pasos, cada uno con su PR; este es el primero, en `feature/invoicing-contracts`. **No cambia ninguna pantalla, ningún importe ni la base.**
+El usuario pidió revisar la estructura de `AuraStay.Invoicing` antes de seguir, para que crezca sin mezclar responsabilidades. Se acordaron tres pasos, cada uno con su PR; este es el primero, ya en `develop` con el PR #75. **No cambia ninguna pantalla, ningún importe ni la base.**
 
 - **Contrato por piezas:** `ICountryInvoicing` reúne identificador, catálogos, facturas, sello y global. La que un país no tiene es `null`; ya no hay `HasSeal` ni `HasGlobalInvoice`.
 - **País empezado:** sin reglas de factura se puede registrar y no factura nada. Es lo que hacía falta para Brasil, Argentina, Perú y Chile.
@@ -12179,7 +12184,7 @@ El usuario trajo una lista de investigación sobre el PAC, el motor del CFDI y l
 
 ## 222. Impuestos con base y tasa · Claude · 31 de diciembre de 2026
 
-Primer paso del camino a la emisión real, en `feature/invoicing-taxes`, encima del PR #75. **No cambia ninguna pantalla.**
+Primer paso del camino a la emisión real, ya en `develop` con el PR #76. **No cambia ninguna pantalla.**
 
 - **Renglón:** cada impuesto guarda tipo, base, tasa e importe en `core.InvoiceLineTaxes`. Un país con otros impuestos no necesita columnas nuevas.
 - **Reserva:** guarda las tasas con las que se cobró. Antes se deducían del importe redondeado.
@@ -12187,13 +12192,13 @@ Primer paso del camino a la emisión real, en `feature/invoicing-taxes`, encima 
 - **Nota de crédito:** un renglón por cada tasa de IVA. Antes las mezclaba.
 - **Corregido:** con IVA al 0 % e impuesto de hospedaje, el redondeo podía dejar un centavo de IVA.
 
-**Comprobado:** 3046 pruebas correctas, con la migración subida y deshecha con datos dentro. **Sin aplicar a la base de desarrollo:** retira dos columnas que el servicio de DEV todavía lee, y el despliegue la aplica solo. **Sin probar:** las pantallas en el navegador.
+**Comprobado:** 3046 pruebas correctas, con la migración subida y deshecha con datos dentro. La migración se aplicó a la base `AuraStay` ese mismo día, con el apartado 223. **Sin probar:** las pantallas en el navegador.
 
 **Sigue:** la maqueta del segundo paso, con forma de pago, PUE, PPD, anticipos y el enlace para que el cliente llene sus datos.
 
 ## 223. Forma y método de pago en la factura · Claude · 31 de diciembre de 2026
 
-El usuario aprobó la maqueta del segundo paso, ya en una sola pestaña, con dos decisiones: se factura desde el primer pago y el enlace vence al facturar o al terminar el mes de la salida. Está en `docs/design/invoicing/payment`. Esta es la primera de cuatro partes, en `feature/invoicing-payment-data`, encima del PR #76.
+El usuario aprobó la maqueta del segundo paso, ya en una sola pestaña, con dos decisiones: se factura desde el primer pago y el enlace vence al facturar o al terminar el mes de la salida. Está en `docs/design/invoicing/payment`. Esta es la primera de cuatro partes, ya en `develop` con el PR #77.
 
 - **Forma de pago:** sale de los cobros ya registrados. Si fueron varios, la del importe mayor.
 - **Tarjeta:** el cobro no dice si era de crédito o de débito, así que se pregunta. Sin contestarlo no se prepara la factura.
@@ -12205,7 +12210,7 @@ El usuario aprobó la maqueta del segundo paso, ya en una sola pestaña, con dos
 
 **Falta ver en el navegador:** transferencia, débito, Mercado Pago, un cliente con RFC y una corrección completa. La pantalla Facturación del servicio DEV puede fallar hasta que se despliegue el PR #76, porque usa la misma base.
 
-**Observaciones del usuario, el mismo día (sin commit):** el RFC y el código postal ya no dejan escribir lo que no toca, y los archivos del sello se revisan al elegirlos. Suite completa: 3081 pruebas correctas. En el navegador faltan probar la llave buena y el sello completo.
+**Observaciones del usuario, el mismo día:** el RFC y el código postal ya no dejan escribir lo que no toca, y los archivos del sello se revisan al elegirlos. Suite completa: 3081 pruebas correctas. En el navegador faltan probar la llave buena y el sello completo.
 
 **Panel de facturas, aprobado y programado el mismo día:** Facturar, Ver, Corregir y la factura global se abren a la derecha de la lista, con flechas y «Siguiente por facturar». Probado en el navegador en escritorio; el tamaño celular, solo con una copia estática del panel. La lista abre en 30 días y se consulta por fechas, hasta 120, desde la misma barra de filtros que Reservas; badges, avisos, pestañas y acciones son los compartidos; al facturar a quien ya tiene factura, sus datos salen llenos (mismo correo y nombre), y el portal del huésped tendrá «Necesito factura», con maqueta pendiente; la factura global tiene un calendario aparte y dibujo propio cuando no hay ventas. Corregido: al escribir rápido se perdían letras en Facturar, Datos y Empresas. El mismo patrón (`value` con `@oninput`) sigue en otros módulos, como Eventos y Propiedad.
 
@@ -12246,18 +12251,18 @@ El usuario aprobó la maqueta y pidió además un ejemplo de PDF personalizado y
 
 ## 226. El sello, con los certificados de prueba del SAT · Claude · 31 de diciembre de 2026
 
-El usuario descargó el material de prueba del SAT en `docs/CSD`. Está en `feature/invoicing-seal-tests`, con su PR a `develop`.
+El usuario descargó el material de prueba del SAT en `docs/CSD`. Está en `develop` con el PR #80.
 
 - **`SatSealTests`:** los 34 sellos se aceptan con su llave y su contraseña, también con Ñ o & en el RFC, y las 2 e.firmas se rechazan. También la contraseña mala, la llave de otro, el RFC de otro y el vencido.
 - **No hizo falta cambiar la aplicación.**
 - **La carpeta queda fuera de git.** En GitHub Actions estas pruebas se saltan.
 - **Ojo con las fechas:** estos sellos vencen en 2027, algunos en enero. La prueba usa una fecha fija y no se rompe, pero la pantalla sí los dará por vencidos.
 
-**Falta ver:** el sello completo en la pantalla. El certificado se cargó bien; la llave la tiene que elegir una persona, porque la automatización del navegador no carga archivos `.key`. El usuario lo hará en la siguiente rama, junto con el correo de las solicitudes de PDF.
+**El sello completo en la pantalla** lo probó después el usuario y funcionó (apartado 227). El certificado se cargó bien; la llave la tiene que elegir una persona, porque la automatización del navegador no carga archivos `.key`. El correo de las solicitudes de PDF sigue pendiente.
 
 ## 227. La espera y la tarjeta del sello · Claude · 31 de diciembre de 2026
 
-El usuario probó el sello completo en la pantalla y funcionó. Pidió que se vea qué está pasando y mejorar la tarjeta del sello ya cargado. Está en `feature/invoicing-seal-card`, sin subir.
+El usuario probó el sello completo en la pantalla y funcionó. Pidió que se vea qué está pasando y mejorar la tarjeta del sello ya cargado. Está en `develop` con el PR #81.
 
 - **Espera:** aviso al leer cada archivo y al comprobar el sello.
 - **Sello cargado:** RFC, razón social y días de vigencia, con aviso 30 días antes de vencer.
@@ -12271,7 +12276,7 @@ El usuario probó el sello completo en la pantalla y funcionó. Pidió que se ve
 
 ## 228. La pestaña Impuestos · Claude · 31 de diciembre de 2026
 
-El usuario pidió que todo lo de impuestos viva en un solo lugar. Aprobó la maqueta con una condición: que los controles sean los de la plantilla. Está en `feature/invoicing-seal-card`.
+El usuario pidió que todo lo de impuestos viva en un solo lugar. Aprobó la maqueta con una condición: que los controles sean los de la plantilla. Está en `develop` con el PR #81.
 
 - **Facturación › Datos › Impuestos:** qué vende el negocio, IVA, impuesto de hospedaje con alimentos incluidos y una cuenta de ejemplo que cambia al momento.
 - **El IVA ya no se escribe:** 16 %, u 8 % solo con código postal de la franja del SAT y el aviso presentado.
@@ -12295,23 +12300,40 @@ El usuario pidió que todo lo de impuestos viva en un solo lugar. Aprobó la maq
 
 ## 229. Ver y descargar cada factura · Claude · 31 de diciembre de 2026
 
-El usuario preguntó dónde estaba el XML de su factura de prueba: no existía. Rama `feature/invoice-files`.
+El usuario preguntó dónde estaba el XML de su factura de prueba: no existía. Está en `develop` con el PR #82.
 
 - **Ver PDF y XML** en grande y **descargarlos** desde cada factura, también las globales y las notas de crédito. Marcados como prueba. No se guardan: se arman al pedirlos.
 - **PDF sin biblioteca** (`PdfWriter`), por las licencias. Sin QR todavía.
 - **Diseño del PDF:** aprobado con maqueta tras una primera versión que le pareció poco seria. Sobrio y con curvas, con el logo y el color de Apariencia, claves del SAT e importe con letra. La pantalla y el archivo salen del mismo dibujo.
 - **CI del #81:** falló una prueba de reservas que dependía de la fecha; reservaba a 600 días y la regla de la semilla llega hasta el final del año siguiente. Ahora usan fechas que nadie más ocupa.
 
+**Comprobado:** 3222 pruebas correctas. **Falta ver:** el PDF con un logo de verdad; el negocio de prueba no tiene y salen sus iniciales.
+
 **Sigue:** guardar el XML timbrado, cuando haya proveedor, y decidir si la factura detalla más los conceptos (por cabaña o por consumo); hoy los agrupa.
 
 ## 230. Lo que falta para facturar en pruebas · Claude · 31 de diciembre de 2026
 
-El usuario pidió analizar qué falta para hacer facturas de prueba «pero bien» y dejarlo escrito. **El detalle, con archivos, reglas y fuentes, está en `docs/technical/modules/invoicing.md`, «Plan para timbrar en pruebas».** PR #81 fusionado; PR #82 (ver y descargar, apartado 229) abierto.
+El usuario pidió analizar qué falta para hacer facturas de prueba «pero bien» y dejarlo escrito. **El detalle, con archivos, reglas y fuentes, está en `docs/technical/modules/invoicing.md`, «Plan para timbrar en pruebas».**
+
+### Cierre del 31 de diciembre
+
+Todo lo del día está en `develop` (`82cd96b`), con la revisión de GitHub en verde. UAT y producción no se tocaron. **Nada se emite todavía.**
+
+| PR | Qué dejó | Apartado |
+| --- | --- | --- |
+| #75 | Contratos de la DLL de facturación | 221 |
+| #76 | Impuestos con base y tasa | 222 |
+| #77 | Forma y método de pago, panel lateral y validaciones | 223 |
+| #78 | El cliente pide su factura, y el portal con teclado | 224 |
+| #79 | Vista previa en PDF y XML, y PDF personalizado | 225 |
+| #80 | Pruebas con los sellos del SAT | 226 |
+| #81 | Pestaña Impuestos, plataformas y tarjeta del sello | 227 y 228 |
+| #82 | Ver y descargar cada factura, y el plan para timbrar | 229 y 230 |
 
 ### Para retomar el 1 de enero de 2027
 
-1. Fusionar el PR #82, cuando el usuario lo apruebe.
-2. **Corregir el XML** en una rama nueva: público en general, país del extranjero, claves, relaciones y adenda.
+1. Crear una rama nueva desde `develop`.
+2. **Corregir el XML**: público en general, país del extranjero, claves, relaciones y adenda.
 3. **Firmarlo** con un sello oficial de prueba y validarlo contra las reglas del SAT.
 4. **Timbrar en pruebas:** maqueta de los estados, guardar el XML timbrado, no repetir envíos, QR y folio en el PDF, y cancelar.
 5. Después, cuentas con saldo y complementos de pago.
@@ -12328,3 +12350,101 @@ Los pasos 2 y 3 no necesitan la cuenta del proveedor.
 - Ver el PDF con un logo de verdad y el teclado del portal en sus teléfonos.
 
 **Datos de prueba en la base `AuraStay`:** la factura de CHK-0002 va a nombre de «UNIVERSIDAD EJEMPLO», que el SAT rechazaría; para timbrar hay que corregirla.
+
+## 231. El XML corregido · Claude · 1 de enero de 2027
+
+El usuario aprobó corregir la bitácora y empezar el plan del apartado 230. Está en `feature/invoicing-xml-fixes`, con PR a `develop`. El detalle, en `docs/technical/modules/invoicing.md`, «Plan para timbrar en pruebas», parte A.
+
+- **Sin RFC:** la factura suelta sale a nombre del huésped con el RFC genérico. «Público en general» queda solo para la global. En Facturar, el campo del nombre ya no se esconde.
+- **Clientes de fuera:** el país va con tres letras (`USA`).
+- **Estados Unidos y Canadá:** el SAT solo acepta números de nueve dígitos. Un pasaporte distinto ya no va en el XML, pero sigue en el PDF. No estaba en el plan; salió al cotejar el catálogo.
+- **Claves:** los eventos llevan `80141902`; los extras y servicios, `90111500`.
+- **Notas de crédito y sustituciones:** dicen de qué factura vienen. El folio se llena al timbrar; sin él no se pueden firmar.
+- **Adenda:** queda fuera de lo que se firma.
+- **Sin migración.** Una versión anterior de la aplicación sobre la misma base no sabe leer una factura de evento nueva.
+
+**Comprobado:** 3238 pruebas correctas. **Falta ver:** el formulario de Facturar en el navegador, sin RFC.
+
+**Por confirmar con la contadora:** las claves de eventos y de extras y servicios.
+
+**Por cotejar:** las reglas salen del Anexo 29 de 2026; desde el 1 de enero rige la Resolución de 2027.
+
+**Sigue:** firmar con un sello de prueba y validar contra las reglas del SAT (parte B).
+
+## 232. La firma de la factura · Claude · 1 de enero de 2027
+
+Parte B del plan, en `feature/invoicing-signing`. El detalle, en `docs/technical/modules/invoicing.md`.
+
+- **AuraStay ya firma el XML** con el sello del negocio, con la hoja oficial del SAT. Ninguna pantalla lo usa todavía y no se guarda la llave ni la contraseña.
+- **Validado en local con las reglas del SAT:** hospedaje, cuenta con varios cargos, global, nota de crédito, sustitución y cliente de fuera. También con el sello de prueba oficial. Eso no gasta timbres.
+- **Arreglo:** la barra `|` en un texto habría hecho rechazar la factura; ahora se cambia por un espacio.
+- **SW sapien:** el usuario pidió la cuenta de pruebas. Trae 10 timbres. La contraseña va en los secretos locales, nunca en el chat ni en el repositorio.
+
+**Comprobado:** 3271 pruebas correctas.
+
+**Sin comprobar con SW:** la factura global, la nota de crédito, la sustitución y el cliente de fuera.
+
+**Maqueta de los estados**, aprobada con las tarjetas del sistema: preparada, timbrando, timbrada, rechazada y en espera. Está en `docs/design/invoicing/stamping`.
+
+**Conexión con SW**, programada y sin usar en pantalla. El token quedó en los secretos locales y SW contestó: 10 timbres, ninguno usado.
+
+**Primera factura timbrada en pruebas**, aceptada al primer intento: hospedaje, restaurante y lavandería, con impuesto de hospedaje. Quedan 9 timbres. Confirma la ruta, el redondeo y el total.
+
+**Sigue:** el apartado 233.
+
+## 233. Timbrar desde la pantalla · Claude · 1 de enero de 2027
+
+En `feature/invoicing-signing`. El detalle, en `docs/technical/modules/invoicing.md`, parte C.
+
+- **Facturas timbra en pruebas:** preparada, timbrando, timbrada, rechazada y en espera, como en la maqueta. Cuatro tarjetas y el saldo de timbres arriba.
+- **Si el servicio no responde**, la factura se reintenta sola y no se timbra dos veces.
+- **Si la rechazan**, dice qué dato es. El nombre y el código postal se corrigen ahí mismo.
+- **El PDF** lleva QR, folio fiscal, sellos y cadena original; el XML es el timbrado.
+- **Migración `InvoiceStamps`**, aplicada a la base de desarrollo `AuraStay`.
+
+**Comprobado en el navegador** con SW de verdad: el consumo `CHK-0002` salió rechazado por el nombre (`CFDI40145`), se corrigió en la pantalla y quedó timbrado. Quedan 8 timbres. 3288 pruebas correctas.
+
+**Sin comprobar:** la vista en el celular, «En espera» en el navegador (solo en pruebas automáticas) y, con SW, la global, la nota de crédito, la sustitución y el cliente de fuera.
+
+**Sigue:** cancelar con SW. Hasta entonces, una timbrada no se cancela ni se sustituye desde AuraStay. Depende del usuario: dónde vive el sello de un hotel real.
+
+## 234. Cancelar una factura timbrada · Claude · 1 de enero de 2027
+
+El usuario aprobó la maqueta, con el historial en línea de tiempo. En `feature/invoicing-signing`, sin subir. El detalle, en `docs/technical/modules/invoicing.md`, «Cancelar lo timbrado».
+
+- **Facturas ya cancela:** dice qué va a pasar, si el cliente tiene que aceptar y hasta cuándo. Si no acepta, se pide otra vez o se deja vigente.
+- **La cuenta se libera cuando el SAT confirma**, no al pedirlo.
+- **Un dato mal:** primero se timbra la nueva y después se cancela la anterior. **RFC de otro cliente:** al revés, como pide el SAT.
+- **También** se cancelan las notas de crédito y las globales ya timbradas.
+- **Historial en línea de tiempo** en todas las facturas, con quién hizo cada paso y lo que falta.
+- **Avatar del cliente en Facturas**, a petición del usuario: dice si es persona, empresa o público en general, y la bandera en la esquina, de qué país son sus datos fiscales.
+- **Migración `InvoiceCancellations`**, aplicada a la base de desarrollo `AuraStay`.
+
+**Comprobado:** 3335 pruebas correctas. En el navegador, con un SAT simulado en la misma máquina: pedida, no aceptada, segunda solicitud y dejada vigente. Las solicitudes simuladas se borraron.
+
+**Primera cancelación real en SW de pruebas**, con permiso del usuario, sobre `CHK-0002`. La primera vez la rechazó por la forma del XML (`CA302`); se igualó a su ejemplo y el SAT de pruebas la recibió (201), con acuse. Espera la respuesta del cliente, a más tardar el 6 de enero.
+
+**Timbres:** el saldo sigue en 8. La contadora dice que cancelar gasta timbre; hay que volver a mirarlo cuando se complete y preguntarle a SW por producción.
+
+**Sin comprobar:** la confirmación final, la pantalla de «Factura cancelada» con su acuse, la sustitución desde la pantalla y el celular en un teléfono (solo se estrechó el panel).
+
+**Orden que fijó el usuario el 1 de enero:** primero lo pendiente de facturación (sello cifrado del hotel, cuentas con saldo y complementos de pago). Al último, iCal y el sitio web con reserva directa. Lo que depende de él lo atiende el 2 de enero.
+
+**Sigue:** el sello del hotel (apartado 235).
+
+## 235. El sello del hotel, guardado con cifrado · Claude · 1 de enero de 2027
+
+En `feature/invoicing-signing`. El detalle, en `docs/technical/modules/invoicing.md`, «`SealVault`».
+
+- **Datos de facturación guarda el sello** cifrado. La clave que lo abre está fuera de la base.
+- **Lo carga, lo cambia o lo quita el administrador del negocio o su contador**, y queda registrado quién fue. AuraStay no puede, ni tampoco timbrar por el cliente. Lo decidió el usuario.
+- **Permiso nuevo «Sello fiscal»** y perfil «Contador». El administrador decide a quién se lo da.
+- **Al timbrar hay una espera animada** con los pasos. Si algo falla, la tarjeta dice qué pasó y si se puede repetir; un fallo inesperado ya no pierde ni duplica la factura.
+- **Nadie lo descarga** desde AuraStay, y otra propiedad no puede firmar con él.
+- **Migraciones `PropertySeals` y `SealPermission`**, aplicadas a la base de desarrollo `AuraStay`.
+
+**Comprobado:** 3347 pruebas correctas. En el navegador, con un proveedor simulado y sin gastar timbres: la espera y el rechazo. La cancelación de `CHK-0002` ya quedó confirmada por el SAT de pruebas, sin gastar timbre.
+
+**Sin comprobar:** cargar el sello desde la pantalla con esta versión; en la base todavía no hay ninguno guardado. Tampoco se vio en pantalla el aviso de un fallo al firmar.
+
+**Sigue:** cuentas con saldo y complementos de pago. La tarjeta «Timbres» de Datos de facturación todavía dice «Sin proveedor».

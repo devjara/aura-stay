@@ -12,6 +12,9 @@ internal sealed class MexicoPrint : IInvoicePrintRules
     private const string GenericKey = "01010101";
     private const string CreditNoteKey = "84111506";
 
+    /// <summary>La clase «Hoteles y moteles y pensiones», para los extras y servicios que no tienen clave propia.</summary>
+    private const string HotelKey = "90111500";
+
     private static readonly string[] Small =
     [
         "", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve",
@@ -26,7 +29,7 @@ internal sealed class MexicoPrint : IInvoicePrintRules
     {
         InvoiceFileKind.Global => new(GenericKey, ActivityUnit),
         InvoiceFileKind.CreditNote => new(CreditNoteKey, ActivityUnit),
-        _ => new(charge switch { ChargeKind.Lodging => "90111501", ChargeKind.Restaurant => "90101501", _ => GenericKey }, ServiceUnit)
+        _ => new(charge switch { ChargeKind.Lodging => "90111501", ChargeKind.Restaurant => "90101501", ChargeKind.Event => "80141902", _ => HotelKey }, ServiceUnit)
     };
 
     public string TypeOf(InvoiceFileKind kind) => InvoicingTexts.Get(kind == InvoiceFileKind.CreditNote ? "UiVoucherOut_MX" : "UiVoucherIn_MX");

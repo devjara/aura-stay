@@ -34,6 +34,21 @@ public sealed class PropertyBillingConfiguration : IEntityTypeConfiguration<Prop
     }
 }
 
+public sealed class PropertySealConfiguration : IEntityTypeConfiguration<PropertySeal>
+{
+    public void Configure(EntityTypeBuilder<PropertySeal> b)
+    {
+        b.ToTable("PropertySeals", "core");
+        b.HasKey(x => x.PropertyId);
+        b.Property(x => x.PropertyId).ValueGeneratedNever();
+        b.Property(x => x.TaxId).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Content).IsRequired();
+        b.Property(x => x.StoredAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.StoredByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class PropertyPlatformConfiguration : IEntityTypeConfiguration<PropertyPlatform>
 {
     public void Configure(EntityTypeBuilder<PropertyPlatform> b)
@@ -94,10 +109,10 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
 
         b.OwnsMany(x => x.Extras, extras => extras.ToJson());
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
-        b.HasIndex(x => new { x.BookingId, x.Part }).IsUnique().HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");
-        b.HasIndex(x => new { x.TableCheckId, x.Part }).IsUnique().HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared'");
-        b.HasIndex(x => new { x.PaymentId, x.Part }).IsUnique().HasFilter("[PaymentId] IS NOT NULL AND [Status] = 'prepared'");
-        b.HasIndex(x => new { x.InquiryId, x.Part }).IsUnique().HasFilter("[InquiryId] IS NOT NULL AND [PaymentId] IS NULL AND [Status] = 'prepared'");
+        b.HasIndex(x => new { x.BookingId, x.Part }).IsUnique().HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared' AND [IsSuperseded] = 0");
+        b.HasIndex(x => new { x.TableCheckId, x.Part }).IsUnique().HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared' AND [IsSuperseded] = 0");
+        b.HasIndex(x => new { x.PaymentId, x.Part }).IsUnique().HasFilter("[PaymentId] IS NOT NULL AND [Status] = 'prepared' AND [IsSuperseded] = 0");
+        b.HasIndex(x => new { x.InquiryId, x.Part }).IsUnique().HasFilter("[InquiryId] IS NOT NULL AND [PaymentId] IS NULL AND [Status] = 'prepared' AND [IsSuperseded] = 0");
         b.HasIndex(x => x.OriginalInvoiceId);
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
@@ -109,6 +124,60 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CancelledByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.DiscardedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class InvoiceStampConfiguration : IEntityTypeConfiguration<InvoiceStamp>
+{
+    public void Configure(EntityTypeBuilder<InvoiceStamp> b)
+    {
+        b.ToTable("InvoiceStamps", "core", t => t.HasCheckConstraint("CK_InvoiceStamps_Stamped",
+            "([State] = 'stamped' AND [StampedFile] IS NOT NULL AND [FiscalId] IS NOT NULL AND [StampedAt] IS NOT NULL) OR ([State] <> 'stamped' AND [StampedFile] IS NULL AND [FiscalId] IS NULL AND [StampedAt] IS NULL)"));
+        b.HasKey(x => x.InvoiceId);
+        b.Property(x => x.InvoiceId).ValueGeneratedNever();
+        b.Property(x => x.State).HasConversion(EnumMaps.StampState).HasMaxLength(10).IsRequired();
+        b.Property(x => x.SignedFile).IsRequired();
+        b.Property(x => x.IssuedAt).HasColumnType("datetime2(0)");
+        b.Property(x => x.StampedAt).HasColumnType("datetime2(0)");
+        b.Property(x => x.RequestedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.NextAttemptAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.FiscalId).HasMaxLength(64);
+        b.Property(x => x.Reason).HasMaxLength(1000);
+        b.Property(x => x.Detail).HasMaxLength(2000);
+        b.HasIndex(x => x.FiscalId).IsUnique().HasFilter("[FiscalId] IS NOT NULL");
+        b.HasIndex(x => x.NextAttemptAtUtc).HasFilter("[NextAttemptAtUtc] IS NOT NULL");
+        b.HasIndex(x => x.PropertyId);
+        b.HasOne(x => x.Invoice).WithOne().HasForeignKey<InvoiceStamp>(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class InvoiceCancellationConfiguration : IEntityTypeConfiguration<InvoiceCancellation>
+{
+    public void Configure(EntityTypeBuilder<InvoiceCancellation> b)
+    {
+        b.ToTable("InvoiceCancellations", "core", t => t.HasCheckConstraint("CK_InvoiceCancellations_State",
+            "([State] IN ('sending', 'asking') AND [NextAttemptAtUtc] IS NOT NULL) OR ([State] = 'held' AND [NextAttemptAtUtc] IS NULL AND [ReplacementInvoiceId] IS NOT NULL) OR ([State] IN ('refused', 'failed', 'kept', 'cancelled') AND [NextAttemptAtUtc] IS NULL AND [AnsweredAtUtc] IS NOT NULL)"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Reason).HasConversion(EnumMaps.InvoiceCancelReason).HasMaxLength(20).IsRequired();
+        b.Property(x => x.State).HasConversion(EnumMaps.CancelState).HasMaxLength(10).IsRequired();
+        b.Property(x => x.RequestedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.NextAttemptAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.ReceivedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.AnsweredAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.KeptAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.Problem).HasMaxLength(1000);
+        b.Property(x => x.Attempts).IsConcurrencyToken();
+        b.HasIndex(x => x.InvoiceId).IsUnique().HasDatabaseName("UX_InvoiceCancellations_Moving").HasFilter("[State] IN ('held', 'sending', 'asking')");
+        b.HasIndex(x => new { x.InvoiceId, x.RequestedAtUtc });
+        b.HasIndex(x => x.NextAttemptAtUtc).HasFilter("[NextAttemptAtUtc] IS NOT NULL");
+        b.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Invoice>().WithMany().HasForeignKey(x => x.ReplacementInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.KeptByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

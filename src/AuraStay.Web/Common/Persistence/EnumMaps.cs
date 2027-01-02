@@ -35,6 +35,21 @@ public static class EnumMaps
         (Domain.InvoiceStatus.Discarded, "discarded"),
         (Domain.InvoiceStatus.Cancelled, "cancelled"));
 
+    public static readonly ValueConverter<StampState, string> StampState = For(
+        (Domain.StampState.Sending, "sending"),
+        (Domain.StampState.Waiting, "waiting"),
+        (Domain.StampState.Stamped, "stamped"),
+        (Domain.StampState.Rejected, "rejected"));
+
+    public static readonly ValueConverter<CancelState, string> CancelState = For(
+        (Domain.CancelState.Held, "held"),
+        (Domain.CancelState.Sending, "sending"),
+        (Domain.CancelState.Asking, "asking"),
+        (Domain.CancelState.Refused, "refused"),
+        (Domain.CancelState.Failed, "failed"),
+        (Domain.CancelState.Kept, "kept"),
+        (Domain.CancelState.Cancelled, "cancelled"));
+
     public static readonly ValueConverter<InvoiceType, string> InvoiceType = For(
         (Domain.InvoiceType.Invoice, "invoice"),
         (Domain.InvoiceType.Global, "global"),
@@ -81,6 +96,7 @@ public static class EnumMaps
     public static readonly ValueConverter<AuraStay.Invoicing.Models.ChargeKind, string> InvoiceChargeKind = For(
         (AuraStay.Invoicing.Models.ChargeKind.Lodging, "lodging"),
         (AuraStay.Invoicing.Models.ChargeKind.Restaurant, "restaurant"),
+        (AuraStay.Invoicing.Models.ChargeKind.Event, "event"),
         (AuraStay.Invoicing.Models.ChargeKind.Other, "other"));
 
     public static readonly ValueConverter<AuraStay.Invoicing.Models.TaxKind, string> InvoiceTaxKind = For(

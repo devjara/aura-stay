@@ -4,7 +4,7 @@
         @if (!Plain) { <span class="badge bg-light text-muted">@Get("UiPreview")</span> }
     </header>
     <div class="invoice-doc__to">
-        <CountryFlag Country="@(Document.Recipient.ForeignCountry ?? Country)" Width="27" />
+        <CustomerAvatar Name="@Document.Recipient.Name" Kind="Kind" Country="@(Document.Recipient.ForeignCountry ?? Country)" Large="true" />
         <div>
             <strong>@Document.Recipient.Name</strong>
             <span>@Document.Recipient.TaxId@(Document.Recipient.ForeignTaxId is { } own ? $" · {own}" : "")</span>
@@ -41,6 +41,8 @@
 </section>
 
 @code {
+    [Parameter] public CustomerKind Kind { get; set; }
+
     [Parameter, EditorRequired] public InvoiceDocument Document { get; set; } = null!;
 
     /// <summary>El país del negocio.</summary>

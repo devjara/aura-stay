@@ -9,4 +9,8 @@
     <NeutralLanguage>es</NeutralLanguage>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Countries\Mexico\Sat\*.xslt" />
+  </ItemGroup>
+
 </Project>

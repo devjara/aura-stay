@@ -26,4 +26,8 @@
     <ProjectReference Include="..\..\src\AuraStay.Web\AuraStay.Web.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Invoicing\Sat\*" />
+  </ItemGroup>
+
 </Project>

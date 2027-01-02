@@ -557,16 +557,57 @@ public enum PlatformCollection
     Resale
 }
 
-/// <summary>En qué va una factura. Mientras no haya proveedor, ninguna sale de AuraStay.</summary>
+/// <summary>En qué va una factura. Si ya se mandó a timbrar, lo dice <see cref="StampState"/>.</summary>
 public enum InvoiceStatus
 {
-    /// <summary>De prueba: guardada y sin mandar a nadie.</summary>
+    /// <summary>Guardada y vigente, timbrada o no.</summary>
     Prepared,
 
     /// <summary>La cuenta vuelve a poder facturarse.</summary>
     Discarded,
 
     /// <summary>Con un motivo oficial, como se haría una vez emitida.</summary>
+    Cancelled
+}
+
+/// <summary>En qué va el timbre de una factura preparada.</summary>
+public enum StampState
+{
+    /// <summary>Firmada y en camino.</summary>
+    Sending,
+
+    /// <summary>El proveedor no contestó con claridad. Se vuelve a mandar sola.</summary>
+    Waiting,
+
+    /// <summary>Ya tiene folio fiscal.</summary>
+    Stamped,
+
+    /// <summary>El proveedor dio un motivo. Se puede corregir y volver a mandar.</summary>
+    Rejected
+}
+
+/// <summary>En qué va la solicitud para cancelar una factura timbrada. La factura sigue vigente hasta <see cref="Cancelled"/>.</summary>
+public enum CancelState
+{
+    /// <summary>Espera a que se timbre la que la sustituye.</summary>
+    Held,
+
+    /// <summary>En camino, o recibida y sin respuesta.</summary>
+    Sending,
+
+    /// <summary>El cliente tiene que aceptar.</summary>
+    Asking,
+
+    /// <summary>El cliente no aceptó, o no contestó a tiempo.</summary>
+    Refused,
+
+    /// <summary>El proveedor o el SAT no recibieron la solicitud.</summary>
+    Failed,
+
+    /// <summary>No se logró y se decidió dejarla vigente.</summary>
+    Kept,
+
+    /// <summary>El SAT confirmó.</summary>
     Cancelled
 }
 

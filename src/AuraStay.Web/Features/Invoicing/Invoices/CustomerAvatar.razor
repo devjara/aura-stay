@@ -1,0 +1,23 @@
+<span class="customer-avatar customer-avatar--@Kind.ToString().ToLowerInvariant()" data-size="@(Large ? "lg" : null)" aria-hidden="true">
+    @if (Icon is { } icon) { <i class="@icon"></i> } else { @Initials }
+    @if (!string.IsNullOrEmpty(Country)) { <span class="customer-avatar__flag"><CountryFlag Country="@Country" Width="@(Large ? 22 : 20)" /></span> }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string? Name { get; set; }
+    [Parameter] public CustomerKind Kind { get; set; }
+
+    /// <summary>De qué país son sus datos fiscales. Sin ellos no lleva bandera.</summary>
+    [Parameter] public string? Country { get; set; }
+
+    [Parameter] public bool Large { get; set; }
+
+    private string Initials => CustomerLook.Initials(Name);
+
+    private string? Icon => Kind switch
+    {
+        CustomerKind.Company => "ti ti-building",
+        CustomerKind.Public => "ti ti-users",
+        _ => Initials.Length == 0 ? "ti ti-user" : null
+    };
+}

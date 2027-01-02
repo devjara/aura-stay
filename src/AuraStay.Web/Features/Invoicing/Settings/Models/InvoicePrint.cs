@@ -22,6 +22,12 @@ public sealed record InvoicePrint(string PropertyName, InvoiceIssuer Issuer, Inv
     /// <summary>La venta de ejemplo de los ajustes, no una factura guardada.</summary>
     public bool IsSample { get; init; }
 
+    /// <summary>El folio, el QR y los sellos. <c>null</c> mientras no se timbre.</summary>
+    public StampFacts? Stamp { get; init; }
+
+    /// <summary>No tiene validez fiscal.</summary>
+    public bool IsTest { get; init; } = true;
+
     public BrandSnapshot Brand { get; init; } = BrandSnapshot.None;
     public PrintLogo? Logo { get; init; }
 

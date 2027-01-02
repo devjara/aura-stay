@@ -89,7 +89,7 @@ internal static class TestSeal
         using var rsa = RSA.Create(2048);
         var name = new X500DistinguishedNameBuilder();
         name.AddCommonName("ESCUELA KEMPER URGATE");
-        name.Add("2.5.4.45", $"{taxId} / VADA800927DJ3", UniversalTagNumber.PrintableString);
+        name.Add("2.5.4.45", $"{taxId} / VADA800927DJ3", taxId.Contains('&') ? UniversalTagNumber.UTF8String : UniversalTagNumber.PrintableString);
         if (branch) name.AddOrganizationalUnitName("Sucursal 1");
         var subject = name.Build();
         var request = new CertificateRequest(subject, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);

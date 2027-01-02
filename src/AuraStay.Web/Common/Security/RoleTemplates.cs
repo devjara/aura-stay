@@ -40,6 +40,7 @@ public static class RoleTemplates
     public const string Waiters = "Meseros";
     public const string Kitchen = "Cocina";
     public const string Events = "Coordinador de Eventos";
+    public const string Accounting = "Contador";
 
     public static readonly IReadOnlyList<RoleTemplate> All =
     [
@@ -71,6 +72,10 @@ public static class RoleTemplates
         new(Events, "Seguimiento de solicitudes, agenda y eventos", "purple",
             [ModuleAccess.Reports],
             [ModuleAccess.Bookings, ModuleAccess.Events, ModuleAccess.Restaurant],
+            []),
+        new(Accounting, "Facturas, datos fiscales y sello del negocio", "primary",
+            [ModuleAccess.Reports],
+            [ModuleAccess.Payments, ModuleAccess.Properties, ModuleAccess.Seal],
             [])
     ];
 }

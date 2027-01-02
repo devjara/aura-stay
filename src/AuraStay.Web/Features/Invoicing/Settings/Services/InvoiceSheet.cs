@@ -240,6 +240,11 @@ public static class InvoiceSheet
         private void Fiscal()
         {
             const double side = 88, top = FiscalTop + 20, note = 146;
+            if (print.Stamp is { } stamp)
+            {
+                Stamped(stamp);
+                return;
+            }
             Page.Shape(SheetPath.Box(Left, FiscalTop, Wide, .8), Hair);
             Page.Shape(SheetPath.Box(Left, top, side, side, 18), null, _brand.Tint(.45), dashed: true);
             Page.Text(Left + side / 2, top + 48, "QR", 10, Soft, align: SheetAlign.Center);
@@ -247,6 +252,45 @@ public static class InvoiceSheet
             Page.Text(note + 20, top + 32, TestMark, 13, WarnInk, true);
             _y = top + 36;
             Lines(note + 20, Right - note - 40, InvoicingTexts.Get(print.Rules is null || print.IsSample ? "UiPreviewStamp" : $"UiPdfTestNote_{print.Country}"), 9.5, WarnInk);
+        }
+
+        /// <summary>El QR, el folio fiscal y los sellos.</summary>
+        private void Stamped(StampFacts stamp)
+        {
+            const double side = 96, left = 142, size = 5.2, step = 6.1;
+            Page.Shape(SheetPath.Box(Left, FiscalTop, Wide, .8), Hair);
+            Page.Shape(QrPath(stamp.CheckUrl, Left - 4, FiscalTop + 10, side), Ink);
+            Page.Text(left, FiscalTop + 16, $"{InvoicingTexts.Get("UiFiscalId")}: {stamp.FiscalId}", 8.5, Ink, true);
+            if (print.IsTest)
+                Page.Text(Right, FiscalTop + 16, TestMark, 7.5, WarnInk, true, SheetAlign.Right);
+            Page.Text(left, FiscalTop + 26, Join($"{InvoicingTexts.Get("UiStampedOn")} {stamp.StampedAt.ToString("d MMM yyyy, HH:mm:ss", Money.Culture)}",
+                $"{InvoicingTexts.Get("UiPdfIssuerSerial")} {stamp.IssuerSerial}", $"{InvoicingTexts.Get("UiPdfStampSerial")} {stamp.StampSerial}"), 6.5, Soft);
+
+            var y = FiscalTop + 36;
+            foreach (var (key, value) in new[] { ("UiPdfIssuerSeal", stamp.IssuerSeal), ("UiPdfStampSeal", stamp.StampSeal), ("UiPdfOriginal", stamp.Original) })
+            {
+                Page.Text(left, y, InvoicingTexts.Get(key), 6, _brand, true);
+                foreach (var line in Helvetica.Wrap(value, Right - left, size))
+                    Page.Text(left, y += step, line, size, Soft);
+                y += 8;
+            }
+        }
+
+        /// <summary>Los cuadros oscuros del QR, juntando los que van seguidos.</summary>
+        private static SheetPath QrPath(string text, double x, double y, double side)
+        {
+            var layout = BrandQr.Layout(text, withLogo: false);
+            var (cell, path) = (side / layout.Size, new SheetPath());
+            for (var row = 0; row < layout.Size; row++)
+                for (var column = 0; column < layout.Size; column++)
+                {
+                    var start = column;
+                    while (column < layout.Size && layout.IsDark(column, row))
+                        column++;
+                    if (column > start)
+                        path.Move(x + start * cell, y + row * cell).Line(x + column * cell, y + row * cell).Line(x + column * cell, y + (row + 1) * cell).Line(x + start * cell, y + (row + 1) * cell).Close();
+                }
+            return path;
         }
 
         /// <summary>El cierre de cada hoja, cuando ya se sabe cuántas son.</summary>
@@ -263,7 +307,7 @@ public static class InvoiceSheet
                     page.Text(Left, y, text, isThanks ? 9.5 : 8.5, isThanks ? Ink : Soft, isThanks);
                     y += 11.5;
                 }
-                if (i < _sheet.Pages.Count - 1)
+                if (i < _sheet.Pages.Count - 1 && print.IsTest)
                     page.Text(Right, 738, TestMark, 8.5, WarnInk, true, SheetAlign.Right);
                 page.Text(Right, 752, InvoicingTexts.Get("UiPdfPage", i + 1, _sheet.Pages.Count), 8.5, Soft, align: SheetAlign.Right);
                 page.Shape(new SheetPath().Move(0, 792).Line(0, 772).Curve(130, 756, 268, 790, 410, 780).Curve(480, 775, 566, 762, 612, 766).Line(612, 792).Close(), _brand.Tint(.2));

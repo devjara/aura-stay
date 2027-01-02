@@ -33,10 +33,10 @@ internal static class InvoiceRows
             ? throw Refused("ErrTooLong") : plan.Documents;
     }
 
-    /// <summary>Los documentos vigentes de la misma cuenta. Una global o una nota de crédito va sola.</summary>
+    /// <summary>Los documentos vigentes de la misma cuenta. Una global, una nota de crédito o una que ya tiene quien la sustituya va sola.</summary>
     public static async Task<IReadOnlyList<E.Invoice>> TogetherAsync(AppDbContext db, E.Invoice invoice, CancellationToken ct) =>
-        invoice.Type != InvoiceType.Invoice || invoice.Status != InvoiceStatus.Prepared ? [invoice]
-            : await db.Invoices.AsNoTracking().Where(i => i.Type == InvoiceType.Invoice && i.Status == InvoiceStatus.Prepared
+        invoice.Type != InvoiceType.Invoice || invoice.Status != InvoiceStatus.Prepared || invoice.IsSuperseded ? [invoice]
+            : await db.Invoices.AsNoTracking().Where(i => i.Type == InvoiceType.Invoice && i.Status == InvoiceStatus.Prepared && !i.IsSuperseded
                 && i.BookingId == invoice.BookingId && i.TableCheckId == invoice.TableCheckId && i.InquiryId == invoice.InquiryId && i.PaymentId == invoice.PaymentId).ToListAsync(ct);
 
     public static InvoiceCustomer Clean(InvoiceCustomer customer) => customer with
@@ -124,7 +124,8 @@ internal static class InvoiceRows
         Payment = row.PaymentForm.Length > 0 ? new PaymentTerms(row.PaymentForm, row.PaymentMethod) : null
     };
 
-    public static InvoiceView View(E.Invoice row)
+    /// <summary>Con <paramref name="replaces"/>, la factura sustituye a otra que tenía un dato mal.</summary>
+    public static InvoiceView View(E.Invoice row, bool replaces = false)
     {
         var sales = row.Type != InvoiceType.Global ? [] : row.Lines.OrderBy(l => l.Position).GroupBy(RefOf)
             .Select(g => (Ref: g.Key, First: g.First(), Lines: g.ToList(), Sum: InvoiceLine.Combine(g.First().Kind, g.First().AccountLabel ?? "", [.. g.Select(Read)]))).ToList();
@@ -143,11 +144,17 @@ internal static class InvoiceRows
             Country = row.Country,
             Issuer = new InvoiceIssuer(row.IssuerTaxId, row.IssuerName, row.IssuerRegime, row.IssuerPostalCode, new InvoiceRates(0m, 0m)),
             Period = row is { Period: { } length, PeriodFrom: { } from } ? new GlobalPeriod(length switch { InvoicePeriod.Day => GlobalPeriodLength.Day, InvoicePeriod.Week => GlobalPeriodLength.Week, _ => GlobalPeriodLength.Month }, from) : null,
+            Related = row.Type == InvoiceType.CreditNote ? new InvoiceRelation(RelationKind.Credit) : replaces ? new InvoiceRelation(RelationKind.Replacement) : null,
             Extras = BillingRows.Read(row.Extras),
             Account = row.Type == InvoiceType.Invoice ? RefOf(row) : null,
             Card = row.PaymentCard,
             CustomerKind = row.CustomerKind,
             CancelReason = row.CancelReason,
+            OriginalId = row.OriginalInvoiceId,
+            IsSuperseded = row.IsSuperseded,
+            CreatedById = row.CreatedByUserId,
+            CancelledById = row.CancelledByUserId,
+            DiscardedById = row.DiscardedByUserId,
             CancelledAt = row.CancelledAtUtc is { } cancelled ? Local(cancelled) : null,
             Sales = [.. sales.Select(s => new InvoiceSale(s.Ref, s.First.AccountName ?? "", s.First.AccountLabel ?? "", s.Sum.Total, Settled(s.Lines)))]
         };

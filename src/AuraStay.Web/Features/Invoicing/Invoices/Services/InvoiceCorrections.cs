@@ -6,6 +6,7 @@ using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Invoicing.Invoices.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Services;
+using AuraStay.Web.Features.Invoicing.Stamping.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using static AuraStay.Web.Features.Invoicing.Settings.Services.BillingRows;
@@ -14,9 +15,9 @@ using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 
 /// <summary>
-/// Cancela, sustituye y resta de una factura con las mismas reglas que tendrá una vez emitida.
+/// Cancela, sustituye y resta de una factura. Si ya está timbrada, deja pedida la cancelación y no la da por hecha.
 /// </summary>
-public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries)
+public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries, TimeProvider clock)
 {
     /// <summary>Los reembolsos hechos después de facturar que todavía no tienen nota de crédito.</summary>
     public async Task<IReadOnlyList<InvoiceRefund>> RefundsAsync(Guid id, CancellationToken ct = default)
@@ -36,7 +37,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         return await PaidAsync(db, invoice, [account], ct);
     }
 
-    /// <summary>Cancela sin sustituir todos los documentos de la cuenta. Si la venta no se hizo, la cuenta deja de ofrecerse.</summary>
+    /// <summary>Cancela sin sustituir todos los documentos de la cuenta, o solo una nota de crédito timbrada. Si la venta no se hizo, la cuenta deja de ofrecerse.</summary>
     public async Task CancelAsync(Guid id, CancelReason reason, CancellationToken ct = default)
     {
         if (reason is not (CancelReason.Duplicate or CancelReason.NotDone))
@@ -46,15 +47,18 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var turn = await DbLocks.BeginAsync(db, DbLocks.Invoicing(propertyId), ct);
         var invoice = await InvoiceService.FindAsync(db, id, ct) ?? throw Refused("ErrMissing");
-        if (invoice.Status == InvoiceStatus.Cancelled && invoice.CancelReason == reason)
+        if (invoice.Status == InvoiceStatus.Cancelled && invoice.CancelReason == reason || await CancelRows.LastAsync(db, id, ct) is { State: CancelState.Sending or CancelState.Asking } asked && asked.Reason == reason)
             return;
 
-        foreach (var document in await InvoiceRows.TogetherAsync(db, invoice, ct))
+        var documents = await InvoiceRows.TogetherAsync(db, invoice, ct);
+        foreach (var document in documents)
             await CancelRowAsync(db, document, reason, ct);
+        await db.SaveChangesAsync(ct);
+        await CancelRows.ReleaseAsync(db, [.. documents.Select(d => d.Id)], ct);
         await turn.CommitAsync(ct);
     }
 
-    /// <summary>Emite otra con los datos corregidos y los mismos importes, y cancela la anterior.</summary>
+    /// <summary>Emite otra con los datos corregidos y los mismos importes, y cancela la anterior. Si ya estaba timbrada y cambia el cliente, la nueva espera a que se cancele.</summary>
     public async Task<InvoiceView> ReplaceAsync(Guid command, Guid id, InvoiceCustomer customer, CardKind? card = null, CancellationToken ct = default)
     {
         var propertyId = await access.EditorAsync();
@@ -71,17 +75,19 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         var clean = InvoiceRows.Clean(customer);
         var receipts = await PaidAsync(db, invoice, [InvoiceRows.RefOf(invoice)], ct);
         var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(invoice.Lines), InvoicePayments.Settled(receipts, card));
-        await CancelRowAsync(db, invoice, CancelReason.Replaced, ct);
 
         var row = InvoiceRows.New(command, propertyId, InvoiceType.Invoice, billing, document, clean.Kind, invoice.Currency.Trim(),
             invoice.AccountName, invoice.AccountLabel, access.UserId);
         InvoiceRows.Assign(row, InvoiceRows.RefOf(invoice), invoice.InquiryId);
         (row.OriginalInvoiceId, row.Part, row.PaymentCard) = (invoice.Id, invoice.Part, card);
         row.Extras = await InvoiceAddendas.RequireAsync(db, billing, clean, ct);
+        var isReplaced = !await IsStampedAsync(db, id, ct) || CancelRows.IsSameCustomer(invoice, row);
+        await CancelRowAsync(db, invoice, isReplaced ? CancelReason.Replaced : CancelReason.Duplicate, ct, row.Id);
         db.Invoices.Add(row);
         await db.SaveChangesAsync(ct);
+        await CancelRows.HandOverAsync(db, id, row, Now, ct);
         await turn.CommitAsync(ct);
-        return InvoiceRows.View(row);
+        return InvoiceRows.View(row, isReplaced);
     }
 
     /// <summary>La nota de crédito de un reembolso ya hecho en Pagos.</summary>
@@ -97,6 +103,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         if (invoice.Status != InvoiceStatus.Prepared || invoice.Type == InvoiceType.CreditNote)
             throw Refused("ErrNotLive");
 
+        await CancelRows.CheckIdleAsync(db, id, ct);
         var billing = await BillingRows.ReadyBillingAsync(db, countries, propertyId, ct);
         var refund = (await PendingRefundsAsync(db, invoice, ct)).FirstOrDefault(r => r.Payment.Id == refundId) ?? throw Refused("ErrRefund");
         var credited = await db.Invoices.Where(i => i.OriginalInvoiceId == id && i.Type == InvoiceType.CreditNote && i.Status == InvoiceStatus.Prepared).SumAsync(i => i.TotalAmount, ct);
@@ -132,7 +139,7 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
         var clean = InvoiceRows.Clean(customer);
         var receipts = await PaidAsync(db, global, [sale], ct);
         var document = InvoiceRows.Plan(billing, clean, InvoiceRows.Settled(lines), InvoicePayments.Settled(receipts, card));
-        await CancelRowAsync(db, global, CancelReason.SplitFromGlobal, ct);
+        await CancelRowAsync(db, global, CancelReason.SplitFromGlobal, ct, command);
 
         var own = InvoiceRows.New(command, propertyId, InvoiceType.Invoice, billing, document, clean.Kind, global.Currency.Trim(),
             lines[0].AccountName ?? "", lines[0].AccountLabel ?? "", access.UserId);
@@ -162,12 +169,28 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
             throw Refused("ErrHasCredit");
     }
 
-    private async Task CancelRowAsync(AppDbContext db, E.Invoice invoice, CancelReason reason, CancellationToken ct)
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    private static Task<bool> IsStampedAsync(AppDbContext db, Guid id, CancellationToken ct) => db.InvoiceStamps.AnyAsync(s => s.InvoiceId == id && s.State == StampState.Stamped, ct);
+
+    /// <summary>Cancela la que nunca llegó al SAT. De una timbrada solo deja la solicitud, que se guarda con lo demás.</summary>
+    private async Task CancelRowAsync(AppDbContext db, E.Invoice invoice, CancelReason reason, CancellationToken ct, Guid? replacement = null)
     {
-        if (invoice.Status != InvoiceStatus.Prepared || invoice.Type == InvoiceType.CreditNote)
+        var isStamped = await IsStampedAsync(db, invoice.Id, ct);
+        if (invoice.Status != InvoiceStatus.Prepared || (invoice.Type == InvoiceType.CreditNote && !isStamped))
             throw Refused("ErrNotLive");
 
         await CheckCreditsAsync(db, [invoice.Id], ct);
+        if (isStamped)
+        {
+            await CancelRows.CheckIdleAsync(db, invoice.Id, ct);
+            CancelRows.Ask(db, invoice, reason, replacement, access.UserId, Now);
+            if (replacement is not null)
+                await db.Invoices.Where(i => i.Id == invoice.Id).ExecuteUpdateAsync(set => set.SetProperty(i => i.IsSuperseded, true), ct);
+            return;
+        }
+
+        await StampRows.CheckUntouchedAsync(db, [invoice.Id], ct);
         await db.Invoices.Where(i => i.Id == invoice.Id).ExecuteUpdateAsync(set => set
             .SetProperty(i => i.Status, InvoiceStatus.Cancelled)
             .SetProperty(i => i.CancelReason, reason)
@@ -177,7 +200,10 @@ public sealed class InvoiceCorrections(IDbContextFactory<AppDbContext> dbFactory
 
     private static async Task<InvoiceView?> RepeatedAsync(AppDbContext db, Guid command, Guid originalId, CancellationToken ct) =>
         await InvoiceService.FindAsync(db, command, ct) is { } row
-            ? row.OriginalInvoiceId == originalId ? InvoiceRows.View(row) : throw Refused("ErrTaken")
+            ? row.OriginalInvoiceId == originalId
+                ? InvoiceRows.View(row, await db.Invoices.AnyAsync(i => i.Id == originalId && i.CancelReason == CancelReason.Replaced, ct)
+                    || await db.InvoiceCancellations.AnyAsync(c => c.InvoiceId == originalId && c.Reason == CancelReason.Replaced, ct))
+                : throw Refused("ErrTaken")
             : null;
 
     /// <summary>Los cobros como estaban al facturar: lo devuelto después lleva su nota de crédito.</summary>

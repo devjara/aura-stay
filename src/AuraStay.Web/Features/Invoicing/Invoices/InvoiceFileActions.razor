@@ -1,7 +1,9 @@
 @using AuraStay.Invoicing.Contracts
 @using AuraStay.Web.Common.Persistence
 @using AuraStay.Web.Features.Configuration.Appearance.Services
+@using AuraStay.Web.Features.Invoicing.Stamping.Services
 @inject IInvoicingCountries Countries
+@inject InvoiceStampingService Stamping
 @inject BrandingCache Brands
 @inject ITenantContext Tenant
 @inject IJSRuntime Js
@@ -15,17 +17,22 @@
     {
         <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => SaveAsync(true)"><i class="ti ti-code me-1" aria-hidden="true"></i>@Get("UiFileDownload", Get("UiFormatXml"))</button>
     }
-    <p>@Get("UiFileTest")</p>
+    @if (Invoice.Stamp?.IsTest != false && !IsStamped) { <p>@Get("UiFileTest")</p> }
 </section>
 
 @if (_print is { } print)
 {
-    <InvoiceFilesDialog Id="@($"files-{Invoice.Id:N}")" Title="@($"{InvoiceFiles.TitleOf(Invoice)}: {Invoice.Document.Recipient.Name}")" Paper="PaperOf(print)" File="@(Rules is null ? null : File)" OnClose="() => _print = null" />
+    <InvoiceFilesDialog Id="@($"files-{Invoice.Id:N}")" Title="@($"{InvoiceFiles.TitleOf(Invoice)}: {Invoice.Document.Recipient.Name}")" Paper="PaperOf(print)" File="@(Rules is null ? null : File)" OnClose="() => (_print, _file) = (null, null)" />
 }
 
 @code {
     private bool _busy;
     private InvoicePrint? _print;
+
+    /// <summary>El archivo timbrado que se está enseñando.</summary>
+    private string? _file;
+
+    private bool IsStamped => Invoice.Stamp?.State == StampState.Stamped;
 
     [Parameter, EditorRequired] public InvoiceView Invoice { get; set; } = null!;
     [Parameter, EditorRequired] public string PropertyName { get; set; } = "";
@@ -35,18 +42,29 @@
 
     private static RenderFragment PaperOf(InvoicePrint print) => @<InvoicePaper Print="print" />;
 
-    private RenderFragment File => @<InvoiceFileView Lines="Rules!.Write(InvoiceFiles.RequestOf(Invoice))" Country="@Invoice.Country" Company="@Invoice.Document.Recipient.Name" />;
+    private RenderFragment File => @<InvoiceFileView Lines="LinesOf()" IsStamped="@(_file is not null)" Country="@Invoice.Country" Company="@Invoice.Document.Recipient.Name" />;
 
-    private async Task<InvoicePrint> PrintAsync() => InvoiceFiles.PrintOf(Invoice, PropertyName) with
+    private IReadOnlyList<InvoiceFileLine> LinesOf() => _file is { } file ? StampRules!.Write(file, Invoice.Extras) : Rules!.Write(InvoiceFiles.RequestOf(Invoice));
+
+    private IStampRules? StampRules => Countries.Find(Invoice.Country)?.Stamp;
+
+    private async Task<string?> StampedAsync() => IsStamped && StampRules is not null ? await Stamping.FileAsync(Invoice.Id) : null;
+
+    private async Task<InvoicePrint> PrintAsync(string? file) => InvoiceFiles.PrintOf(Invoice, PropertyName, file is null ? null : StampRules!.Read(file)) with
     {
         Rules = Countries.Find(Invoice.Country)?.Print, Brand = await Brands.ForAsync(Tenant.PropertyId), Logo = await Brands.PrintLogoAsync(Tenant.PropertyId)
     };
 
-    private Task OpenAsync() => RunAsync(async () => _print = await PrintAsync());
+    private Task OpenAsync() => RunAsync(async () =>
+    {
+        _file = await StampedAsync();
+        _print = await PrintAsync(_file);
+    });
 
     private Task SaveAsync(bool xml) => RunAsync(async () =>
     {
-        var bytes = xml ? InvoiceFiles.Xml(Invoice, Rules!) : InvoiceFiles.Pdf(Invoice, await PrintAsync());
+        var file = await StampedAsync();
+        var bytes = !xml ? InvoiceFiles.Pdf(Invoice, await PrintAsync(file)) : file is null ? InvoiceFiles.Xml(Invoice, Rules!) : System.Text.Encoding.UTF8.GetBytes(StampRules!.Text(file, Invoice.Extras));
         await Js.InvokeVoidAsync("auraStayDownloadBytes", InvoiceFiles.NameOf(Invoice, xml ? "xml" : "pdf"), Convert.ToBase64String(bytes), xml ? "application/xml" : "application/pdf");
     });
 

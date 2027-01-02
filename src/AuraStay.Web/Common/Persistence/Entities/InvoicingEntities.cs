@@ -3,7 +3,7 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Common.Persistence.Entities;
 
-/// <summary>Los datos fiscales del negocio. Sin certificados ni contraseñas.</summary>
+/// <summary>Los datos fiscales del negocio. El sello cifrado va aparte, en <see cref="PropertySeal"/>.</summary>
 public class PropertyBilling
 {
     public Guid PropertyId { get; set; }
@@ -26,7 +26,7 @@ public class PropertyBilling
     public EventInvoicing Events { get; set; }
     public InvoicePeriod GlobalPeriod { get; set; } = InvoicePeriod.Month;
 
-    /// <summary>De quién es el sello comprobado. <c>null</c> si no se ha comprobado ninguno.</summary>
+    /// <summary>De quién es el sello cargado. <c>null</c> si no hay ninguno.</summary>
     public string? SealTaxId { get; set; }
 
     public string? SealSerial { get; set; }
@@ -134,6 +134,9 @@ public class Invoice
     public CancelReason? CancelReason { get; set; }
     public Guid? CancelledByUserId { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
+
+    /// <summary>Otra factura ya ocupa su lugar, aunque todavía no se confirme su cancelación.</summary>
+    public bool IsSuperseded { get; set; }
 
     /// <summary>La clave de la forma de pago. Vacía si el país no la pide.</summary>
     public string PaymentForm { get; set; } = "";

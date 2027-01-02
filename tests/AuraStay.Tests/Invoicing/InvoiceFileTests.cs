@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Xml.Linq;
 using AuraStay.Invoicing.Countries.Mexico;
 using AuraStay.Invoicing.Models;
+using AuraStay.Web.Features.Invoicing.Settings.Models;
 using Xunit;
 
 namespace AuraStay.Tests.Invoicing;
@@ -90,6 +91,64 @@ public sealed class InvoiceFileTests
         Assert.Equal(("E", "84111506", "ACT"), ((string?)credit.Attribute("TipoDeComprobante"), Concept(credit, "ClaveProdServ"), Concept(credit, "ClaveUnidad")));
         Assert.Null(credit.Element(Cfdi + "InformacionGlobal"));
     }
+
+    /// <summary>El SAT usa tres letras, y de Estados Unidos y Canadá solo acepta números de nueve dígitos.</summary>
+    [Theory]
+    [InlineData("US", "123456789", "USA", "123456789")]
+    [InlineData("US", "A12345678", "USA", null)]
+    [InlineData("CA", "AB123456", "CAN", null)]
+    [InlineData("BR", "X1234567", "BRA", "X1234567")]
+    public void A_foreign_customer_is_written_as_the_catalog_asks(string country, string id, string code, string? written)
+    {
+        var rules = new MexicoInvoicing().File!;
+        var document = rules.Sample(Issuer, "XEXX010101000", "John Doe");
+        document = document with { Recipient = document.Recipient with { ForeignCountry = country, ForeignTaxId = id } };
+        var to = XElement.Parse(rules.ToSign(new InvoiceFileRequest(Issuer, document, At))).Element(Cfdi + "Receptor")!;
+
+        Assert.Equal((code, written), ((string?)to.Attribute("ResidenciaFiscal"), (string?)to.Attribute("NumRegIdTrib")));
+    }
+
+    [Fact]
+    public void Every_country_of_the_list_is_known_to_the_catalog() => Assert.All(HotelCountries.Residences.Where(c => c.Iso != "MX"), c =>
+        Assert.DoesNotContain(new MexicoInvoicing().Invoices!.Plan(new InvoiceRequest(Issuer, new InvoiceCustomer { Residence = c.Iso, Name = "Cliente", TaxId = "X1" },
+            [new InvoiceCharge(ChargeKind.Lodging, "Hospedaje", 100m)])).Problems, p => p.Field == InvoiceField.Residence));
+
+    /// <summary>La nota de crédito y la que sustituye dicen de cuál vienen, y no se firman sin su folio.</summary>
+    [Theory]
+    [InlineData(RelationKind.Credit, "01")]
+    [InlineData(RelationKind.Replacement, "04")]
+    public void A_related_invoice_names_the_original(RelationKind kind, string code)
+    {
+        const string folio = "5FB2822E-396D-4725-8521-CDC4BDD20CCF";
+        var rules = new MexicoInvoicing().File!;
+        var request = new InvoiceFileRequest(Issuer, rules.Sample(Issuer, "URE180429TM6", "Uni"), At) { Related = new(kind) };
+
+        Assert.Contains(rules.Write(request), l => l.Open == "<cfdi:CfdiRelacionado" && l.Values.Single().IsAsked);
+        Assert.Throws<InvalidOperationException>(() => rules.ToSign(request));
+
+        var related = Assert.IsType<XElement>(XElement.Parse(rules.ToSign(request with { Related = new(kind, folio) })).FirstNode);
+        Assert.Equal((Cfdi + "CfdiRelacionados", code, folio), (related.Name, (string?)related.Attribute("TipoRelacion"), (string?)related.Elements().Single().Attribute("UUID")));
+    }
+
+    /// <summary>Lo que pide la empresa va en el archivo del cliente, no en lo que se firma.</summary>
+    [Fact]
+    public void The_addenda_is_never_signed()
+    {
+        var rules = new MexicoInvoicing().File!;
+        var request = new InvoiceFileRequest(Issuer, rules.Sample(Issuer, "URE180429TM6", "Uni"), At) { Extras = [new("Orden", "A-1")] };
+
+        Assert.NotNull(XElement.Parse(rules.Text(request)).Element(Cfdi + "Addenda"));
+        Assert.Null(XElement.Parse(rules.ToSign(request)).Element(Cfdi + "Addenda"));
+    }
+
+    /// <summary>La clave de «no existe en el catálogo» queda solo para la global.</summary>
+    [Theory]
+    [InlineData(ChargeKind.Lodging, "90111501")]
+    [InlineData(ChargeKind.Restaurant, "90101501")]
+    [InlineData(ChargeKind.Event, "80141902")]
+    [InlineData(ChargeKind.Other, "90111500")]
+    public void Each_charge_has_its_own_key(ChargeKind charge, string key) =>
+        Assert.Equal((key, "E48"), new MexicoInvoicing().Print!.CodesOf(charge, InvoiceFileKind.Invoice) is var codes ? (codes.Product, codes.Unit) : default);
 
     private static string? Concept(XElement file, string name) => (string?)file.Element(Cfdi + "Conceptos")!.Element(Cfdi + "Concepto")!.Attribute(name);
 

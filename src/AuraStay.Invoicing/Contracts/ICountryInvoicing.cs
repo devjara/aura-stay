@@ -21,6 +21,12 @@ public interface ICountryInvoicing
     /// <summary>El sello propio con el que firma el negocio, si se puede comprobar.</summary>
     ISealRules? Seal { get; }
 
+    /// <summary>Lo que pone el proveedor al timbrar. <c>null</c> si el país no timbra.</summary>
+    IStampRules? Stamp => null;
+
+    /// <summary>Cómo se pide cancelar una ya timbrada. <c>null</c> si el país no timbra.</summary>
+    ICancelRules? Cancel => null;
+
     /// <summary>La factura que junta las ventas sin cliente.</summary>
     IGlobalInvoiceRules? Global { get; }
 

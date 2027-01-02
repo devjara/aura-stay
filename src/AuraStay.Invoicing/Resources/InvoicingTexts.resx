@@ -9,6 +9,9 @@
   <data name="ChargesInvalid" xml:space="preserve"><value>La cuenta no tiene cargos que se puedan facturar.</value></data>
   <data name="ResidenceMissing" xml:space="preserve"><value>Elige dónde vive el cliente.</value></data>
   <data name="NameMissing" xml:space="preserve"><value>Escribe el nombre o la razón social.</value></data>
+  <data name="NameIsPublic" xml:space="preserve"><value>Escribe el nombre del cliente: «Público en general» solo va en la factura global.</value></data>
+  <data name="ErrRelatedUnstamped" xml:space="preserve"><value>Primero hay que timbrar la factura original.</value></data>
+  <data name="UiRelatedPending" xml:space="preserve"><value>(folio fiscal de la factura original)</value></data>
   <data name="NameHasSuffix" xml:space="preserve"><value>Quita «S.A. de C.V.» o similar: el SAT pide el nombre sin el tipo de sociedad.</value></data>
   <data name="ForeignIdMissing" xml:space="preserve"><value>Escribe su pasaporte o su identificación fiscal.</value></data>
   <data name="RfcMissing" xml:space="preserve"><value>Escribe el RFC.</value></data>
@@ -116,7 +119,7 @@
   <data name="UiUse" xml:space="preserve"><value>Uso</value></data>
   <data name="UiChoose" xml:space="preserve"><value>Elige…</value></data>
   <data name="UiHintLocal_MX" xml:space="preserve"><value>El nombre, el régimen y el código postal deben ser iguales a los de su constancia del SAT.</value></data>
-  <data name="UiHintPublic_MX" xml:space="preserve"><value>Sin RFC, la factura sale a «Público en general».</value></data>
+  <data name="UiHintPublic_MX" xml:space="preserve"><value>Sin RFC, la factura sale a su nombre con el RFC genérico.</value></data>
   <data name="UiHintAbroad_MX" xml:space="preserve"><value>No necesita RFC: AuraStay pone el genérico para extranjeros. Paga los mismos impuestos que un cliente de México.</value></data>
   <data name="UiPreviewTitle" xml:space="preserve"><value>Así saldrá</value></data>
   <data name="UiPreview" xml:space="preserve"><value>Vista previa</value></data>
@@ -136,7 +139,7 @@
   <data name="UiStepDataDone" xml:space="preserve"><value>Completos</value></data>
   <data name="UiStepDataMissing" xml:space="preserve"><value>Faltan datos</value></data>
   <data name="UiStepSeal_MX" xml:space="preserve"><value>Sello digital (CSD) del SAT</value></data>
-  <data name="UiStepSealText" xml:space="preserve"><value>Comprueba que sea el correcto y no esté vencido.</value></data>
+  <data name="UiStepSealText" xml:space="preserve"><value>Con él se firman tus facturas. Se guarda cifrado.</value></data>
   <data name="UiStepTest" xml:space="preserve"><value>Factura de prueba</value></data>
   <data name="UiStepTestText" xml:space="preserve"><value>Ya puedes prepararla en Facturas. Para emitir de verdad falta elegir proveedor.</value></data>
   <data name="UiTaxesTitle" xml:space="preserve"><value>Impuestos que se separan</value></data>
@@ -249,27 +252,37 @@
   <data name="UiSealKey_MX" xml:space="preserve"><value>Llave privada (.key)</value></data>
   <data name="UiSealPassword" xml:space="preserve"><value>Contraseña de la llave</value></data>
   <data name="UiSealPick" xml:space="preserve"><value>Elegir archivo</value></data>
-  <data name="UiSealPrivacy" xml:space="preserve"><value>AuraStay los lee para comprobarlos y los olvida: no guarda los archivos ni la contraseña. Al conectar el proveedor habrá que cargarlos otra vez para mandárselos.</value></data>
-  <data name="UiSealCheck" xml:space="preserve"><value>Comprobar sello</value></data>
-  <data name="UiSealChecking" xml:space="preserve"><value>Comprobando…</value></data>
-  <data name="UiSealChange" xml:space="preserve"><value>Comprobar otro</value></data>
-  <data name="UiSealReady" xml:space="preserve"><value>Comprobado</value></data>
-  <data name="UiSealMissing" xml:space="preserve"><value>Falta comprobarlo</value></data>
+  <data name="UiSealPrivacy" xml:space="preserve"><value>Se guarda cifrado y solo se abre para firmar tus facturas y cancelaciones. Nadie lo puede descargar desde AuraStay, tampoco la contraseña.</value></data>
+  <data name="UiSealCheck" xml:space="preserve"><value>Guardar sello</value></data>
+  <data name="UiSealChecking" xml:space="preserve"><value>Guardando…</value></data>
+  <data name="UiSealChange" xml:space="preserve"><value>Cambiar sello</value></data>
+  <data name="UiSealReady" xml:space="preserve"><value>Cargado</value></data>
+  <data name="UiSealMissing" xml:space="preserve"><value>Falta cargarlo</value></data>
   <data name="UiSealStale" xml:space="preserve"><value>Ya no sirve</value></data>
   <data name="UiSealOwner_MX" xml:space="preserve"><value>RFC del sello</value></data>
   <data name="UiSealSerial" xml:space="preserve"><value>Número de serie</value></data>
   <data name="UiSealExpires" xml:space="preserve"><value>Vence</value></data>
   <data name="UiSealCheckedOn" xml:space="preserve"><value>Se comprobó</value></data>
-  <data name="UiSealStaleText_MX" xml:space="preserve"><value>Venció o es de otro RFC. Comprueba el sello vigente.</value></data>
+  <data name="UiSealStaleText_MX" xml:space="preserve"><value>Venció o es de otro RFC. Carga el sello vigente.</value></data>
   <data name="UiSealFirst" xml:space="preserve"><value>Primero guarda los datos del negocio.</value></data>
   <data name="UiSealReading" xml:space="preserve"><value>Leyendo el archivo…</value></data>
-  <data name="UiSealCheckingText" xml:space="preserve"><value>Leemos los archivos, abrimos la llave con tu contraseña y vemos que sea de {0}.</value></data>
+  <data name="UiSealCheckingText" xml:space="preserve"><value>Leemos los archivos, abrimos la llave con tu contraseña, vemos que sea de {0} y lo guardamos cifrado.</value></data>
   <data name="UiSealDay" xml:space="preserve"><value>día de vigencia</value></data>
   <data name="UiSealDays" xml:space="preserve"><value>días de vigencia</value></data>
-  <data name="UiSealKept" xml:space="preserve"><value>No guardamos los archivos ni la contraseña.</value></data>
+  <data name="UiSealKept" xml:space="preserve"><value>Guardado con cifrado. No se puede descargar.</value></data>
   <data name="UiSealKeepCurrent" xml:space="preserve"><value>Dejar el actual</value></data>
-  <data name="UiSealSoonText_MX" xml:space="preserve"><value>Está por vencer. Renuévalo en el SAT y comprueba aquí el nuevo.</value></data>
-  <data name="UiSealToast" xml:space="preserve"><value>El sello sirve. No se guardaron los archivos.</value></data>
+  <data name="UiSealSoonText_MX" xml:space="preserve"><value>Está por vencer. Renuévalo en el SAT y carga aquí el nuevo.</value></data>
+  <data name="UiSealToast" xml:space="preserve"><value>El sello sirve y quedó guardado.</value></data>
+  <data name="UiSealStoredBy" xml:space="preserve"><value>Lo cargó</value></data>
+  <data name="UiSealWillKeep" xml:space="preserve"><value>Se guardará cifrado y no se podrá descargar.</value></data>
+  <data name="UiSealLoad" xml:space="preserve"><value>Cargar sello</value></data>
+  <data name="UiSealLostText" xml:space="preserve"><value>Faltan los archivos del sello. Cárgalos para poder firmar.</value></data>
+  <data name="UiSealOwnerOnly" xml:space="preserve"><value>Lo carga o lo quita el administrador del negocio, o a quien él se lo permita, como su contador.</value></data>
+  <data name="UiSealRemove" xml:space="preserve"><value>Quitar sello</value></data>
+  <data name="UiSealRemoveText" xml:space="preserve"><value>Sin sello no se puede timbrar ni cancelar facturas. Las ya timbradas no cambian. Para volver a usarlo habrá que cargar los archivos otra vez.</value></data>
+  <data name="UiSealRemoved" xml:space="preserve"><value>El sello se quitó.</value></data>
+  <data name="ErrSealOwner" xml:space="preserve"><value>Solo el administrador del negocio, o quien tenga el permiso «Sello fiscal», puede cargar o quitar el sello.</value></data>
+  <data name="ErrSealInUse" xml:space="preserve"><value>Hay una cancelación pendiente que se firma con este sello. Quítalo cuando haya salido.</value></data>
   <data name="UiStampsTitle" xml:space="preserve"><value>Timbres</value></data>
   <data name="UiStampsNone" xml:space="preserve"><value>Sin proveedor</value></data>
   <data name="UiStampsText" xml:space="preserve"><value>Cada factura, factura global o nota de crédito gastará uno. El saldo aparecerá aquí al conectar el proveedor.</value></data>
@@ -576,4 +589,148 @@
   <data name="UiPdfContinues" xml:space="preserve"><value>Continúa en la hoja {0}</value></data>
   <data name="UiPdfPage" xml:space="preserve"><value>Hoja {0} de {1}</value></data>
   <data name="UiPdfTestNote_MX" xml:space="preserve"><value>No se mandó al SAT. El código QR, el folio fiscal y los sellos salen al timbrar.</value></data>
+  <data name="ErrCannotStamp" xml:space="preserve"><value>Falta el proveedor o el sello del negocio para timbrar esta factura.</value></data>
+  <data name="UiStamp" xml:space="preserve"><value>Timbrar</value></data>
+  <data name="UiStampGo" xml:space="preserve"><value>Timbrar factura</value></data>
+  <data name="UiStampReady" xml:space="preserve"><value>Lista para timbrar</value></data>
+  <data name="UiStampReadyText" xml:space="preserve"><value>Revisa los datos: al timbrarla ya no se puede editar.</value></data>
+  <data name="UiStampSending" xml:space="preserve"><value>Timbrando</value></data>
+  <data name="UiStampStepSign" xml:space="preserve"><value>Firmar con el sello del negocio</value></data>
+  <data name="UiStampStepSend" xml:space="preserve"><value>Enviar al servicio de timbrado</value></data>
+  <data name="UiStampStepFolio" xml:space="preserve"><value>Recibir el folio fiscal</value></data>
+  <data name="UiStampSlow" xml:space="preserve"><value>Está tardando más de lo normal. Sigue en marcha: no hagas otra factura.</value></data>
+  <data name="UiStampFailed" xml:space="preserve"><value>No se pudo timbrar</value></data>
+  <data name="UiStampFailedText" xml:space="preserve"><value>No se envió nada y no se gastó ningún timbre. La factura sigue lista.</value></data>
+  <data name="UiStampUnsure" xml:space="preserve"><value>Se interrumpió mientras se timbraba</value></data>
+  <data name="UiStampUnsureText" xml:space="preserve"><value>No hagas otra: AuraStay comprueba sola si se timbró y actualiza esta pantalla.</value></data>
+  <data name="UiStampMayClose" xml:space="preserve"><value>Puedes cerrarla: sigue sola.</value></data>
+  <data name="UiStampWaiting" xml:space="preserve"><value>En espera</value></data>
+  <data name="UiStampWaitingTitle" xml:space="preserve"><value>El servicio de timbrado no responde</value></data>
+  <data name="UiStampWaitingText" xml:space="preserve"><value>Tu factura está guardada y se vuelve a enviar sola.</value></data>
+  <data name="UiStampNext" xml:space="preserve"><value>Próximo intento: {0}.</value></data>
+  <data name="UiStampNotTwice" xml:space="preserve"><value>No hagas otra: esta no se timbra dos veces.</value></data>
+  <data name="UiStampNow" xml:space="preserve"><value>Intentar ahora</value></data>
+  <data name="UiStampRejected" xml:space="preserve"><value>Rechazada</value></data>
+  <data name="UiStampRejectedAll" xml:space="preserve"><value>Rechazadas</value></data>
+  <data name="UiStampRejectedName" xml:space="preserve"><value>El nombre no coincide con el del SAT</value></data>
+  <data name="UiStampRejectedPostalCode" xml:space="preserve"><value>El código postal no es el que tiene el SAT</value></data>
+  <data name="UiStampRejectedRegime" xml:space="preserve"><value>El régimen fiscal no es el del cliente</value></data>
+  <data name="UiStampRejectedUse" xml:space="preserve"><value>El uso de la factura no va con su régimen</value></data>
+  <data name="UiStampRejectedTaxId" xml:space="preserve"><value>El RFC no está dado de alta en el SAT</value></data>
+  <data name="UiStampRejectedOther" xml:space="preserve"><value>No se pudo timbrar</value></data>
+  <data name="UiStampRejectedText" xml:space="preserve"><value>Pídele al cliente su Constancia de Situación Fiscal y copia el dato tal como viene.</value></data>
+  <data name="UiStampRejectedOtherText" xml:space="preserve"><value>Mira la respuesta completa, corrige lo que haga falta y vuelve a intentarlo.</value></data>
+  <data name="UiStampFix" xml:space="preserve"><value>Guardar y volver a timbrar</value></data>
+  <data name="UiStampAgain" xml:space="preserve"><value>Volver a timbrar</value></data>
+  <data name="UiStampAnswer" xml:space="preserve"><value>Ver la respuesta completa</value></data>
+  <data name="UiStamped" xml:space="preserve"><value>Timbrada</value></data>
+  <data name="UiStampedAll" xml:space="preserve"><value>Timbradas</value></data>
+  <data name="UiStampedCaption" xml:space="preserve"><value>Ya tienen folio fiscal</value></data>
+  <data name="UiStampedOn" xml:space="preserve"><value>Timbrada el</value></data>
+  <data name="UiStampedOnDay" xml:space="preserve"><value>Timbrada el {0}</value></data>
+  <data name="UiStampedToast" xml:space="preserve"><value>Factura timbrada.</value></data>
+  <data name="UiStampRequested" xml:space="preserve"><value>Enviada a timbrar</value></data>
+  <data name="UiFiscalId" xml:space="preserve"><value>Folio fiscal</value></data>
+  <data name="UiStampQr" xml:space="preserve"><value>Código QR para comprobar la factura en el SAT</value></data>
+  <data name="UiStampCheck" xml:space="preserve"><value>Comprobar la factura en el SAT (se abre en otra pestaña)</value></data>
+  <data name="UiStampBanner" xml:space="preserve"><value>Ambiente de pruebas: estas facturas no tienen validez fiscal.</value></data>
+  <data name="UiStampsLeft" xml:space="preserve"><value>Quedan {0} de {1} timbres</value></data>
+  <data name="UiPreparedToStamp" xml:space="preserve"><value>Falta timbrarlas</value></data>
+  <data name="UiAttention" xml:space="preserve"><value>Necesitan atención</value></data>
+  <data name="UiReview" xml:space="preserve"><value>Revisar</value></data>
+  <data name="UiFileStamped" xml:space="preserve"><value>Timbrada</value></data>
+  <data name="UiPdfIssuerSerial" xml:space="preserve"><value>Certificado del emisor</value></data>
+  <data name="UiPdfStampSerial" xml:space="preserve"><value>Certificado del SAT</value></data>
+  <data name="UiPdfIssuerSeal" xml:space="preserve"><value>Sello digital del CFDI</value></data>
+  <data name="UiPdfStampSeal" xml:space="preserve"><value>Sello digital del SAT</value></data>
+  <data name="UiPdfOriginal" xml:space="preserve"><value>Cadena original del complemento de certificación digital del SAT</value></data>
+  <data name="ErrStamped" xml:space="preserve"><value>La factura va en camino al SAT o ya está timbrada: no se puede descartar.</value></data>
+  <data name="ErrWaitsCancel" xml:space="preserve"><value>Se podrá timbrar cuando el SAT confirme la cancelación de la anterior.</value></data>
+  <data name="ErrCancelling" xml:space="preserve"><value>Esta factura ya tiene una cancelación pedida.</value></data>
+  <data name="ErrCannotCancel" xml:space="preserve"><value>Falta el sello del negocio para firmar la cancelación.</value></data>
+  <data name="ErrKeepReplaced" xml:space="preserve"><value>La que la sustituye ya está timbrada: vuelve a pedir la cancelación de esta.</value></data>
+  <data name="UiCorrectOrCancel" xml:space="preserve"><value>Corregir o cancelar</value></data>
+  <data name="UiWrongDataStamped" xml:space="preserve"><value>Corriges el dato y se timbra la factura nueva, ligada a la anterior.|Se pide al SAT cancelar la anterior.|Si cambias el RFC es al revés: primero se cancela y, cuando el SAT confirme, timbras la nueva.</value></data>
+  <data name="UiDuplicateStamped" xml:space="preserve"><value>Se pide la cancelación al SAT.|Cuando la confirme, la cuenta vuelve a «Por facturar».</value></data>
+  <data name="UiNotDoneStamped" xml:space="preserve"><value>Se pide la cancelación al SAT.|Cuando la confirme, la cuenta sale de la lista y ya no se podrá facturar.</value></data>
+  <data name="UiSplitStamped" xml:space="preserve"><value>Se pide al SAT cancelar esta factura global.|Cuando lo confirme, podrás timbrar la factura del cliente y la global sin esa venta.</value></data>
+  <data name="UiNoteCancel" xml:space="preserve"><value>No le tocaba</value></data>
+  <data name="UiNoteCancelNote" xml:space="preserve"><value>El reembolso queda otra vez sin nota de crédito</value></data>
+  <data name="UiNoteCancelSteps" xml:space="preserve"><value>Se pide la cancelación al SAT.|Cuando la confirme, podrás hacer otra nota o cancelar la factura.</value></data>
+  <data name="UiCancelAsk" xml:space="preserve"><value>Pedir la cancelación</value></data>
+  <data name="UiHasCreditNote" xml:space="preserve"><value>Primero cancela su nota de crédito</value></data>
+  <data name="UiCancelAskedToast" xml:space="preserve"><value>Cancelación pedida al SAT.</value></data>
+  <data name="UiPathChecking" xml:space="preserve"><value>Preguntándole al SAT si tu cliente tiene que aceptar…</value></data>
+  <data name="UiPathNeeds" xml:space="preserve"><value>Tu cliente tiene que aceptar.</value></data>
+  <data name="UiPathNeedsText" xml:space="preserve"><value>El SAT le avisa y le da 3 días hábiles. Si no contesta, se cancela sola.</value></data>
+  <data name="UiPathNeedsAgainText" xml:space="preserve"><value>Ya no aceptó una vez: si no contesta, la factura sigue vigente.</value></data>
+  <data name="UiPathAtOnce" xml:space="preserve"><value>Se cancela sin que tu cliente acepte.</value></data>
+  <data name="UiPathAtOnceText" xml:space="preserve"><value>El SAT suele confirmarlo en unos minutos.</value></data>
+  <data name="UiPathBlocked" xml:space="preserve"><value>El SAT dice que no se puede cancelar.</value></data>
+  <data name="UiPathBlockedText" xml:space="preserve"><value>Casi siempre es porque otro documento vigente la menciona.</value></data>
+  <data name="UiPathUnknown" xml:space="preserve"><value>El SAT no contestó.</value></data>
+  <data name="UiPathUnknownText" xml:space="preserve"><value>Puedes pedirla igual: si tu cliente tiene que aceptar, lo verás aquí.</value></data>
+  <data name="UiCancelState" xml:space="preserve"><value>En cancelación</value></data>
+  <data name="UiCancelRefusedState" xml:space="preserve"><value>No aceptada</value></data>
+  <data name="UiCancelFailedState" xml:space="preserve"><value>No se canceló</value></data>
+  <data name="UiCancelHeld" xml:space="preserve"><value>Se cancela al timbrar la nueva</value></data>
+  <data name="UiCancelHeldText" xml:space="preserve"><value>El SAT pide que la factura nueva exista primero. En cuanto se timbre, se pide la cancelación de esta.</value></data>
+  <data name="UiCancelSending" xml:space="preserve"><value>Pidiendo la cancelación</value></data>
+  <data name="UiCancelSendingText" xml:space="preserve"><value>La factura sigue vigente hasta que el SAT confirme. Puedes cerrarla: sigue sola.</value></data>
+  <data name="UiCancelAsking" xml:space="preserve"><value>Esperando a tu cliente</value></data>
+  <data name="UiCancelAskingText" xml:space="preserve"><value>El SAT ya le avisó por su Buzón Tributario. Si no contesta a tiempo, se cancela sola.</value></data>
+  <data name="UiCancelAskingAgainText" xml:space="preserve"><value>El SAT ya le avisó otra vez. Ahora tiene que aceptarla: si no contesta, la factura sigue vigente.</value></data>
+  <data name="UiCancelMeanwhile" xml:space="preserve"><value>Mientras tanto la factura sigue vigente y la cuenta no se puede volver a facturar.</value></data>
+  <data name="UiCancelAskedOn" xml:space="preserve"><value>Pedida</value></data>
+  <data name="UiCancelAnswerBy" xml:space="preserve"><value>Contesta a más tardar</value></data>
+  <data name="UiCancelCheck" xml:space="preserve"><value>Revisar ahora</value></data>
+  <data name="UiCancelNoNews" xml:space="preserve"><value>Todavía no hay respuesta.</value></data>
+  <data name="UiCancelRefused" xml:space="preserve"><value>Tu cliente no aceptó la cancelación</value></data>
+  <data name="UiCancelExpired" xml:space="preserve"><value>Tu cliente no contestó a tiempo</value></data>
+  <data name="UiCancelRefusedText" xml:space="preserve"><value>La factura sigue vigente. Habla con tu cliente antes de pedirla otra vez: ahora tiene que aceptarla, y si no contesta ya no se cancela sola.</value></data>
+  <data name="UiCancelBothText" xml:space="preserve"><value>La que la sustituye ya está timbrada: las dos están vigentes hasta que esta se cancele.</value></data>
+  <data name="UiCancelAgain" xml:space="preserve"><value>Pedir otra vez</value></data>
+  <data name="UiCancelKeep" xml:space="preserve"><value>Dejarla vigente</value></data>
+  <data name="UiCancelKeptToast" xml:space="preserve"><value>La factura se queda vigente.</value></data>
+  <data name="UiCancelFailed" xml:space="preserve"><value>No se pudo pedir la cancelación</value></data>
+  <data name="UiCancelFailedText" xml:space="preserve"><value>La factura sigue vigente. Mira la respuesta y vuelve a intentarlo.</value></data>
+  <data name="UiCancelDone" xml:space="preserve"><value>Factura cancelada</value></data>
+  <data name="UiCancelDoneOn" xml:space="preserve"><value>Cancelada el</value></data>
+  <data name="UiCancelWhy" xml:space="preserve"><value>Motivo</value></data>
+  <data name="UiCancelDoneReplaced" xml:space="preserve"><value>La reemplaza la factura nueva, que ya está timbrada.</value></data>
+  <data name="UiCancelDoneOther" xml:space="preserve"><value>Ya se puede timbrar la factura correcta.</value></data>
+  <data name="UiCancelDoneDuplicate" xml:space="preserve"><value>La cuenta volvió a «Por facturar».</value></data>
+  <data name="UiCancelDoneNotDone" xml:space="preserve"><value>La cuenta salió de la lista y ya no se factura.</value></data>
+  <data name="UiCancelReceipt" xml:space="preserve"><value>Descargar acuse del SAT</value></data>
+  <data name="UiCancelLocked" xml:space="preserve"><value>Todavía no se puede cancelar</value></data>
+  <data name="UiCancelLockedText" xml:space="preserve"><value>Tiene una nota de crédito vigente de {0}. El SAT pide quitar primero la nota.</value></data>
+  <data name="UiCancelSeeNote" xml:space="preserve"><value>Ver la nota de crédito</value></data>
+  <data name="UiStampWaits" xml:space="preserve"><value>Espera la cancelación de la anterior</value></data>
+  <data name="UiReasonOther" xml:space="preserve"><value>Era de otro cliente</value></data>
+  <data name="UiStepPrepared" xml:space="preserve"><value>Factura preparada</value></data>
+  <data name="UiStepCancelAsked" xml:space="preserve"><value>Cancelación pedida</value></data>
+  <data name="UiStepCancelAgain" xml:space="preserve"><value>Segunda solicitud</value></data>
+  <data name="UiStepRefused" xml:space="preserve"><value>El cliente no aceptó</value></data>
+  <data name="UiStepExpired" xml:space="preserve"><value>El cliente no contestó</value></data>
+  <data name="UiStepStillLive" xml:space="preserve"><value>La factura sigue vigente</value></data>
+  <data name="UiStepFailed" xml:space="preserve"><value>No se recibió la cancelación</value></data>
+  <data name="UiStepKept" xml:space="preserve"><value>Se dejó vigente</value></data>
+  <data name="UiStepReceipt" xml:space="preserve"><value>Acuse del SAT guardado</value></data>
+  <data name="UiStepBy" xml:space="preserve"><value>Por {0}</value></data>
+  <data name="UiStepFolio" xml:space="preserve"><value>Folio fiscal {0}</value></data>
+  <data name="UiStepCredit" xml:space="preserve"><value>Nota de crédito</value></data>
+  <data name="UiStepCreditNote" xml:space="preserve"><value>Por {0}</value></data>
+  <data name="UiNextStamp" xml:space="preserve"><value>Respuesta del SAT</value></data>
+  <data name="UiNextStampNote" xml:space="preserve"><value>Al timbrarse recibe su folio fiscal</value></data>
+  <data name="UiNextConfirm" xml:space="preserve"><value>Confirmación del SAT</value></data>
+  <data name="UiNextConfirmNote" xml:space="preserve"><value>Suele tardar unos minutos</value></data>
+  <data name="UiNextHeld" xml:space="preserve"><value>Cancelación de esta factura</value></data>
+  <data name="UiNextHeldNote" xml:space="preserve"><value>En cuanto se timbre la nueva</value></data>
+  <data name="UiNextCustomer" xml:space="preserve"><value>Respuesta de tu cliente</value></data>
+  <data name="UiNextCustomerNote" xml:space="preserve"><value>Si no contesta, se cancela sola</value></data>
+  <data name="UiNextCustomerAgain" xml:space="preserve"><value>Si no contesta, sigue vigente</value></data>
+  <data name="UiNextUntil" xml:space="preserve"><value>Hasta el {0}</value></data>
+  <data name="UiResolve" xml:space="preserve"><value>Resolver</value></data>
+  <data name="UiCancelRefusedAll" xml:space="preserve"><value>Cancelación no lograda</value></data>
+  <data name="UiNoTaxData" xml:space="preserve"><value>Sin datos fiscales todavía</value></data>
 </root>

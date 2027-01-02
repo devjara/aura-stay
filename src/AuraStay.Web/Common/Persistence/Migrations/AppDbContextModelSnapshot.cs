@@ -2068,6 +2068,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid?>("InquiryId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsSuperseded")
+                        .HasColumnType("bit");
+
                     b.Property<string>("IssuerName")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -2173,21 +2176,21 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasIndex("BookingId", "Part")
                         .IsUnique()
-                        .HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared'");
+                        .HasFilter("[BookingId] IS NOT NULL AND [Status] = 'prepared' AND [IsSuperseded] = 0");
 
                     b.HasIndex("InquiryId", "Part")
                         .IsUnique()
-                        .HasFilter("[InquiryId] IS NOT NULL AND [PaymentId] IS NULL AND [Status] = 'prepared'");
+                        .HasFilter("[InquiryId] IS NOT NULL AND [PaymentId] IS NULL AND [Status] = 'prepared' AND [IsSuperseded] = 0");
 
                     b.HasIndex("PaymentId", "Part")
                         .IsUnique()
-                        .HasFilter("[PaymentId] IS NOT NULL AND [Status] = 'prepared'");
+                        .HasFilter("[PaymentId] IS NOT NULL AND [Status] = 'prepared' AND [IsSuperseded] = 0");
 
                     b.HasIndex("PropertyId", "CreatedAtUtc");
 
                     b.HasIndex("TableCheckId", "Part")
                         .IsUnique()
-                        .HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared'");
+                        .HasFilter("[TableCheckId] IS NOT NULL AND [Status] = 'prepared' AND [IsSuperseded] = 0");
 
                     b.ToTable("Invoices", "core", t =>
                         {
@@ -2229,6 +2232,94 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("InvoiceAddendas", "core");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceCancellation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AnsweredAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<int>("Attempts")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsExpired")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("KeptAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("KeptByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Receipt")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ReceivedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("ReplacementInvoiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SignedFile")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_InvoiceCancellations_Moving")
+                        .HasFilter("[State] IN ('held', 'sending', 'asking')");
+
+                    b.HasIndex("KeptByUserId");
+
+                    b.HasIndex("NextAttemptAtUtc")
+                        .HasFilter("[NextAttemptAtUtc] IS NOT NULL");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("ReplacementInvoiceId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("InvoiceId", "RequestedAtUtc");
+
+                    b.ToTable("InvoiceCancellations", "core", t =>
+                        {
+                            t.HasCheckConstraint("CK_InvoiceCancellations_State", "([State] IN ('sending', 'asking') AND [NextAttemptAtUtc] IS NOT NULL) OR ([State] = 'held' AND [NextAttemptAtUtc] IS NULL AND [ReplacementInvoiceId] IS NOT NULL) OR ([State] IN ('refused', 'failed', 'kept', 'cancelled') AND [NextAttemptAtUtc] IS NULL AND [AnsweredAtUtc] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceCustomerData", b =>
@@ -2420,6 +2511,81 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("TableCheckId");
 
                     b.ToTable("InvoiceLines", "core");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceStamp", b =>
+                {
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("FiscalId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("IsTest")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SendKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SignedFile")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("StampedAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<string>("StampedFile")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("InvoiceId");
+
+                    b.HasIndex("FiscalId")
+                        .IsUnique()
+                        .HasFilter("[FiscalId] IS NOT NULL");
+
+                    b.HasIndex("NextAttemptAtUtc")
+                        .HasFilter("[NextAttemptAtUtc] IS NOT NULL");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.ToTable("InvoiceStamps", "core", t =>
+                        {
+                            t.HasCheckConstraint("CK_InvoiceStamps_Stamped", "([State] = 'stamped' AND [StampedFile] IS NOT NULL AND [FiscalId] IS NOT NULL AND [StampedAt] IS NOT NULL) OR ([State] <> 'stamped' AND [StampedFile] IS NULL AND [FiscalId] IS NULL AND [StampedAt] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LocalEvent", b =>
@@ -3945,6 +4111,33 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasKey("PropertyId", "Source");
 
                     b.ToTable("PropertyPlatforms", "core");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertySeal", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTime>("StoredAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("StoredByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TaxId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("PropertyId");
+
+                    b.HasIndex("StoredByUserId");
+
+                    b.ToTable("PropertySeals", "core");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PublishedEvent", b =>
@@ -6773,6 +6966,38 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Fields");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceCancellation", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Invoice", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("KeptByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacementInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Invoice");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceCustomerData", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", null)
@@ -6873,6 +7098,28 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Invoice");
 
                     b.Navigation("Taxes");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InvoiceStamp", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Invoice", "Invoice")
+                        .WithOne()
+                        .HasForeignKey("AuraStay.Web.Common.Persistence.Entities.InvoiceStamp", "InvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Invoice");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LocalEvent", b =>
@@ -7299,6 +7546,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertySeal", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StoredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PublishedEvent", b =>

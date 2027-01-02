@@ -228,12 +228,27 @@ public sealed class MexicoInvoicingTests
         Assert.Equal([InvoiceField.Name, InvoiceField.TaxId], plan.Problems.Select(p => p.Field));
     }
 
+    /// <summary>Con «Público en general» en una factura suelta, el SAT pediría los datos de la global.</summary>
     [Fact]
-    public void Person_without_rfc_goes_to_the_general_public()
+    public void Person_without_rfc_keeps_their_name()
     {
-        var recipient = Assert.Single(Plan(new InvoiceCustomer { Residence = "MX" }).Documents).Recipient;
-        Assert.Equal(new InvoiceRecipient(Rfc.Public.Value, "PUBLICO EN GENERAL", "616", "S01", "42501"), recipient);
+        var recipient = Assert.Single(Plan(new InvoiceCustomer { Residence = "MX", Name = " Laura  Soto " }).Documents).Recipient;
+        Assert.Equal(new InvoiceRecipient(Rfc.Public.Value, "LAURA SOTO", "616", "S01", "42501"), recipient);
     }
+
+    [Theory]
+    [InlineData(null, "NameMissing")]
+    [InlineData("Público en general", "NameIsPublic")]
+    [InlineData("PUBLICO  EN GENERAL", "NameIsPublic")]
+    public void Only_the_global_invoice_goes_to_the_general_public(string? name, string problem)
+    {
+        Assert.Equal(problem, Assert.Single(Plan(new InvoiceCustomer { Residence = "MX", Name = name }).Problems).Key);
+        Assert.Equal("PUBLICO EN GENERAL", Assert.Single(Plan(new MexicoInvoicing().Global!.Customer).Documents).Recipient.Name);
+    }
+
+    [Fact]
+    public void An_unknown_country_is_not_invoiced() =>
+        Assert.Equal(InvoiceField.Residence, Assert.Single(Plan(new InvoiceCustomer { Residence = "??", Name = "Cliente", TaxId = "X1" }).Problems).Field);
 
     /// <summary>Hay RFC reales cuyo dígito no cuadra: se avisa y decide el SAT.</summary>
     [Fact]

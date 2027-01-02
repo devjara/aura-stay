@@ -57,14 +57,11 @@
                     <FieldProblem State="_state" Field="@nameof(InvoiceField.TaxId)" Problem="@Problem(InvoiceField.TaxId)" />
                     @if (Warning is { } warning) { <span class="invoice-warning" role="status">@warning</span> }
                 </div>
-                @if (!IsPublic)
-                {
-                    <div class="col-sm-6">
-                        <label class="form-label" for="invoice-name">@Get("UiName")</label>
-                        <input id="invoice-name" class="@Css(InvoiceField.Name, _name)" maxlength="254" autocomplete="off" @bind="_name" @bind:event="oninput" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
-                        <FieldProblem State="_state" Field="@nameof(InvoiceField.Name)" Problem="@Problem(InvoiceField.Name)" />
-                    </div>
-                }
+                <div class="col-sm-6">
+                    <label class="form-label" for="invoice-name">@Get("UiName")</label>
+                    <input id="invoice-name" class="@Css(InvoiceField.Name, _name)" maxlength="254" autocomplete="off" @bind="_name" @bind:event="oninput" @onblur="@(() => _state.Touch(nameof(InvoiceField.Name)))" />
+                    <FieldProblem State="_state" Field="@nameof(InvoiceField.Name)" Problem="@Problem(InvoiceField.Name)" />
+                </div>
                 @if (!IsAbroad && !IsPublic)
                 {
                     @if (Rules.Catalog.RegimesFor(_kind) is { Count: > 0 } regimes)
@@ -131,7 +128,7 @@
             @if (documents.Count > 1) { <p class="invoice-hint">@Get("UiDocumentsMany", documents.Count)</p> }
             @foreach (var document in documents)
             {
-                <InvoiceDocumentCard Document="document" Country="@Billing.Country" Currency="@Account.Currency" Extras="Extras" />
+                <InvoiceDocumentCard Kind="CustomerLook.Of(_kind, null, null)" Document="document" Country="@Billing.Country" Currency="@Account.Currency" Extras="Extras" />
             }
             @if (MissingExtras is { Length: > 0 } missing) { <p class="alert alert-warning py-2 fs-12" role="status">@Get("UiExtrasMissing", missing)</p> }
         }
@@ -239,7 +236,11 @@
         foreach (var extra in original.Extras) _extras[extra.Label] = extra.Value ?? "";
         (_kind, _card) = (original.CustomerKind, original.Card);
         _country = to.ForeignCountry ?? Billing.Country;
-        if (to.ForeignTaxId is null && Rules.TaxIds.IsGeneric(to.TaxId)) return;
+        if (to.ForeignTaxId is null && Rules.TaxIds.IsGeneric(to.TaxId))
+        {
+            if (to.Name != Rules.Global?.Customer.Name) _name = to.Name;
+            return;
+        }
         (_taxId, _name, _regime, _use, _postalCode) = (to.ForeignTaxId ?? to.TaxId, to.Name, to.Regime, to.Use, to.PostalCode);
     }
 

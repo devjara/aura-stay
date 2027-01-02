@@ -1,4 +1,7 @@
+@using AuraStay.Web.Features.Invoicing.Stamping.Models
+@using AuraStay.Web.Features.Invoicing.Stamping.Services
 @inject InvoiceCorrections Store
+@inject InvoiceCancelService Cancels
 @inject ILogger<InvoiceCorrection> Log
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 
@@ -51,10 +54,16 @@ else
         <section class="correction-next" aria-labelledby="correction-next">
             <h3 id="correction-next">@Get("UiCorrectNext")</h3>
             <ol>@foreach (var step in Steps) { <li @key="step">@step</li> }</ol>
-            @if (_choice != Choice.Refund) { <p class="alert alert-light border py-2 fs-12 mb-0">@Rules.Text("UiMayWait")</p> }
+            @if (_choice == Choice.Refund) { }
+            else if (!IsStamped) { <p class="alert alert-light border py-2 fs-12 mb-0">@Rules.Text("UiMayWait")</p> }
+            else if (_path is not { } path) { <p class="correction-path" role="status"><i class="ti ti-clock" aria-hidden="true"></i><span>@Get("UiPathChecking")</span></p> }
+            else if (PathLook(path) is var (tone, icon, title, text))
+            {
+                <p class="correction-path correction-path--@tone" role="status"><i class="@icon" aria-hidden="true"></i><span><strong>@Get(title)</strong> @Get(text)</span></p>
+            }
             <div class="correction-code"><span>@Rules.Text("UiCorrectSat")</span><strong>@Code</strong></div>
             @if (_error is not null) { <div class="alert alert-danger mb-0" role="alert">@_error</div> }
-            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="GoAsync">@(_busy ? Get("UiWorking") : Go)</button>
+            <button type="button" class="btn btn-primary" disabled="@(_busy || !Options.Any(o => o.Choice == _choice && o.Enabled))" @onclick="GoAsync">@(_busy ? Get("UiWorking") : Go)</button>
         </section>
     </div>
 }
@@ -63,6 +72,9 @@ else
     [Parameter, EditorRequired] public InvoiceView Invoice { get; set; } = null!;
     [Parameter, EditorRequired] public BillingProfile Billing { get; set; } = null!;
     [Parameter] public IReadOnlyList<Addenda> Addendas { get; set; } = [];
+
+    /// <summary>Tiene una nota de crédito vigente: solo se puede hacer otra.</summary>
+    [Parameter] public bool HasCredit { get; set; }
 
     /// <summary>Terminó. Lleva la factura nueva, si salió una.</summary>
     [Parameter] public EventCallback<InvoiceView?> OnDone { get; set; }
@@ -78,33 +90,50 @@ else
     private string? _error;
     private bool _busy;
 
+    /// <summary>Si el cliente tendrá que aceptar. <c>null</c> mientras contesta el SAT.</summary>
+    private CancelPath? _path;
+
     private ICountryInvoicing Rules => Billing.Rules!;
+
+    private bool IsStamped => Invoice.Stamping == StampState.Stamped;
+
+    /// <summary>Por qué no se puede cancelar.</summary>
+    private string? Later => HasCredit ? Get("UiHasCreditNote") : null;
+
+    private bool IsNote => Invoice.Type == InvoiceType.CreditNote;
+
     private bool IsGlobal => Invoice.Type == InvoiceType.Global;
 
     private IEnumerable<(Choice Choice, string Label, string Note, bool Enabled)> Options
     {
         get
         {
-            if (IsGlobal) yield return (Choice.Split, Get("UiSplit"), Get("UiSplitNote"), true);
-            else yield return (Choice.Replace, Get("UiWrongData"), Rules.Text("UiWrongDataNote"), true);
-            yield return (Choice.Duplicate, Get("UiDuplicate"), Get("UiDuplicateNote"), true);
-            yield return (Choice.NotDone, Get("UiNotDone"), Get("UiNotDoneNote"), true);
+            if (IsNote)
+            {
+                yield return (Choice.Duplicate, Get("UiNoteCancel"), Get("UiNoteCancelNote"), true);
+                yield break;
+            }
+            if (IsGlobal) yield return (Choice.Split, Get("UiSplit"), Later ?? Get("UiSplitNote"), Later is null);
+            else yield return (Choice.Replace, Get("UiWrongData"), Later ?? Rules.Text("UiWrongDataNote"), Later is null);
+            yield return (Choice.Duplicate, Get("UiDuplicate"), Later ?? Get("UiDuplicateNote"), Later is null);
+            yield return (Choice.NotDone, Get("UiNotDone"), Later ?? Get("UiNotDoneNote"), Later is null);
             yield return (Choice.Refund, Get("UiRefunded"), Get(_refunds is { Count: 0 } ? "UiRefundedNone" : "UiRefundedNote"), _refunds is { Count: > 0 });
         }
     }
 
     private string[] Steps => (_choice switch
     {
-        Choice.Replace => Get("UiWrongDataSteps"),
-        Choice.Duplicate => Get("UiDuplicateSteps"),
-        Choice.NotDone => Get("UiNotDoneSteps"),
-        Choice.Split => Get("UiSplitSteps"),
+        Choice.Duplicate when IsNote => Get("UiNoteCancelSteps"),
+        Choice.Replace => Get(IsStamped ? "UiWrongDataStamped" : "UiWrongDataSteps"),
+        Choice.Duplicate => Get(IsStamped ? "UiDuplicateStamped" : "UiDuplicateSteps"),
+        Choice.NotDone => Get(IsStamped ? "UiNotDoneStamped" : "UiNotDoneSteps"),
+        Choice.Split => Get(IsStamped ? "UiSplitStamped" : "UiSplitSteps"),
         _ => Get("UiRefundedSteps", Money.FormatExact(_refunds?.FirstOrDefault(r => r.Id == _refund)?.Amount ?? 0m, Invoice.Currency))
     }).Split('|');
 
     private string Go => Get(_choice switch
     {
-        Choice.Replace => "UiWrongDataGo", Choice.Refund => "UiRefundedGo", Choice.Split => "UiSplitGo", _ => "UiCancelGo"
+        Choice.Replace => "UiWrongDataGo", Choice.Refund => "UiRefundedGo", Choice.Split => "UiSplitGo", _ => IsStamped ? "UiCancelAsk" : "UiCancelGo"
     });
 
     private string Code => _choice switch
@@ -118,7 +147,9 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _choice = IsGlobal ? Choice.Split : Choice.Replace;
+        _choice = IsNote ? Choice.Duplicate : Later is not null ? Choice.Refund : IsGlobal ? Choice.Split : Choice.Replace;
+        if (IsStamped) _ = InvokeAsync(ReadPathAsync);
+        if (IsNote) return;
         try
         {
             _refunds = await Store.RefundsAsync(Invoice.Id);
@@ -126,6 +157,25 @@ else
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { _error = Log.ReportAction(ex); }
     }
+
+    private async Task ReadPathAsync()
+    {
+        try { _path = await Cancels.PathAsync(Invoice.Id); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.LogWarning(ex, "No se pudo preguntar si la factura {Invoice} se puede cancelar.", Invoice.Id);
+            _path = CancelPath.Unknown;
+        }
+        StateHasChanged();
+    }
+
+    private (string Tone, string Icon, string Title, string Text) PathLook(CancelPath path) => path switch
+    {
+        CancelPath.AtOnce => ("success", "ti ti-circle-check", "UiPathAtOnce", "UiPathAtOnceText"),
+        CancelPath.NeedsCustomer => ("warning", "ti ti-clock", "UiPathNeeds", Invoice.Cancellations.Any(c => c is { AnsweredAt: not null, HasReceipt: true }) ? "UiPathNeedsAgainText" : "UiPathNeedsText"),
+        CancelPath.NotAllowed => ("danger", "ti ti-lock", "UiPathBlocked", "UiPathBlockedText"),
+        _ => ("info", "ti ti-info-circle", "UiPathUnknown", "UiPathUnknownText")
+    };
 
     private void Pick(Choice choice) => (_choice, _error) = (choice, null);
 
@@ -156,7 +206,7 @@ else
             else
             {
                 await Store.CancelAsync(Invoice.Id, _choice == Choice.Duplicate ? CancelReason.Duplicate : CancelReason.NotDone);
-                Toasts.Success(Get("UiCancelledToast"));
+                Toasts.Success(Get(IsStamped ? "UiCancelAskedToast" : "UiCancelledToast"));
                 await OnDone.InvokeAsync(null);
             }
         }

@@ -18,3 +18,9 @@
 .correction-code span { color: var(--text-muted); }
 .correction-next .btn { min-height: 44px; }
 .correction-back { margin-bottom: 1rem; min-height: 40px; }
+.correction-path { --tone: var(--secondary-rgb); display: flex; gap: .6rem; margin: 0; padding: .75rem .9rem; border-radius: .65rem; background: rgba(var(--tone), .12); line-height: 1.5; }
+.correction-path > i { font-size: 18px; line-height: 1.3; }
+.correction-path--success { --tone: var(--success-rgb); }
+.correction-path--warning { --tone: var(--warning-rgb); }
+.correction-path--danger { --tone: var(--danger-rgb); }
+.correction-path--info { --tone: var(--info-rgb); }

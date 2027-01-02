@@ -15,6 +15,8 @@ public sealed class MexicoInvoicing : ICountryInvoicing
     public ITaxRateRules? Rates { get; } = new MexicoRates();
     public IInvoiceRules? Invoices { get; } = new MexicoInvoices();
     public ISealRules? Seal { get; } = new SealReader();
+    public IStampRules? Stamp { get; } = new MexicoStamp();
+    public ICancelRules? Cancel { get; } = new MexicoCancel(new MexicoInvoices());
     public IGlobalInvoiceRules? Global { get; } = new PublicInvoice();
     public IInvoiceFileRules? File { get; } = new MexicoFile();
     public IInvoicePrintRules? Print { get; } = new MexicoPrint();
@@ -22,6 +24,6 @@ public sealed class MexicoInvoicing : ICountryInvoicing
     /// <summary>La global va a quien vive en México y no da sus datos.</summary>
     private sealed class PublicInvoice : IGlobalInvoiceRules
     {
-        public InvoiceCustomer Customer { get; } = new() { Residence = Iso };
+        public InvoiceCustomer Customer { get; } = new() { Residence = Iso, Name = MexicoRecipient.PublicName, IsGeneralPublic = true };
     }
 }

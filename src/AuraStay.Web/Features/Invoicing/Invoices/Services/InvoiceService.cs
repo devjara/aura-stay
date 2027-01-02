@@ -9,6 +9,7 @@ using AuraStay.Web.Features.Invoicing.Invoices.Models;
 using AuraStay.Web.Features.Invoicing.Requests.Services;
 using AuraStay.Web.Features.Invoicing.Settings.Models;
 using AuraStay.Web.Features.Invoicing.Settings.Services;
+using AuraStay.Web.Features.Invoicing.Stamping.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using static AuraStay.Web.Features.Invoicing.Invoices.Services.InvoiceRows;
@@ -18,7 +19,7 @@ using static AuraStay.Web.Features.Invoicing.Settings.Services.InvoicingAccess;
 namespace AuraStay.Web.Features.Invoicing.Invoices.Services;
 
 /// <summary>
-/// Las facturas del negocio. No habla con ningún proveedor: todo queda en AuraStay.
+/// Las facturas del negocio. No habla con ningún proveedor: de eso se encarga <see cref="InvoiceStampingService"/>.
 /// </summary>
 public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, InvoicingAccess access, IInvoicingCountries countries)
 {
@@ -32,12 +33,41 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         var (accounts, guests) = await CustomerRequests.AddAsync(db, listed, DateOnly.FromDateTime(Since), ct);
         var rows = await db.Invoices.AsNoTracking().Include(i => i.Lines)
             .Where(i => i.CreatedAtUtc >= Since).OrderByDescending(i => i.CreatedAtUtc).ToListAsync(ct);
+        var originals = rows.Where(r => r.Type == InvoiceType.Invoice && r.OriginalInvoiceId is not null).Select(r => r.OriginalInvoiceId!.Value).ToList();
+        var replaced = await db.Invoices.Where(i => originals.Contains(i.Id) && i.CancelReason == CancelReason.Replaced).Select(i => i.Id).ToListAsync(ct);
+        var stamps = await StampRows.ViewsAsync(db, countries, s => s.Invoice!.CreatedAtUtc >= Since, ct);
 
-        return new InvoiceBoard(billing, accounts, [.. rows.Select(InvoiceRows.View)], await access.AllowsAsync(ModuleAccess.Payments))
+        var cancellations = await CancelRows.ViewsAsync(db, countries, c => c.Invoice!.CreatedAtUtc >= Since, ct);
+        replaced.AddRange(cancellations.Where(g => g.Any(c => c.Reason == CancelReason.Replaced)).Select(g => g.Key));
+        var views = rows.Select(r => InvoiceRows.View(r, r.OriginalInvoiceId is { } id && replaced.Contains(id)) with { Stamp = stamps.GetValueOrDefault(r.Id), Cancellations = [.. cancellations[r.Id]] }).ToList();
+        var byId = views.ToDictionary(v => v.Id);
+
+        return new InvoiceBoard(billing, accounts, [.. views.Select(v => v with { WaitsForCancel = v.IsOpen && Waits(v, byId) })], await access.AllowsAsync(ModuleAccess.Payments))
         {
+            People = await PeopleAsync(db, views, ct),
             Guests = guests,
             Addendas = await InvoiceAddendas.ListAsync(db, ct)
         };
+    }
+
+    /// <summary>Lo mismo que <see cref="CancelRows.WaitsAsync"/>, con lo que ya se leyó.</summary>
+    private static bool Waits(InvoiceView view, Dictionary<Guid, InvoiceView> byId)
+    {
+        var previous = view.Type == InvoiceType.CreditNote ? null : view.OriginalId;
+        while (previous is { } id && byId.TryGetValue(id, out var older))
+        {
+            if (older.Stamp?.FiscalId is not null)
+                return older.Status == InvoiceStatus.Prepared && older.Cancellations is not [.., { Reason: CancelReason.Replaced }];
+            previous = older.OriginalId;
+        }
+        return false;
+    }
+
+    private static async Task<IReadOnlyDictionary<Guid, string>> PeopleAsync(AppDbContext db, IReadOnlyList<InvoiceView> views, CancellationToken ct)
+    {
+        var ids = views.SelectMany(v => new[] { v.CreatedById, v.DiscardedById, v.CancelledById, v.Stamp?.SentById }.Concat(v.Cancellations.SelectMany(c => new[] { c.RequestedById, c.KeptById })))
+            .OfType<Guid>().Distinct().ToList();
+        return await db.Users.IgnoreQueryFilters().AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
     }
 
     /// <summary>
@@ -123,11 +153,13 @@ public sealed class InvoiceService(IDbContextFactory<AppDbContext> dbFactory, In
         var invoice = await FindAsync(db, id, ct) ?? throw Refused("ErrMissing");
         var ids = (await InvoiceRows.TogetherAsync(db, invoice, ct)).Select(i => i.Id).ToList();
         await InvoiceCorrections.CheckCreditsAsync(db, ids, ct);
+        await StampRows.CheckUntouchedAsync(db, ids, ct);
         await db.Invoices.Where(i => ids.Contains(i.Id) && i.Status == InvoiceStatus.Prepared)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(i => i.Status, InvoiceStatus.Discarded)
                 .SetProperty(i => i.DiscardedByUserId, access.UserId)
                 .SetProperty(i => i.DiscardedAtUtc, DateTime.UtcNow), ct);
+        await CancelRows.ReleaseAsync(db, ids, ct);
         await turn.CommitAsync(ct);
     }
 

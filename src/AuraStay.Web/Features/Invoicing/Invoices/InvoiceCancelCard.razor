@@ -1,0 +1,125 @@
+@using AuraStay.Web.Features.Invoicing.Stamping.Models
+
+@switch (Asked?.State)
+{
+    case CancelState.Held:
+        <section class="cancel cancel--warning" role="status">
+            <i class="ti ti-clock" aria-hidden="true"></i>
+            <div><h3>@Get("UiCancelHeld")</h3><p>@Get("UiCancelHeldText")</p></div>
+        </section>
+        break;
+
+    case CancelState.Sending:
+        <section class="cancel cancel--info" role="status">
+            <i class="spinner-border spinner-border-sm mt-1" aria-hidden="true"></i>
+            <div>
+                <h3>@Get("UiCancelSending")…</h3>
+                <p>@Get("UiCancelSendingText")</p>
+                @Answer
+                <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCheck"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiCancelCheck")</button>
+            </div>
+        </section>
+        break;
+
+    case CancelState.Asking:
+        <section class="cancel cancel--warning" role="status">
+            <i class="ti ti-clock" aria-hidden="true"></i>
+            <div>
+                <h3>@Get("UiCancelAsking")</h3>
+                <p>@Get(Invoice.WasRefused ? "UiCancelAskingAgainText" : "UiCancelAskingText")</p>
+                <dl>
+                    <div><dt>@Get("UiCancelAskedOn")</dt><dd>@Day(Asked.RequestedAt)</dd></div>
+                    @if (Asked.AnswerBy is { } until) { <div><dt>@Get("UiCancelAnswerBy")</dt><dd>@until.ToString("d MMM yyyy", Money.Culture)</dd></div> }
+                </dl>
+                <p>@Get("UiCancelMeanwhile")</p>
+                <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnCheck"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiCancelCheck")</button>
+            </div>
+        </section>
+        break;
+
+    case CancelState.Refused or CancelState.Failed:
+        <section class="cancel cancel--danger" aria-labelledby="@TitleId">
+            <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+            <div>
+                <h3 id="@TitleId">@Get(Asked.State == CancelState.Failed ? "UiCancelFailed" : Asked.IsExpired ? "UiCancelExpired" : "UiCancelRefused")</h3>
+                <p>@Get(Asked.State == CancelState.Failed ? "UiCancelFailedText" : "UiCancelRefusedText")</p>
+                @if (IsReplaced) { <p>@Get("UiCancelBothText")</p> }
+                @Answer
+                <div class="cancel__actions">
+                    <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="OnAgain">@Get("UiCancelAgain")</button>
+                    @if (!IsReplaced) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnKeep">@Get("UiCancelKeep")</button> }
+                </div>
+            </div>
+        </section>
+        break;
+
+    case CancelState.Cancelled:
+        <section class="cancel" aria-labelledby="@TitleId">
+            <i class="ti ti-ban" aria-hidden="true"></i>
+            <div>
+                <h3 id="@TitleId">@Get("UiCancelDone")</h3>
+                <dl>
+                    @if (Asked.AnsweredAt is { } on) { <div><dt>@Get("UiCancelDoneOn")</dt><dd>@Day(on)</dd></div> }
+                    <div><dt>@Get("UiCancelWhy")</dt><dd>@InvoiceStates.ReasonOf(Asked)</dd></div>
+                    <div><dt>@Get("UiFiscalId")</dt><dd>@Invoice.Stamp?.FiscalId</dd></div>
+                </dl>
+                @if (After is { } after) { <p>@Get(after)</p> }
+                @if (Asked.HasReceipt) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnReceipt"><i class="ti ti-file-download me-1" aria-hidden="true"></i>@Get("UiCancelReceipt")</button> }
+            </div>
+        </section>
+        break;
+
+    case null when Credit is { } credit:
+        <section class="cancel cancel--warning" aria-labelledby="@TitleId">
+            <i class="ti ti-lock" aria-hidden="true"></i>
+            <div>
+                <h3 id="@TitleId">@Get("UiCancelLocked")</h3>
+                <p>@Get("UiCancelLockedText", Money.FormatExact(credit.Document.Total, credit.Currency))</p>
+                <button type="button" class="btn btn-light" @onclick="() => OnOpen.InvokeAsync(credit.Id)">@Get("UiCancelSeeNote")</button>
+            </div>
+        </section>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public InvoiceView Invoice { get; set; } = null!;
+
+    /// <summary>Una nota de crédito vigente, que no deja cancelar la factura.</summary>
+    [Parameter] public InvoiceView? Credit { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Preguntarle al SAT sin esperar.</summary>
+    [Parameter] public EventCallback OnCheck { get; set; }
+
+    [Parameter] public EventCallback OnAgain { get; set; }
+    [Parameter] public EventCallback OnKeep { get; set; }
+    [Parameter] public EventCallback OnReceipt { get; set; }
+
+    /// <summary>Abrir otra factura.</summary>
+    [Parameter] public EventCallback<Guid> OnOpen { get; set; }
+
+    private string TitleId => $"cancel-{Invoice.Id:N}";
+
+    private CancelView? Asked => Invoice.Cancelling ?? (Invoice.Status == InvoiceStatus.Cancelled ? Invoice.Cancellations.LastOrDefault() : null);
+
+    private bool IsReplaced => Asked?.Reason == CancelReason.Replaced;
+
+    /// <summary>Qué pasó con la cuenta. Una nota de crédito no mueve ninguna.</summary>
+    private string? After => Asked switch
+    {
+        _ when Invoice.Type == InvoiceType.CreditNote => null,
+        { Reason: CancelReason.Replaced } => "UiCancelDoneReplaced",
+        { ReplacementId: not null } => "UiCancelDoneOther",
+        { Reason: CancelReason.Duplicate } => "UiCancelDoneDuplicate",
+        { Reason: CancelReason.NotDone } => "UiCancelDoneNotDone",
+        _ => null
+    };
+
+    private RenderFragment Answer => @<text>@if (Asked?.Problem is { Length: > 0 } problem)
+    {
+        <details><summary>@Get("UiStampAnswer")</summary><p>@problem</p></details>
+    }</text>;
+
+    private static string Day(DateTime on) => on.ToString("d MMM yyyy", Money.Culture);
+}

@@ -99,7 +99,7 @@ else
         </section>
         @if (_saved.Rules is { Seal: not null } && draft.Country == _saved.Country)
         {
-            <SealCard Billing="_saved" CanEdit="_canEdit" OnChecked="KeepSeal" />
+            <SealCard Billing="_saved" CanEdit="_canSeal" OnChanged="KeepSeal" />
         }
         </div>
 
@@ -131,7 +131,7 @@ else
     private readonly FieldState _state = new();
     private BillingProfile? _saved, _draft;
     private LoadFailure? _failure;
-    private bool _canEdit, _busy;
+    private bool _canEdit, _canSeal, _busy;
 
     private bool IsDirty => _draft != _saved;
 
@@ -152,6 +152,7 @@ else
         try
         {
             _canEdit = await Store.CanEditAsync();
+            _canSeal = await Store.CanSealAsync();
             _saved = _draft = await Store.GetAsync();
             _failure = null;
         }
@@ -170,7 +171,7 @@ else
         _state.Touch(nameof(InvoiceField.TaxId));
     }
 
-    private void KeepSeal(BillingSeal seal) => (_saved, _draft) = (_saved! with { Seal = seal }, _draft! with { Seal = seal });
+    private void KeepSeal(BillingSeal? seal) => (_saved, _draft) = (_saved! with { Seal = seal }, _draft! with { Seal = seal });
 
     private async Task SaveAsync()
     {

@@ -113,6 +113,10 @@ En `Check(await users.ResetPasswordAsync(user, token, password));`:
 
 ResetPasswordAsync rota el sello: sus sesiones abiertas se cierran.
 
+### Sello fiscal y Contador · 1 de enero de 2027
+
+`ModuleAccess.Seal` es un permiso sin pantalla propia: deja cargar, cambiar y quitar el sello en Datos de facturación, que se abre con «ver» Propiedad. El perfil «Contador» lo trae. El detalle está en [`invoicing.md`](invoicing.md), «`SealVault`».
+
 ### Excepciones por persona · 14 de diciembre de 2026
 
 Una excepción da o quita un módulo a **una sola persona**, encima de lo que dice su perfil, sin tocar a los demás del mismo perfil. Vive en `auth.UserAccessExceptions`, una fila por persona y módulo.

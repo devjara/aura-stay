@@ -10,4 +10,7 @@ public interface ISealRules
 
     /// <summary>Comprueba el sello. No guarda los archivos ni la contraseña.</summary>
     SealCheck Check(byte[] certificate, byte[] privateKey, string password, string taxId, DateTime nowUtc);
+
+    /// <summary>Firma el archivo de una factura. El sello debe ser de quien la emite, y no se guarda.</summary>
+    SignedFile Sign(string file, byte[] certificate, byte[] privateKey, string password, DateTime nowUtc);
 }

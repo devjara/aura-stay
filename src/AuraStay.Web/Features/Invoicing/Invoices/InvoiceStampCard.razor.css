@@ -1,0 +1,19 @@
+.stamp { --tone: var(--info-rgb); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .85rem; padding: 1rem; border: 1px solid rgba(var(--tone), .45); border-radius: .85rem; background: rgba(var(--tone), .1); }
+.stamp--success { --tone: var(--success-rgb); }
+.stamp--warning { --tone: var(--warning-rgb); }
+.stamp--danger { --tone: var(--danger-rgb); }
+.stamp > i { font-size: 22px; line-height: 1.2; }
+.stamp h3 { margin: 0 0 .25rem; font-size: 15px; font-weight: 600; }
+.stamp p { margin: 0 0 .6rem; overflow-wrap: anywhere; }
+.stamp p:last-child { margin-bottom: 0; }
+.stamp ul { display: grid; gap: .25rem; margin: 0 0 .6rem; padding: 0; list-style: none; }
+.stamp .btn { min-height: 44px; }
+.stamp .form-control { min-height: 44px; margin-bottom: .6rem; }
+.stamp details { margin-top: .75rem; }
+.stamp summary { min-height: 32px; cursor: pointer; font-weight: 500; }
+.stamp dl { display: grid; gap: .4rem; margin: 0 0 .5rem; }
+.stamp dt { font-weight: 400; color: var(--text-muted); }
+.stamp dd { margin: 0; font-weight: 500; }
+.stamp__folio { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.stamp__qr img { display: block; width: 104px; height: 104px; border-radius: .5rem; background: #fff; }
+@media (max-width: 420px) { .stamp:has(.stamp__qr) { grid-template-columns: minmax(0, 1fr); } }

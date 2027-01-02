@@ -1,0 +1,7 @@
+.customer-avatar { --tone: var(--primary-rgb); position: relative; display: inline-grid; flex: none; place-items: center; width: 38px; height: 38px; margin: 0 6px 2px 0; border-radius: 50%; background: rgba(var(--tone), .14); color: color-mix(in srgb, rgb(var(--tone)) 60%, var(--default-text-color)); font-size: 13px; font-weight: 600; line-height: 1; }
+.customer-avatar > i { font-size: 18px; }
+.customer-avatar--company { --tone: var(--info-rgb); border-radius: 10px; }
+.customer-avatar--public { background: color-mix(in srgb, var(--default-text-color) 9%, var(--custom-white)); color: color-mix(in srgb, var(--default-text-color) 75%, var(--custom-white)); }
+.customer-avatar[data-size="lg"] { width: 44px; height: 44px; font-size: 15px; }
+.customer-avatar[data-size="lg"] > i { font-size: 21px; }
+.customer-avatar__flag { position: absolute; right: -7px; bottom: -3px; display: flex; border-radius: 3px; box-shadow: 0 0 0 2px var(--custom-white); }

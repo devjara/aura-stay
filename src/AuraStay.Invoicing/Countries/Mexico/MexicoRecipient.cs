@@ -5,7 +5,8 @@ namespace AuraStay.Invoicing.Countries.Mexico;
 /// <summary>El receptor del CFDI, o lo que le falta para poder escribirse.</summary>
 internal sealed record MexicoRecipient(InvoiceRecipient? Recipient, IReadOnlyList<InvoiceProblem> Problems, IReadOnlyList<InvoiceProblem> Warnings)
 {
-    private const string PublicName = "PUBLICO EN GENERAL";
+    /// <summary>El nombre de la factura global. En una suelta el SAT pediría los datos de la global.</summary>
+    internal const string PublicName = "PUBLICO EN GENERAL";
 
     /// <summary>Quien no tiene régimen ni código postal propios lleva <paramref name="place"/>, el del negocio.</summary>
     public static MexicoRecipient For(InvoiceCustomer customer, string place)
@@ -17,13 +18,25 @@ internal sealed record MexicoRecipient(InvoiceRecipient? Recipient, IReadOnlyLis
             return Abroad(customer, place);
 
         return string.IsNullOrWhiteSpace(customer.TaxId) && customer.Kind == PartyKind.Person
-            ? Ready(new InvoiceRecipient(Rfc.Public.Value, PublicName, SatCatalog.NoObligations, SatCatalog.NoTaxEffect, place))
+            ? WithoutRfc(customer, place)
             : Local(customer);
+    }
+
+    private static MexicoRecipient WithoutRfc(InvoiceCustomer customer, string place)
+    {
+        var name = customer.IsGeneralPublic ? PublicName : FiscalData.CleanName(customer.Name);
+
+        return name.Length == 0 ? Missing([new(InvoiceField.Name, "NameMissing")])
+            : !customer.IsGeneralPublic && name.Replace('Ú', 'U') == PublicName ? Missing([new(InvoiceField.Name, "NameIsPublic")])
+            : Ready(new InvoiceRecipient(Rfc.Public.Value, name, SatCatalog.NoObligations, SatCatalog.NoTaxEffect, place));
     }
 
     private static MexicoRecipient Abroad(InvoiceCustomer customer, string place)
     {
         var problems = new List<InvoiceProblem>();
+
+        if (SatCountries.CodeOf(customer.Residence) is null)
+            problems.Add(new(InvoiceField.Residence, "ResidenceMissing"));
 
         if (string.IsNullOrWhiteSpace(customer.Name))
             problems.Add(new(InvoiceField.Name, "NameMissing"));

@@ -19,14 +19,16 @@ public static class InvoiceFiles
         Kind = KindOf(invoice),
         Currency = invoice.Currency,
         Extras = invoice.Extras,
-        Period = invoice.Period
+        Period = invoice.Period,
+        Related = invoice.Related
     };
 
     public static byte[] Xml(InvoiceView invoice, IInvoiceFileRules rules) => Encoding.UTF8.GetBytes(rules.Text(RequestOf(invoice)));
 
-    /// <summary>Ej. <c>factura-prueba-20261231-1a2b3c4d.xml</c>: sin datos del cliente.</summary>
+    /// <summary>Ej. <c>factura-prueba-20261231-1a2b3c4d.xml</c>, o con el folio fiscal si ya está timbrada. Nunca lleva datos del cliente.</summary>
     public static string NameOf(InvoiceView invoice, string extension) =>
-        string.Create(CultureInfo.InvariantCulture, $"factura-prueba-{invoice.CreatedAt:yyyyMMdd}-{invoice.Id.ToString("N")[^8..]}.{extension}");
+        invoice.Stamp is { FiscalId: { } folio } stamp ? $"{(stamp.IsTest ? "factura-prueba" : "factura")}-{folio.ToLowerInvariant()}.{extension}"
+            : string.Create(CultureInfo.InvariantCulture, $"factura-prueba-{invoice.CreatedAt:yyyyMMdd}-{invoice.Id.ToString("N")[^8..]}.{extension}");
 
     public static string TitleOf(InvoiceView invoice) => invoice.Type switch
     {
@@ -43,8 +45,9 @@ public static class InvoiceFiles
         _ => invoice.AccountLabel
     };
 
-    public static InvoicePrint PrintOf(InvoiceView invoice, string propertyName) => new(propertyName, invoice.Issuer!, invoice.Document, invoice.Country, invoice.Currency, invoice.CreatedAt)
+    public static InvoicePrint PrintOf(InvoiceView invoice, string propertyName, StampFacts? facts = null) => new(propertyName, invoice.Issuer!, invoice.Document, invoice.Country, invoice.Currency, facts?.IssuedAt ?? invoice.CreatedAt)
     {
+        Stamp = facts, IsTest = invoice.Stamp?.IsTest ?? true,
         Kind = KindOf(invoice), Account = CaptionOf(invoice), Extras = invoice.Extras
     };
 

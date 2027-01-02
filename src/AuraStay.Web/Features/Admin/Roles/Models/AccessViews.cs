@@ -93,6 +93,7 @@ public static class AccessCatalog
         new("cleaning", "Hospedaje", "Limpieza de unidades", "Limpieza"),
         new("supplies", "Hospedaje", "Insumos y almacén", "Insumos"),
         new("payments", "Operación", "Pagos y reembolsos", "Pagos"),
+        new("seal", "Operación", "Sello fiscal: cargarlo, cambiarlo y quitarlo", "Sello fiscal"),
         new("ical", "Operación", "Sincronización iCal", "iCal"),
         new("reports", "Operación", "Reportes y cortes", "Reportes"),
         new("cms", "Módulos", "CMS web", "CMS web"),

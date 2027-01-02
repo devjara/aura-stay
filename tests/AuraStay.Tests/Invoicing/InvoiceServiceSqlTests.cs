@@ -44,6 +44,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
     public async Task DisposeAsync()
     {
         await using var db = database.CreateContext();
+        await db.InvoiceCancellations.IgnoreQueryFilters().Where(c => c.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteUpdateAsync(s => s.SetProperty(i => i.OriginalInvoiceId, i => i.Type == InvoiceType.CreditNote ? i.OriginalInvoiceId : null));
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property && i.Type == InvoiceType.CreditNote).ExecuteDeleteAsync();
         await db.Invoices.IgnoreQueryFilters().Where(i => i.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
@@ -51,6 +52,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking && p.RefundsPaymentId != null).ExecuteDeleteAsync();
         await db.Payments.IgnoreQueryFilters().Where(p => p.BookingId == _booking || _paid.Contains(p.Id)).ExecuteDeleteAsync();
         await db.InvoiceAddendas.IgnoreQueryFilters().Where(a => a.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
+        await db.PropertySeals.IgnoreQueryFilters().Where(s => s.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await db.PropertyBilling.IgnoreQueryFilters().Where(b => b.PropertyId == SeedIds.Property).ExecuteDeleteAsync();
         await TestStays.RetireAsync(database);
     }
@@ -116,7 +118,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         var together = board.Together(board.Invoices.Single(i => i.Id == saved.Id));
         Assert.Equal((2, 4640m, "UY"), (together.Count, together.Sum(i => i.Document.Total), saved.Country));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing().CheckSealAsync([1], [1], "x"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing().SaveSealAsync([1], [1], "x"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas().SaveAsync(new Addenda(Guid.CreateVersion7(), "URE180429TM6", "Universidad", [new("Orden", null)])));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareGlobalAsync(new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Month, DateOnly.FromDateTime(DateTime.Today), [], 0m)));
         await Service().DiscardAsync(saved.Id);
@@ -301,7 +303,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
             var account = (await Service().BoardAsync()).Accounts.Single(a => a.Id == check);
             Assert.Equal((InvoiceSource.Table, 580m, "Laura Soto"), (account.Source, account.Total, account.Name));
 
-            var table6 = new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.Table, check, 580m, new InvoiceCustomer { Residence = "MX" });
+            var table6 = new InvoiceDraft(Guid.CreateVersion7(), InvoiceSource.Table, check, 580m, new InvoiceCustomer { Residence = "MX", Name = "Laura Soto" });
             await Assert.ThrowsAsync<InvalidOperationException>(() => Service().PrepareAsync(table6));
             var saved = await Service().PrepareAsync(table6 with { Card = CardKind.Debit });
             Assert.Equal((new PaymentTerms("28", "PUE"), CardKind.Debit), (saved.Document.Payment, saved.Card));
@@ -343,6 +345,8 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         var board = await Service().BoardAsync();
         Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.Replaced), Of(board, saved.Id));
         Assert.Equal(command, Assert.Single(board.Prepared).Id);
+        Assert.All(fixedOnes.Append(board.Prepared.Single()), i => Assert.Equal(RelationKind.Replacement, i.Related?.Kind));
+        Assert.Null(board.Invoices.Single(i => i.Id == saved.Id).Related);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().ReplaceAsync(Guid.CreateVersion7(), saved.Id, Abroad));
     }
 
@@ -403,6 +407,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
 
         Assert.Equal((InvoiceType.CreditNote, 1000m, 160m, 1160m), (note.Type, note.Document.Net, note.Document.Vat, note.Document.Total));
         Assert.Equal([new InvoiceTax(TaxKind.Vat, 1000m, 16m, 160m)], (await Service().BoardAsync()).Prepared.Single(i => i.Id == note.Id).Document.Taxes);
+        Assert.Equal(RelationKind.Credit, note.Related?.Kind);
         Assert.Empty(await Corrections().RefundsAsync(saved.Id));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CreditAsync(Guid.CreateVersion7(), saved.Id, refund));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections().CancelAsync(saved.Id, CancelReason.Duplicate));
@@ -436,6 +441,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         Assert.Equal((InvoiceType.Invoice, "X1234567", 1160m), (own.Type, own.Document.Recipient.ForeignTaxId, own.Document.Total));
         Assert.Equal((InvoiceStatus.Cancelled, (CancelReason?)CancelReason.SplitFromGlobal), Of(board, global.Id));
         var rest = Assert.Single(board.Prepared, i => i.Type == InvoiceType.Global);
+        Assert.All(board.Prepared, i => Assert.Null(i.Related));
         Assert.Equal(_booking, Assert.Single(rest.Sales).Ref.Id);
         Assert.Equal([new InvoiceTax(TaxKind.Vat, 4000m, 16m, 640m)], rest.Document.Taxes);
     }
@@ -498,23 +504,6 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         };
     }
 
-    /// <summary>Se guarda de quién es y cuándo vence. Los archivos se borran de la memoria.</summary>
-    [Fact]
-    public async Task Checking_the_seal_keeps_no_secrets()
-    {
-        var (certificate, key, password) = TestSeal.Create("EKU9003173C9");
-        await Billing().CheckSealAsync(certificate, key, password);
-
-        Assert.All(key.Concat(certificate), b => Assert.Equal(0, b));
-        var billing = await Billing().GetAsync();
-        Assert.True(billing.IsSealed);
-        Assert.Equal("EKU9003173C9", billing.Seal!.TaxId);
-
-        var (stranger, strangerKey, strangerPassword) = TestSeal.Create("URE180429TM6");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing().CheckSealAsync(stranger, strangerKey, strangerPassword));
-        Assert.True((await Billing().GetAsync()).IsSealed);
-    }
-
     /// <summary>El servidor no se fía de que la pantalla esconda los botones.</summary>
     [Fact]
     public async Task Without_a_session_nothing_is_saved()
@@ -526,7 +515,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.DiscardAsync(draft.Command));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas(signedIn: false).RemoveAsync(draft.Command));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Addendas(signedIn: false).SaveAsync(new Addenda(draft.Command, "URE180429TM6", "X", [new("Orden", null)])));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing(signedIn: false).CheckSealAsync([1], [1], "x"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Billing(signedIn: false).SaveSealAsync([1], [1], "x"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => anonymous.PrepareGlobalAsync(new GlobalDraft(Guid.CreateVersion7(), InvoicePeriod.Day, default, [], 0m)));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Corrections(signedIn: false).CancelAsync(draft.Command, CancelReason.Duplicate));
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await Billing(signedIn: false).SaveAsync(await Billing().GetAsync()));
@@ -552,7 +541,7 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
             async Task<InvoiceAccount> SecondAsync() => (await Service().BoardAsync()).Accounts.Single(a => a.Id == second);
             Assert.Equal((mail, null), ((await SecondAsync()).Email, (await SecondAsync()).Past));
 
-            var generic = await Service().PrepareAsync(await DraftAsync() with { Customer = new InvoiceCustomer { Residence = "MX" } });
+            var generic = await Service().PrepareAsync(await DraftAsync() with { Customer = new InvoiceCustomer { Residence = "MX", Name = "Laura Soto" } });
             Assert.Null((await SecondAsync()).Past);
             await Service().DiscardAsync(generic.Id);
 
@@ -632,16 +621,16 @@ public sealed partial class InvoiceServiceSqlTests(SqlTestDatabase database) : I
 
     private InvoiceService Service(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
 
-    private BillingService Billing(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
+    private BillingService Billing(bool signedIn = true, UserRole role = UserRole.Admin) => new(new SqlContextFactory(database), Access(signedIn, role), _countries, _vault);
 
     private InvoiceAddendas Addendas(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
 
-    private InvoiceCorrections Corrections(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries);
+    private InvoiceCorrections Corrections(bool signedIn = true) => new(new SqlContextFactory(database), Access(signedIn), _countries, _clock);
 
-    private InvoicingAccess Access(bool signedIn)
+    private InvoicingAccess Access(bool signedIn, UserRole role = UserRole.Admin, Guid? person = null)
     {
         var user = new ClaimsPrincipal(signedIn
-            ? new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, SeedIds.Management.ToString()), new Claim(ClaimTypes.Role, nameof(UserRole.Admin))], "test")
+            ? new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, (person ?? SeedIds.Management).ToString()), new Claim(ClaimTypes.Role, role.ToString())], "test")
             : new ClaimsIdentity());
         var principal = new PrincipalAccessor(new FixedHttp { HttpContext = new DefaultHttpContext { User = user } },
             new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);

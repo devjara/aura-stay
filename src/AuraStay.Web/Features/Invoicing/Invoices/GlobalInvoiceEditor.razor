@@ -57,7 +57,7 @@
     <div class="global-preview" role="group" aria-label="@Get("UiPreviewTitle")">
         @if (Preview is { } preview)
         {
-            <InvoiceDocumentCard Document="preview" Country="@Billing.Country" Currency="@Billing.Rules!.Currency" />
+            <InvoiceDocumentCard Kind="CustomerKind.Public" Document="preview" Country="@Billing.Country" Currency="@Billing.Rules!.Currency" />
         }
         else
         {

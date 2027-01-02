@@ -1,0 +1,165 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@using AuraStay.Web.Features.Invoicing.Stamping.Models
+@using AuraStay.Web.Features.Invoicing.Stamping.Services
+@inject InvoiceStampingService Stamping
+@inject IInvoicingCountries Countries
+@inject ILogger<InvoiceStampCard> Log
+
+@switch (Invoice.Stamping)
+{
+    case null or StampState.Sending or StampState.Waiting or StampState.Rejected when Sending:
+        <StampProgress IsSigned="@(Invoice.Stamping == StampState.Sending)" />
+        break;
+
+    case null when Problem is not null:
+        <section class="stamp stamp--danger" role="alert">
+            <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+            <div>
+                <h3>@Get("UiStampFailed")</h3>
+                <p>@Problem</p>
+                <p>@Get("UiStampFailedText")</p>
+                <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnStamp"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiStampAgain")</button>
+            </div>
+        </section>
+        break;
+
+    case null when Invoice.WaitsForCancel:
+        <section class="stamp stamp--warning" role="status">
+            <i class="ti ti-clock" aria-hidden="true"></i>
+            <div><h3>@Get("UiStampWaits")</h3><p>@Get("ErrWaitsCancel")</p></div>
+        </section>
+        break;
+
+    case null:
+        <section class="stamp stamp--info" aria-labelledby="@TitleId">
+            <i class="ti ti-rubber-stamp" aria-hidden="true"></i>
+            <div>
+                <h3 id="@TitleId">@Get("UiStampReady")</h3>
+                <p>@Get("UiStampReadyText")</p>
+                <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="OnStamp"><i class="ti ti-rubber-stamp me-1" aria-hidden="true"></i>@Get("UiStampGo")</button>
+            </div>
+        </section>
+        break;
+
+    case StampState.Sending:
+        @if (Problem is not null)
+        {
+            <section class="stamp stamp--warning" role="alert">
+                <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+                <div><h3>@Get("UiStampUnsure")</h3><p>@Problem</p><p><strong>@Get("UiStampUnsureText")</strong></p></div>
+            </section>
+        }
+        <StampProgress IsSigned="true" />
+        break;
+
+    case StampState.Waiting:
+        <section class="stamp stamp--warning" role="status">
+            <i class="ti ti-clock" aria-hidden="true"></i>
+            <div>
+                <h3>@Get("UiStampWaitingTitle")</h3>
+                <p>@Get("UiStampWaitingText") @(Invoice.Stamp!.NextAttemptAt is { } next ? Get("UiStampNext", next.ToString("HH:mm", Money.Culture)) : "")</p>
+                <p><strong>@Get("UiStampNotTwice")</strong></p>
+                @Answer
+                <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnStamp"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiStampNow")</button>
+            </div>
+        </section>
+        break;
+
+    case StampState.Rejected:
+        <section class="stamp stamp--danger" aria-labelledby="@TitleId">
+            <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+            <div>
+                <h3 id="@TitleId">@Get(Invoice.Stamp!.Field is { } field ? $"UiStampRejected{field}" : "UiStampRejectedOther")</h3>
+                <p>@Get(Invoice.Stamp.Field is null ? "UiStampRejectedOtherText" : "UiStampRejectedText")</p>
+                @if (CanFix)
+                {
+                    <label class="form-label" for="@FixId">@Get(Invoice.Stamp.Field == InvoiceField.Name ? "UiName" : "UiPostalCode")</label>
+                    @if (Invoice.Stamp.Field == InvoiceField.Name)
+                    {
+                        <input id="@FixId" class="form-control" maxlength="254" autocomplete="off" disabled="@Busy" @bind="_fix" @bind:event="oninput" />
+                    }
+                    else
+                    {
+                        <FiscalInput id="@FixId" class="form-control" Typing="FieldTyping.Digits(Countries.Find(Invoice.Country)!.Catalog.PostalCodeLength)" inputmode="numeric" disabled="@Busy" @bind-Value="_fix" />
+                    }
+                    <button type="button" class="btn btn-primary" disabled="@(Busy || !IsChanged)" @onclick="() => OnFix.InvokeAsync(_fix.Trim())">@Get("UiStampFix")</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnStamp"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@Get("UiStampAgain")</button>
+                }
+                @Answer
+            </div>
+        </section>
+        break;
+
+    case StampState.Stamped:
+        <section class="stamp stamp--success" aria-labelledby="@TitleId">
+            @if (_facts is { } facts)
+            {
+                <a class="stamp__qr" href="@facts.CheckUrl" target="_blank" rel="noopener noreferrer" aria-label="@Get("UiStampCheck")"><img src="@BrandQr.DataUri(BrandQr.Svg(facts.CheckUrl, "#000000", null, false, Get("UiStampQr")))" alt="@Get("UiStampQr")" /></a>
+            }
+            else
+            {
+                <i class="ti ti-circle-check" aria-hidden="true"></i>
+            }
+            <div>
+                <h3 id="@TitleId">@Get("UiStamped")</h3>
+                <dl>
+                    <div><dt>@Get("UiFiscalId")</dt><dd class="stamp__folio">@Invoice.Stamp!.FiscalId</dd></div>
+                    <div><dt>@Get("UiStampedOn")</dt><dd>@Invoice.Stamp.StampedAt?.ToString("d MMM yyyy, HH:mm", Money.Culture)</dd></div>
+                </dl>
+                @if (Invoice.Stamp.IsTest) { <p>@Get("UiFileTest")</p> }
+            </div>
+        </section>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public InvoiceView Invoice { get; set; } = null!;
+
+    /// <summary>Se puede corregir el dato aquí mismo: la cuenta permite sustituir la factura.</summary>
+    [Parameter] public bool CanReplace { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Se está timbrando desde esta pantalla, aunque la base todavía no lo diga.</summary>
+    [Parameter] public bool Sending { get; set; }
+
+    /// <summary>Lo que falló en el último intento desde esta pantalla.</summary>
+    [Parameter] public string? Problem { get; set; }
+
+    /// <summary>Timbrar, o volver a mandarla.</summary>
+    [Parameter] public EventCallback OnStamp { get; set; }
+
+    /// <summary>El dato rechazado, ya corregido.</summary>
+    [Parameter] public EventCallback<string> OnFix { get; set; }
+
+    private StampFacts? _facts;
+    private string? _read;
+    private string _fix = "";
+
+    private string TitleId => $"stamp-{Invoice.Id:N}";
+    private string FixId => $"stamp-fix-{Invoice.Id:N}";
+
+    private bool CanFix => CanReplace && Invoice is { Type: InvoiceType.Invoice, Document.Recipient.ForeignCountry: null, Stamp.Field: InvoiceField.Name or InvoiceField.PostalCode };
+
+    private string Current => Invoice.Stamp?.Field == InvoiceField.Name ? Invoice.Document.Recipient.Name : Invoice.Document.Recipient.PostalCode;
+
+    private bool IsChanged => !string.IsNullOrWhiteSpace(_fix) && !string.Equals(_fix.Trim(), Current, StringComparison.OrdinalIgnoreCase);
+
+    private RenderFragment Answer => @<text>@if (Invoice.Stamp is { Reason: { Length: > 0 } reason } stamp)
+    {
+        <details open="@(stamp.State == StampState.Rejected && stamp.Field is null)"><summary>@Get("UiStampAnswer")</summary><p>@reason</p>@if (!string.IsNullOrWhiteSpace(stamp.Detail)) { <p>@stamp.Detail</p> }</details>
+    }</text>;
+
+    protected override void OnInitialized() => _fix = Current;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Invoice.Stamping != StampState.Stamped || _read == Invoice.Stamp!.FiscalId) return;
+        _read = Invoice.Stamp.FiscalId;
+        try { _facts = await Stamping.FileAsync(Invoice.Id) is { } file ? Countries.Find(Invoice.Country)?.Stamp?.Read(file) : null; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Log.LogWarning(ex, "No se pudo leer el timbre de la factura {Invoice}.", Invoice.Id); }
+    }
+}
